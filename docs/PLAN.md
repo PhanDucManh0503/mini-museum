@@ -30,6 +30,7 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
 | 4 | Tích hợp AI | Chưa bắt đầu |
 | 5 | Thử nghiệm với học sinh | Chưa bắt đầu |
 | 3D | Phòng tranh 3D | Đang làm: có ánh sáng và tour tự động có thuyết minh; còn giảm dung lượng, thử máy thật, giọng thu sẵn |
+| QV | Quá trình vẽ (ảnh chụp từng bước thành đoạn hiện dần) | Đang làm: có bản thử `/lab/process` |
 
 ---
 
@@ -219,6 +220,30 @@ Phòng tranh 3D để người xem dạo quanh như đi triển lãm thật. Th�
 - [ ] **3D.10. Chia nhiều phòng theo chủ đề** khi nhiều tác phẩm (20 tranh thì sảnh dài khoảng 48 m): mỗi khu một phòng, có cửa và biển tên.
 - [ ] **3D.11. Đưa test Playwright của trang 3D vào repo** (đã chạy thử ngoài repo: tour tự chuyển tranh, phụ đề, tạm dừng, tắt giọng, phím W dừng tour, màn hình kết thúc, điện thoại; không lỗi console). Làm cùng P1.7.
 - [ ] **3D.12 (để sau).** Thấy khách tham quan khác đang online trong phòng (Supabase Realtime). Chỉ làm khi các phần trên đã ổn.
+
+---
+
+## Quá trình vẽ
+
+Học sinh chụp vài ảnh trong lúc vẽ (2–6 ảnh, từ nét chì tới lúc xong); web nắn các ảnh về cùng một khung với tranh hoàn chỉnh và cho chúng hiện dần từng bước. Người xem thấy được công sức của bạn vẽ, admin có thêm bằng chứng tranh do học sinh tự vẽ.
+
+### Đã xong (bản thử)
+
+- [x] **QV.0. Trang thử `/lab/process`** với 4 ảnh thật của một bức tranh:
+  - kéo 4 góc vùng tranh trên mỗi ảnh chụp, hoặc bấm "Tự căn khớp" (tự chỉnh góc cho phần đã vẽ khớp với tranh hoàn chỉnh, khoảng 0,5 giây);
+  - nắn phối cảnh, đưa giấy xám trong ảnh chụp về giấy trắng, cân màu theo tranh hoàn chỉnh, làm mờ mép ảnh;
+  - trình phát hiện dần từng bước, có tạm dừng và thanh kéo; xuất video (MP4/WebM) và GIF;
+  - chạy hoàn toàn trên trình duyệt (`src/lib/process/`), không cần server.
+
+### Còn lại
+
+- [ ] **QV.1. Hiện quá trình vẽ ở trang tác phẩm** (`process` trong dữ liệu tác phẩm: danh sách ảnh đã nắn sẵn), nút "Xem quá trình vẽ".
+- [ ] **QV.2. Trong tour và phòng 3D:** khi thuyết minh tới bức có quá trình vẽ thì phát quá trình đó.
+- [ ] **QV.3. Form đăng tranh (P2.4) có mục "Ảnh quá trình vẽ"** (không bắt buộc): học sinh chọn ảnh, bấm 4 góc, "Tự căn khớp", xem trước; trình duyệt tải lên ảnh đã nắn. Cần: P2.4.
+- [ ] **QV.4. Lưu trữ:** ảnh đã nắn trong Supabase Storage, thứ tự các bước trong cơ sở dữ liệu. Cần: DB.3, DB.4.
+- [ ] **QV.5. Admin xem quá trình vẽ khi duyệt tranh** (P3.2), dùng làm bằng chứng tự vẽ.
+- [ ] **QV.6. Hướng dẫn chụp** ngay trong form: chụp thẳng từ trên xuống, đủ cả tờ giấy, cùng một chỗ sáng, không đèn flash (ảnh chụp kiểu này thì căn gần như tự động).
+- [ ] **QV.7. Thử trên điện thoại thật:** bấm 4 góc bằng tay, thời gian nắn ảnh, xuất video trên iPhone (Safari) và Android.
 
 ---
 
