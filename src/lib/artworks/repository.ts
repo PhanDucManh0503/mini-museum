@@ -1,0 +1,106 @@
+/**
+ * Data access for artworks. Pages, route handlers and (later) server actions read data only through here.
+ * The sample data in ./sample-data is the source until the database is connected; swapping it for Supabase
+ * should only change the bodies of these functions, not their signatures.
+ *
+ * Every read is wrapped in "use cache" and tagged "artworks", so approving, hiding or editing a work can
+ * refresh pages with revalidateTag("artworks").
+ */
+import { cacheLife, cacheTag } from "next/cache";
+import { SAMPLE_ARTWORKS, SAMPLE_TOUR } from "./sample-data";
+import { PublicArtworkSchema, type Artwork, type PublicArtwork, type ThemeId } from "./schema";
+
+export const ARTWORKS_CACHE_TAG = "artworks";
+
+export type ArtworkLookup =
+  | { kind: "found"; artwork: PublicArtwork }
+  | { kind: "unavailable"; reason: "hidden" | "removed" }
+  | { kind: "not_found" };
+
+export type TourStop = { step: number; note?: string; artwork: PublicArtwork };
+
+/** Drops moderation fields (and anything else not in the public schema) before data leaves the server. */
+function toPublic(artwork: Artwork): PublicArtwork {
+  return PublicArtworkSchema.parse(artwork);
+}
+
+/** Lowercase, strip Vietnamese diacritics, and turn đ into d, so "canh dong" finds "Cánh đồng". */
+export function normalizeForSearch(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .replace(/đ/g, "d")
+    .trim();
+}
+
+/**
+ * Typed without diacritics ("voi"): ignore diacritics, so it finds "voi", "Võ", "với".
+ * Typed with diacritics ("voi" vs "Võ"): the visitor meant that exact word, so match the diacritics too.
+ */
+function searchMatcher(q: string | undefined): (text: string) => boolean {
+  const query = q?.trim().toLowerCase().normalize("NFC");
+  if (!query) return () => true;
+  if (normalizeForSearch(query) !== query) {
+    return (text) => text.toLowerCase().normalize("NFC").includes(query);
+  }
+  return (text) => normalizeForSearch(text).includes(query);
+}
+
+function approved(): Artwork[] {
+  return SAMPLE_ARTWORKS.filter((a) => a.status === "approved");
+}
+
+/** Approved works, newest first, optionally filtered by theme and by a search on title, theme or artist. */
+export async function listArtworks(filter: { theme?: ThemeId; q?: string } = {}): Promise<PublicArtwork[]> {
+  "use cache";
+  cacheTag(ARTWORKS_CACHE_TAG);
+  cacheLife("hours");
+
+  const matches = searchMatcher(filter.q);
+  return approved()
+    .filter((a) => !filter.theme || a.theme === filter.theme)
+    .filter((a) => matches(`${a.title} ${a.artistName} ${a.description ?? ""}`))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .map(toPublic);
+}
+
+/** Pending and rejected works are reported as not found, so their existence is never revealed. */
+export async function getArtworkByCode(code: string): Promise<ArtworkLookup> {
+  "use cache";
+  cacheTag(ARTWORKS_CACHE_TAG);
+  cacheLife("hours");
+
+  const artwork = SAMPLE_ARTWORKS.find((a) => a.code === code);
+  if (!artwork || artwork.status === "pending" || artwork.status === "rejected") {
+    return { kind: "not_found" };
+  }
+  if (artwork.status === "hidden" || artwork.status === "removed") {
+    return { kind: "unavailable", reason: artwork.status };
+  }
+  return { kind: "found", artwork: toPublic(artwork) };
+}
+
+/** Codes that have a public page (approved, or hidden/removed showing a notice). Used to prerender pages. */
+export async function listPublicCodes(): Promise<string[]> {
+  "use cache";
+  cacheTag(ARTWORKS_CACHE_TAG);
+  cacheLife("hours");
+
+  return SAMPLE_ARTWORKS.filter((a) => a.status !== "pending" && a.status !== "rejected").map((a) => a.code);
+}
+
+/** The guided tour with its stops resolved to approved works. Stops whose work is no longer shown are skipped. */
+export async function getTour(): Promise<{ title: string; intro?: string; stops: TourStop[] }> {
+  "use cache";
+  cacheTag(ARTWORKS_CACHE_TAG);
+  cacheLife("hours");
+
+  const byCode = new Map(approved().map((a) => [a.code, a]));
+  const stops: TourStop[] = [];
+  for (const stop of SAMPLE_TOUR.stops) {
+    const artwork = byCode.get(stop.code);
+    if (artwork) stops.push({ step: stops.length + 1, note: stop.note, artwork: toPublic(artwork) });
+  }
+  return { title: SAMPLE_TOUR.title, intro: SAMPLE_TOUR.intro, stops };
+}

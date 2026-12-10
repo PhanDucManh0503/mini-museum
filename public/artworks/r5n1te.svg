@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1200" width="900" height="1200">
+<rect width="900" height="1200" fill="#fde7d4"/>
+<circle cx="450" cy="470" r="230" fill="#f5c9a5"/>
+<path d="M220 420 Q240 180 450 200 Q660 180 680 420 Q600 300 450 300 Q300 300 220 420Z" fill="#9ca3af"/>
+<circle cx="370" cy="460" r="18" fill="#3f2d20"/><circle cx="530" cy="460" r="18" fill="#3f2d20"/>
+<path d="M340 420 q30 -20 60 0 M500 420 q30 -20 60 0" stroke="#6b7280" stroke-width="8" fill="none" stroke-linecap="round"/>
+<path d="M370 570 Q450 640 530 570" stroke="#b45309" stroke-width="12" fill="none" stroke-linecap="round"/>
+<circle cx="320" cy="540" r="28" fill="#fca5a5" opacity=".6"/><circle cx="580" cy="540" r="28" fill="#fca5a5" opacity=".6"/>
+<path d="M150 1200 Q170 780 450 760 Q730 780 750 1200Z" fill="#7c3aed"/>
+<path d="M380 760 l70 120 l70 -120" fill="#ede9fe"/><g font-family="sans-serif" font-size="23" font-weight="700" fill="#ffffff" fill-opacity="0.85"><rect x="685.7142857142858" y="1090.909090909091" width="195.6521739130435" height="75" rx="8" fill="#231d16" fill-opacity="0.45"/><text x="797.7272727272727" y="1145.4545454545455" text-anchor="middle">TRANH MẪU</text></g></svg>

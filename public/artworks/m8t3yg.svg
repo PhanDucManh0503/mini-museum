@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" width="1200" height="900">
+<rect width="1200" height="900" fill="#e0f2fe"/>
+<rect x="120" y="80" width="960" height="560" fill="#7dd3fc" stroke="#ffffff" stroke-width="24"/>
+<rect x="590" y="80" width="20" height="560" fill="#ffffff"/>
+<circle cx="900" cy="230" r="70" fill="#fde047"/>
+<rect y="640" width="1200" height="260" fill="#a16207"/>
+<ellipse cx="560" cy="600" rx="230" ry="110" fill="#f59e0b"/>
+<circle cx="380" cy="520" r="95" fill="#f59e0b"/>
+<polygon points="310,450 330,370 380,435" fill="#f59e0b"/><polygon points="450,450 430,370 380,435" fill="#f59e0b"/>
+<path d="M345 520 q15 10 30 0 M395 520 q15 10 30 0" stroke="#1f2937" stroke-width="7" fill="none" stroke-linecap="round"/>
+<path d="M470 510 q20 60 0 160" stroke="#b45309" stroke-width="14" fill="none"/><path d="M540 510 q20 60 0 160" stroke="#b45309" stroke-width="14" fill="none"/><path d="M610 510 q20 60 0 160" stroke="#b45309" stroke-width="14" fill="none"/><path d="M680 510 q20 60 0 160" stroke="#b45309" stroke-width="14" fill="none"/>
+<path d="M780 620 q120 -20 100 -140" stroke="#f59e0b" stroke-width="34" fill="none" stroke-linecap="round"/><g font-family="sans-serif" font-size="30" font-weight="700" fill="#ffffff" fill-opacity="0.85"><rect x="914.2857142857142" y="818.1818181818182" width="260.8695652173913" height="56.25" rx="8" fill="#231d16" fill-opacity="0.45"/><text x="1063.6363636363637" y="859.0909090909091" text-anchor="middle">TRANH MẪU</text></g></svg>
