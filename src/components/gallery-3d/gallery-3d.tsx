@@ -14,6 +14,7 @@ import {
   Pause,
   Play,
   Square,
+  Users,
   Volume2,
   VolumeX,
   X,
@@ -21,6 +22,7 @@ import {
 import { NarrationPlayer } from "@/components/narration-player";
 import { splitSentences, useVietnameseVoice } from "@/components/speech";
 import { useNarrator, type Segment } from "@/components/gallery-3d/narrator";
+import { EMOTES, useLiveVisitors, type Emote, type Pose } from "@/components/gallery-3d/live-visitors";
 import {
   GalleryScene,
   roomTitle,
@@ -51,6 +53,9 @@ export type Gallery3DEntry = { artwork: PublicArtwork; note?: string };
  * before moving on.
  */
 type Tour = { index: number; phase: "walking" | "ready" | "speaking" | "between"; paused: boolean };
+
+/** Set when the visitor turned off visiting together. */
+const LIVE_OFF_KEY = "mm-live-off";
 
 /** Pause after a painting's narration before walking to the next one. */
 const BETWEEN_PAINTINGS_MS = 1500;
@@ -123,6 +128,28 @@ export default function Gallery3D({ entries }: { entries: Gallery3DEntry[] }) {
   const requestId = useRef(0);
   const processId = useRef(0);
   useHoverCursorReset();
+
+  // Visiting together: others in the same room, live (3D.12). Turning it off is remembered on this device.
+  const poseRef = useRef<Pose | null>(null);
+  const [liveOn, setLiveOn] = useState(() => {
+    try {
+      return localStorage.getItem(LIVE_OFF_KEY) !== "1";
+    } catch {
+      return true;
+    }
+  });
+  const live = useLiveVisitors({ roomId, enabled: liveOn, poseRef });
+  const toggleLive = useCallback(() => {
+    setLiveOn((on) => {
+      try {
+        if (on) localStorage.setItem(LIVE_OFF_KEY, "1");
+        else localStorage.removeItem(LIVE_OFF_KEY);
+      } catch {
+        // Private mode: the choice lasts for this visit only.
+      }
+      return !on;
+    });
+  }, []);
 
   const vietnamese = useVietnameseVoice();
   const noVietnameseVoice = vietnamese === "no";
@@ -350,6 +377,8 @@ export default function Gallery3D({ entries }: { entries: Gallery3DEntry[] }) {
             onDoor={onDoor}
             processPlay={processPlay}
             onProcessDone={onProcessDone}
+            poseRef={poseRef}
+            live={{ ids: live.others, poses: live.poses, emotes: live.emotes }}
           />
         </Suspense>
       </Canvas>
@@ -406,6 +435,17 @@ export default function Gallery3D({ entries }: { entries: Gallery3DEntry[] }) {
           </select>
         </label>
       </div>
+
+      {live.available && (
+        <LivePanel
+          on={liveOn}
+          connected={live.connected}
+          others={live.others.length}
+          name={live.self.name}
+          onToggle={toggleLive}
+          onEmote={live.sendEmote}
+        />
+      )}
 
       {showHelp && (
         <div className="absolute left-1/2 top-12 max-h-[calc(100%-8rem)] w-[min(92vw,26rem)] -translate-x-1/2 overflow-y-auto rounded-2xl bg-white/92 p-3.5 text-[13px] shadow-lg sm:top-16 sm:max-h-[calc(100%-9rem)] sm:p-4 sm:text-sm backdrop-blur [@media(max-height:500px)]:top-3 [@media(max-height:500px)]:max-h-[calc(100%-5rem)] [@media(max-height:500px)]:w-[min(60vw,26rem)]">
@@ -593,6 +633,87 @@ export default function Gallery3D({ entries }: { entries: Gallery3DEntry[] }) {
       <p className="pointer-events-none absolute bottom-1 right-2 hidden text-[10px] text-white/50 lg:block">
         Mô hình 3D: Polyfork (polyfork.dev), CC BY 4.0
       </p>
+    </div>
+  );
+}
+
+/**
+ * Visiting together: how many people are in this room; open it for your name, emotes, and to turn it off.
+ * Turning it off leaves the room's channel, so you neither see others nor are seen.
+ */
+function LivePanel({
+  on,
+  connected,
+  others,
+  name,
+  onToggle,
+  onEmote,
+}: {
+  on: boolean;
+  connected: boolean;
+  others: number;
+  name: string;
+  onToggle: () => void;
+  onEmote: (emoji: Emote) => boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [sent, setSent] = useState<Emote | null>(null);
+  const sentTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(sentTimer.current), []);
+
+  const label = !on ? "Đang xem một mình" : !connected ? "Đang kết nối…" : others === 0 ? "Chỉ có bạn ở khu này" : `${others + 1} người ở khu này`;
+  const emote = (emoji: Emote) => {
+    if (!onEmote(emoji)) return;
+    setSent(emoji);
+    clearTimeout(sentTimer.current);
+    sentTimer.current = setTimeout(() => setSent(null), 1500);
+  };
+
+  return (
+    <div className="absolute left-2.5 top-12 sm:left-4 sm:top-16 [@media(max-height:500px)]:top-12">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-white/85 px-2.5 py-1.5 text-xs font-medium shadow-sm backdrop-blur hover:bg-white sm:px-3 sm:text-sm"
+      >
+        <Users aria-hidden className={`size-4 ${on && connected && others > 0 ? "text-accent" : "text-ink-soft"}`} />
+        {label}
+      </button>
+      {open && (
+        <div className="mt-2 w-[min(80vw,17rem)] rounded-2xl bg-white/95 p-3 text-sm shadow-lg backdrop-blur">
+          <p className="text-ink-soft">
+            Ai đang mở phòng tranh cùng khu sẽ thấy nhau đi lại.
+            {on && (
+              <>
+                {" "}
+                Bạn là <span className="font-semibold text-ink">{name}</span>.
+              </>
+            )}
+          </p>
+          {on && (
+            <div className="mt-2 flex items-center gap-1" role="group" aria-label="Gửi biểu cảm cho mọi người">
+              {EMOTES.map((e) => (
+                <button
+                  key={e}
+                  type="button"
+                  onClick={() => emote(e)}
+                  disabled={!connected}
+                  aria-label={`Gửi ${e}`}
+                  className="rounded-full p-1.5 text-xl leading-none hover:bg-wall-deep disabled:opacity-40"
+                >
+                  {e}
+                </button>
+              ))}
+              {sent && <span className="ml-1 text-xs text-ink-soft">Đã gửi {sent}</span>}
+            </div>
+          )}
+          <label className="mt-2 flex cursor-pointer items-center gap-2 text-ink-soft">
+            <input type="checkbox" checked={on} onChange={onToggle} className="size-4 accent-accent" />
+            Tham quan cùng mọi người
+          </label>
+        </div>
+      )}
     </div>
   );
 }

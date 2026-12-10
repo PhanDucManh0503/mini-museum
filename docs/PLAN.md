@@ -268,7 +268,7 @@ Phòng tranh 3D để người xem dạo quanh như đi triển lãm thật. Th�
   - **Hình nhân vật:** dùng lại 3 nhân vật có sẵn (hoạt ảnh đi, đứng), gán ngẫu nhiên kèm tên vui ("Mèo xanh",
     "Cáo cam"). Không hỏi tên thật, không lưu gì về khách.
   - **Tiết kiệm tin nhắn:** mỗi khu một kênh, chỉ thấy người cùng khu; chỉ gửi vị trí 2–3 lần/giây khi đang di
-    chuyển, máy người xem tự làm mượt; mỗi khu hiện tối đa khoảng 20 người, ai đứng yên lâu thì mờ đi.
+    chuyển, máy người xem tự làm mượt; mỗi khu hiện tối đa 20 người; ai không gửi vị trí trong 15 giây (tab bị tắt đột ngột, để chạy nền lâu) thì ẩn và không tính.
   - **An toàn cho trẻ em:** không có chat tự do (phải kiểm duyệt, dính luật dữ liệu trẻ em 91/2025/QH15). Chỉ có
     vài biểu cảm cố định (👏 ❤️ 😮) hiện trên đầu nhân vật. Có nút tắt "hiện người khác".
   - **Giới hạn gói miễn phí** (tra ngày 11/12/2026): 200 kết nối cùng lúc, 100 tin nhắn/giây, 20 tin nhắn
@@ -278,6 +278,12 @@ Phòng tranh 3D để người xem dạo quanh như đi triển lãm thật. Th�
     [Realtime Pricing](https://supabase.com/docs/guides/realtime/pricing).
   - Xong khi: hai máy mở cùng lúc thấy nhau đi lại mượt trong cùng khu, sang khu khác thì biến mất khỏi khu cũ; tắt
     mạng một máy thì máy kia hết thấy sau vài giây; không lỗi console; điện thoại tầm trung vẫn mượt với 20 người.
+  - **Đã làm (11/12/2026):** `src/components/gallery-3d/live-visitors.ts`, nút "N người ở khu này" (tên của mình,
+    biểu cảm 👏 ❤️ 😮 😂, ô "Tham quan cùng mọi người"). Tên và nhân vật tính từ mã ngẫu nhiên của tab ngay trên máy người
+    xem, nên không ai đưa được chữ tự viết lên màn hình người khác. Đã thử 2 tab: thấy nhau đi lại, biểu cảm, sang khu
+    khác thì biến mất, không lỗi console. Chưa có biến môi trường Supabase thì nút tự ẩn.
+  - **Còn lại:** thêm `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` vào Vercel; thử điện thoại
+    thật với nhiều người; đo số tin nhắn thật trên trang Usage của Supabase.
 - [ ] **3D.13. "Đi theo cô giáo" (tour nhóm):** giáo viên bật tour và chia sẻ một mã phòng; học sinh vào mã đó được
   dẫn đi cùng lúc, cùng tranh, cùng lời thuyết minh (tour tự động ở 3D.6, đồng bộ qua kênh realtime của 3D.12). Giáo
   viên tạm dừng hay chuyển tranh thì cả lớp theo; học sinh rời tour thì tự dạo tiếp. Cần: 3D.12, tài khoản giáo viên

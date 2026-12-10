@@ -1,0 +1,240 @@
+"use client";
+
+/**
+ * Visiting together (docs/PLAN.md, 3D.12): everyone in the same room of the 3D gallery sees the others walk
+ * around, as one of the gallery's characters with a playful name.
+ *
+ * - One Supabase Realtime channel per room: Presence says who is there, Broadcast carries positions and emotes.
+ * - A position is sent only when the visitor moves or turns (at most about 3 times a second), plus a heartbeat
+ *   every few seconds so newcomers see people standing still; receivers smooth the motion.
+ * - Nothing about a visitor is collected. A visitor is a random id kept for the browser tab; the name and the
+ *   character are worked out from that id on each screen, and emotes are a fixed set, so no one can show
+ *   text of their own to children.
+ */
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import type { RealtimeChannel } from "@supabase/supabase-js";
+import { browserSupabase } from "@/lib/supabase/browser";
+import type { RoomId } from "@/lib/gallery-3d/layout";
+
+/** Where a visitor stands and which way they look (camera yaw). */
+export type Pose = { x: number; z: number; yaw: number };
+export type RemotePose = Pose & { at: number };
+
+export const EMOTES = ["👏", "❤️", "😮", "😂"] as const;
+export type Emote = (typeof EMOTES)[number];
+export type ShownEmote = { emoji: Emote; key: number };
+
+/** Characters a visitor can appear as (see AVATARS in scene.tsx). */
+export const AVATAR_COUNT = 3;
+
+const MAX_SHOWN = 20;
+const SEND_EVERY_MS = 350;
+const HEARTBEAT_MS = 5000;
+/**
+ * Someone with no position for this long is not shown or counted: a tab that was killed (the server only
+ * notices after about half a minute) or left in the background (browsers slow down its timers).
+ */
+const STALE_MS = 15000;
+const MOVE_EPS_M = 0.05;
+const TURN_EPS_RAD = 0.08;
+const EMOTE_SHOW_MS = 3000;
+const EMOTE_COOLDOWN_MS = 1200;
+/** Positions from other visitors are ignored if they fall this far outside any room. */
+const MAX_COORD_M = 100;
+
+const ANIMALS = ["Mèo", "Cáo", "Gấu", "Thỏ", "Cú", "Sóc", "Rùa", "Cá heo", "Chim sẻ", "Hươu", "Gấu trúc", "Chim cánh cụt"];
+const COLORS = ["xanh", "cam", "tím", "hồng", "vàng", "đỏ", "nâu", "trắng"];
+
+const ID_PATTERN = /^[a-z0-9-]{8,40}$/;
+
+function hash(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+/** The name and character a visitor shows as, the same on every screen. */
+export function visitorLook(id: string): { name: string; avatar: number } {
+  const h = hash(id);
+  return {
+    name: `${ANIMALS[h % ANIMALS.length]} ${COLORS[Math.floor(h / ANIMALS.length) % COLORS.length]}`,
+    avatar: Math.floor(h / (ANIMALS.length * COLORS.length)) % AVATAR_COUNT,
+  };
+}
+
+/** A random id for this browser tab, kept across reloads of the tab. */
+function tabVisitorId(): string {
+  const KEY = "mm-visitor-id";
+  try {
+    const saved = sessionStorage.getItem(KEY);
+    if (saved && ID_PATTERN.test(saved)) return saved;
+    const id = crypto.randomUUID();
+    sessionStorage.setItem(KEY, id);
+    return id;
+  } catch {
+    return crypto.randomUUID();
+  }
+}
+
+function isFiniteCoord(v: unknown): v is number {
+  return typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= MAX_COORD_M;
+}
+
+function round(v: number, digits: number): number {
+  const f = 10 ** digits;
+  return Math.round(v * f) / f;
+}
+
+export function useLiveVisitors({
+  roomId,
+  enabled,
+  poseRef,
+}: {
+  roomId: RoomId;
+  /** Off: leave the channel, so this visitor neither sees others nor is seen. */
+  enabled: boolean;
+  /** The camera's pose, kept up to date every frame by the scene. */
+  poseRef: RefObject<Pose | null>;
+}) {
+  const available = browserSupabase() !== null;
+  const [selfId] = useState(tabVisitorId);
+  /** In the room's presence list. */
+  const [present, setPresent] = useState<string[]>([]);
+  /** Of those, the ones that sent a position lately: shown and counted. */
+  const [others, setOthers] = useState<string[]>([]);
+  const [emotes, setEmotes] = useState<Record<string, ShownEmote>>({});
+  const [connected, setConnected] = useState(false);
+  /** Latest position of each other visitor, read every frame by the scene (no re-render per message). */
+  const poses = useRef(new Map<string, RemotePose>());
+  const channelRef = useRef<RealtimeChannel | null>(null);
+  const lastSent = useRef<{ pose: Pose; at: number } | null>(null);
+  const lastEmoteAt = useRef(0);
+  const emoteKey = useRef(0);
+
+  const sendPose = useCallback(
+    (force: boolean) => {
+      const channel = channelRef.current;
+      const pose = poseRef.current;
+      if (!channel || !pose) return;
+      const now = performance.now();
+      const last = lastSent.current;
+      const changed =
+        !last ||
+        Math.hypot(pose.x - last.pose.x, pose.z - last.pose.z) > MOVE_EPS_M ||
+        Math.abs(Math.atan2(Math.sin(pose.yaw - last.pose.yaw), Math.cos(pose.yaw - last.pose.yaw))) > TURN_EPS_RAD;
+      if (!force && !changed && now - last.at < HEARTBEAT_MS) return;
+      lastSent.current = { pose: { ...pose }, at: now };
+      void channel.send({
+        type: "broadcast",
+        event: "pose",
+        payload: { id: selfId, x: round(pose.x, 2), z: round(pose.z, 2), yaw: round(pose.yaw, 3) },
+      });
+    },
+    [poseRef, selfId],
+  );
+
+  const showEmote = useCallback((id: string, emoji: Emote) => {
+    const key = ++emoteKey.current;
+    setEmotes((all) => ({ ...all, [id]: { emoji, key } }));
+    setTimeout(() => {
+      setEmotes((all) => {
+        if (all[id]?.key !== key) return all;
+        const rest = { ...all };
+        delete rest[id];
+        return rest;
+      });
+    }, EMOTE_SHOW_MS);
+  }, []);
+
+  useEffect(() => {
+    const supabase = browserSupabase();
+    if (!supabase || !enabled) return;
+    const remotePoses = poses.current;
+    const channel = supabase.channel(`museum:room:${roomId}`, {
+      config: { presence: { key: selfId }, broadcast: { self: false } },
+    });
+
+    channel
+      .on("presence", { event: "sync" }, () => {
+        const ids = Object.keys(channel.presenceState()).filter((id) => id !== selfId && ID_PATTERN.test(id));
+        for (const id of remotePoses.keys()) if (!ids.includes(id)) remotePoses.delete(id);
+        setPresent(ids.sort());
+      })
+      // Someone came in: tell them where we are now rather than at the next heartbeat.
+      .on("presence", { event: "join" }, ({ key }) => {
+        if (key !== selfId) sendPose(true);
+      })
+      .on("broadcast", { event: "pose" }, ({ payload }) => {
+        const { id, x, z, yaw } = (payload ?? {}) as Record<string, unknown>;
+        if (typeof id !== "string" || !ID_PATTERN.test(id) || id === selfId) return;
+        if (!isFiniteCoord(x) || !isFiniteCoord(z) || !isFiniteCoord(yaw)) return;
+        remotePoses.set(id, { x, z, yaw, at: performance.now() });
+      })
+      .on("broadcast", { event: "emote" }, ({ payload }) => {
+        const { id, emoji } = (payload ?? {}) as Record<string, unknown>;
+        if (typeof id !== "string" || !ID_PATTERN.test(id) || id === selfId) return;
+        if (!EMOTES.includes(emoji as Emote)) return;
+        showEmote(id, emoji as Emote);
+      })
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          channelRef.current = channel;
+          lastSent.current = null;
+          setConnected(true);
+          void channel.track({});
+          sendPose(true);
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          channelRef.current = null;
+          setConnected(false);
+        }
+      });
+
+    const timer = setInterval(() => sendPose(false), SEND_EVERY_MS);
+    return () => {
+      clearInterval(timer);
+      channelRef.current = null;
+      remotePoses.clear();
+      setPresent([]);
+      setOthers([]);
+      setEmotes({});
+      setConnected(false);
+      void supabase.removeChannel(channel);
+    };
+  }, [roomId, enabled, selfId, sendPose, showEmote]);
+
+  // Keep the shown list to visitors heard from lately (checked twice a second, updated only on change).
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const now = performance.now();
+      const active = present
+        .filter((id) => {
+          const pose = poses.current.get(id);
+          return pose !== undefined && now - pose.at < STALE_MS;
+        })
+        .slice(0, MAX_SHOWN);
+      setOthers((shown) => (shown.length === active.length && shown.every((id, i) => id === active[i]) ? shown : active));
+    }, 500);
+    return () => clearInterval(timer);
+  }, [present]);
+
+  /** Sends an emote to everyone in the room; returns false while the last one is too recent. */
+  const sendEmote = useCallback((emoji: Emote) => {
+    const channel = channelRef.current;
+    const now = performance.now();
+    if (!channel || now - lastEmoteAt.current < EMOTE_COOLDOWN_MS) return false;
+    lastEmoteAt.current = now;
+    void channel.send({ type: "broadcast", event: "emote", payload: { id: selfId, emoji } });
+    return true;
+  }, [selfId]);
+
+  const live = available && enabled;
+  return {
+    available,
+    connected: live && connected,
+    self: visitorLook(selfId),
+    others: live ? others : [],
+    poses,
+    emotes,
+    sendEmote,
+  };
+}

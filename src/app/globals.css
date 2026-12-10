@@ -69,3 +69,12 @@ body:has([data-fullscreen]) > footer {
     opacity: 0;
   }
 }
+
+/* An emote above another visitor in the 3D gallery: pops up, floats, fades. */
+@keyframes emote-pop {
+  0% { opacity: 0; transform: translateY(8px) scale(0.6); }
+  12% { opacity: 1; transform: translateY(0) scale(1.15); }
+  20% { transform: translateY(0) scale(1); }
+  80% { opacity: 1; transform: translateY(-10px); }
+  100% { opacity: 0; transform: translateY(-16px); }
+}

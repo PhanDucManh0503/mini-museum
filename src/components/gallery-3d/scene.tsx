@@ -1,8 +1,8 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
-import { useAnimations, useGLTF, useTexture } from "@react-three/drei";
+import { Html, useAnimations, useGLTF, useTexture } from "@react-three/drei";
 import * as THREE from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { mediumLabel, themeLabel } from "@/lib/artworks/schema";
@@ -16,6 +16,7 @@ import {
   type WallId,
 } from "@/lib/gallery-3d/layout";
 import { frameAt, totalMs } from "@/lib/process/timeline";
+import { visitorLook, type Pose, type RemotePose, type ShownEmote } from "@/components/gallery-3d/live-visitors";
 
 /** A pointer that moved more than this many pixels between press and release was a drag, not a click. */
 const CLICK_TOLERANCE_PX = 6;
@@ -133,6 +134,20 @@ const MODELS = {
 };
 Object.values(MODELS).forEach((url) => useGLTF.preload(url));
 
+/** Characters other visitors appear as, indexed by `visitorLook(id).avatar`. */
+const AVATARS = [
+  { url: MODELS.gentleman, height: 1.78 },
+  { url: MODELS.child, height: 1.2 },
+  { url: MODELS.hiker, height: 1.72 },
+];
+
+/** Other visitors in this room (live-visitors.ts): who, where (read every frame), and their emotes. */
+export type LiveVisitors = {
+  ids: string[];
+  poses: RefObject<Map<string, RemotePose>>;
+  emotes: Record<string, ShownEmote>;
+};
+
 /** Where to glide the visitor; `yaw` set means also turn to face that way. `id` makes repeated requests distinct. */
 export type WalkRequest = { x: number; z: number; yaw?: number; pitch?: number; id: number };
 
@@ -158,6 +173,8 @@ export function GalleryScene({
   onDoor,
   processPlay,
   onProcessDone,
+  poseRef,
+  live,
 }: {
   room: RoomLayout;
   /** Number of works in each section, for the door signs. */
@@ -180,6 +197,9 @@ export function GalleryScene({
   onDoor: (door: Door) => void;
   processPlay: ProcessPlay | null;
   onProcessDone: (id: number) => void;
+  /** Filled every frame with where the visitor stands and looks, for others to see. */
+  poseRef?: RefObject<Pose | null>;
+  live?: LiveVisitors;
 }) {
   const palette = PALETTES[room.id];
   useEffect(() => {
@@ -229,7 +249,18 @@ export function GalleryScene({
         </Suspense>
       ))}
       <Furnishings room={room} />
-      <CameraRig room={room} walkTo={walkTo} spawn={spawn} onArrive={onArrive} onManualMove={onManualMove} onDoor={onDoor} />
+      {live?.ids.map((id) => (
+        <RemoteVisitor key={id} id={id} poses={live.poses} emote={live.emotes[id]} />
+      ))}
+      <CameraRig
+        room={room}
+        walkTo={walkTo}
+        spawn={spawn}
+        onArrive={onArrive}
+        onManualMove={onManualMove}
+        onDoor={onDoor}
+        poseRef={poseRef}
+      />
     </>
   );
 }
@@ -1200,6 +1231,78 @@ function Walker({
   );
 }
 
+/**
+ * Another visitor, live: glides smoothly to each position received, walks while moving, stands idle
+ * otherwise, with their name above and their emote for a few seconds.
+ */
+function RemoteVisitor({
+  id,
+  poses,
+  emote,
+}: {
+  id: string;
+  poses: RefObject<Map<string, RemotePose>>;
+  emote?: ShownEmote;
+}) {
+  const look = useMemo(() => visitorLook(id), [id]);
+  const avatar = AVATARS[look.avatar];
+  const ref = useRef<THREE.Group>(null);
+  const tag = useRef<HTMLDivElement>(null);
+  const shown = useRef<{ x: number; z: number; yaw: number; speed: number } | null>(null);
+  const movingRef = useRef(false);
+  const [moving, setMoving] = useState(false);
+
+  useFrame(({ camera }, rawDelta) => {
+    const group = ref.current;
+    if (!group) return;
+    const target = poses.current?.get(id);
+    let s = shown.current;
+    if (target && (!s || Math.hypot(target.x - s.x, target.z - s.z) > 6)) {
+      // First position, or a jump (through a door): appear there at once.
+      s = shown.current = { x: target.x, z: target.z, yaw: target.yaw, speed: 0 };
+    } else if (target && s) {
+      const dt = Math.min(rawDelta, 0.1);
+      const k = 1 - Math.exp(-6 * dt);
+      const dx = (target.x - s.x) * k;
+      const dz = (target.z - s.z) * k;
+      s.x += dx;
+      s.z += dz;
+      s.yaw += shortestAngle(target.yaw - s.yaw) * k;
+      s.speed += (Math.hypot(dx, dz) / Math.max(dt, 1e-3) - s.speed) * Math.min(1, 8 * dt);
+    }
+    const near = s ? Math.hypot(camera.position.x - s.x, camera.position.z - s.z) < NEAR_CAMERA_M : true;
+    group.visible = Boolean(s) && !near;
+    if (tag.current) tag.current.style.visibility = group.visible ? "visible" : "hidden";
+    if (!s) return;
+    group.position.set(s.x, 0, s.z);
+    // Characters face +z; the camera looks toward -z at yaw 0, so they turn half a turn more.
+    group.rotation.y = s.yaw + Math.PI;
+    const nowMoving = movingRef.current ? s.speed > 0.15 : s.speed > 0.4;
+    if (nowMoving !== movingRef.current) {
+      movingRef.current = nowMoving;
+      setMoving(nowMoving);
+    }
+  });
+
+  return (
+    <group ref={ref} visible={false}>
+      <Model url={avatar.url} height={avatar.height} position={[0, 0, 0]} animation={moving ? "Walk" : "Idle"} />
+      <Html position={[0, avatar.height + 0.3, 0]} center distanceFactor={8} zIndexRange={[5, 0]} pointerEvents="none">
+        <div ref={tag} style={{ visibility: "hidden" }} className="flex select-none flex-col items-center gap-1">
+          {emote && (
+            <span key={emote.key} className="animate-[emote-pop_3s_ease-out_forwards] text-4xl drop-shadow">
+              {emote.emoji}
+            </span>
+          )}
+          <span className="whitespace-nowrap rounded-full bg-black/60 px-2.5 py-0.5 text-sm font-semibold text-white">
+            {look.name}
+          </span>
+        </div>
+      </Html>
+    </group>
+  );
+}
+
 /* --------------------------------------------------------------------------------------------- camera */
 
 /** How close to the walkable edge in front of a doorway counts as walking into it. */
@@ -1220,6 +1323,7 @@ function CameraRig({
   onArrive,
   onManualMove,
   onDoor,
+  poseRef,
 }: {
   room: RoomLayout;
   walkTo: WalkRequest | null;
@@ -1227,6 +1331,7 @@ function CameraRig({
   onArrive: (id: number) => void;
   onManualMove: () => void;
   onDoor: (door: Door) => void;
+  poseRef?: RefObject<Pose | null>;
 }) {
   const { camera, gl } = useThree();
   const look = useRef({ yaw: room.start.yaw, pitch: 0 });
@@ -1375,6 +1480,12 @@ function CameraRig({
 
     camera.position.set(p.x, EYE_HEIGHT, p.y);
     camera.rotation.set(l.pitch, l.yaw, 0, "YXZ");
+    if (poseRef) {
+      const pose = (poseRef.current ??= { x: 0, z: 0, yaw: 0 });
+      pose.x = p.x;
+      pose.z = p.y;
+      pose.yaw = l.yaw;
+    }
   });
 
   return null;
