@@ -17,6 +17,7 @@ import {
 } from "@/lib/gallery-3d/layout";
 import { frameAt, totalMs } from "@/lib/process/timeline";
 import { visitorLook, type Pose, type RemotePose, type ShownEmote } from "@/components/gallery-3d/live-visitors";
+import { AVATAR_ANIMATIONS, AVATAR_CLIPS, AVATAR_HEIGHT, avatarModel, type AvatarId } from "@/lib/gallery-3d/avatars";
 
 /** A pointer that moved more than this many pixels between press and release was a drag, not a click. */
 const CLICK_TOLERANCE_PX = 6;
@@ -128,23 +129,21 @@ const MODELS = {
   plant: "/models/plant.glb",
   plinth: "/models/plinth.glb",
   sculpture: "/models/hand-sculpture.glb",
-  gentleman: "/models/visitor-gentleman.glb",
-  child: "/models/visitor-child.glb",
-  hiker: "/models/visitor-hiker.glb",
 };
+/** Characters standing or strolling in the rooms (not other visitors): loaded with the room. */
+const EXTRAS = { elder: "lorekeeper", kid: "protagonist-b", teen: "protagonist-a", stroller: "hiker" } as const satisfies Record<
+  string,
+  AvatarId
+>;
 Object.values(MODELS).forEach((url) => useGLTF.preload(url));
+Object.values(AVATAR_ANIMATIONS).forEach((url) => useGLTF.preload(url));
+Object.values(EXTRAS).forEach((id) => useGLTF.preload(avatarModel(id)));
 
-/** Characters other visitors appear as, indexed by `visitorLook(id).avatar`. */
-const AVATARS = [
-  { url: MODELS.gentleman, height: 1.78 },
-  { url: MODELS.child, height: 1.2 },
-  { url: MODELS.hiker, height: 1.72 },
-];
-
-/** Other visitors in this room (live-visitors.ts): who, where (read every frame), and their emotes. */
+/** Other visitors in this room (live-visitors.ts): who, where (read every frame), their character and emotes. */
 export type LiveVisitors = {
   ids: string[];
   poses: RefObject<Map<string, RemotePose>>;
+  avatars: Record<string, AvatarId>;
   emotes: Record<string, ShownEmote>;
 };
 
@@ -250,7 +249,10 @@ export function GalleryScene({
       ))}
       <Furnishings room={room} />
       {live?.ids.map((id) => (
-        <RemoteVisitor key={id} id={id} poses={live.poses} emote={live.emotes[id]} />
+        // Each visitor's character loads on its own, the first time someone shows up as it.
+        <Suspense key={id} fallback={null}>
+          <RemoteVisitor id={id} avatar={live.avatars[id] ?? visitorLook(id).avatar} poses={live.poses} emote={live.emotes[id]} />
+        </Suspense>
       ))}
       <CameraRig
         room={room}
@@ -1078,10 +1080,8 @@ function Furnishings({ room }: { room: RoomLayout }) {
         {[-2.6, 2.6].map((z) => (
           <Model key={z} url={MODELS.bench} height={0.85} position={[0, 0, z]} />
         ))}
-        {north && (
-          <Model url={MODELS.gentleman} height={1.78} position={[north.along + 0.8, 0, -W / 2 + 2.2]} rotationY={Math.PI} animation="Idle" />
-        )}
-        <Model url={MODELS.child} height={1.2} position={[-1.6, 0, 1.4]} rotationY={Math.atan2(1.6, -1.4)} animation="Idle" />
+        {north && <Character avatar={EXTRAS.elder} position={[north.along + 0.8, 0, -W / 2 + 2.2]} rotationY={Math.PI} />}
+        <Character avatar={EXTRAS.kid} height={1.25} position={[-1.6, 0, 1.4]} rotationY={Math.atan2(1.6, -1.4)} />
       </group>
     );
   }
@@ -1115,59 +1115,92 @@ function Furnishings({ room }: { room: RoomLayout }) {
 
       {gentleman && (
         <Bystander at={gentleman.position}>
-          <Model url={MODELS.gentleman} height={1.78} {...gentleman} animation="Idle" />
+          <Character avatar={EXTRAS.elder} {...gentleman} />
         </Bystander>
       )}
       {child && (
         <Bystander at={child.position}>
-          <Model url={MODELS.child} height={1.2} {...child} animation="Idle" />
+          <Character avatar={EXTRAS.teen} height={1.3} {...child} />
         </Bystander>
       )}
       {/* Strolls along the south side, starting mid-room so it never blocks the entrance view. */}
       {walkTo - walkFrom > 2 && (
-        <Walker url={MODELS.hiker} height={1.72} z={1.7} fromX={walkFrom} toX={walkTo} speed={0.8} />
+        <Walker avatar={EXTRAS.stroller} z={1.7} fromX={walkFrom} toX={walkTo} speed={0.8} />
       )}
     </group>
   );
 }
 
-/** A GLB model scaled to a real-world height and stood on the floor. Skinned models are cloned properly. */
-function Model({
-  url,
-  height,
-  position,
-  rotationY = 0,
-  animation,
-}: {
-  url: string;
-  height: number;
-  position: [number, number, number];
-  rotationY?: number;
-  animation?: string;
-}) {
-  const gltf = useGLTF(url);
-  const { object, scale, lift } = useMemo(() => {
-    const object = cloneSkinned(gltf.scene);
+/** A copy of a GLB scene, scaled to a real-world height and stood on the floor. Skinned models are cloned properly. */
+function useStandingCopy(scene: THREE.Object3D, height: number) {
+  return useMemo(() => {
+    const object = cloneSkinned(scene);
     object.traverse((child) => {
-      // Decorations never take clicks, so they don't block the floor or the paintings.
+      // Decorations and characters never take clicks, so they don't block the floor or the paintings.
       child.raycast = () => {};
     });
     const box = new THREE.Box3().setFromObject(object);
     const size = box.getSize(new THREE.Vector3());
     const scale = size.y > 0 ? height / size.y : 1;
     return { object, scale, lift: -box.min.y * scale };
-  }, [gltf.scene, height]);
+  }, [scene, height]);
+}
+
+/** A piece of furniture or decoration. */
+function Model({
+  url,
+  height,
+  position,
+  rotationY = 0,
+}: {
+  url: string;
+  height: number;
+  position: [number, number, number];
+  rotationY?: number;
+}) {
+  const gltf = useGLTF(url);
+  const { object, scale, lift } = useStandingCopy(gltf.scene, height);
+  return (
+    <group position={[position[0], position[1] + lift, position[2]]} rotation-y={rotationY}>
+      <group scale={scale}>
+        <primitive object={object} />
+      </group>
+    </group>
+  );
+}
+
+/**
+ * A character (avatars.ts), standing or walking. All share one skeleton, so the same two animation files,
+ * loaded once, drive every character. Characters face +z.
+ */
+function Character({
+  avatar,
+  height = AVATAR_HEIGHT,
+  position = [0, 0, 0],
+  rotationY = 0,
+  walking = false,
+}: {
+  avatar: AvatarId;
+  height?: number;
+  position?: [number, number, number];
+  rotationY?: number;
+  walking?: boolean;
+}) {
+  const gltf = useGLTF(avatarModel(avatar));
+  const idle = useGLTF(AVATAR_ANIMATIONS.idle);
+  const walk = useGLTF(AVATAR_ANIMATIONS.walk);
+  const clips = useMemo(() => [...idle.animations, ...walk.animations], [idle.animations, walk.animations]);
+  const { object, scale, lift } = useStandingCopy(gltf.scene, height);
 
   const ref = useRef<THREE.Group>(null);
-  const { actions } = useAnimations(gltf.animations, ref);
+  const { actions } = useAnimations(clips, ref);
   useEffect(() => {
-    if (!animation) return;
-    const action = actions[animation];
-    action?.reset().fadeIn(0.3).play();
+    const action = actions[walking ? AVATAR_CLIPS.walk : AVATAR_CLIPS.idle];
+    action?.reset().fadeIn(0.25).play();
     return () => {
-      action?.fadeOut(0.3);
+      action?.fadeOut(0.25);
     };
-  }, [actions, animation]);
+  }, [actions, walking]);
 
   return (
     <group position={[position[0], position[1] + lift, position[2]]} rotation-y={rotationY}>
@@ -1195,15 +1228,13 @@ function Bystander({ at, children }: { at: [number, number, number]; children: R
 
 /** A visitor strolling up and down the hall. */
 function Walker({
-  url,
-  height,
+  avatar,
   z,
   fromX,
   toX,
   speed,
 }: {
-  url: string;
-  height: number;
+  avatar: AvatarId;
   z: number;
   fromX: number;
   toX: number;
@@ -1226,7 +1257,7 @@ function Walker({
   });
   return (
     <group ref={ref} position={[fromX, 0, z]}>
-      <Model url={url} height={height} position={[0, 0, 0]} animation="Walk" />
+      <Character avatar={avatar} walking />
     </group>
   );
 }
@@ -1237,15 +1268,16 @@ function Walker({
  */
 function RemoteVisitor({
   id,
+  avatar,
   poses,
   emote,
 }: {
   id: string;
+  avatar: AvatarId;
   poses: RefObject<Map<string, RemotePose>>;
   emote?: ShownEmote;
 }) {
-  const look = useMemo(() => visitorLook(id), [id]);
-  const avatar = AVATARS[look.avatar];
+  const name = useMemo(() => visitorLook(id).name, [id]);
   const ref = useRef<THREE.Group>(null);
   const tag = useRef<HTMLDivElement>(null);
   const shown = useRef<{ x: number; z: number; yaw: number; speed: number } | null>(null);
@@ -1286,8 +1318,8 @@ function RemoteVisitor({
 
   return (
     <group ref={ref} visible={false}>
-      <Model url={avatar.url} height={avatar.height} position={[0, 0, 0]} animation={moving ? "Walk" : "Idle"} />
-      <Html position={[0, avatar.height + 0.3, 0]} center distanceFactor={8} zIndexRange={[5, 0]} pointerEvents="none">
+      <Character avatar={avatar} walking={moving} />
+      <Html position={[0, AVATAR_HEIGHT + 0.3, 0]} center distanceFactor={8} zIndexRange={[5, 0]} pointerEvents="none">
         <div ref={tag} style={{ visibility: "hidden" }} className="flex select-none flex-col items-center gap-1">
           {emote && (
             <span key={emote.key} className="animate-[emote-pop_3s_ease-out_forwards] text-4xl drop-shadow">
@@ -1295,7 +1327,7 @@ function RemoteVisitor({
             </span>
           )}
           <span className="whitespace-nowrap rounded-full bg-black/60 px-2.5 py-0.5 text-sm font-semibold text-white">
-            {look.name}
+            {name}
           </span>
         </div>
       </Html>

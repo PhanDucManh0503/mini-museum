@@ -243,8 +243,9 @@ Phòng tranh 3D để người xem dạo quanh như đi triển lãm thật. Th�
 
 ### Còn lại
 
-- [ ] **3D.1. Giảm dung lượng mô hình:** hiện 4,6 MB, chủ yếu 3 nhân vật (1–2 MB mỗi cái). Nén bằng `gltf-transform` (meshopt/draco) hoặc bớt nhân vật.
-  - Xong khi: tổng mô hình dưới 1,5 MB, trang 3D mở xong dưới 5 giây trên 4G.
+- [ ] **3D.1. Giảm dung lượng mô hình:** đã thay 3 nhân vật Polyfork (4,5 MB) bằng nhân vật KayKit nén meshopt (70–165 KB
+  mỗi con, xem 3D.14); cả thư mục `public/models` còn 1,5 MB, và nhân vật của khách khác chỉ tải khi có người dùng nó.
+  - Xong khi: trang 3D mở xong dưới 5 giây trên 4G (còn đo trên máy thật, cùng 3D.2).
 - [ ] **3D.2. Thử trên điện thoại thật** (Android tầm trung + iPhone): có mượt không, nóng máy không, thời gian tải. Ghi kết quả vào đây.
 - [x] **3D.3. Ảnh tranh riêng cho 3D:** `textureUrl`, bản 1024 px (WebP, 3,9 MB cho 37 tranh) do script nhập ảnh tạo; phòng 3D không tải ảnh 2000 px nữa. Khi có kho ảnh (DB.4) thì thành `texture.webp`.
 - [ ] **3D.5. Thuyết minh khi tự dạo (ngoài tour):** đến gần tranh thì tự phát (âm thanh theo vị trí, đi xa thì nhỏ dần). Phụ đề và thuyết minh trong tour đã có ở 3D.6. Cần: P1.3 hoặc 3D.7.
@@ -284,6 +285,15 @@ Phòng tranh 3D để người xem dạo quanh như đi triển lãm thật. Th�
     khác thì biến mất, không lỗi console. Chưa có biến môi trường Supabase thì nút tự ẩn.
   - **Còn lại:** thêm `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` vào Vercel; thử điện thoại
     thật với nhiều người; đo số tin nhắn thật trên trang Usage của Supabase.
+- [x] **3D.14. Chọn nhân vật:** 10 nhân vật KayKit (CC0, chung một bộ xương nên 2 hoạt ảnh đứng/đi dùng cho tất cả):
+  bạn tóc xanh, bạn mũ cam, cô bé phép thuật, cô nông dân, ông giữ sách, dân phượt, anh sành điệu, phi hành gia,
+  rô-bốt, pháp sư. Không lấy nhân vật cầm vũ khí. Mặc định ngẫu nhiên theo mã của tab; bấm "Đổi" trong nút "N người ở
+  khu này" để chọn, máy nhớ lựa chọn. Không mặc định theo giới tính: muốn vậy phải hỏi giới tính, vừa mất công như tự
+  chọn, vừa là dữ liệu cá nhân không cần thiết của học sinh. Khách khác chỉ gửi mã nhân vật trong danh sách.
+  Nhân vật đứng và dạo trong phòng cũng đổi sang KayKit cho cùng phong cách. Nguồn, giấy phép: `public/models/CREDITS.md`.
+- [ ] **3D.15. Nhân vật riêng của Mini Museum** (để sau): 2–3 nhân vật tự làm (học sinh mặc đồng phục, cô giáo, họa
+  sĩ đội mũ nồi cầm bảng màu) bằng Blender, có thể dùng skill Blender qua Blender MCP; gắn vào bộ xương KayKit
+  Rig_Medium để dùng chung hoạt ảnh. Bộ KayKit hiện chủ yếu da sáng: thêm màu da đa dạng. Đọc kỹ skill trước khi cài.
 - [ ] **3D.13. "Đi theo cô giáo" (tour nhóm):** giáo viên bật tour và chia sẻ một mã phòng; học sinh vào mã đó được
   dẫn đi cùng lúc, cùng tranh, cùng lời thuyết minh (tour tự động ở 3D.6, đồng bộ qua kênh realtime của 3D.12). Giáo
   viên tạm dừng hay chuyển tranh thì cả lớp theo; học sinh rời tour thì tự dạo tiếp. Cần: 3D.12, tài khoản giáo viên

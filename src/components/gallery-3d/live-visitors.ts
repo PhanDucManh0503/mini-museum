@@ -7,14 +7,15 @@
  * - One Supabase Realtime channel per room: Presence says who is there, Broadcast carries positions and emotes.
  * - A position is sent only when the visitor moves or turns (at most about 3 times a second), plus a heartbeat
  *   every few seconds so newcomers see people standing still; receivers smooth the motion.
- * - Nothing about a visitor is collected. A visitor is a random id kept for the browser tab; the name and the
- *   character are worked out from that id on each screen, and emotes are a fixed set, so no one can show
- *   text of their own to children.
+ * - Nothing about a visitor is collected. A visitor is a random id kept for the browser tab; the name is worked
+ *   out from that id on each screen, the character is one of a fixed list (picked by the visitor, otherwise
+ *   from the id), and emotes are a fixed set: no one can show text of their own to children.
  */
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { browserSupabase } from "@/lib/supabase/browser";
 import type { RoomId } from "@/lib/gallery-3d/layout";
+import { AVATARS, isAvatarId, type AvatarId } from "@/lib/gallery-3d/avatars";
 
 /** Where a visitor stands and which way they look (camera yaw). */
 export type Pose = { x: number; z: number; yaw: number };
@@ -23,9 +24,6 @@ export type RemotePose = Pose & { at: number };
 export const EMOTES = ["👏", "❤️", "😮", "😂"] as const;
 export type Emote = (typeof EMOTES)[number];
 export type ShownEmote = { emoji: Emote; key: number };
-
-/** Characters a visitor can appear as (see AVATARS in scene.tsx). */
-export const AVATAR_COUNT = 3;
 
 const MAX_SHOWN = 20;
 const SEND_EVERY_MS = 350;
@@ -53,13 +51,25 @@ function hash(text: string): number {
   return h >>> 0;
 }
 
-/** The name and character a visitor shows as, the same on every screen. */
-export function visitorLook(id: string): { name: string; avatar: number } {
+/** The name a visitor shows as, and the character they get if they pick none: the same on every screen. */
+export function visitorLook(id: string): { name: string; avatar: AvatarId } {
   const h = hash(id);
   return {
     name: `${ANIMALS[h % ANIMALS.length]} ${COLORS[Math.floor(h / ANIMALS.length) % COLORS.length]}`,
-    avatar: Math.floor(h / (ANIMALS.length * COLORS.length)) % AVATAR_COUNT,
+    avatar: AVATARS[Math.floor(h / (ANIMALS.length * COLORS.length)) % AVATARS.length].id,
   };
+}
+
+const AVATAR_KEY = "mm-avatar";
+
+/** The character this visitor picked on this device, if any. */
+function savedAvatar(): AvatarId | null {
+  try {
+    const saved = localStorage.getItem(AVATAR_KEY);
+    return isAvatarId(saved) ? saved : null;
+  } catch {
+    return null;
+  }
 }
 
 /** A random id for this browser tab, kept across reloads of the tab. */
@@ -98,8 +108,13 @@ export function useLiveVisitors({
 }) {
   const available = browserSupabase() !== null;
   const [selfId] = useState(tabVisitorId);
+  const [chosen, setChosen] = useState(savedAvatar);
+  const selfAvatar = chosen ?? visitorLook(selfId).avatar;
+  const selfAvatarRef = useRef(selfAvatar);
   /** In the room's presence list. */
   const [present, setPresent] = useState<string[]>([]);
+  /** The character each of them shows as. */
+  const [avatars, setAvatars] = useState<Record<string, AvatarId>>({});
   /** Of those, the ones that sent a position lately: shown and counted. */
   const [others, setOthers] = useState<string[]>([]);
   const [emotes, setEmotes] = useState<Record<string, ShownEmote>>({});
@@ -156,9 +171,19 @@ export function useLiveVisitors({
 
     channel
       .on("presence", { event: "sync" }, () => {
-        const ids = Object.keys(channel.presenceState()).filter((id) => id !== selfId && ID_PATTERN.test(id));
+        const state = channel.presenceState<{ avatar?: unknown }>();
+        const ids = Object.keys(state).filter((id) => id !== selfId && ID_PATTERN.test(id));
         for (const id of remotePoses.keys()) if (!ids.includes(id)) remotePoses.delete(id);
         setPresent(ids.sort());
+        // Only a character from the list is accepted; anything else falls back to the one from their id.
+        setAvatars(
+          Object.fromEntries(
+            ids.map((id) => {
+              const picked = state[id]?.at(-1)?.avatar;
+              return [id, isAvatarId(picked) ? picked : visitorLook(id).avatar];
+            }),
+          ),
+        );
       })
       // Someone came in: tell them where we are now rather than at the next heartbeat.
       .on("presence", { event: "join" }, ({ key }) => {
@@ -181,7 +206,7 @@ export function useLiveVisitors({
           channelRef.current = channel;
           lastSent.current = null;
           setConnected(true);
-          void channel.track({});
+          void channel.track({ avatar: selfAvatarRef.current });
           sendPose(true);
         } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
           channelRef.current = null;
@@ -195,6 +220,7 @@ export function useLiveVisitors({
       channelRef.current = null;
       remotePoses.clear();
       setPresent([]);
+      setAvatars({});
       setOthers([]);
       setEmotes({});
       setConnected(false);
@@ -217,6 +243,23 @@ export function useLiveVisitors({
     return () => clearInterval(timer);
   }, [present]);
 
+  // A new pick shows to the others at once.
+  useEffect(() => {
+    selfAvatarRef.current = selfAvatar;
+    void channelRef.current?.track({ avatar: selfAvatar });
+  }, [selfAvatar]);
+
+  /** Picks this visitor's character (null: back to the random one), remembered on this device. */
+  const setAvatar = useCallback((id: AvatarId | null) => {
+    try {
+      if (id) localStorage.setItem(AVATAR_KEY, id);
+      else localStorage.removeItem(AVATAR_KEY);
+    } catch {
+      // Private mode: the pick lasts for this visit only.
+    }
+    setChosen(id);
+  }, []);
+
   /** Sends an emote to everyone in the room; returns false while the last one is too recent. */
   const sendEmote = useCallback((emoji: Emote) => {
     const channel = channelRef.current;
@@ -231,8 +274,10 @@ export function useLiveVisitors({
   return {
     available,
     connected: live && connected,
-    self: visitorLook(selfId),
+    self: { name: visitorLook(selfId).name, avatar: selfAvatar, chosen },
+    setAvatar,
     others: live ? others : [],
+    avatars,
     poses,
     emotes,
     sendEmote,

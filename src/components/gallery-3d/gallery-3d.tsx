@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { Canvas } from "@react-three/fiber";
 import { useProgress } from "@react-three/drei";
@@ -13,6 +14,7 @@ import {
   MapPin,
   Pause,
   Play,
+  Shuffle,
   Square,
   Users,
   Volume2,
@@ -42,6 +44,7 @@ import {
   type PlacedArtwork,
   type RoomId,
 } from "@/lib/gallery-3d/layout";
+import { AVATARS, avatarLabel, avatarThumb, type AvatarId } from "@/lib/gallery-3d/avatars";
 import { totalMs } from "@/lib/process/timeline";
 import { artworkPath } from "@/lib/site";
 
@@ -378,7 +381,7 @@ export default function Gallery3D({ entries }: { entries: Gallery3DEntry[] }) {
             processPlay={processPlay}
             onProcessDone={onProcessDone}
             poseRef={poseRef}
-            live={{ ids: live.others, poses: live.poses, emotes: live.emotes }}
+            live={{ ids: live.others, poses: live.poses, avatars: live.avatars, emotes: live.emotes }}
           />
         </Suspense>
       </Canvas>
@@ -442,6 +445,9 @@ export default function Gallery3D({ entries }: { entries: Gallery3DEntry[] }) {
           connected={live.connected}
           others={live.others.length}
           name={live.self.name}
+          avatar={live.self.avatar}
+          picked={live.self.chosen !== null}
+          onPick={live.setAvatar}
           onToggle={toggleLive}
           onEmote={live.sendEmote}
         />
@@ -646,6 +652,9 @@ function LivePanel({
   connected,
   others,
   name,
+  avatar,
+  picked,
+  onPick,
   onToggle,
   onEmote,
 }: {
@@ -653,10 +662,16 @@ function LivePanel({
   connected: boolean;
   others: number;
   name: string;
+  /** The character others see this visitor as. */
+  avatar: AvatarId;
+  /** Chosen by the visitor (otherwise given at random). */
+  picked: boolean;
+  onPick: (id: AvatarId | null) => void;
   onToggle: () => void;
   onEmote: (emoji: Emote) => boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [picking, setPicking] = useState(false);
   const [sent, setSent] = useState<Emote | null>(null);
   const sentTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(sentTimer.current), []);
@@ -681,7 +696,7 @@ function LivePanel({
         {label}
       </button>
       {open && (
-        <div className="mt-2 w-[min(80vw,17rem)] rounded-2xl bg-white/95 p-3 text-sm shadow-lg backdrop-blur">
+        <div className="mt-2 max-h-[calc(100dvh-12rem)] w-[min(86vw,19rem)] overflow-y-auto rounded-2xl bg-white/95 p-3 text-sm shadow-lg backdrop-blur">
           <p className="text-ink-soft">
             Ai đang mở phòng tranh cùng khu sẽ thấy nhau đi lại.
             {on && (
@@ -691,6 +706,53 @@ function LivePanel({
               </>
             )}
           </p>
+          {on && (
+            <div className="mt-2 flex items-center gap-2 rounded-xl bg-wall-deep/60 p-1.5">
+              <Image src={avatarThumb(avatar)} alt="" width={44} height={44} className="size-11 shrink-0" unoptimized />
+              <p className="min-w-0 flex-1 text-xs leading-snug text-ink-soft">
+                Mọi người thấy bạn là
+                <br />
+                <span className="font-semibold text-ink">{avatarLabel(avatar)}</span>
+                {!picked && " (ngẫu nhiên)"}
+              </p>
+              <button
+                type="button"
+                onClick={() => setPicking((v) => !v)}
+                aria-expanded={picking}
+                className="shrink-0 rounded-full bg-white px-2.5 py-1 text-xs font-semibold shadow-sm hover:bg-wall"
+              >
+                {picking ? "Xong" : "Đổi"}
+              </button>
+            </div>
+          )}
+          {on && picking && (
+            <div className="mt-2">
+              <div className="grid grid-cols-5 gap-1" role="radiogroup" aria-label="Chọn nhân vật">
+                {AVATARS.map((a) => (
+                  <button
+                    key={a.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={picked && a.id === avatar}
+                    aria-label={a.label}
+                    title={a.label}
+                    onClick={() => onPick(a.id)}
+                    className={`rounded-lg p-0.5 hover:bg-wall-deep ${picked && a.id === avatar ? "bg-accent-soft ring-2 ring-accent" : ""}`}
+                  >
+                    <Image src={avatarThumb(a.id)} alt="" width={44} height={44} className="size-11" unoptimized />
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => onPick(null)}
+                aria-pressed={!picked}
+                className={`mt-1.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold hover:bg-wall-deep ${!picked ? "bg-accent-soft" : ""}`}
+              >
+                <Shuffle aria-hidden className="size-3.5" /> Để máy chọn ngẫu nhiên
+              </button>
+            </div>
+          )}
           {on && (
             <div className="mt-2 flex items-center gap-1" role="group" aria-label="Gửi biểu cảm cho mọi người">
               {EMOTES.map((e) => (
