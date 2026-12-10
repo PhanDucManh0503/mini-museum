@@ -5,7 +5,7 @@ import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { useAnimations, useGLTF, useTexture } from "@react-three/drei";
 import * as THREE from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
-import { themeLabel } from "@/lib/artworks/schema";
+import { mediumLabel, themeLabel } from "@/lib/artworks/schema";
 import { EYE_HEIGHT, type HallLayout, type PlacedArtwork } from "@/lib/gallery-3d/layout";
 import { frameAt, totalMs } from "@/lib/process/timeline";
 
@@ -261,7 +261,8 @@ function Painting({
     if (frames && active) useTexture.preload(frames);
   }, [frames, active]);
 
-  const texture = useTexture(item.artwork.imageUrl, (loaded) => {
+  // The small copy made for 3D when there is one: a full-size image per painting is too much for phones.
+  const texture = useTexture(item.artwork.textureUrl ?? item.artwork.imageUrl, (loaded) => {
     loaded.colorSpace = THREE.SRGBColorSpace;
     loaded.anisotropy = 4;
   });
@@ -271,7 +272,15 @@ function Painting({
       textTexture(640, 300, COLORS.plaque, [
         { text: item.artwork.title, font: "700 44px system-ui, sans-serif", color: "#231d16", gap: 22, wrap: 560 },
         { text: item.artwork.artistName, font: "500 34px system-ui, sans-serif", color: "#5c5246", gap: 14 },
-        { text: themeLabel(item.artwork.theme).toUpperCase(), font: "700 26px system-ui, sans-serif", color: "#9a3b2e", gap: 0 },
+        {
+          text: [themeLabel(item.artwork.theme), item.artwork.medium && mediumLabel(item.artwork.medium)]
+            .filter(Boolean)
+            .join(" · ")
+            .toUpperCase(),
+          font: "700 26px system-ui, sans-serif",
+          color: "#9a3b2e",
+          gap: 0,
+        },
       ]),
     [item.artwork],
   );

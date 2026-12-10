@@ -1,11 +1,11 @@
 import { z } from "zod";
 
+/** Exhibition sections, from the Drive folder layout (2D/anime, 2D/manga, 2D/game, Chân dung). Field name kept as `theme`. */
 export const THEMES = [
-  { id: "phong-canh", label: "Phong cảnh" },
+  { id: "anime", label: "Anime" },
+  { id: "manga", label: "Manga" },
+  { id: "game", label: "Game" },
   { id: "chan-dung", label: "Chân dung" },
-  { id: "lich-su", label: "Lịch sử" },
-  { id: "dong-vat", label: "Động vật" },
-  { id: "sang-tao", label: "Sáng tạo tự do" },
 ] as const;
 
 export const ThemeIdSchema = z.enum(THEMES.map((t) => t.id) as [ThemeId, ...ThemeId[]]);
@@ -17,6 +17,36 @@ export function themeLabel(id: ThemeId): string {
 
 export function isThemeId(value: unknown): value is ThemeId {
   return ThemeIdSchema.safeParse(value).success;
+}
+
+/** Artist name used until the real name is confirmed (and for students who prefer not to be named). */
+export const ANONYMOUS_ARTIST = "Ẩn danh";
+
+/** One-line summary for search results and link previews when the student wrote no description. */
+export function summarizeArtwork(a: { title: string; theme: ThemeId; medium?: MediumId; artistName: string }): string {
+  const medium = a.medium ? `, vẽ bằng ${mediumLabel(a.medium).toLowerCase()}` : "";
+  const artist = a.artistName === ANONYMOUS_ARTIST ? "" : `, của ${a.artistName}`;
+  return `${a.title}: tranh khu ${themeLabel(a.theme)}${medium}${artist}.`;
+}
+
+/** What the work is drawn with: a second way to browse, across sections. */
+export const MEDIUMS = [
+  { id: "but-bi-xanh", label: "Bút bi xanh" },
+  { id: "but-bi-mau", label: "Bút bi màu" },
+  { id: "chi-mau", label: "Chì màu" },
+  { id: "chi-than", label: "Chì than" },
+  { id: "mau-nuoc", label: "Màu nước" },
+] as const;
+
+export const MediumIdSchema = z.enum(MEDIUMS.map((m) => m.id) as [MediumId, ...MediumId[]]);
+export type MediumId = (typeof MEDIUMS)[number]["id"];
+
+export function mediumLabel(id: MediumId): string {
+  return MEDIUMS.find((m) => m.id === id)?.label ?? id;
+}
+
+export function isMediumId(value: unknown): value is MediumId {
+  return MediumIdSchema.safeParse(value).success;
 }
 
 /**
@@ -38,6 +68,9 @@ export const ArtworkSchema = z.object({
   code: ArtworkCodeSchema,
   title: z.string().trim().min(1).max(120),
   theme: ThemeIdSchema,
+  medium: MediumIdSchema.optional(),
+  /** The game, anime or manga the character comes from, for fan art (e.g. "Genshin Impact"). */
+  fandom: z.string().trim().min(1).max(80).optional(),
   /** Display name only: no class, school, address or phone number is stored or shown. */
   artistName: z.string().trim().min(1).max(60),
   description: z.string().trim().max(2000).optional(),
@@ -48,6 +81,8 @@ export const ArtworkSchema = z.object({
   imageUrl: z.string().min(1),
   imageWidth: z.number().int().positive(),
   imageHeight: z.number().int().positive(),
+  /** A smaller copy (longest side about 1024 px) for the 3D room, so phones do not load full-size images. */
+  textureUrl: z.string().min(1).optional(),
   /**
    * Photos taken while drawing, already aligned to the same frame and size as `imageUrl`, from the first
    * step to the finished picture (see /lab/process). Played as a step-by-step reveal.

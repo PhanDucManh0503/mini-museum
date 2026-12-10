@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { ArtworkFigure } from "@/components/artwork-figure";
 import { NarrationPlayer } from "@/components/narration-player";
 import type { PublicArtwork } from "@/lib/artworks/schema";
-import { themeLabel } from "@/lib/artworks/schema";
+import { mediumLabel, themeLabel } from "@/lib/artworks/schema";
 
 /** A work shown large in its frame, with its details beside it. Used by the artwork page and the tour. */
 export function ArtworkView({ artwork, aside }: { artwork: PublicArtwork; aside?: ReactNode }) {
@@ -20,9 +20,28 @@ export function ArtworkView({ artwork, aside }: { artwork: PublicArtwork; aside?
             {themeLabel(artwork.theme)}
           </Link>
           <h1 className="mt-1 font-display text-2xl font-bold leading-tight sm:text-4xl">{artwork.title}</h1>
-          <p className="mt-2 text-ink-soft">
-            Người vẽ: <span className="font-semibold text-ink">{artwork.artistName}</span>
-          </p>
+          <dl className="mt-2 space-y-0.5 text-ink-soft">
+            <div>
+              <dt className="inline">Người vẽ: </dt>
+              <dd className="inline font-semibold text-ink">{artwork.artistName}</dd>
+            </div>
+            {artwork.medium && (
+              <div>
+                <dt className="inline">Chất liệu: </dt>
+                <dd className="inline">
+                  <Link href={`/gallery?medium=${artwork.medium}`} className="text-ink hover:underline">
+                    {mediumLabel(artwork.medium)}
+                  </Link>
+                </dd>
+              </div>
+            )}
+            {artwork.fandom && (
+              <div>
+                <dt className="inline">Nhân vật từ: </dt>
+                <dd className="inline text-ink">{artwork.fandom}</dd>
+              </div>
+            )}
+          </dl>
         </div>
 
         {artwork.description && (

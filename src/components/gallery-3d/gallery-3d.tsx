@@ -15,7 +15,7 @@ import {
   type WalkRequest,
 } from "@/components/gallery-3d/scene";
 import type { PublicArtwork } from "@/lib/artworks/schema";
-import { themeLabel } from "@/lib/artworks/schema";
+import { ANONYMOUS_ARTIST, mediumLabel, themeLabel } from "@/lib/artworks/schema";
 import { layoutHall, type PlacedArtwork } from "@/lib/gallery-3d/layout";
 import { totalMs } from "@/lib/process/timeline";
 import { artworkPath } from "@/lib/site";
@@ -39,7 +39,15 @@ const BETWEEN_PAINTINGS_MS = 1500;
 function tourScript({ artwork, note }: PlacedArtwork, playProcess: () => void): Segment[] {
   const sentences: string[] = [];
   if (note) sentences.push(...splitSentences(note));
-  sentences.push(`Đây là bức tranh ${artwork.title}, của bạn ${artwork.artistName}.`);
+  sentences.push(
+    artwork.artistName === ANONYMOUS_ARTIST
+      ? `Đây là bức tranh ${artwork.title}.`
+      : `Đây là bức tranh ${artwork.title}, của bạn ${artwork.artistName}.`,
+  );
+  // Notes often name the medium already ("vẽ bằng màu nước"); only say it when they don't.
+  if (artwork.medium && !note?.toLowerCase().includes(mediumLabel(artwork.medium).toLowerCase())) {
+    sentences.push(`Tranh vẽ bằng ${mediumLabel(artwork.medium).toLowerCase()}.`);
+  }
   const segments: Segment[] = sentences.map((text) => ({ text }));
 
   if (artwork.processFrames) {
@@ -51,13 +59,16 @@ function tourScript({ artwork, note }: PlacedArtwork, playProcess: () => void): 
     });
   }
 
+  const anonymous = artwork.artistName === ANONYMOUS_ARTIST;
   if (artwork.audioUrl) {
-    segments.push({ text: artwork.narration ?? `Lời giới thiệu của bạn ${artwork.artistName}.`, audioUrl: artwork.audioUrl });
+    const fallback = anonymous ? "Lời giới thiệu của người vẽ." : `Lời giới thiệu của bạn ${artwork.artistName}.`;
+    segments.push({ text: artwork.narration ?? fallback, audioUrl: artwork.audioUrl });
   } else if (artwork.narration) {
     segments.push(...splitSentences(artwork.narration).map((text) => ({ text })));
   } else if (artwork.description) {
     const [first, ...rest] = splitSentences(artwork.description);
-    segments.push({ text: `Bạn ${artwork.artistName} chia sẻ: ${first}` }, ...rest.map((text) => ({ text })));
+    const lead = anonymous ? "Người vẽ chia sẻ" : `Bạn ${artwork.artistName} chia sẻ`;
+    segments.push({ text: `${lead}: ${first}` }, ...rest.map((text) => ({ text })));
   }
   return segments;
 }

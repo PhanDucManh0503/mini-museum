@@ -23,14 +23,14 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
 
 | Giai đoạn | Nội dung | Trạng thái |
 |---|---|---|
-| 1 | Website triển lãm, mã QR, tour | Đang làm: khung đã xong, còn nội dung thật và deploy |
+| 1 | Website triển lãm, mã QR, tour | Đang làm: đã có 37 tranh thật từ Drive; còn tên người vẽ, đồng ý đăng (D3), duyệt tour, deploy |
 | DB | Cơ sở dữ liệu Supabase | Chưa bắt đầu |
 | 2 | Tài khoản học sinh, đăng tranh chờ duyệt | Chưa bắt đầu |
 | 3 | Khu quản trị | Chưa bắt đầu |
 | 4 | Tích hợp AI | Chưa bắt đầu |
 | 5 | Thử nghiệm với học sinh | Chưa bắt đầu |
 | 3D | Phòng tranh 3D | Đang làm: có ánh sáng và tour tự động có thuyết minh; còn giảm dung lượng, thử máy thật, giọng thu sẵn |
-| QV | Quá trình vẽ (ảnh chụp từng bước thành đoạn hiện dần) | Đang làm: đã có trong triển lãm (1 tranh mẫu); còn form đăng tranh và lưu trữ |
+| QV | Quá trình vẽ (ảnh chụp từng bước thành đoạn hiện dần) | Đang làm: đã có trong triển lãm (1 tranh: Go Beyond); còn form đăng tranh và lưu trữ |
 
 ---
 
@@ -40,10 +40,12 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
 
 - [ ] **D1. Ai làm chủ tài khoản Supabase, Vercel, Google Cloud (Gemini)?** Nên dùng tài khoản chung của nhóm/trường, không dùng tài khoản cá nhân. Chặn: DB, P1.9.
 - [ ] **D2. Tên miền:** dùng `*.vercel.app` miễn phí hay mua `.com`/`.vn`? Phải chốt trước khi in mã QR, vì mã QR in ra chứa địa chỉ này. Chặn: P1.5, P1.9.
-- [ ] **D3. Nguồn 20 tác phẩm đầu tiên:** tranh của ai, ai chụp/scan, học sinh và phụ huynh đã đồng ý cho đăng chưa. Chặn: P1.1.
+- [ ] **D3. Nguồn tác phẩm đầu tiên:** tranh của ai, ai chụp/scan, học sinh và phụ huynh đã đồng ý cho đăng chưa. Chặn: deploy công khai (P1.9).
+  - Đã có: 37 tranh trong thư mục Drive "Tranh vẽ nhân vật - Khoa học Kỹ thuật", đã nhập vào web (P1.1).
+  - Còn thiếu: tên người vẽ của cả 37 tranh (đang để "Ẩn danh"), tên 4 tranh chân dung chụp từ Zalo (đang là "Chưa đặt tên"), xác nhận đồng ý đăng.
 - [ ] **D4. Ai duyệt nội dung lịch sử** (thuyết minh về Bác Hồ, Đại tướng Võ Nguyên Giáp…)? Nên là giáo viên. Chặn: P1.3.
 - [ ] **D5. Học sinh dưới 16 tuổi đăng ký thế nào:** cần phụ huynh/giáo viên xác nhận, hay chỉ cho giáo viên tạo tài khoản? Chặn: P2.1.
-- [ ] **D6. Gemini dùng gói trả phí** (dữ liệu không bị dùng để huấn luyện) **hay miễn phí?** Đề xuất trả phí vì là ảnh của học sinh; chi phí ước tính vài đô/tháng. Chặn: P4.1.
+- [ ] **D6. Dịch vụ AI dùng gói trả phí** (dữ liệu không bị dùng để huấn luyện) **hay miễn phí?** Đề xuất trả phí vì là ảnh của học sinh: gói miễn phí của Gemini cho Google dùng dữ liệu gửi lên để cải thiện sản phẩm. Chi phí ước tính 2–5 USD/tháng ([chọn model](#chọn-model-tra-ngày-10122026)). Chặn: P4.1.
 
 ---
 
@@ -67,11 +69,11 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
 
 ### Còn lại
 
-- [ ] **P1.1. Đưa 20 tác phẩm thật lên** (thay dữ liệu mẫu và ảnh `TRANH MẪU`). Cần: D3.
-  - Chụp/scan tranh, cắt thẳng, xuất JPG/WebP khoảng 2000 px cạnh dài.
-  - Nhập tên tranh, chủ đề, tên hiển thị (không ghi họ tên đầy đủ, lớp, trường), mô tả.
-  - Xong khi: 20 tác phẩm hiện đúng ở `/gallery`, không còn ảnh mẫu trong `public/artworks/`.
-- [ ] **P1.2. Sắp xếp tour thật:** thứ tự 20 tác phẩm và lời dẫn cho từng điểm dừng. Cần: P1.1.
+- [x] **P1.1. Đưa tác phẩm thật lên:** 37 tranh từ thư mục Drive, bằng `npm run import:drive` ([cách làm](IMAGE-STORAGE.md#đang-dùng-trước-khi-có-supabase-npm-run-importdrive)); bỏ hết dữ liệu và ảnh mẫu.
+  - Khu trưng bày theo thư mục Drive: Anime, Manga, Game, Chân dung (thay các chủ đề mẫu); thêm lọc theo chất liệu (bút bi xanh, bút bi màu, chì màu, chì than, màu nước) và "nhân vật từ" (tên game).
+  - Sửa tên tranh, tên người vẽ, mô tả trực tiếp trong `src/lib/artworks/catalog.json`; chạy lại script không ghi đè các sửa này.
+  - Còn: tên người vẽ và đồng ý đăng (D3).
+- [ ] **P1.2. Duyệt tour thật:** đã có bản nháp 10 điểm dừng trong `src/lib/artworks/catalog.ts` (Thu, Hạ, Đông → chì than → anime → game → manga → Go Beyond); giáo viên xem lại thứ tự và lời dẫn. Cần: P1.1.
 - [ ] **P1.3. Thuyết minh cho tranh lịch sử.** Cần: D4.
   - Viết nội dung, giáo viên duyệt.
   - Thu âm hoặc tạo file âm thanh một lần, lưu thành file (không phụ thuộc giọng đọc của máy người xem).
@@ -115,7 +117,7 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Cơ sở dữ liệu chỉ lưu đường dẫn trong kho; một hàm `publicImageUrl()` tạo link.
   - Google Drive chỉ dùng để thầy cô gom tranh gốc, nhập sang kho bằng script (DB.6); web không đọc ảnh thẳng từ Drive.
 - [ ] **DB.5. Chuyển `repository.ts` sang đọc Supabase**, giữ nguyên tên và tham số các hàm. Trang và API không cần sửa. Cần: DB.2, DB.3.
-- [ ] **DB.6. Nhập 20 tác phẩm của P1.1 vào cơ sở dữ liệu** (script seed, đọc thư mục Google Drive của thầy cô: [luồng nhập](IMAGE-STORAGE.md#luồng-nhập-tranh-có-sẵn-từ-google-drive)), xóa `sample-data.ts`. Cần: P1.1, DB.5.
+- [ ] **DB.6. Nhập tác phẩm của P1.1 vào cơ sở dữ liệu** ([luồng nhập](IMAGE-STORAGE.md#luồng-nhập-tranh-có-sẵn-từ-google-drive)): đổi `scripts/import-drive.mjs` từ ghi `catalog.json` + `public/artworks/` sang ghi bảng `artworks` + Storage; giữ nguyên mã 6 ký tự đang có để QR đã in vẫn mở được. Cần: P1.1, DB.5.
 - [ ] **DB.7. Sao lưu:** bật sao lưu tự động hoặc lịch xuất dữ liệu định kỳ; thử khôi phục một lần.
 - [ ] **DB.8. Không để project ngủ:** gói miễn phí tự tạm dừng sau 7 ngày không ai truy cập, làm mã QR đã in không mở được. Nâng gói Pro trong thời gian triển lãm hoặc đặt lịch gọi định kỳ.
 
@@ -160,11 +162,39 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
 
 ---
 
-## Giai đoạn 4: Tích hợp AI (Gemini)
+## Giai đoạn 4: Tích hợp AI
 
 Nguyên tắc chung: AI chỉ **đề xuất và cảnh báo**; người quản trị (hoặc học sinh, với phần mô tả) luôn là người quyết định.
 
-- [ ] **P4.1. Kết nối Gemini** trong `src/lib/ai/`. Khóa API chỉ nằm ở máy chủ. Đặt giới hạn số lần gọi và theo dõi chi phí hằng tháng. Cần: D6.
+### Chọn model (tra ngày 10/12/2026)
+
+Giá và tên model đổi nhanh: xem lại trang giá trước khi làm. Chất lượng tiếng Việt chưa có đánh giá độc lập cho model nào, nên mỗi việc đều thử trên tranh thật trước khi chốt.
+
+| Việc | Nên dùng | Phương án khác | Ước tính/tháng |
+|---|---|---|---|
+| P4.2 + P4.3: gợi ý thể loại, chất liệu, tên tranh và gắn cờ "cần xem kỹ", gộp một lần gọi, trả JSON | Claude Haiku 5.5 (`claude-haiku-5-5`, $0.10 / $0.50 cho 1M token vào/ra) | Gemini 3.5 Flash-Lite; thêm `omni-moderation-latest` của OpenAI (miễn phí) để chặn ảnh nhạy cảm | < $0.5 |
+| P4.5: sửa chính tả, gợi ý mô tả; viết lời thuyết minh | Gemini 3.8 Flash | Claude Sonnet 5.5 (`claude-sonnet-5-5`, $2 / $10). Cho hai model viết thử 10 tranh, chấm mà không biết bài nào của model nào | $1–2.6 |
+| 3D.8: giọng đọc tiếng Việt, tạo một lần mỗi tranh | Gemini 3.8 Flash TTS (khoảng $0.7 cho 100 đoạn 30 giây) | VieNeu-TTS (mã nguồn mở, chạy trên máy, $0); FPT.AI (miễn phí 100k ký tự/tháng). Nghe thử cả ba | $0–1.4 |
+| P4.6, P4.7: trợ lý admin | Gemini 3.8 Flash | Claude Haiku 5.5 | < $0.6 |
+| QV: tìm 4 góc tờ giấy trong ảnh chụp | OpenCV.js trên trình duyệt (không cần AI) | Model thị giác chỉ trả khung chữ nhật, không trả góc xiên | $0 |
+| Tranh tương tự, tìm theo ý nghĩa (việc mới, P4.8) | `gemini-embedding-2` + pgvector của Supabase | | < $0.05 |
+
+- Giá giới thiệu của Gemini 3.8 Flash và 3.8 TTS hết hạn 31/12/2026, từ 1/1/2027 tăng gấp đôi.
+- Gọi AI chỉ ở máy chủ; kết quả kiểm tra bằng Zod. Với Claude Sonnet 5.5 và Opus 5.5, không ép gọi tool (`tool_choice` `any`/`tool` bị từ chối): dùng structured outputs hoặc `auto` + `strict: true`.
+- Luật Bảo vệ dữ liệu cá nhân (91/2025/QH15, hiệu lực 1/1/2026): đăng thông tin của trẻ từ 7 tuổi cần cả trẻ và phụ huynh đồng ý. Gắn với D3, nhất là khi làm giọng nói, video hay tượng 3D từ tranh.
+
+### Công nghệ AI đang hot: có nên áp dụng không
+
+| Ý tưởng | Kết luận | Lý do |
+|---|---|---|
+| Tranh tương tự, tìm kiếm theo ý nghĩa (embedding) | **Nên làm** (P4.8) | Rẻ, không sửa tranh, giúp người xem đi tiếp sang tranh khác |
+| Tranh nhân vật thành tượng 3D trong phòng tranh (TRELLIS.2, Meshy, Rodin; khoảng $0.3–0.5 một tượng) | Thử cho vài tranh | Mặt sau tượng do AI tự bịa; nhân vật game/anime có bản quyền; phải ghi "AI diễn giải" và có đồng ý của tác giả |
+| Làm tranh chuyển động (Wan, Kling, Gemini Omni; $0.1–0.5 cho 5 giây) | Chỉ khi có đồng ý | Sửa vào tranh của học sinh; luôn cho xem tranh gốc trước, có nhãn AI. API của Sora đã đóng |
+| Làm đẹp ảnh chụp bằng model sửa ảnh (Nano Banana 3, FLUX.2) | Không dùng lên tranh | Model vẽ lại cả nét và màu; chỉnh sáng, nắn thẳng bằng xử lý ảnh thông thường |
+| Hướng dẫn viên trò chuyện bằng giọng nói (Gemini Live, OpenAI Realtime) | Không làm | Học sinh nói chuyện với AI trả lời tự do, giọng các em bị ghi lại; dùng file thuyết minh tạo sẵn |
+
+
+- [ ] **P4.1. Kết nối dịch vụ AI** (theo bảng chọn model ở trên) trong `src/lib/ai/`. Khóa API chỉ nằm ở máy chủ. Đặt giới hạn số lần gọi và theo dõi chi phí hằng tháng. Cần: D6.
 - [ ] **P4.2. Đề xuất chủ đề khi đăng tranh.** Cần: P4.1, P2.4.
   - AI xem ảnh và gợi ý chủ đề ngay trong form đăng tranh; học sinh/admin sửa được trước khi lưu.
   - Kết quả AI được kiểm tra bằng Zod, lỗi thì bỏ qua (không chặn việc đăng).
@@ -172,12 +202,14 @@ Nguyên tắc chung: AI chỉ **đề xuất và cảnh báo**; người quản 
   - AI kiểm tra ảnh và mô tả, gắn cờ "cần xem kỹ" kèm lý do ngắn, hiện trong hàng chờ duyệt.
   - Không tự duyệt hay tự từ chối.
 - [ ] **P4.4. Bộ ảnh kiểm thử cho AI** (khoảng 30–50 ảnh đã biết đáp án) để đo AI đoán chủ đề và gắn cờ đúng bao nhiêu phần trăm trước khi bật cho người dùng thật. Cần: P4.2, P4.3.
+  - Có sẵn: 37 tranh đã nhập từ Drive, đáp án thể loại và chất liệu lấy từ thư mục (`catalog.json`).
   - Xong khi: có con số độ chính xác ghi lại trong file này.
 - [ ] **P4.5. Hỗ trợ viết giới thiệu:** gợi ý câu, sửa chính tả trong form đăng tranh; học sinh xem, sửa, bấm xác nhận mới lưu. Cần: P4.1.
 - [ ] **P4.6. Tóm tắt thống kê** cho admin bằng lời (vd. "Tháng này có 34 tác phẩm mới, chủ đề Động vật tăng mạnh"). Cần: P4.1, P3.9.
 - [ ] **P4.7. Trợ lý hỏi đáp cho admin.** Cần: P4.1.
   - Chỉ đọc dữ liệu qua vài truy vấn cố định (đếm tác phẩm chờ duyệt, thống kê theo chủ đề, báo cáo theo tháng).
   - Không tự xóa, sửa hay đổi quyền; nếu được yêu cầu thì chỉ hướng dẫn admin tự làm.
+- [ ] **P4.8. Tranh tương tự và tìm theo ý nghĩa:** tạo embedding cho mỗi tranh khi được duyệt, lưu bằng pgvector; trang tác phẩm hiện "Tranh tương tự", ô tìm kiếm hiểu câu như "cô gái tóc xanh". Cần: P4.1, DB.2.
 
 ---
 
@@ -214,7 +246,7 @@ Phòng tranh 3D để người xem dạo quanh như đi triển lãm thật. Th�
 - [ ] **3D.1. Giảm dung lượng mô hình:** hiện 4,6 MB, chủ yếu 3 nhân vật (1–2 MB mỗi cái). Nén bằng `gltf-transform` (meshopt/draco) hoặc bớt nhân vật.
   - Xong khi: tổng mô hình dưới 1,5 MB, trang 3D mở xong dưới 5 giây trên 4G.
 - [ ] **3D.2. Thử trên điện thoại thật** (Android tầm trung + iPhone): có mượt không, nóng máy không, thời gian tải. Ghi kết quả vào đây.
-- [ ] **3D.3. Ảnh tranh riêng cho 3D:** bản thu nhỏ khoảng 1024 px để tải nhanh; làm cùng lúc với kho ảnh (DB.4).
+- [x] **3D.3. Ảnh tranh riêng cho 3D:** `textureUrl`, bản 1024 px (WebP, 3,9 MB cho 37 tranh) do script nhập ảnh tạo; phòng 3D không tải ảnh 2000 px nữa. Khi có kho ảnh (DB.4) thì thành `texture.webp`.
 - [ ] **3D.5. Thuyết minh khi tự dạo (ngoài tour):** đến gần tranh thì tự phát (âm thanh theo vị trí, đi xa thì nhỏ dần). Phụ đề và thuyết minh trong tour đã có ở 3D.6. Cần: P1.3 hoặc 3D.7.
 - [ ] **3D.7. Học sinh tự thu âm giới thiệu tranh của mình** ngay trong form đăng tranh (P2.4): ghi âm trên trình duyệt, nghe lại, gửi kèm tranh, admin duyệt cùng tranh.
 - [ ] **3D.8. Giọng đọc AI tiếng Việt cho tranh không có bản thu âm:** tạo file âm thanh một lần khi tác phẩm được duyệt, lưu lại để phát; giáo viên/admin nghe thử trước khi bật.
@@ -237,7 +269,7 @@ Học sinh chụp vài ảnh trong lúc vẽ (2–6 ảnh, từ nét chì tới 
   - trình phát hiện dần từng bước, có tạm dừng và thanh kéo; xuất video (MP4/WebM) và GIF;
   - chạy hoàn toàn trên trình duyệt (`src/lib/process/`), không cần server.
 - [x] **QV.1. Trong triển lãm chính:** tác phẩm có `processFrames` (ảnh đã nắn sẵn, cùng khung với ảnh tranh); trang tác phẩm và tour có nút "Xem quá trình vẽ"; thẻ tranh có nhãn "Quá trình vẽ". Tranh mẫu `n6c2go` (4 bước) đã vào bộ tranh và tour.
-  - Còn: thay tên tranh và tên người vẽ thật cho `n6c2go` (đang để "…Beyond. Go…", "Ẩn danh").
+  - Tên tranh lấy theo file trên Drive: "Go Beyond". Còn: tên người vẽ thật (đang để "Ẩn danh").
 - [x] **QV.2. Trong phòng 3D:** tour đọc tới bức có quá trình vẽ thì tranh trên tường tô dần từng bước, câu thuyết minh giữ tới khi tô xong; khi tự dạo có nút "Xem quá trình vẽ trên tường".
 
 ### Còn lại
@@ -254,5 +286,5 @@ Học sinh chụp vài ảnh trong lúc vẽ (2–6 ảnh, từ nét chì tới 
 
 - [ ] **X1.** Mỗi thay đổi lớn đi qua PR, người kia review, CI xanh mới merge.
 - [ ] **X2.** Kiểm tra truy cập: ảnh có mô tả thay thế, dùng được bằng bàn phím, độ tương phản chữ đủ đọc.
-- [ ] **X3.** Theo dõi chi phí hằng tháng (Vercel, Supabase, Gemini) và ghi vào đây.
+- [ ] **X3.** Theo dõi chi phí hằng tháng (Vercel, Supabase, dịch vụ AI) và ghi vào đây.
 - [ ] **X4.** Cập nhật file này khi xong việc hoặc đổi kế hoạch (làm trong buổi họp tuần).

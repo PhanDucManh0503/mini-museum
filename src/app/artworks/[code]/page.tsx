@@ -6,7 +6,7 @@ import { ArtworkCard } from "@/components/artwork-card";
 import { ArtworkView } from "@/components/artwork-view";
 import { QrPanel } from "@/components/qr-panel";
 import { getArtworkByCode, listArtworks, listPublicCodes } from "@/lib/artworks/repository";
-import { themeLabel } from "@/lib/artworks/schema";
+import { summarizeArtwork, themeLabel } from "@/lib/artworks/schema";
 import { artworkPath } from "@/lib/site";
 
 /**
@@ -28,8 +28,7 @@ export async function generateMetadata({ params }: PageProps<"/artworks/[code]">
     return { title: "Tác phẩm không còn trưng bày", robots: { index: false } };
   }
   const { artwork } = result;
-  const description =
-    artwork.description ?? `Tranh ${themeLabel(artwork.theme).toLowerCase()} của ${artwork.artistName}.`;
+  const description = artwork.description ?? summarizeArtwork(artwork);
   return {
     title: artwork.title,
     description,
@@ -52,7 +51,7 @@ export default async function ArtworkPage({ params }: PageProps<"/artworks/[code
   const { artwork } = result;
   const related = (await listArtworks({ theme: artwork.theme }))
     .filter((a) => a.code !== artwork.code)
-    .slice(0, 3);
+    .slice(0, 4);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
@@ -73,7 +72,7 @@ export default async function ArtworkPage({ params }: PageProps<"/artworks/[code
           <h2 id="related-heading" className="mb-4 font-display text-xl font-bold sm:mb-6 sm:text-2xl">
             Cùng khu {themeLabel(artwork.theme)}
           </h2>
-          <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-8 sm:gap-y-10 lg:grid-cols-3">
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 sm:gap-x-6 sm:gap-y-10 lg:grid-cols-4">
             {related.map((a) => (
               <li key={a.code}>
                 <ArtworkCard artwork={a} />

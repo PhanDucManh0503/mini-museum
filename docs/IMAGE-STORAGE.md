@@ -244,7 +244,7 @@ sequenceDiagram
 flowchart TD
   T[Thầy cô gom tranh vào một thư mục Drive<br/>một file ảnh = một tranh, kèm bảng tính tên tranh, chủ đề, tên hiển thị] --> C{Đã có đồng ý<br/>của học sinh, phụ huynh? D3}
   C -- chưa --> W[Chưa nhập]
-  C -- rồi --> S[Script scripts/import-drive.ts<br/>chạy trên máy, tài khoản dịch vụ chỉ đọc thư mục đó]
+  C -- rồi --> S[Script scripts/import-drive.mjs<br/>chạy trên máy, tài khoản dịch vụ chỉ đọc thư mục đó]
   S --> D[Tải từng ảnh, xoay đúng chiều,<br/>bỏ thông tin EXIF như vị trí GPS]
   D --> O[Ghi bản gốc vào originals]
   D --> G[Tạo display.webp, texture.webp<br/>ghi vào artworks]
@@ -253,6 +253,18 @@ flowchart TD
 ```
 
 Script chạy lại được nhiều lần (bỏ qua ảnh đã nhập, nhận ra nhờ id file Drive lưu trong `audit_log` hoặc một cột riêng).
+
+### Đang dùng (trước khi có Supabase): `npm run import:drive`
+
+Bản đơn giản của luồng trên, đã chạy cho 37 tranh đầu tiên:
+
+- **Đọc thư mục Drive công khai** (ai có link xem được) qua trang xem thư mục của Drive, không cần API key. Id thư mục lưu trong `src/lib/artworks/catalog.json`. Thư mục rất lớn hoặc thư mục riêng tư thì dùng tài khoản dịch vụ như sơ đồ trên.
+- **Phân loại theo đường dẫn thư mục:** `2D/anime|manga|game/…` và `Chân dung/…` thành khu trưng bày; thư mục con là chất liệu (bút bi xanh, chì màu…) hoặc tên game. Tên tranh tạm lấy từ tên file; file kiểu Zalo (`1796890791427_….jpg`) thành "Chưa đặt tên".
+- **Mã 6 ký tự tính từ id file Drive**, nên chạy lại hay chạy trên máy khác vẫn ra cùng mã, QR đã in không đổi.
+- **Ảnh:** bản gốc tải về `.cache/drive/` (không đưa lên git); từ đó tạo `public/artworks/<mã>.webp` (2000 px) và `public/artworks/tex/<mã>.webp` (1024 px, cho phòng 3D), xoay theo EXIF rồi bỏ toàn bộ EXIF (kể cả GPS).
+- **Sửa tay trong `catalog.json`:** `title`, `artistName`, `description`, `status`, `drive.rotate` (90/180/270 cho ảnh chụp ngang). Chạy lại script không ghi đè các trường này, chỉ thêm file mới. Đổi `rotate` thì chạy `npm run import:drive -- --force` để tạo lại ảnh.
+- **File bỏ qua** (vd. ảnh chụp trùng) ghi vào `ignored` để lần sau không bị thêm lại. File bị xoá khỏi Drive thì script chỉ cảnh báo, không tự gỡ tranh.
+- Ảnh hiển thị đang nằm trong repo (khoảng 17 MB cho 37 tranh). Khi có Supabase (DB.6), script ghi vào Storage thay cho `public/artworks/`.
 
 ## Vì sao không đọc ảnh thẳng từ Google Drive
 
@@ -278,7 +290,7 @@ Số liệu các gói miễn phí hay thay đổi: kiểm tra lại trang giá c
 - DB.2: thêm các cột ảnh, bảng `artwork_process_frames`, trạng thái `changes_requested`.
 - DB.3: luật RLS cho `storage.objects` như bảng "Ai được làm gì".
 - DB.4: tạo 3 bucket, hàm `publicImageUrl()`, cấu hình `images.remotePatterns`.
-- DB.6: script `scripts/import-drive.ts` theo luồng nhập từ Drive.
+- DB.6: đổi `scripts/import-drive.mjs` (đang ghi `catalog.json`) sang ghi cơ sở dữ liệu và Storage theo luồng nhập từ Drive.
 - P2.4, QV.3: luồng đăng tranh (link tải lên, báo đã xong, dọn tranh bỏ dở).
 - P3.3, P3.4: luồng duyệt (tạo WebP bằng `sharp`, `updateTag`), ẩn/gỡ xoá ảnh công khai.
-- 3D.3: dùng `texture.webp` cho phòng 3D.
+- 3D.3: phòng 3D đã dùng ảnh 1024 px (`textureUrl`); khi có Storage thì trỏ sang `texture.webp`.

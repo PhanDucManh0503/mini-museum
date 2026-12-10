@@ -2,19 +2,20 @@ import Image from "next/image";
 import Link from "next/link";
 import { Layers } from "lucide-react";
 import type { PublicArtwork } from "@/lib/artworks/schema";
-import { themeLabel } from "@/lib/artworks/schema";
+import { mediumLabel, themeLabel } from "@/lib/artworks/schema";
 import { artworkPath } from "@/lib/site";
 
 export function ArtworkCard({ artwork, priority = false }: { artwork: PublicArtwork; priority?: boolean }) {
   return (
     <Link href={artworkPath(artwork.code)} className="group block">
       <div className="artwork-frame transition duration-300 group-hover:-translate-y-1">
-        <div className="relative aspect-[4/3] overflow-hidden bg-wall-deep">
+        {/* Portrait frame: almost every work is a portrait-format sheet; landscape ones are letterboxed. */}
+        <div className="relative aspect-[4/5] overflow-hidden bg-wall-deep">
           <Image
             src={artwork.imageUrl}
             alt={artwork.title}
             fill
-            sizes="(min-width: 1024px) 33vw, 50vw"
+            sizes="(min-width: 1024px) 25vw, 50vw"
             className="object-contain"
             priority={priority}
           />
@@ -26,7 +27,10 @@ export function ArtworkCard({ artwork, priority = false }: { artwork: PublicArtw
         </div>
       </div>
       <div className="mt-2 px-0.5 sm:mt-3 sm:px-1">
-        <p className="text-[0.65rem] font-semibold uppercase tracking-wider text-accent sm:text-xs">{themeLabel(artwork.theme)}</p>
+        <p className="truncate text-[0.65rem] font-semibold uppercase tracking-wider text-accent sm:text-xs">
+          {themeLabel(artwork.theme)}
+          {artwork.medium && <span className="text-ink-soft"> · {mediumLabel(artwork.medium)}</span>}
+        </p>
         <h3 className="mt-0.5 font-display text-base font-semibold leading-snug group-hover:underline sm:text-lg">
           {artwork.title}
         </h3>
@@ -38,10 +42,10 @@ export function ArtworkCard({ artwork, priority = false }: { artwork: PublicArtw
 
 export function ArtworkGrid({ artworks }: { artworks: PublicArtwork[] }) {
   return (
-    <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-8 sm:gap-y-10 lg:grid-cols-3">
+    <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 sm:gap-x-6 sm:gap-y-10 lg:grid-cols-4">
       {artworks.map((artwork, i) => (
         <li key={artwork.code}>
-          <ArtworkCard artwork={artwork} priority={i < 3} />
+          <ArtworkCard artwork={artwork} priority={i < 4} />
         </li>
       ))}
     </ul>

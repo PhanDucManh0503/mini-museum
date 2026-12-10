@@ -1,14 +1,22 @@
 /**
  * Data access for artworks. Pages, route handlers and (later) server actions read data only through here.
- * The sample data in ./sample-data is the source until the database is connected; swapping it for Supabase
+ * ./catalog (imported from the exhibition's Drive folder) is the source until the database is connected; swapping it for Supabase
  * should only change the bodies of these functions, not their signatures.
  *
  * Every read is wrapped in "use cache" and tagged "artworks", so approving, hiding or editing a work can
  * refresh pages with revalidateTag("artworks").
  */
 import { cacheLife, cacheTag } from "next/cache";
-import { SAMPLE_ARTWORKS, SAMPLE_TOUR } from "./sample-data";
-import { PublicArtworkSchema, type Artwork, type PublicArtwork, type ThemeId } from "./schema";
+import { ARTWORKS, TOUR } from "./catalog";
+import {
+  PublicArtworkSchema,
+  mediumLabel,
+  themeLabel,
+  type Artwork,
+  type MediumId,
+  type PublicArtwork,
+  type ThemeId,
+} from "./schema";
 
 export const ARTWORKS_CACHE_TAG = "artworks";
 
@@ -48,11 +56,20 @@ function searchMatcher(q: string | undefined): (text: string) => boolean {
 }
 
 function approved(): Artwork[] {
-  return SAMPLE_ARTWORKS.filter((a) => a.status === "approved");
+  return ARTWORKS.filter((a) => a.status === "approved");
 }
 
-/** Approved works, newest first, optionally filtered by theme and by a search on title, theme or artist. */
-export async function listArtworks(filter: { theme?: ThemeId; q?: string } = {}): Promise<PublicArtwork[]> {
+/** Words a visitor may search for: title, artist, section, medium, the game/anime it comes from, description. */
+function searchText(a: Artwork): string {
+  return [a.title, a.artistName, themeLabel(a.theme), a.medium && mediumLabel(a.medium), a.fandom, a.description]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/** Approved works, newest first, optionally filtered by section and medium, and by a search (see searchText). */
+export async function listArtworks(
+  filter: { theme?: ThemeId; medium?: MediumId; q?: string } = {},
+): Promise<PublicArtwork[]> {
   "use cache";
   cacheTag(ARTWORKS_CACHE_TAG);
   cacheLife("hours");
@@ -60,7 +77,8 @@ export async function listArtworks(filter: { theme?: ThemeId; q?: string } = {})
   const matches = searchMatcher(filter.q);
   return approved()
     .filter((a) => !filter.theme || a.theme === filter.theme)
-    .filter((a) => matches(`${a.title} ${a.artistName} ${a.description ?? ""}`))
+    .filter((a) => !filter.medium || a.medium === filter.medium)
+    .filter((a) => matches(searchText(a)))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .map(toPublic);
 }
@@ -71,7 +89,7 @@ export async function getArtworkByCode(code: string): Promise<ArtworkLookup> {
   cacheTag(ARTWORKS_CACHE_TAG);
   cacheLife("hours");
 
-  const artwork = SAMPLE_ARTWORKS.find((a) => a.code === code);
+  const artwork = ARTWORKS.find((a) => a.code === code);
   if (!artwork || artwork.status === "pending" || artwork.status === "rejected") {
     return { kind: "not_found" };
   }
@@ -87,7 +105,7 @@ export async function listPublicCodes(): Promise<string[]> {
   cacheTag(ARTWORKS_CACHE_TAG);
   cacheLife("hours");
 
-  return SAMPLE_ARTWORKS.filter((a) => a.status !== "pending" && a.status !== "rejected").map((a) => a.code);
+  return ARTWORKS.filter((a) => a.status !== "pending" && a.status !== "rejected").map((a) => a.code);
 }
 
 /** The guided tour with its stops resolved to approved works. Stops whose work is no longer shown are skipped. */
@@ -98,9 +116,9 @@ export async function getTour(): Promise<{ title: string; intro?: string; stops:
 
   const byCode = new Map(approved().map((a) => [a.code, a]));
   const stops: TourStop[] = [];
-  for (const stop of SAMPLE_TOUR.stops) {
+  for (const stop of TOUR.stops) {
     const artwork = byCode.get(stop.code);
     if (artwork) stops.push({ step: stops.length + 1, note: stop.note, artwork: toPublic(artwork) });
   }
-  return { title: SAMPLE_TOUR.title, intro: SAMPLE_TOUR.intro, stops };
+  return { title: TOUR.title, intro: TOUR.intro, stops };
 }

@@ -1,0 +1,721 @@
+{
+  "source": {
+    "folderId": "19Ntjf9pAj-7deQgs1AmwH9YY5QCBNFPb",
+    "importedAt": "2026-12-10T16:38:48.086Z"
+  },
+  "artworks": [
+    {
+      "code": "n6c2go",
+      "title": "Go Beyond",
+      "theme": "manga",
+      "medium": "but-bi-mau",
+      "artistName": "Ẩn danh",
+      "description": "Bốn nhân vật hoạt hình trong bốn ô dọc, vẽ bằng bút bi màu, mỗi ô một gam màu: tím, cam, xanh lá và xanh dương. Bạn ấy tô xong từng ô một, từ trái sang phải, và chụp lại sau mỗi ô.",
+      "imageUrl": "/artworks/n6c2go.jpg",
+      "textureUrl": "/artworks/tex/n6c2go.webp",
+      "imageWidth": 1488,
+      "imageHeight": 1100,
+      "processFrames": [
+        "/artworks/process/n6c2go-1.jpg",
+        "/artworks/process/n6c2go-2.jpg",
+        "/artworks/process/n6c2go-3.jpg",
+        "/artworks/n6c2go.jpg"
+      ],
+      "status": "approved",
+      "createdAt": "2026-12-10T08:00:00.000Z",
+      "drive": {
+        "id": "1k0o-aovMb-PxwpefCuc21LqUS2z49kEm",
+        "path": "2D/manga/manga colored",
+        "name": "go beyond.jpg",
+        "manual": true
+      }
+    },
+    {
+      "code": "ubzbmu",
+      "title": "Ana",
+      "theme": "anime",
+      "medium": "but-bi-xanh",
+      "artistName": "Ẩn danh",
+      "imageUrl": "/artworks/ubzbmu.webp",
+      "textureUrl": "/artworks/tex/ubzbmu.webp",
+      "imageWidth": 1079,
+      "imageHeight": 2000,
+      "status": "approved",
+      "createdAt": "2026-12-10T16:37:58.713Z",
+      "drive": {
+        "id": "1XtWZAYUvGbWQ-kARGRUiiobVyGk4D_NR",
+        "path": "2D/anime/bút bi xanh",
+        "name": "ana.jpg",
+        "rotate": 0
+      }
+    },
+    {
+      "code": "r31zvl",
+      "title": "Chizuru",
+      "theme": "anime",
+      "medium": "but-bi-xanh",
+      "artistName": "Ẩn danh",
+      "imageUrl": "/artworks/r31zvl.webp",
+      "textureUrl": "/artworks/tex/r31zvl.webp",
+      "imageWidth": 1337,
+      "imageHeight": 2000,
+      "status": "approved",
+      "createdAt": "2026-12-10T16:37:57.713Z",
+      "drive": {
+        "id": "1PWYxbuIIR-ObpdBMrEno66HQtb3OjFd4",
+        "path": "2D/anime/bút bi xanh",
+        "name": "chizuru.jpg",
+        "rotate": 0
+      }
+    },
+    {
+      "code": "pgqrig",
+      "title": "Dabi",
+      "theme": "anime",
+      "medium": "but-bi-xanh",
+      "artistName": "Ẩn danh",
+      "imageUrl": "/artworks/pgqrig.webp",
+      "textureUrl": "/artworks/tex/pgqrig.webp",
+      "imageWidth": 1419,
+      "imageHeight": 2000,
+      "status": "approved",
+      "createdAt": "2026-12-10T16:37:56.713Z",
+      "drive": {
+        "id": "1VGdWJQNAVT_kw8P4b1brhERZYl3Zyn2j",
+        "path": "2D/anime/bút bi xanh",
+        "name": "dabi.jpg",
+        "rotate": 0
+      }
+    },
+    {
+      "code": "2cj9jk",
+      "title": "Emma",
+      "theme": "anime",
+      "medium": "but-bi-xanh",
+      "artistName": "Ẩn danh",
+      "imageUrl": "/artworks/2cj9jk.webp",
+      "textureUrl": "/artworks/tex/2cj9jk.webp",
+      "imageWidth": 1277,
+      "imageHeight": 2000,
+      "status": "approved",
+      "createdAt": "2026-12-10T16:37:55.713Z",
+      "drive": {
+        "id": "12n--kOE21HSZTXjyEWgqNi7aYDR35KSI",
+        "path": "2D/anime/bút bi xanh",
+        "name": "emma.jpg",
+        "rotate": 0
+      }
+    },
+    {
+      "code": "fqmco1",
+      "title": "Konan",
+      "theme": "anime",
+      "medium": "but-bi-xanh",
+      "artistName": "Ẩn danh",
+      "imageUrl": "/artworks/fqmco1.webp",
+      "textureUrl": "/artworks/tex/fqmco1.webp",
+      "imageWidth": 1449,
+      "imageHeight": 2000,
+      "status": "approved",
+      "createdAt": "2026-12-10T16:37:54.713Z",
+      "drive": {
+        "id": "1sfDsvIbdtTSr5fuvkLnmwAWHaAHQLsEF",
+        "path": "2D/anime/bút bi xanh",
+        "name": "konan.jpg",
+        "rotate": 0
+      }
+    },
+    {
+      "code": "l891qt",
+      "title": "Violet",
+      "theme": "anime",
+      "medium": "but-bi-xanh",
+      "artistName": "Ẩn danh",
+      "imageUrl": "/artworks/l891qt.webp",
+      "textureUrl": "/artworks/tex/l891qt.webp",
+      "imageWidth": 1636,
+      "imageHeight": 2000,
+      "status": "approved",
+      "createdAt": "2026-12-10T16:37:53.713Z",
+      "drive": {
+        "id": "1Hf6nPKR9yc3_aUhVmguzIMG0BdizC8Wy",
+        "path": "2D/anime/bút bi xanh",
+        "name": "violet.jpg",
+        "rotate": 0
+      }
+    },
+    {
+      "code": "kj3df2",
+      "title": "Rem (Re:Zero)",
+      "theme": "anime",
+      "medium": "chi-mau",
+      "artistName": "Ẩn danh",
+      "imageUrl": "/artworks/kj3df2.webp",
+      "textureUrl": "/artworks/tex/kj3df2.webp",
+      "imageWidth": 1402,
+      "imageHeight": 2000,
+      "status": "approved",
+      "createdAt": "2026-12-10T16:37:52.713Z",
+      "drive": {
+        "id": "1GhfEb8bqbnWLuH7qWkXNe744Ih7W83xq",
+        "path": "2D/anime/chì màu",
+        "name": "rem rezero.jpg",
+        "rotate": 0
+      }
+    },
+    {
+      "code": "lfqi3n",
+      "title": "Rem",
+      "theme": "anime",
+      "medium": "chi-mau",
+      "artistName": "Ẩn danh",
+      "imageUrl": "/artworks/lfqi3n.webp",
+      "textureUrl": "/artworks/tex/lfqi3n.webp",
+      "imageWidth": 1345,
+      "imageHeight": 2000,
+      "status": "approved",
+      "createdAt": "2026-12-10T16:37:51.713Z",
+      "drive": {
+        "id": "1ougPMsZIeoTGMdlodt1NBSZUzetLWnXP",
+        "path": "2D/anime/chì màu",
+        "name": "rem.jpg",
+        "rotate": 0
+      }
+    },
+    {
+      "code": "xz50ez",
+      "title": "Reze",
+      "theme": "anime",
+      "medium": "chi-mau",
+      "artistName": "Ẩn danh",
+      "imageUrl": "/artworks/xz50ez.webp",
+      "textureUrl": "/artworks/tex/xz50ez.webp",
+      "imageWidth": 1477,
+      "imageHeight": 2000,
+      "status": "approved",
+      "createdAt": "2026-12-10T16:37:50.713Z",
+      "drive": {
+        "id": "1bO82WPD993DUwvjbVm7nY_qSyiBwzUR1",
+        "path": "2D/anime/chì màu",
+        "name": "reze.jpg",
+        "rotate": 0
+      }
+    },
+    {
+      "code": "u5hea6",
+      "title": "Toru",
+      "theme": "anime",
+      "medium": "chi-mau",
+      "artistName": "Ẩn danh",
+      "imageUrl": "/artworks/u5hea6.webp",
+      "textureUrl": "/artworks/tex/u5hea6.webp",
+      "imageWidth": 1358,
+      "imageHeight": 2000,
+      "status": "approved",
+      "createdAt": "2026-12-10T16:37:49.713Z",
+      "drive": {
+        "id": "1IYQkXbOHvpktIWbrTUwvI_JYAkcEIsda",
+        "path": "2D/anime/chì màu",
+        "name": "toru.jpg",
+        "rotate": 0
+      }
+    },
+    {
+      "code": "bq4wf1",
+      "title": "Frieren",
+      "theme": "anime",
+      "medium": "mau-nuoc",
+      "artistName": "Ẩn danh",
+      "imageUrl": "/artworks/bq4wf1.webp",
+      "textureUrl": "/artworks/tex/bq4wf1.webp",
+      "imageWidth": 1359,
+      "imageHeight": 2000,
+      "status": "approved",
+      "createdAt": "2026-12-10T16:37:48.713Z",
+      "drive": {
+        "id": "1cowrgYiZYTioWB0XKy8VK0yjg_kZ_Pw-",
+        "path": "2D/anime/màu nước",
+        "name": "frieren.jpg",
+        "rotate": 0
+      }
+    },
+    {
+      "code": "ff6bnt",
+      "title": "Furina",
+      "theme": "game",
+      "fandom": "Genshin Impact",
+      "artistName": "Ẩn danh",
+      "imageUrl": "/artworks/ff6bnt.webp",
+      "textureUrl": "/artworks/tex/ff6bnt.webp",
+      "imageWidth": 1188,
+      "imageHeight": 2000,
+      "status": "approved",
+      "createdAt": "2026-12-10T16:37:47.713Z",
+      "drive": {
+        "id": "125w_d_fMoa2kR79fa__yICHxjhPDNyA1",
+        "path": "2D/game/genshin impact",
+        "name": "furina.jpg",
+        "rotate": 0
+      }
+    },
+    {
+      "code": "t1skla",
+      "title": "Raiden Ei",
+      "theme": "game",
+      "fandom": "Genshin Impact",
+      "artistName": "Ẩn danh",
+      "imageUrl": "/artworks/t1skla.webp",
+      "textureUrl": "/artworks/tex/t1skla.webp",
+      "imageWidth": 1419,
+      "imageHeight": 2000,
+      "status": "approved",
+      "createdAt": "2026-12-10T16:37:46.713Z",
+      "drive": {
+        "id": "18OY3ApcULKSTSMraQZvQPVYm_RCOINWZ",
+        "path": "2D/game/genshin impact",
+        "name": "raiden ei.jpg",
+        "rotate": 0
+      }
+    },
+    {
+      "code": "76tg3s",
+      "title": "Raiden Shogun",
+      "theme": "game",
+      "fandom": "Genshin Impact",
+      "artistName": "Ẩn danh",
+      "imageUrl": "/artworks/76tg3s.webp",
+      "textureUrl": "/artworks/tex/76tg3s.webp",
+      "imageWidth": 1313,
+      "imageHeight": 2000,
+      "status": "approved",
+      "createdAt": "2026-12-10T16:37:45.713Z",
+      "drive": {
+        "id": "1hDq09az9F8d8cl3-cWAJqI5-1LhiZcIW",
+        "path": "2D/game/genshin impact",
+        "name": "raiden shogun.jpg",
+        "rotate": 0
+      }
+    },
+    {
+      "code": "y1vw0j",
+      "title": "Cerydra (2)",
+      "theme": "game",
+      "fandom": "Honkai: Star Rail",
+      "artistName": "Ẩn danh",
+      "imageUrl": "/artworks/y1vw0j.webp",
+      "textureUrl": "/artworks/tex/y1vw0j.webp",
+      "imageWidth": 1331,
+      "imageHeight": 2000,
+      "status": "approved",
+      "createdAt": "2026-12-10T16:37:44.713Z",
+      "drive": {
+        "id": "135IFnMbMnsbvihncIQGBOMEhcYLnoBlk",
+        "path": "2D/game/honkai star rail",
+        "name": "Cerydra (2).jpg",
+        "rotate": 0
+      }
+    },
+    {
+      "code": "c3g0wm",
+      "title": "Cerydra",
+      "theme": "game",
+      "fandom": "Honkai: Star Rail",
+      "artistName": "Ẩn danh",
+      "imageUrl": "/artworks/c3g0wm.webp",
+      "textureUrl": "/artworks/tex/c3g0wm.webp",
+      "imageWidth": 1296,
+      "imageHeight": 2000,
+      "status": "approved",
+      "createdAt": "2026-12-10T16:37:43.713Z",
+      "drive": {
+        "id": "1IQZQILF0buNrM2VAVlCBBwwbxR8sxa-r",
+        "path": "2D/game/honkai star rail",
+        "name": "cerydra.jpg",
+        "rotate": 0
+      }
+    },
+    {
+      "code": "xcnlse",
+      "title": "Cyrene",
+      "theme": "game",
+      "fandom": "Honkai: Star Rail",
+      "artistName": "Ẩn danh",
+      "imageUrl": "/artworks/xcnlse.webp",
+      "textureUrl": "/artworks/tex/xcnlse.webp",
+      "imageWidth": 1234,
+      "imageHeight": 2000,
+      "status": "approved",
+      "createdAt": "2026-12-10T16:37:42.713Z",
+      "drive": {
+        "id": "1UQI7U0oZug_cpKMoaGj35r4SxbXSIUUb",
+        "path": "2D/game/honkai star rail",
+        "name": "cyrene.jpg",
+        "rotate": 0
+      }
+    },
+    {
+      "code": "zskwuk",
+      "title": "Ellen Joe (2)",
+      "theme": "game",
+      "fandom": "Zenless Zone Zero",
+      "artistName": "Ẩn danh",
+      "imageUrl": "/artworks/zskwuk.webp",
+      "textureUrl": "/artworks/tex/zskwuk.webp",
+      "imageWidth": 1427,
+      "imageHeight": 2000,
+      "status": "approved",
+      "createdAt": "2026-12-10T16:37:41.713Z",
+      "drive": {
+        "id": "1-RJkBdCdL3SxNK4WegN51735bIl1Fmv6",
+        "path": "2D/game/zenless zone zero",
+        "name": "Elien joe (2).jpg",
+        "rotate": 0
+      }
+    },
+    {
+      "code": "f8y4s6",
+      "title": "Ellen Joe",
+      "theme": "game",
+      "fandom": "Zenless Zone Zero",
+      "artistName": "Ẩn danh",
+      "imageUrl": "/artworks/f8y4s6.webp",
+      "textureUrl": "/artworks/tex/f8y4s6.webp",
+      "imageWidth": 1325,
+      "imageHeight": 2000,
+      "status": "approved",
+      "createdAt": "2026-12-10T16:37:40.713Z",
+      "drive": {
+        "id": "1_sAchVDav-oYPunvnBtBrsAxNZnprvyJ",
+        "path": "2D/game/zenless zone zero",
+        "name": "elien joe.jpg",
+        "rotate": 0
+      }
+    },
+    {
+      "code": "zv1dfz",
+      "title": "Nhà tôi có 5 nàng dâu",
+      "theme": "manga",
+      "artistName": "Ẩn danh",
+      "imageUrl": "/artworks/zv1dfz.webp",
+      "textureUrl": "/artworks/tex/zv1dfz.webp",
+      "imageWidth": 2000,
+      "imageHeight": 1175,
+      "status": "approved",
+      "createdAt": "2026-12-10T16:37:37.713Z",
+      "drive": {
+        "id": "1FS5ed03wOiErlK6WzNYxyXVO62F7tAAD",
+        "path": "2D/manga/manga colored",
+        "name": "nhà tôi có 5 nàng dâu.jpg",
+        "rotate": 270
+      }
+    },
+    {
+      "code": "gq0dcf",
+      "title": "Dabi",
+      "theme": "manga",
+      "artistName": "Ẩn danh",
+      "imageUrl": "/artworks/gq0dcf.webp",
+      "textureUrl": "/artworks/tex/gq0dcf.webp",
+      "imageWidth": 1253,
+      "imageHeight": 2000,
+      "status": "approved",
+      "createdAt": "2026-12-10T16:37:36.713Z",
+      "drive": {
+        "id": "1lr38oiqHJqqGAf41_3bcZ8iWAUi6jTFd",
+        "path": "2D/manga/manga đơn sắc",
+        "name": "dabi.jpg",
+        "rotate": 0
+      }
+    },
+    {
+      "code": "xudm0y",
+      "title": "Rukia",
+      "theme": "manga",
+      "artistName": "Ẩn danh",
+      "imageUrl": "/artworks/xudm0y.webp",
+      "textureUrl": "/artworks/tex/xudm0y.webp",
+      "imageWidth": 1474,
+      "imageHeight": 2000,
+      "status": "approved",
+      "createdAt": "2026-12-10T16:37:35.713Z",
+      "drive": {
+        "id": "12PZ0HM4ZJ7faK32VQFw8646JKAXebHDb",
+        "path": "2D/manga/manga đơn sắc",
+        "name": "rukia.jpg",
+        "rotate": 0
+      }
+    },
+    {
+      "code": "ey480l",
+      "title": "Tatsumaki",
+      "theme": "manga",
+      "artistName": "Ẩn danh",
+      "imageUrl": "/artworks/ey480l.webp",
+      "textureUrl": "/artworks/tex/ey480l.webp",
+      "imageWidth": 1170,
+      "imageHeight": 2000,
+      "status": "approved",
+      "createdAt": "2026-12-10T16:37:34.713Z",
+      "drive": {
+        "id": "11ayVQ3onsnVfqSlS-93Fph9Pcl5wXW5X",
+        "path": "2D/manga/manga đơn sắc",
+        "name": "tatsumaki.jpg",
+        "rotate": 0
+      }
+    },
+    {
+      "code": "aimo6r",
+      "title": "Chưa đặt tên",
+      "theme": "chan-dung",
+      "medium": "but-bi-mau",
+      "artistName": "Ẩn danh",
+      "imageUrl": "/artworks/aimo6r.webp",
+      "textureUrl": "/artworks/tex/aimo6r.webp",
+      "imageWidth": 1471,
+      "imageHeight": 2000,
+      "status": "approved",
+      "createdAt": "2026-12-10T16:37:33.713Z",
+      "drive": {
+        "id": "1RrNkrYAPfoYjeN-Cp1jzunjKyb6tokhK",
+        "path": "Chân dung/bút bi 10 màu",
+        "name": "1796890791850_356128148561532033_356128148561532033_52257e6e8f442721940199467cec3279.jpg",
+        "rotate": 0
+      }
+    },
+    {
+      "code": "lgmhjs",
+      "title": "Chủ tịch Hồ Chí Minh",
+      "theme": "chan-dung",
+      "medium": "but-bi-mau",
+      "artistName": "Ẩn danh",
+      "imageUrl": "/artworks/lgmhjs.webp",
+      "textureUrl": "/artworks/tex/lgmhjs.webp",
+      "imageWidth": 1450,
+      "imageHeight": 2000,
+      "status": "approved",
+      "createdAt": "2026-12-10T16:37:32.713Z",
+      "drive": {
+        "id": "1bEUKflgz7EtBudaqDKxrcdSvFd7A7sx9",
+        "path": "Chân dung/bút bi 10 màu",
+        "name": "Chủ tịch Hồ CHí Minh.jpg",
+        "rotate": 0
+      }
+    },
+    {
+      "code": "swv29f",
+      "title": "Hạ",
+      "theme": "chan-dung",
+      "medium": "but-bi-xanh",
+      "artistName": "Ẩn danh",
+      "imageUrl": "/artworks/swv29f.webp",
+      "textureUrl": "/artworks/tex/swv29f.webp",
+      "imageWidth": 1413,
+      "imageHeight": 2000,
+      "status": "approved",
+      "createdAt": "2026-12-10T16:37:31.713Z",
+      "drive": {
+        "id": "1CPm5tGZ6Dd6fCiQYqNZxjKk2RKd88h00",
+        "path": "Chân dung/bút bi xanh",
+        "name": "HẠ.jpg",
+        "rotate": 0
+      }
+    },
+    {
+      "code": "lkvejq",
+      "title": "Thu",
+      "theme": "chan-dung",
+      "medium": "but-bi-xanh",
+      "artistName": "Ẩn danh",
+      "imageUrl": "/artworks/lkvejq.webp",
+      "textureUrl": "/artworks/tex/lkvejq.webp",
+      "imageWidth": 1421,
+      "imageHeight": 2000,
+      "status": "approved",
+      "createdAt": "2026-12-10T16:37:30.713Z",
+      "drive": {
+        "id": "1rL3x782l6ekptuHLAH3rwTBZkvbWFde9",
+        "path": "Chân dung/bút bi xanh",
+        "name": "THU.jpg",
+        "rotate": 0
+      }
+    },
+    {
+      "code": "ectjcz",
+      "title": "Đông",
+      "theme": "chan-dung",
+      "medium": "but-bi-xanh",
+      "artistName": "Ẩn danh",
+      "imageUrl": "/artworks/ectjcz.webp",
+      "textureUrl": "/artworks/tex/ectjcz.webp",
+      "imageWidth": 1395,
+      "imageHeight": 2000,
+      "status": "approved",
+      "createdAt": "2026-12-10T16:37:29.713Z",
+      "drive": {
+        "id": "1LUr0H9u-Q12H50ugFdUt4ROn38GES6ra",
+        "path": "Chân dung/bút bi xanh",
+        "name": "ĐÔNG.jpg",
+        "rotate": 0
+      }
+    },
+    {
+      "code": "fj90zt",
+      "title": "Chưa đặt tên",
+      "theme": "chan-dung",
+      "medium": "chi-than",
+      "artistName": "Ẩn danh",
+      "imageUrl": "/artworks/fj90zt.webp",
+      "textureUrl": "/artworks/tex/fj90zt.webp",
+      "imageWidth": 1409,
+      "imageHeight": 2000,
+      "status": "approved",
+      "createdAt": "2026-12-10T16:37:28.713Z",
+      "drive": {
+        "id": "1mvuJXWKI57JTJgYpAIBcawHA4jlY2GBi",
+        "path": "Chân dung/chì than",
+        "name": "1796890791427_356128148561532033_356128148561532033_ff3a7cf2e7f13b1b927fadfa3d8c6c04.jpg",
+        "rotate": 0
+      }
+    },
+    {
+      "code": "csnjp4",
+      "title": "Chưa đặt tên",
+      "theme": "chan-dung",
+      "medium": "chi-than",
+      "artistName": "Ẩn danh",
+      "imageUrl": "/artworks/csnjp4.webp",
+      "textureUrl": "/artworks/tex/csnjp4.webp",
+      "imageWidth": 1370,
+      "imageHeight": 2000,
+      "status": "approved",
+      "createdAt": "2026-12-10T16:37:27.713Z",
+      "drive": {
+        "id": "1DnUrm2lIFsGqZ0Zq-XMfb6L5eA4o0lR5",
+        "path": "Chân dung/chì than",
+        "name": "1796890791505_356128148561532033_356128148561532033_69180d12eef5c96cafb3b2c278e35c8d.jpg",
+        "rotate": 0
+      }
+    },
+    {
+      "code": "o92da5",
+      "title": "Chưa đặt tên",
+      "theme": "chan-dung",
+      "medium": "chi-than",
+      "artistName": "Ẩn danh",
+      "imageUrl": "/artworks/o92da5.webp",
+      "textureUrl": "/artworks/tex/o92da5.webp",
+      "imageWidth": 1334,
+      "imageHeight": 2000,
+      "status": "approved",
+      "createdAt": "2026-12-10T16:37:26.713Z",
+      "drive": {
+        "id": "1P0dCnrcxU2HZaVjolj2LpqWsocUaBI0X",
+        "path": "Chân dung/chì than",
+        "name": "1796890791630_356128148561532033_356128148561532033_bb903e0fdd2b7ef4e1ff03ce20a5e8c4.jpg",
+        "rotate": 0
+      }
+    },
+    {
+      "code": "shssbb",
+      "title": "Albert Einstein",
+      "theme": "chan-dung",
+      "medium": "chi-than",
+      "artistName": "Ẩn danh",
+      "imageUrl": "/artworks/shssbb.webp",
+      "textureUrl": "/artworks/tex/shssbb.webp",
+      "imageWidth": 1411,
+      "imageHeight": 2000,
+      "status": "approved",
+      "createdAt": "2026-12-10T16:37:25.713Z",
+      "drive": {
+        "id": "1tjWgLWD8Yk4UTiYPUszoMGEx-0KR8iet",
+        "path": "Chân dung/chì than",
+        "name": "albert einstein.jpg",
+        "rotate": 0
+      }
+    },
+    {
+      "code": "dfna9i",
+      "title": "Cosplay Raiden",
+      "theme": "chan-dung",
+      "medium": "chi-than",
+      "artistName": "Ẩn danh",
+      "imageUrl": "/artworks/dfna9i.webp",
+      "textureUrl": "/artworks/tex/dfna9i.webp",
+      "imageWidth": 1397,
+      "imageHeight": 2000,
+      "status": "approved",
+      "createdAt": "2026-12-10T16:37:24.713Z",
+      "drive": {
+        "id": "1MKTOsC9hP-gKD14V2b50DkJxlzpA41IH",
+        "path": "Chân dung/chì than",
+        "name": "cosplay raiden.jpg",
+        "rotate": 0
+      }
+    },
+    {
+      "code": "eq0fge",
+      "title": "Tobey",
+      "theme": "chan-dung",
+      "medium": "chi-than",
+      "artistName": "Ẩn danh",
+      "imageUrl": "/artworks/eq0fge.webp",
+      "textureUrl": "/artworks/tex/eq0fge.webp",
+      "imageWidth": 1326,
+      "imageHeight": 2000,
+      "status": "approved",
+      "createdAt": "2026-12-10T16:37:23.713Z",
+      "drive": {
+        "id": "1K14nRfQ0gsJx9emy9C0gbuFZKv23CrLD",
+        "path": "Chân dung/chì than",
+        "name": "tobey.jpg",
+        "rotate": 0
+      }
+    },
+    {
+      "code": "kwaef5",
+      "title": "Cosplay Reze",
+      "theme": "chan-dung",
+      "medium": "chi-mau",
+      "artistName": "Ẩn danh",
+      "imageUrl": "/artworks/kwaef5.webp",
+      "textureUrl": "/artworks/tex/kwaef5.webp",
+      "imageWidth": 1361,
+      "imageHeight": 2000,
+      "status": "approved",
+      "createdAt": "2026-12-10T16:37:22.713Z",
+      "drive": {
+        "id": "1ZtTRA6c0JyNURUFjCQFG5q2wanfnDtic",
+        "path": "Chân dung/màu chì",
+        "name": "cosplay reze.jpg",
+        "rotate": 0
+      }
+    },
+    {
+      "code": "l8wi6n",
+      "title": "Cosplay Yae Miko",
+      "theme": "chan-dung",
+      "medium": "chi-mau",
+      "artistName": "Ẩn danh",
+      "imageUrl": "/artworks/l8wi6n.webp",
+      "textureUrl": "/artworks/tex/l8wi6n.webp",
+      "imageWidth": 1398,
+      "imageHeight": 2000,
+      "status": "approved",
+      "createdAt": "2026-12-10T16:37:21.713Z",
+      "drive": {
+        "id": "1Kzmbd13WALPoQowGIPBpWTq4MAnHyOsw",
+        "path": "Chân dung/màu chì",
+        "name": "cosplay yae miko.jpg",
+        "rotate": 0
+      }
+    }
+  ],
+  "ignored": [
+    {
+      "id": "1IHlLjtkR-ZxIj8Pwx7TE0cjQL61oeiZY",
+      "name": "go beyond remaker.jpg",
+      "reason": "Trùng với n6c2go (cùng bức tranh, chụp lại)."
+    }
+  ]
+}

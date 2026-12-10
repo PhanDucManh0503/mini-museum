@@ -41,7 +41,7 @@ export default async function HomePage() {
         <h2 id="themes-heading" className="font-display text-xl font-bold sm:text-2xl">
           Các khu trưng bày
         </h2>
-        <ul className="mt-4 grid grid-cols-2 gap-2.5 sm:mt-5 sm:gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <ul className="mt-4 grid grid-cols-2 gap-2.5 sm:mt-5 sm:grid-cols-4 sm:gap-3">
           {THEMES.map((theme) => (
             <li key={theme.id}>
               <Link
@@ -65,7 +65,7 @@ export default async function HomePage() {
             Xem tất cả
           </Link>
         </div>
-        <ArtworkGrid artworks={artworks.slice(0, 6)} />
+        <ArtworkGrid artworks={artworks.slice(0, 8)} />
       </section>
     </div>
   );
