@@ -3,26 +3,29 @@ import { Landmark } from "lucide-react";
 import { SITE_NAME, SITE_TAGLINE } from "@/lib/site";
 
 const NAV = [
-  { href: "/gallery", label: "Triển lãm" },
-  { href: "/tour", label: "Tham quan theo tour" },
+  { href: "/gallery", label: "Triển lãm", short: "Triển lãm" },
+  { href: "/gallery/3d", label: "Phòng tranh 3D", short: "3D" },
+  { href: "/tour", label: "Tham quan theo tour", short: "Tour" },
 ] as const;
 
 export function SiteHeader() {
   return (
     <header className="border-b border-ink/10 bg-wall/90 backdrop-blur supports-[backdrop-filter]:bg-wall/75 sticky top-0 z-20">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
-        <Link href="/" className="flex items-center gap-2">
+      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-x-4 px-4 sm:px-6">
+        <Link href="/" className="flex shrink-0 items-center gap-2">
           <Landmark aria-hidden className="size-6 text-accent" />
-          <span className="font-display text-xl font-bold tracking-tight">{SITE_NAME}</span>
+          <span className="whitespace-nowrap font-display text-lg font-bold tracking-tight sm:text-xl">{SITE_NAME}</span>
         </Link>
-        <nav aria-label="Điều hướng chính" className="flex gap-1 text-sm font-medium">
+        <nav aria-label="Điều hướng chính" className="flex gap-0.5 text-sm font-medium sm:gap-1">
           {NAV.map((item) => (
             <Link
               key={item.href}
               href={item.href}
-              className="rounded-full px-3 py-1.5 text-ink-soft transition hover:bg-wall-deep hover:text-ink"
+              className="whitespace-nowrap rounded-full px-2 py-1.5 text-ink-soft transition hover:bg-wall-deep hover:text-ink sm:px-3"
             >
-              {item.label}
+              {/* Short labels on phones keep the header on one line (the 3D page relies on its height). */}
+              <span className="sm:hidden">{item.short}</span>
+              <span className="hidden sm:inline">{item.label}</span>
             </Link>
           ))}
         </nav>
