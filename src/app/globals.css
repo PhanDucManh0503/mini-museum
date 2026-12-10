@@ -45,3 +45,27 @@ body:has([data-fullscreen]) > footer {
     font-size: 15px;
   }
 }
+
+/* 3D gallery: entering another room (gallery-3d.tsx). */
+@keyframes room-fade {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes room-title {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  20%,
+  70% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}

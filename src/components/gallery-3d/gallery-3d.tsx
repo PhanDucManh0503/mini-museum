@@ -4,19 +4,42 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import Link from "next/link";
 import { Canvas } from "@react-three/fiber";
 import { useProgress } from "@react-three/drei";
-import { ArrowLeft, ArrowRight, Headphones, Info, Layers, Pause, Play, Square, Volume2, VolumeX, X } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Headphones,
+  Info,
+  Layers,
+  MapPin,
+  Pause,
+  Play,
+  Square,
+  Volume2,
+  VolumeX,
+  X,
+} from "lucide-react";
 import { NarrationPlayer } from "@/components/narration-player";
 import { splitSentences, useVietnameseVoice } from "@/components/speech";
 import { useNarrator, type Segment } from "@/components/gallery-3d/narrator";
 import {
   GalleryScene,
+  roomTitle,
   useHoverCursorReset,
   type ProcessPlay,
+  type SpawnRequest,
   type WalkRequest,
 } from "@/components/gallery-3d/scene";
 import type { PublicArtwork } from "@/lib/artworks/schema";
 import { ANONYMOUS_ARTIST, mediumLabel, themeLabel } from "@/lib/artworks/schema";
-import { layoutHall, type PlacedArtwork } from "@/lib/gallery-3d/layout";
+import {
+  arrivalPoint,
+  layoutGallery,
+  roomById,
+  stepBack,
+  type Door,
+  type PlacedArtwork,
+  type RoomId,
+} from "@/lib/gallery-3d/layout";
 import { totalMs } from "@/lib/process/timeline";
 import { artworkPath } from "@/lib/site";
 
@@ -74,8 +97,21 @@ function tourScript({ artwork, note }: PlacedArtwork, playProcess: () => void): 
 }
 
 export default function Gallery3D({ entries }: { entries: Gallery3DEntry[] }) {
-  const layout = useMemo(() => layoutHall(entries), [entries]);
+  const layout = useMemo(() => layoutGallery(entries), [entries]);
   const total = layout.items.length;
+  const roomCounts = useMemo(
+    () => Object.fromEntries(layout.rooms.map((r) => [r.id, r.items.length])) as Partial<Record<RoomId, number>>,
+    [layout],
+  );
+
+  // The room on screen. Callbacks that fire later read the ref, so it mirrors the state.
+  const [roomId, setRoomIdState] = useState<RoomId>("lobby");
+  const roomRef = useRef<RoomId>("lobby");
+  const [spawn, setSpawn] = useState<SpawnRequest | null>(null);
+  /** Bumped on every room change, to replay the fade and the room title. */
+  const [visit, setVisit] = useState(0);
+  const spawnId = useRef(0);
+  const room = roomById(layout, roomId);
 
   const [selected, setSelected] = useState<number | null>(null);
   const [hovered, setHovered] = useState<number | null>(null);
@@ -116,19 +152,34 @@ export default function Gallery3D({ entries }: { entries: Gallery3DEntry[] }) {
     setProcessPlay((p) => (p?.id === id ? null : p));
   }, []);
 
-  /** Glides to the viewing spot of a painting; returns the request id. */
+  /** Goes to another room at once (through a door, or to reach a painting there). */
+  const enterRoom = useCallback(
+    (to: RoomId) => {
+      const from = roomRef.current;
+      if (to === from) return;
+      roomRef.current = to;
+      setRoomIdState(to);
+      setHovered(null);
+      setProcessPlay(null);
+      setSpawn({ ...arrivalPoint(layout, to, from), id: ++spawnId.current });
+      setVisit((v) => v + 1);
+    },
+    [layout],
+  );
+
+  /** Glides to the viewing spot of a painting, in its room; returns the request id. */
   const walkToPainting = useCallback(
     (index: number) => {
       const item = layout.items[index];
+      enterRoom(item.room);
       // Portrait phones see less width and the panel covers the bottom: stand further back and look slightly
       // down, so the whole painting shows.
       const narrow = window.matchMedia("(max-width: 639px)").matches;
-      const back = narrow ? (item.side === "left" ? 1.3 : -1.3) : 0;
       const id = ++requestId.current;
-      setWalkTo({ ...item.view, z: item.view.z + back, pitch: narrow ? -0.16 : 0, id });
+      setWalkTo({ ...(narrow ? stepBack(item.view, 1.3) : item.view), pitch: narrow ? -0.16 : 0, id });
       return id;
     },
-    [layout],
+    [layout, enterRoom],
   );
 
   const stopTour = useCallback(() => {
@@ -242,6 +293,26 @@ export default function Gallery3D({ entries }: { entries: Gallery3DEntry[] }) {
     if (tourRef.current) stopTour();
   }, [stopTour]);
 
+  /** Going through a door yourself ends the tour, which would otherwise pull you back. */
+  const goToRoom = useCallback(
+    (to: RoomId) => {
+      if (tourRef.current) stopTour();
+      setSelected(null);
+      setShowHelp(false);
+      setFinished(false);
+      enterRoom(to);
+    },
+    [stopTour, enterRoom],
+  );
+  const onDoor = useCallback((door: Door) => goToRoom(door.to), [goToRoom]);
+
+  // While visiting a room, fetch the next one's images (from the hall: the first room, where the tour starts).
+  const nextRoomTextures = useMemo(() => {
+    const nextId = roomId === "lobby" ? layout.rooms[0]?.id : room.doors.find((d) => d.to !== "lobby")?.to;
+    if (!nextId || nextId === "lobby") return [];
+    return roomById(layout, nextId).items.map((i) => i.artwork.textureUrl ?? i.artwork.imageUrl);
+  }, [layout, room, roomId]);
+
   const step = (delta: number) => {
     const from = tour?.index ?? selected;
     const next = from === null ? (delta > 0 ? 0 : total - 1) : (from + delta + total) % total;
@@ -256,7 +327,7 @@ export default function Gallery3D({ entries }: { entries: Gallery3DEntry[] }) {
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#2e2620]">
       <Canvas
-        camera={{ fov: 70, near: 0.05, far: 100, position: [layout.start.x, 1.6, layout.start.z] }}
+        camera={{ fov: 70, near: 0.05, far: 100, position: [layout.lobby.start.x, 1.6, layout.lobby.start.z] }}
         dpr={[1, 1.75]}
         gl={{ antialias: true }}
         aria-label="Phòng tranh 3D"
@@ -264,15 +335,19 @@ export default function Gallery3D({ entries }: { entries: Gallery3DEntry[] }) {
       >
         <Suspense fallback={null}>
           <GalleryScene
-            layout={layout}
+            room={room}
+            roomCounts={roomCounts}
+            nextRoomTextures={nextRoomTextures}
             hovered={hovered}
             active={activeIndex}
             walkTo={walkTo}
+            spawn={spawn}
             onHover={setHovered}
             onSelect={selectPainting}
             onWalk={walkFloor}
             onArrive={onArrive}
             onManualMove={onManualMove}
+            onDoor={onDoor}
             processPlay={processPlay}
             onProcessDone={onProcessDone}
           />
@@ -280,6 +355,16 @@ export default function Gallery3D({ entries }: { entries: Gallery3DEntry[] }) {
       </Canvas>
 
       <LoadingOverlay />
+
+      {/* Stepping into another room: a short fade from dark, and the room's name. */}
+      {visit > 0 && (
+        <div key={visit} aria-hidden className="pointer-events-none absolute inset-0">
+          <div className="absolute inset-0 animate-[room-fade_0.8s_ease-out_forwards] bg-black motion-reduce:hidden" />
+          <p className="absolute inset-x-0 top-[38%] animate-[room-title_2.2s_ease-out_forwards] text-center font-display text-3xl font-bold text-white opacity-0 drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)] sm:text-5xl">
+            {roomTitle(roomId)}
+          </p>
+        </div>
+      )}
 
       {/* Top bar */}
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-2.5 sm:p-4">
@@ -302,11 +387,32 @@ export default function Gallery3D({ entries }: { entries: Gallery3DEntry[] }) {
         </button>
       </div>
 
+      {/* Jump to a room without walking: handy on phones. */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-center p-2.5 sm:p-4">
+        <label className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-white/85 py-1 pl-3 pr-1.5 text-xs font-medium shadow-sm backdrop-blur sm:text-sm">
+          <MapPin aria-hidden className="size-4 text-accent" />
+          <span className="sr-only">Đi tới khu</span>
+          <select
+            value={roomId}
+            onChange={(e) => goToRoom(e.target.value as RoomId)}
+            className="cursor-pointer rounded-full bg-transparent py-0.5 pr-1 font-semibold outline-offset-2"
+          >
+            <option value="lobby">{roomTitle("lobby")}</option>
+            {layout.rooms.map((r) => (
+              <option key={r.id} value={r.id}>
+                {roomTitle(r.id)} ({r.items.length})
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
       {showHelp && (
         <div className="absolute left-1/2 top-12 max-h-[calc(100%-8rem)] w-[min(92vw,26rem)] -translate-x-1/2 overflow-y-auto rounded-2xl bg-white/92 p-3.5 text-[13px] shadow-lg sm:top-16 sm:max-h-[calc(100%-9rem)] sm:p-4 sm:text-sm backdrop-blur [@media(max-height:500px)]:top-3 [@media(max-height:500px)]:max-h-[calc(100%-5rem)] [@media(max-height:500px)]:w-[min(60vw,26rem)]">
           <p className="font-display text-[15px] font-semibold sm:text-base">Chào mừng đến phòng tranh</p>
           <ul className="mt-2 space-y-1 text-ink-soft">
-            <li>• Bấm “Tour có thuyết minh” để được dẫn đi xem từng bức tranh và nghe giới thiệu.</li>
+            <li>• Mỗi khu là một phòng riêng: {layout.rooms.map((r) => roomTitle(r.id).replace("Khu ", "")).join(", ")}. Bấm vào cửa hoặc đi thẳng vào cửa để sang phòng, hay chọn khu ở ô phía trên.</li>
+            <li>• Bấm “Tour có thuyết minh” để được dẫn đi xem từng bức tranh qua các phòng và nghe giới thiệu.</li>
             <li>• Hoặc tự do: kéo chuột/vuốt để nhìn, bấm xuống sàn để đi tới, bấm vào tranh để xem.</li>
             {/* Keyboard help only where there is a mouse, not on phones and tablets. */}
             <li className="pointer-coarse:hidden">• Máy tính: W/S hoặc ↑/↓ để đi, A/D bước ngang, ←/→ để xoay.</li>
@@ -325,7 +431,7 @@ export default function Gallery3D({ entries }: { entries: Gallery3DEntry[] }) {
 
       {/* During the tour: which painting we are at. */}
       {touring && tour && (
-        <div className="absolute left-1/2 top-12 w-[min(88vw,22rem)] -translate-x-1/2 rounded-xl bg-white/90 px-3 py-1.5 text-center sm:w-[min(92vw,24rem)] sm:rounded-2xl sm:px-4 sm:py-2.5 shadow-lg backdrop-blur lg:top-4 [@media(max-height:500px)]:top-3 [@media(max-height:500px)]:w-[min(60vw,24rem)] [@media(max-height:500px)]:py-1.5">
+        <div className="absolute left-1/2 top-12 w-[min(88vw,22rem)] -translate-x-1/2 rounded-xl bg-white/90 px-3 py-1.5 text-center sm:w-[min(92vw,24rem)] sm:rounded-2xl sm:px-4 sm:py-2.5 shadow-lg backdrop-blur sm:top-16 [@media(max-height:500px)]:top-12 [@media(max-height:500px)]:w-[min(60vw,24rem)] [@media(max-height:500px)]:py-1.5">
           <p className="text-[10px] font-semibold uppercase tracking-wider text-accent sm:text-xs">
             Tour có thuyết minh · {tour.index + 1}/{total}
             {tour.paused ? " · Đang tạm dừng" : ""}

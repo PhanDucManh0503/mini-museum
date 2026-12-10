@@ -29,7 +29,7 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
 | 3 | Khu quản trị | Chưa bắt đầu |
 | 4 | Tích hợp AI | Chưa bắt đầu |
 | 5 | Thử nghiệm với học sinh | Chưa bắt đầu |
-| 3D | Phòng tranh 3D | Đang làm: có ánh sáng và tour tự động có thuyết minh; còn giảm dung lượng, thử máy thật, giọng thu sẵn |
+| 3D | Phòng tranh 3D | Đang làm: sảnh và 4 khu riêng, ánh sáng, tour tự động có thuyết minh; còn giảm dung lượng, thử máy thật, giọng thu sẵn, tham quan nhiều người cùng lúc |
 | QV | Quá trình vẽ (ảnh chụp từng bước thành đoạn hiện dần) | Đang làm: đã có trong triển lãm (1 tranh: Go Beyond); còn form đăng tranh và lưu trữ |
 
 ---
@@ -251,9 +251,37 @@ Phòng tranh 3D để người xem dạo quanh như đi triển lãm thật. Th�
 - [ ] **3D.7. Học sinh tự thu âm giới thiệu tranh của mình** ngay trong form đăng tranh (P2.4): ghi âm trên trình duyệt, nghe lại, gửi kèm tranh, admin duyệt cùng tranh.
 - [ ] **3D.8. Giọng đọc AI tiếng Việt cho tranh không có bản thu âm:** tạo file âm thanh một lần khi tác phẩm được duyệt, lưu lại để phát; giáo viên/admin nghe thử trước khi bật.
 - [ ] **3D.9. Không đi xuyên đồ vật:** chặn va chạm với ghế, bục tượng, nhân vật.
-- [ ] **3D.10. Chia nhiều phòng theo chủ đề** khi nhiều tác phẩm (20 tranh thì sảnh dài khoảng 48 m): mỗi khu một phòng, có cửa và biển tên.
+- [x] **3D.10. Chia nhiều phòng theo chủ đề.** Bố cục theo hai kiểu quen thuộc của bảo tàng (tham khảo skill
+  kiến trúc `spatial-planning`, `concept-design` của repo Skills-Architects):
+  - **Sảnh chính** là gian giữa cao 7 m, có giếng trời và bục tượng ở giữa làm mốc. Cửa vào các khu mở ở hai bên tường
+    dọc (như các phòng trưng bày mở ra từ sảnh lớn). Đứng ở cửa đã thấy trước tranh chính của khu bên trong.
+  - **Mỗi khu là một phòng ngắn**, chia gian bằng cột và dầm (tối đa 3 tranh mỗi bên tường một gian), không còn
+    hành lang dài như đường hầm. Tranh chính của khu treo một mình ở tường cuối, khép tầm nhìn dọc phòng, tên khu
+    viết trên tường phía trên. Trần có ô kính lấy sáng thay cho ray đèn.
+  - Mỗi khu khác nhau ở màu tường, sàn và ánh sáng (Game là phòng tối tím). Cửa sang khu tiếp ở tường bên, gần lối
+    vào; tour đi từ tranh chính ở cuối phòng quay về phía cửa ra. Tác phẩm kết thúc tour luôn ở cuối khu cuối.
 - [ ] **3D.11. Đưa test Playwright của trang 3D vào repo** (đã chạy thử ngoài repo: tour tự chuyển tranh, phụ đề, tạm dừng, tắt giọng, phím W dừng tour, màn hình kết thúc, điện thoại; không lỗi console). Làm cùng P1.7.
-- [ ] **3D.12 (để sau).** Thấy khách tham quan khác đang online trong phòng (Supabase Realtime). Chỉ làm khi các phần trên đã ổn.
+- [ ] **3D.12. Tham quan nhiều người cùng lúc (realtime):** ai đang mở phòng 3D thì người khác thấy họ là một nhân vật
+  đi lại trong cùng khu. Cần: DB.1 (dùng chung project Supabase).
+  - **Dịch vụ:** Supabase Realtime. Web chạy trên Vercel, không giữ được kết nối WebSocket, nên cần dịch vụ realtime
+    riêng; Supabase đã có trong kế hoạch. Presence để biết ai đang ở khu nào; Broadcast để gửi vị trí.
+  - **Hình nhân vật:** dùng lại 3 nhân vật có sẵn (hoạt ảnh đi, đứng), gán ngẫu nhiên kèm tên vui ("Mèo xanh",
+    "Cáo cam"). Không hỏi tên thật, không lưu gì về khách.
+  - **Tiết kiệm tin nhắn:** mỗi khu một kênh, chỉ thấy người cùng khu; chỉ gửi vị trí 2–3 lần/giây khi đang di
+    chuyển, máy người xem tự làm mượt; mỗi khu hiện tối đa khoảng 20 người, ai đứng yên lâu thì mờ đi.
+  - **An toàn cho trẻ em:** không có chat tự do (phải kiểm duyệt, dính luật dữ liệu trẻ em 91/2025/QH15). Chỉ có
+    vài biểu cảm cố định (👏 ❤️ 😮) hiện trên đầu nhân vật. Có nút tắt "hiện người khác".
+  - **Giới hạn gói miễn phí** (tra ngày 11/12/2026): 200 kết nối cùng lúc, 100 tin nhắn/giây, 20 tin nhắn
+    presence/giây, 2 triệu tin nhắn/tháng. Ước tính một lớp 30 em chia 5 khu, gửi 2 lần/giây: khoảng 60 tin nhắn/giây,
+    khoảng 200 nghìn tin nhắn mỗi giờ, đủ cho vài buổi cả lớp mỗi tháng. Đông hơn thì gói Pro (khoảng $25/tháng).
+    Đo lại số thật sau khi làm. Nguồn: [Realtime Limits](https://supabase.com/docs/guides/realtime/limits),
+    [Realtime Pricing](https://supabase.com/docs/guides/realtime/pricing).
+  - Xong khi: hai máy mở cùng lúc thấy nhau đi lại mượt trong cùng khu, sang khu khác thì biến mất khỏi khu cũ; tắt
+    mạng một máy thì máy kia hết thấy sau vài giây; không lỗi console; điện thoại tầm trung vẫn mượt với 20 người.
+- [ ] **3D.13. "Đi theo cô giáo" (tour nhóm):** giáo viên bật tour và chia sẻ một mã phòng; học sinh vào mã đó được
+  dẫn đi cùng lúc, cùng tranh, cùng lời thuyết minh (tour tự động ở 3D.6, đồng bộ qua kênh realtime của 3D.12). Giáo
+  viên tạm dừng hay chuyển tranh thì cả lớp theo; học sinh rời tour thì tự dạo tiếp. Cần: 3D.12, tài khoản giáo viên
+  (P2.1).
 
 ---
 
