@@ -1,0 +1,224 @@
+# Kế hoạch phát triển Mini Museum
+
+Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5 giai đoạn), chia thành việc nhỏ để đánh dấu khi xong.
+
+**Cách dùng**
+
+- Không chia việc cố định: ai muốn làm việc nào thì nhận việc đó.
+- **Nhận việc:** ghi tên mình sau mã việc rồi commit lên trước khi bắt đầu, để người khác biết, vd. `- [ ] **P2.3** · _nhantrnh_ · Hồ sơ cá nhân`. Việc đã có tên thì đừng nhận trùng; muốn làm chung thì hỏi người đã nhận.
+- **Xong việc:** đổi `[ ]` thành `[x]` trong cùng PR làm việc đó.
+- Mỗi việc có mã (vd. `P2.3`). Ghi mã vào tên nhánh và commit message để dễ tra: nhánh `p2.3-profile`, commit `feat(P2.3): profile page`.
+- Dòng **Xong khi** là điều kiện để coi việc đó là xong. Chưa đạt thì chưa đánh dấu.
+- Dòng **Cần** ghi việc phải xong trước. Nên nhận việc mà các việc cần trước đã xong hoặc đang có người làm.
+- Việc gì đổi phạm vi hoặc bị bỏ thì gạch đi (`~~...~~`) và ghi lý do, đừng xóa.
+
+**Quy ước làm chung**
+
+1. Mỗi việc một nhánh, một PR; người kia review rồi mới merge.
+2. File dùng chung (`src/lib/artworks/schema.ts`, `src/lib/artworks/repository.ts`, `supabase/schema.sql`, `src/components/`): ai sửa thì nói rõ trong PR.
+3. Việc của mình cần một hàm mà việc khác đang làm: thống nhất tên hàm và kiểu dữ liệu trước, tạm dùng dữ liệu mẫu để làm tiếp, không ngồi chờ.
+4. Họp nhanh mỗi tuần (15 phút): xong gì, đang kẹt gì, tuần tới nhận việc nào; cập nhật file này.
+
+**Tiến độ chung**
+
+| Giai đoạn | Nội dung | Trạng thái |
+|---|---|---|
+| 1 | Website triển lãm, mã QR, tour | Đang làm: khung đã xong, còn nội dung thật và deploy |
+| DB | Cơ sở dữ liệu Supabase | Chưa bắt đầu |
+| 2 | Tài khoản học sinh, đăng tranh chờ duyệt | Chưa bắt đầu |
+| 3 | Khu quản trị | Chưa bắt đầu |
+| 4 | Tích hợp AI | Chưa bắt đầu |
+| 5 | Thử nghiệm với học sinh | Chưa bắt đầu |
+| 3D | Phòng tranh 3D | Đang làm: bản thử chạy được, còn tối ưu và thuyết minh giọng nói |
+
+---
+
+## Việc cần quyết định trước
+
+Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây khi đã chốt.
+
+- [ ] **D1. Ai làm chủ tài khoản Supabase, Vercel, Google Cloud (Gemini)?** Nên dùng tài khoản chung của nhóm/trường, không dùng tài khoản cá nhân. Chặn: DB, P1.9.
+- [ ] **D2. Tên miền:** dùng `*.vercel.app` miễn phí hay mua `.com`/`.vn`? Phải chốt trước khi in mã QR, vì mã QR in ra chứa địa chỉ này. Chặn: P1.5, P1.9.
+- [ ] **D3. Nguồn 20 tác phẩm đầu tiên:** tranh của ai, ai chụp/scan, học sinh và phụ huynh đã đồng ý cho đăng chưa. Chặn: P1.1.
+- [ ] **D4. Ai duyệt nội dung lịch sử** (thuyết minh về Bác Hồ, Đại tướng Võ Nguyên Giáp…)? Nên là giáo viên. Chặn: P1.3.
+- [ ] **D5. Học sinh dưới 16 tuổi đăng ký thế nào:** cần phụ huynh/giáo viên xác nhận, hay chỉ cho giáo viên tạo tài khoản? Chặn: P2.1.
+- [ ] **D6. Gemini dùng gói trả phí** (dữ liệu không bị dùng để huấn luyện) **hay miễn phí?** Đề xuất trả phí vì là ảnh của học sinh; chi phí ước tính vài đô/tháng. Chặn: P4.1.
+
+---
+
+## Giai đoạn 1: Website triển lãm, mã QR, tour
+
+### Đã xong
+
+- [x] **P1.0a.** Khung Next.js 16 + Tailwind, font tiếng Việt, giao diện kiểu phòng tranh.
+- [x] **P1.0b.** Tầng dữ liệu `src/lib/artworks/repository.ts` (có cache) và schema Zod; tạm dùng dữ liệu mẫu.
+- [x] **P1.0c.** Trang chủ: giới thiệu, các khu trưng bày, tác phẩm mới.
+- [x] **P1.0d.** Trang triển lãm `/gallery`: lọc theo chủ đề, tìm theo tên tranh, chủ đề, người vẽ (gõ có dấu hoặc không dấu đều được).
+- [x] **P1.0e.** Trang tác phẩm `/artworks/<mã>`: ảnh, thông tin, thuyết minh (giọng đọc của trình duyệt hoặc file âm thanh), mã QR, tải QR, sao chép liên kết.
+- [x] **P1.0f.** Mã tác phẩm cố định 6 ký tự: sửa tên hay mô tả thì đường dẫn và QR vẫn giữ nguyên.
+- [x] **P1.0g.** Tác phẩm bị ẩn/gỡ hiện thông báo; tác phẩm chờ duyệt và mã sai trả 404.
+- [x] **P1.0h.** Tour `/tour`: thanh tiến độ, nút trước/sau, phím ← →.
+- [x] **P1.0i.** API: `GET /api/artworks`, `GET /api/artworks/<mã>`, `GET /api/artworks/<mã>/qr`.
+
+### Còn lại
+
+- [ ] **P1.1. Đưa 20 tác phẩm thật lên** (thay dữ liệu mẫu và ảnh `TRANH MẪU`). Cần: D3.
+  - Chụp/scan tranh, cắt thẳng, xuất JPG/WebP khoảng 2000 px cạnh dài.
+  - Nhập tên tranh, chủ đề, tên hiển thị (không ghi họ tên đầy đủ, lớp, trường), mô tả.
+  - Xong khi: 20 tác phẩm hiện đúng ở `/gallery`, không còn ảnh mẫu trong `public/artworks/`.
+- [ ] **P1.2. Sắp xếp tour thật:** thứ tự 20 tác phẩm và lời dẫn cho từng điểm dừng. Cần: P1.1.
+- [ ] **P1.3. Thuyết minh cho tranh lịch sử.** Cần: D4.
+  - Viết nội dung, giáo viên duyệt.
+  - Thu âm hoặc tạo file âm thanh một lần, lưu thành file (không phụ thuộc giọng đọc của máy người xem).
+  - Xong khi: mỗi tranh lịch sử có nút phát âm thanh, nội dung đã được duyệt.
+- [ ] **P1.4. Ảnh xem trước khi chia sẻ link** (Zalo, Facebook): dùng ảnh JPG thật, vì các mạng xã hội không hiện ảnh SVG.
+  - Xong khi: dán link một tác phẩm vào Zalo thấy đúng ảnh và tên tranh.
+- [ ] **P1.5. Trang in mã QR** `/print/qr`: mỗi tác phẩm một ô gồm mã QR, tên tranh, tên người vẽ, cỡ vừa để cắt dán cạnh tranh. Cần: D2 trước khi in thật.
+  - Xong khi: in thử trên giấy A4, quét được bằng 2 loại điện thoại khác nhau.
+- [ ] **P1.6.** `sitemap.xml`, `robots.txt`, favicon riêng; xóa ảnh mặc định của Next.js trong `public/`.
+- [ ] **P1.7. Cài Playwright và viết test cho luồng chính:**
+  - mở trang chủ → triển lãm → lọc → mở tác phẩm;
+  - quét QR (mở link trong mã) → đúng tác phẩm;
+  - mã sai → 404; tác phẩm ẩn → thông báo;
+  - tour đi hết 1 → cuối.
+- [ ] **P1.8. CI trên GitHub Actions:** mỗi PR chạy lint, typecheck, build, Playwright. Cần: P1.7.
+- [ ] **P1.9. Deploy lên Vercel** và đặt `NEXT_PUBLIC_SITE_URL`. Cần: D1, D2.
+  - Xong khi: mở được trên điện thoại bằng 4G (không chung Wi-Fi), QR trỏ đúng tên miền thật.
+- [ ] **P1.10. Kiểm tra trên điện thoại thật** (Android + iPhone): trang tải nhanh, chữ đọc được, nút bấm đủ to, giọng thuyết minh chạy. Cần: P1.9.
+- [ ] **P1.11.** Viết lại `README.md` (cách chạy, cấu trúc thư mục) và điền `CLAUDE.md` (quy ước của dự án).
+
+---
+
+## Cơ sở dữ liệu (làm trước giai đoạn 2)
+
+- [ ] **DB.1. Tạo project Supabase**, lưu khóa vào `.env.local` và biến môi trường trên Vercel. Không commit khóa. Cần: D1.
+- [ ] **DB.2. Viết `supabase/schema.sql`** (đang trống). Nên ngồi chốt sơ đồ bảng cùng nhau trước khi viết. Các bảng:
+  - `profiles`: id (= tài khoản đăng nhập), tên hiển thị, ảnh đại diện, giới thiệu ngắn, vai trò (`student` / `admin`), trạng thái (hoạt động / bị khóa).
+  - `artworks`: mã 6 ký tự, chủ nhân, tên tranh, chủ đề, mô tả, thuyết minh, file âm thanh, ảnh, kích thước ảnh, trạng thái, lý do từ chối, thời gian tạo/duyệt.
+  - `tours`, `tour_stops`: tour và thứ tự các điểm dừng.
+  - `reports`: báo cáo nội dung từ người xem.
+  - `artwork_views`: đếm lượt xem (phục vụ thống kê).
+  - `audit_log`: ai duyệt/ẩn/xóa gì, lúc nào.
+- [ ] **DB.3. Phân quyền ngay trong cơ sở dữ liệu (Row Level Security).** Cần: DB.2.
+  - Người xem chỉ đọc được tác phẩm đã duyệt.
+  - Học sinh chỉ thấy và sửa hồ sơ, tác phẩm của chính mình.
+  - Chỉ admin duyệt/ẩn/xóa tác phẩm, sửa tour, đổi vai trò, khóa tài khoản, đọc báo cáo và nhật ký.
+  - Xong khi: có test chứng minh học sinh A không đọc/sửa được tác phẩm chờ duyệt của học sinh B.
+- [ ] **DB.4. Kho ảnh (Supabase Storage).** Cần: DB.1.
+  - Ảnh chờ duyệt để ở kho riêng tư (người ngoài không mở được kể cả khi biết link).
+  - Khi duyệt thì chuyển sang kho công khai.
+- [ ] **DB.5. Chuyển `repository.ts` sang đọc Supabase**, giữ nguyên tên và tham số các hàm. Trang và API không cần sửa. Cần: DB.2, DB.3.
+- [ ] **DB.6. Nhập 20 tác phẩm của P1.1 vào cơ sở dữ liệu** (script seed), xóa `sample-data.ts`. Cần: P1.1, DB.5.
+- [ ] **DB.7. Sao lưu:** bật sao lưu tự động hoặc lịch xuất dữ liệu định kỳ; thử khôi phục một lần.
+- [ ] **DB.8. Không để project ngủ:** gói miễn phí tự tạm dừng sau 7 ngày không ai truy cập, làm mã QR đã in không mở được. Nâng gói Pro trong thời gian triển lãm hoặc đặt lịch gọi định kỳ.
+
+---
+
+## Giai đoạn 2: Tài khoản học sinh, đăng tranh chờ duyệt
+
+- [ ] **P2.1. Đăng nhập bằng Google** (Supabase Auth): nút đăng nhập, phiên đăng nhập, bước chọn tên hiển thị và đồng ý quy định ở lần đầu. Cần: D5, DB.1.
+  - Xong khi: đăng nhập, đăng xuất được; không lưu mật khẩu nào trên hệ thống.
+- [ ] **P2.2. Trang quy định sử dụng và bảo vệ trẻ em:** thông tin nào được hiển thị, nội dung nào bị cấm, cách báo cáo, cách xin xóa dữ liệu.
+- [ ] **P2.3. Hồ sơ cá nhân.** Cần: P2.1.
+  - Sửa tên hiển thị, ảnh đại diện, giới thiệu ngắn.
+  - Trang công khai chỉ hiện các thông tin này và tác phẩm đã duyệt; không hiện email, lớp, trường, số điện thoại.
+- [ ] **P2.4. Đăng tranh.** Cần: P2.1, DB.4.
+  - Form: chọn ảnh, nén trên máy trước khi gửi (`browser-image-compression`), nhập tên tranh, chọn chủ đề, viết giới thiệu (không bắt buộc), ô bắt buộc "Em là người vẽ bức tranh này và đồng ý chia sẻ".
+  - Máy chủ: kiểm tra lại bằng Zod, chỉ nhận JPG/PNG/WebP, giới hạn dung lượng; lưu ảnh vào kho riêng tư, tạo mã 6 ký tự, trạng thái `chờ duyệt`.
+  - Xong khi: gửi xong, tác phẩm ở trạng thái chờ duyệt và chưa xuất hiện ở trang công khai.
+- [ ] **P2.5. Trang "Tác phẩm của tôi":** xem trạng thái (chờ duyệt / đã duyệt / cần sửa / bị từ chối, kèm lý do). Cần: P2.4.
+- [ ] **P2.6. Sửa thông tin tác phẩm:** mã và QR giữ nguyên; sửa tác phẩm đã duyệt thì quay lại chờ duyệt. Cần: P2.5.
+- [ ] **P2.7. Yêu cầu xóa tác phẩm:** nút gửi yêu cầu và lưu yêu cầu (admin xử lý ở P3.4). Cần: P2.5.
+- [ ] **P2.8. Báo cáo nội dung:** nút "Báo cáo" trên trang tác phẩm, lưu vào bảng `reports`.
+- [ ] **P2.9. Chống spam:** giới hạn số lần đăng tranh (vd. 10/ngày/tài khoản) và số lần gửi báo cáo; viết thành hàm dùng chung cho P2.4 và P2.8.
+- [ ] **P2.10. Test Playwright:** đăng nhập → đăng tranh → thấy trạng thái chờ duyệt → người xem không thấy tranh đó. Cần: P2.4.
+
+---
+
+## Giai đoạn 3: Khu quản trị
+
+- [ ] **P3.1. Bảo vệ khu `/admin`:** chỉ tài khoản có vai trò `admin` vào được; kiểm tra ở cả máy chủ và cơ sở dữ liệu, không chỉ ẩn nút trên giao diện. Nên làm đầu tiên trong giai đoạn này.
+  - Xong khi: tài khoản học sinh gọi thẳng API quản trị cũng bị từ chối.
+- [ ] **P3.2. Trang tổng quan:** số tài khoản, số tác phẩm, số đang chờ duyệt, báo cáo chưa xử lý. Cần: P3.1.
+- [ ] **P3.3. Hàng chờ duyệt.** Cần: P3.1.
+  - Xem ảnh lớn và thông tin; ba nút Duyệt / Yêu cầu sửa (kèm lời nhắn) / Từ chối (kèm lý do).
+  - Duyệt thì chuyển ảnh sang kho công khai, ghi `audit_log`, cập nhật trang công khai ngay (`revalidateTag("artworks")`).
+- [ ] **P3.4. Quản lý tác phẩm:** tìm, sửa, ẩn, hiện lại, gỡ, xử lý yêu cầu xóa; mọi thao tác ghi `audit_log`. Cần: P3.1.
+- [ ] **P3.5. Quản lý tài khoản:** xem danh sách, khóa/mở khóa, cấp/thu quyền admin. Xóa tài khoản phải xác nhận 2 bước. Cần: P3.1.
+- [ ] **P3.6. Quản lý tour:** thêm/bớt điểm dừng, kéo thả đổi thứ tự, sửa lời dẫn. Cần: P3.1.
+- [ ] **P3.7. Quản lý thuyết minh:** tải file âm thanh lên cho một tác phẩm, hoặc tạo bằng công cụ đọc văn bản rồi nghe thử trước khi lưu. Cần: P3.1.
+- [ ] **P3.8. Xử lý báo cáo nội dung:** xem, ẩn tác phẩm bị báo cáo, đánh dấu đã xử lý. Cần: P2.8, P3.4.
+- [ ] **P3.9. Thống kê:** đếm lượt xem, số liệu theo tác phẩm và chủ đề, tác phẩm mới theo tháng; xuất Excel nếu cần. Cần: P3.1.
+- [ ] **P3.10. Test Playwright:** admin duyệt → tác phẩm xuất hiện ở `/gallery`; admin ẩn → link cũ hiện thông báo. Cần: P3.3, P3.4.
+
+---
+
+## Giai đoạn 4: Tích hợp AI (Gemini)
+
+Nguyên tắc chung: AI chỉ **đề xuất và cảnh báo**; người quản trị (hoặc học sinh, với phần mô tả) luôn là người quyết định.
+
+- [ ] **P4.1. Kết nối Gemini** trong `src/lib/ai/`. Khóa API chỉ nằm ở máy chủ. Đặt giới hạn số lần gọi và theo dõi chi phí hằng tháng. Cần: D6.
+- [ ] **P4.2. Đề xuất chủ đề khi đăng tranh.** Cần: P4.1, P2.4.
+  - AI xem ảnh và gợi ý chủ đề ngay trong form đăng tranh; học sinh/admin sửa được trước khi lưu.
+  - Kết quả AI được kiểm tra bằng Zod, lỗi thì bỏ qua (không chặn việc đăng).
+- [ ] **P4.3. Hỗ trợ kiểm duyệt.** Cần: P4.1, P3.3.
+  - AI kiểm tra ảnh và mô tả, gắn cờ "cần xem kỹ" kèm lý do ngắn, hiện trong hàng chờ duyệt.
+  - Không tự duyệt hay tự từ chối.
+- [ ] **P4.4. Bộ ảnh kiểm thử cho AI** (khoảng 30–50 ảnh đã biết đáp án) để đo AI đoán chủ đề và gắn cờ đúng bao nhiêu phần trăm trước khi bật cho người dùng thật. Cần: P4.2, P4.3.
+  - Xong khi: có con số độ chính xác ghi lại trong file này.
+- [ ] **P4.5. Hỗ trợ viết giới thiệu:** gợi ý câu, sửa chính tả trong form đăng tranh; học sinh xem, sửa, bấm xác nhận mới lưu. Cần: P4.1.
+- [ ] **P4.6. Tóm tắt thống kê** cho admin bằng lời (vd. "Tháng này có 34 tác phẩm mới, chủ đề Động vật tăng mạnh"). Cần: P4.1, P3.9.
+- [ ] **P4.7. Trợ lý hỏi đáp cho admin.** Cần: P4.1.
+  - Chỉ đọc dữ liệu qua vài truy vấn cố định (đếm tác phẩm chờ duyệt, thống kê theo chủ đề, báo cáo theo tháng).
+  - Không tự xóa, sửa hay đổi quyền; nếu được yêu cầu thì chỉ hướng dẫn admin tự làm.
+
+---
+
+## Giai đoạn 5: Thử nghiệm với học sinh
+
+- [ ] **P5.1.** Chọn nhóm thử nghiệm (vd. 1 lớp, 10–20 học sinh) và 1–2 giáo viên làm admin.
+- [ ] **P5.2.** Viết kịch bản thử: đăng nhập, đăng tranh, xem trạng thái, xem triển lãm, quét QR, đi tour.
+- [ ] **P5.3.** Phiếu góp ý (Google Form): dễ dùng không, chỗ nào khó, lỗi gặp phải.
+- [ ] **P5.4.** Ghi lỗi vào GitHub Issues và sửa; ai làm việc nào thì ưu tiên sửa lỗi của việc đó.
+- [ ] **P5.5.** Tổng kết: số người tham gia, tỷ lệ hoàn thành từng bước, các góp ý chính, việc làm tiếp.
+- [ ] **P5.6. Chuẩn bị triển lãm thực tế:** in mã QR (P1.5) và thử quét tại chỗ trước ngày khai mạc; nâng gói Supabase nếu cần (DB.8); theo dõi hệ thống trong ngày triển lãm.
+
+---
+
+## Phòng tranh 3D (`/gallery/3d`)
+
+Phòng tranh 3D để người xem dạo quanh như đi triển lãm thật. Thêm vào chứ không thay chế độ xem danh sách; máy không hỗ trợ 3D vẫn dùng bản 2D.
+
+### Đã xong (bản thử)
+
+- [x] **3D.0a.** Sảnh trưng bày tự dựng từ dữ liệu: tranh treo xen kẽ hai bên tường theo thứ tự tour, khung vàng, bảng tên cạnh tranh; thêm tác phẩm thì sảnh tự dài ra.
+- [x] **3D.0b.** Di chuyển: kéo để nhìn, bấm sàn để đi tới, bấm tranh để đến gần và mở bảng thông tin (thuyết minh, link trang tác phẩm có QR); máy tính dùng W/S, A/D, ←/→.
+- [x] **3D.0c.** Nút tour Trước/Tiếp trong phòng 3D.
+- [x] **3D.0d.** Đồ trang trí và khách tham quan từ Polyfork (CC BY 4.0, ghi công ở `public/models/CREDITS.md` và góc màn hình): ghế, cây, bục tượng, 3 nhân vật có hoạt ảnh.
+- [x] **3D.0e.** Máy không hỗ trợ WebGL hiện thông báo và link sang bản 2D; thư viện 3D chỉ tải ở trang này.
+- [x] **3D.0f.** Chỉnh cho điện thoại: thanh menu một dòng, đứng lùi xa hơn để thấy trọn tranh phía trên bảng thông tin.
+
+### Còn lại
+
+- [ ] **3D.1. Giảm dung lượng mô hình:** hiện 4,6 MB, chủ yếu 3 nhân vật (1–2 MB mỗi cái). Nén bằng `gltf-transform` (meshopt/draco) hoặc bớt nhân vật.
+  - Xong khi: tổng mô hình dưới 1,5 MB, trang 3D mở xong dưới 5 giây trên 4G.
+- [ ] **3D.2. Thử trên điện thoại thật** (Android tầm trung + iPhone): có mượt không, nóng máy không, thời gian tải. Ghi kết quả vào đây.
+- [ ] **3D.3. Ảnh tranh riêng cho 3D:** bản thu nhỏ khoảng 1024 px để tải nhanh; làm cùng lúc với kho ảnh (DB.4).
+- [ ] **3D.4. Ánh sáng đẹp hơn:** đèn rọi riêng từng bức tranh, phòng tối hơn một chút để tranh nổi bật, bóng đổ mềm (chỉ bật trên máy tính nếu điện thoại chậm).
+- [ ] **3D.5. Thuyết minh bằng giọng nói trong phòng 3D:** đến gần tranh thì tự phát (âm thanh theo vị trí, đi xa thì nhỏ dần), có phụ đề. Cần: P1.3 hoặc 3D.7.
+- [ ] **3D.6. Tour tự động:** bấm một nút là camera tự đi từ tranh này sang tranh khác, phát thuyết minh, nghe xong tự chuyển tranh; bấm dừng bất cứ lúc nào.
+- [ ] **3D.7. Học sinh tự thu âm giới thiệu tranh của mình** ngay trong form đăng tranh (P2.4): ghi âm trên trình duyệt, nghe lại, gửi kèm tranh, admin duyệt cùng tranh.
+- [ ] **3D.8. Giọng đọc AI tiếng Việt cho tranh không có bản thu âm:** tạo file âm thanh một lần khi tác phẩm được duyệt, lưu lại để phát; giáo viên/admin nghe thử trước khi bật.
+- [ ] **3D.9. Không đi xuyên đồ vật:** chặn va chạm với ghế, bục tượng, nhân vật.
+- [ ] **3D.10. Chia nhiều phòng theo chủ đề** khi nhiều tác phẩm (20 tranh thì sảnh dài khoảng 48 m): mỗi khu một phòng, có cửa và biển tên.
+- [ ] **3D.11. Test Playwright cho trang 3D:** mở trang, bắt đầu tour, bấm tranh, đi bằng phím, màn hình điện thoại; không có lỗi trong console.
+- [ ] **3D.12 (để sau).** Thấy khách tham quan khác đang online trong phòng (Supabase Realtime). Chỉ làm khi các phần trên đã ổn.
+
+---
+
+## Việc làm xuyên suốt
+
+- [ ] **X1.** Mỗi thay đổi lớn đi qua PR, người kia review, CI xanh mới merge.
+- [ ] **X2.** Kiểm tra truy cập: ảnh có mô tả thay thế, dùng được bằng bàn phím, độ tương phản chữ đủ đọc.
+- [ ] **X3.** Theo dõi chi phí hằng tháng (Vercel, Supabase, Gemini) và ghi vào đây.
+- [ ] **X4.** Cập nhật file này khi xong việc hoặc đổi kế hoạch (làm trong buổi họp tuần).
