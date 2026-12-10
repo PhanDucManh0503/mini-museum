@@ -23,9 +23,9 @@ export default function GalleryPage({ searchParams }: PageProps<"/gallery">) {
   const filter = searchParams.then(readFilter);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-      <h1 className="font-display text-4xl font-bold">Triển lãm</h1>
-      <p className="mt-2 text-ink-soft">Chọn một khu trưng bày hoặc tìm theo tên tranh, chủ đề, tên người vẽ.</p>
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
+      <h1 className="font-display text-2xl font-bold sm:text-4xl">Triển lãm</h1>
+      <p className="mt-1.5 text-sm text-ink-soft sm:mt-2 sm:text-base">Chọn một khu trưng bày hoặc tìm theo tên tranh, chủ đề, tên người vẽ.</p>
       <Suspense fallback={<GallerySkeleton />}>
         <GalleryResults filter={filter} />
       </Suspense>
@@ -40,14 +40,17 @@ async function GalleryResults({ filter }: { filter: Promise<Filter> }) {
   return (
     <>
       <div className="mt-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <nav aria-label="Lọc theo chủ đề" className="flex flex-wrap gap-2">
+        <nav
+          aria-label="Lọc theo chủ đề"
+          className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0"
+        >
           <ThemeChip href={q ? `/gallery?q=${encodeURIComponent(q)}` : "/gallery"} active={!theme} label="Tất cả" />
           {THEMES.map((t) => {
             const params = new URLSearchParams({ theme: t.id, ...(q ? { q } : {}) });
             return <ThemeChip key={t.id} href={`/gallery?${params}`} active={theme === t.id} label={t.label} />;
           })}
         </nav>
-        <form action="/gallery" role="search" className="flex w-full max-w-sm items-center gap-2">
+        <form action="/gallery" role="search" className="flex w-full items-center gap-2 lg:max-w-sm">
           {theme && <input type="hidden" name="theme" value={theme} />}
           <label htmlFor="q" className="sr-only">
             Tìm tác phẩm
@@ -58,7 +61,7 @@ async function GalleryResults({ filter }: { filter: Promise<Filter> }) {
             type="search"
             defaultValue={q}
             placeholder="Tên tranh, chủ đề, người vẽ…"
-            className="w-full rounded-full border border-ink/15 bg-white px-4 py-2 text-sm placeholder:text-ink-soft/70"
+            className="w-full rounded-full border border-ink/15 bg-white px-4 py-2 text-[16px] placeholder:text-ink-soft/70 sm:text-sm"
           />
           <button
             type="submit"
@@ -99,8 +102,8 @@ function ThemeChip({ href, active, label }: { href: string; active: boolean; lab
       aria-current={active ? "page" : undefined}
       className={
         active
-          ? "rounded-full bg-ink px-4 py-1.5 text-sm font-semibold text-white"
-          : "rounded-full border border-ink/15 bg-white/60 px-4 py-1.5 text-sm font-medium text-ink-soft hover:bg-white hover:text-ink"
+          ? "shrink-0 whitespace-nowrap rounded-full bg-ink px-3.5 py-1.5 text-sm font-semibold text-white sm:px-4 sm:py-2"
+          : "shrink-0 whitespace-nowrap rounded-full border border-ink/15 bg-white/60 px-3.5 py-1.5 text-sm sm:px-4 sm:py-2 font-medium text-ink-soft hover:bg-white hover:text-ink"
       }
     >
       {label}
@@ -112,7 +115,7 @@ function GallerySkeleton() {
   return (
     <div className="mt-6 animate-pulse">
       <div className="h-9 w-2/3 rounded-full bg-wall-deep" />
-      <div className="mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-10 grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-8 sm:gap-y-10 lg:grid-cols-3">
         {Array.from({ length: 6 }, (_, i) => (
           <div key={i} className="aspect-[4/3] rounded bg-wall-deep" />
         ))}

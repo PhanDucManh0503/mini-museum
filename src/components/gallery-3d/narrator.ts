@@ -1,0 +1,140 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { readingTimeMs, vietnameseUtterance, vietnameseVoice } from "@/components/speech";
+
+/**
+ * Plays a narration as a list of segments, one subtitle per segment.
+ * - A segment with `audioUrl` plays that file (a student's recording or pre-generated voice).
+ * - Otherwise the text is spoken by the browser's Vietnamese voice, one sentence at a time so the subtitle
+ *   always matches what is being said.
+ * - With no Vietnamese voice (or with the voice turned off) the subtitles advance on a reading timer, so the
+ *   tour still flows and no foreign voice mangles the Vietnamese.
+ */
+export type Segment = { text: string; audioUrl?: string };
+
+export type VoiceMode = "voice" | "subtitles";
+
+type Run = {
+  segments: Segment[];
+  index: number;
+  onDone: () => void;
+  paused: boolean;
+  token: number;
+  timer?: ReturnType<typeof setTimeout>;
+  audio?: HTMLAudioElement;
+};
+
+/** True when the browser can speak Vietnamese, or when we cannot tell yet (voices not loaded). */
+function canSpeakVietnamese(): boolean {
+  if (!("speechSynthesis" in window)) return false;
+  return window.speechSynthesis.getVoices().length === 0 || Boolean(vietnameseVoice());
+}
+
+export function useNarrator(mode: VoiceMode) {
+  const [caption, setCaption] = useState<string | null>(null);
+  const run = useRef<Run | null>(null);
+  const modeRef = useRef(mode);
+
+  const halt = useCallback((r: Run) => {
+    clearTimeout(r.timer);
+    r.audio?.pause();
+    r.audio = undefined;
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  }, []);
+
+  const play = useCallback(
+    function playSegment(r: Run) {
+      if (run.current !== r || r.paused) return;
+      if (r.index >= r.segments.length) {
+        run.current = null;
+        setCaption(null);
+        r.onDone();
+        return;
+      }
+      const token = ++r.token;
+      const segment = r.segments[r.index];
+      setCaption(segment.text);
+
+      const next = () => {
+        if (run.current !== r || r.paused || r.token !== token) return;
+        clearTimeout(r.timer);
+        r.index += 1;
+        playSegment(r);
+      };
+      const onTimer = (ms: number) => {
+        r.timer = setTimeout(next, ms);
+      };
+
+      if (segment.audioUrl && modeRef.current === "voice") {
+        const audio = new Audio(segment.audioUrl);
+        r.audio = audio;
+        audio.onended = next;
+        audio.onerror = next;
+        audio.play().catch(next);
+        return;
+      }
+      if (modeRef.current === "voice" && canSpeakVietnamese()) {
+        const utterance = vietnameseUtterance(segment.text);
+        utterance.onend = next;
+        utterance.onerror = (e) => {
+          // Cancelling (pause/stop/skip) also fires an error; only a real failure moves on.
+          if (e.error !== "interrupted" && e.error !== "canceled") next();
+        };
+        window.speechSynthesis.speak(utterance);
+        // Some browsers never fire `end`; never let the tour get stuck.
+        onTimer(readingTimeMs(segment.text) * 2.5 + 3000);
+        return;
+      }
+      onTimer(readingTimeMs(segment.text));
+    },
+    [],
+  );
+
+  const stop = useCallback(() => {
+    const r = run.current;
+    run.current = null;
+    if (r) halt(r);
+    setCaption(null);
+  }, [halt]);
+
+  const speak = useCallback(
+    (segments: Segment[], onDone: () => void) => {
+      stop();
+      const r: Run = { segments, index: 0, onDone, paused: false, token: 0 };
+      run.current = r;
+      play(r);
+    },
+    [play, stop],
+  );
+
+  const pause = useCallback(() => {
+    const r = run.current;
+    if (!r || r.paused) return;
+    r.paused = true;
+    halt(r);
+  }, [halt]);
+
+  /** Continues from the start of the sentence that was interrupted. */
+  const resume = useCallback(() => {
+    const r = run.current;
+    if (!r || !r.paused) return;
+    r.paused = false;
+    play(r);
+  }, [play]);
+
+  // Switching voice on/off mid-sentence restarts that sentence in the new mode.
+  useEffect(() => {
+    if (modeRef.current === mode) return;
+    modeRef.current = mode;
+    const r = run.current;
+    if (r && !r.paused) {
+      halt(r);
+      play(r);
+    }
+  }, [mode, halt, play]);
+
+  useEffect(() => stop, [stop]);
+
+  return { caption, speak, stop, pause, resume };
+}

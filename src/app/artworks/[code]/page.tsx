@@ -69,11 +69,11 @@ export default async function ArtworkPage({ params }: PageProps<"/artworks/[code
       <ArtworkView artwork={artwork} aside={<QrPanel code={artwork.code} title={artwork.title} />} />
 
       {related.length > 0 && (
-        <section aria-labelledby="related-heading" className="mt-16">
-          <h2 id="related-heading" className="mb-6 font-display text-2xl font-bold">
+        <section aria-labelledby="related-heading" className="mt-12 sm:mt-16">
+          <h2 id="related-heading" className="mb-4 font-display text-xl font-bold sm:mb-6 sm:text-2xl">
             Cùng khu {themeLabel(artwork.theme)}
           </h2>
-          <ul className="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-8 sm:gap-y-10 lg:grid-cols-3">
             {related.map((a) => (
               <li key={a.code}>
                 <ArtworkCard artwork={a} />

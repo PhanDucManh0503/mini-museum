@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import { Pause, Volume2 } from "lucide-react";
+import { useSpeechSupported, useVietnameseVoice, vietnameseUtterance } from "@/components/speech";
 
 /**
  * Plays a work's commentary. A recorded/pre-generated audio file is used when there is one;
@@ -19,28 +20,15 @@ export function NarrationPlayer({ audioUrl, text }: { audioUrl?: string; text?: 
   return <SpeechButton text={text} />;
 }
 
-const noopSubscribe = () => () => {};
-
-function subscribeVoices(onChange: () => void) {
-  window.speechSynthesis.addEventListener("voiceschanged", onChange);
-  return () => window.speechSynthesis.removeEventListener("voiceschanged", onChange);
-}
-
-/** True until the voice list has loaded, so the warning only shows once we know there is no Vietnamese voice. */
-function vietnameseVoiceSnapshot() {
-  const voices = window.speechSynthesis.getVoices();
-  return voices.length === 0 || voices.some((v) => v.lang.toLowerCase().startsWith("vi"));
-}
-
 function SpeechButton({ text }: { text: string }) {
   // Server render: not supported, so the button only appears after hydration on browsers that can speak.
-  const supported = useSyncExternalStore(noopSubscribe, () => "speechSynthesis" in window, () => false);
+  const supported = useSpeechSupported();
   return supported ? <SpeechControls text={text} /> : null;
 }
 
 function SpeechControls({ text }: { text: string }) {
   const [speaking, setSpeaking] = useState(false);
-  const hasVietnameseVoice = useSyncExternalStore(subscribeVoices, vietnameseVoiceSnapshot, () => true);
+  const vietnamese = useVietnameseVoice();
 
   // Stop speaking when the visitor leaves the page or moves to the next tour stop.
   useEffect(() => () => window.speechSynthesis.cancel(), []);
@@ -52,11 +40,7 @@ function SpeechControls({ text }: { text: string }) {
       setSpeaking(false);
       return;
     }
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = "vi-VN";
-    const voice = synth.getVoices().find((v) => v.lang.toLowerCase().startsWith("vi"));
-    if (voice) utterance.voice = voice;
-    utterance.rate = 0.95;
+    const utterance = vietnameseUtterance(text);
     utterance.onend = () => setSpeaking(false);
     utterance.onerror = () => setSpeaking(false);
     synth.cancel();
@@ -75,7 +59,7 @@ function SpeechControls({ text }: { text: string }) {
         {speaking ? <Pause aria-hidden className="size-4" /> : <Volume2 aria-hidden className="size-4" />}
         {speaking ? "Dừng thuyết minh" : "Nghe thuyết minh"}
       </button>
-      {!hasVietnameseVoice && (
+      {vietnamese === "no" && (
         <p className="mt-2 text-xs text-ink-soft">
           Thiết bị này chưa có giọng đọc tiếng Việt nên giọng đọc có thể không chuẩn. Bạn vẫn đọc được nội dung bên dưới.
         </p>

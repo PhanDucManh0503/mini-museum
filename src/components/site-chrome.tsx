@@ -11,17 +11,17 @@ const NAV = [
 export function SiteHeader() {
   return (
     <header className="border-b border-ink/10 bg-wall/90 backdrop-blur supports-[backdrop-filter]:bg-wall/75 sticky top-0 z-20">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-x-4 px-4 sm:px-6">
+      <div className="mx-auto flex h-[56px] max-w-6xl items-center justify-between gap-x-4 px-4 sm:px-6">
         <Link href="/" className="flex shrink-0 items-center gap-2">
-          <Landmark aria-hidden className="size-6 text-accent" />
-          <span className="whitespace-nowrap font-display text-lg font-bold tracking-tight sm:text-xl">{SITE_NAME}</span>
+          <Landmark aria-hidden className="size-5 text-accent sm:size-6" />
+          <span className="whitespace-nowrap font-display text-base font-bold tracking-tight sm:text-xl">{SITE_NAME}</span>
         </Link>
         <nav aria-label="Điều hướng chính" className="flex gap-0.5 text-sm font-medium sm:gap-1">
           {NAV.map((item) => (
             <Link
               key={item.href}
               href={item.href}
-              className="whitespace-nowrap rounded-full px-2 py-1.5 text-ink-soft transition hover:bg-wall-deep hover:text-ink sm:px-3"
+              className="whitespace-nowrap rounded-full px-2.5 py-2 text-ink-soft transition hover:bg-wall-deep hover:text-ink sm:px-3"
             >
               {/* Short labels on phones keep the header on one line (the 3D page relies on its height). */}
               <span className="sm:hidden">{item.short}</span>

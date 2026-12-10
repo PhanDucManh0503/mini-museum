@@ -10,22 +10,22 @@ export function ArtworkView({ artwork, aside }: { artwork: PublicArtwork; aside?
   const portrait = artwork.imageHeight > artwork.imageWidth;
 
   return (
-    <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-      <figure className={portrait ? "mx-auto w-full max-w-md" : "w-full"}>
+    <div className="grid items-start gap-6 sm:gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-10">
+      <figure className={portrait ? "mx-auto w-full max-w-md" : "mx-auto w-full max-w-2xl lg:max-w-none"}>
         <div className="artwork-frame">
           <Image
             src={artwork.imageUrl}
             alt={artwork.title}
             width={artwork.imageWidth}
             height={artwork.imageHeight}
-            sizes="(min-width: 1024px) 60vw, 100vw"
+            sizes="(min-width: 1024px) 60vw, (min-width: 672px) 672px, 100vw"
             className="h-auto w-full"
             priority
           />
         </div>
       </figure>
 
-      <div className="space-y-6">
+      <div className="space-y-5 sm:space-y-6">
         <div>
           <Link
             href={`/gallery?theme=${artwork.theme}`}
@@ -33,7 +33,7 @@ export function ArtworkView({ artwork, aside }: { artwork: PublicArtwork; aside?
           >
             {themeLabel(artwork.theme)}
           </Link>
-          <h1 className="mt-1 font-display text-3xl font-bold leading-tight sm:text-4xl">{artwork.title}</h1>
+          <h1 className="mt-1 font-display text-2xl font-bold leading-tight sm:text-4xl">{artwork.title}</h1>
           <p className="mt-2 text-ink-soft">
             Người vẽ: <span className="font-semibold text-ink">{artwork.artistName}</span>
           </p>
@@ -46,7 +46,7 @@ export function ArtworkView({ artwork, aside }: { artwork: PublicArtwork; aside?
         )}
 
         {(artwork.narration || artwork.audioUrl) && (
-          <section aria-labelledby="narration-heading" className="space-y-3 rounded-2xl bg-accent-soft/60 p-5">
+          <section aria-labelledby="narration-heading" className="space-y-3 rounded-2xl bg-accent-soft/60 p-4 sm:p-5">
             <h2 id="narration-heading" className="font-display text-lg font-semibold">
               Thuyết minh
             </h2>

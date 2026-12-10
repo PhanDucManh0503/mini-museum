@@ -41,10 +41,10 @@ export default async function TourStepPage({ params }: PageProps<"/tour/[step]">
   const next = stop.step < total ? `/tour/${stop.step + 1}` : null;
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+    <div className="mx-auto max-w-6xl px-4 pt-6 sm:px-6 sm:py-8">
       <TourKeys prev={prev} next={next} />
 
-      <div className="mb-8 flex items-center gap-4">
+      <div className="mb-6 flex items-center gap-4 sm:mb-8">
         <Link
           href="/tour"
           className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-soft hover:text-ink"
@@ -62,7 +62,7 @@ export default async function TourStepPage({ params }: PageProps<"/tour/[step]">
       </div>
 
       {stop.note && (
-        <p className="mb-8 border-l-4 border-frame pl-4 font-display text-lg italic text-ink-soft">{stop.note}</p>
+        <p className="mb-6 border-l-4 border-frame pl-4 font-display text-base italic text-ink-soft sm:mb-8 sm:text-lg">{stop.note}</p>
       )}
 
       <ArtworkView
@@ -74,34 +74,44 @@ export default async function TourStepPage({ params }: PageProps<"/tour/[step]">
         }
       />
 
-      <nav aria-label="Điều hướng tour" className="mt-12 flex items-center justify-between gap-4 border-t border-ink/10 pt-6">
+      {/* On phones the buttons stick to the bottom of the screen, so the visitor never scrolls to find them. */}
+      <nav
+        aria-label="Điều hướng tour"
+        className="sticky bottom-0 z-10 -mx-4 mt-8 flex items-center justify-between gap-3 border-t border-ink/10 bg-wall/95 px-4 py-2.5 backdrop-blur pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:static sm:mx-0 sm:mt-12 sm:bg-transparent sm:px-0 sm:pt-6 sm:pb-0 sm:backdrop-blur-none"
+      >
         {prev ? (
           <Link
             href={prev}
-            className="inline-flex items-center gap-2 rounded-full border border-ink/20 bg-white/60 px-5 py-2.5 font-semibold transition hover:bg-white"
+            className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-ink/20 bg-white/60 px-4 py-2 text-sm font-semibold sm:py-2.5 sm:text-base transition hover:bg-white sm:px-5"
           >
-            <ArrowLeft aria-hidden className="size-5" /> Tranh trước
+            <ArrowLeft aria-hidden className="size-5" /> <span className="sm:hidden">Trước</span>
+            <span className="hidden sm:inline">Tranh trước</span>
           </Link>
         ) : (
           <span />
         )}
+        <span className="text-sm font-semibold tabular-nums text-ink-soft sm:hidden">
+          {stop.step}/{total}
+        </span>
         {next ? (
           <Link
             href={next}
-            className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 font-semibold text-white transition hover:bg-accent/90"
+            className="inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white transition hover:bg-accent/90 sm:px-5 sm:py-2.5 sm:text-base"
           >
-            Tranh tiếp theo <ArrowRight aria-hidden className="size-5" />
+            <span className="sm:hidden">Tiếp theo</span>
+            <span className="hidden sm:inline">Tranh tiếp theo</span> <ArrowRight aria-hidden className="size-5" />
           </Link>
         ) : (
           <Link
             href="/gallery"
-            className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 font-semibold text-white transition hover:bg-accent/90"
+            className="inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white transition hover:bg-accent/90 sm:px-5 sm:py-2.5 sm:text-base"
           >
-            Kết thúc tour, xem tất cả tác phẩm <ArrowRight aria-hidden className="size-5" />
+            <span className="sm:hidden">Kết thúc tour</span>
+            <span className="hidden sm:inline">Kết thúc tour, xem tất cả tác phẩm</span> <ArrowRight aria-hidden className="size-5" />
           </Link>
         )}
       </nav>
-      <p className="mt-3 hidden text-center text-xs text-ink-soft sm:block">Mẹo: dùng phím ← → để chuyển tranh.</p>
+      <p className="mt-3 hidden text-center text-xs text-ink-soft sm:block pointer-coarse:hidden">Mẹo: dùng phím ← → để chuyển tranh.</p>
     </div>
   );
 }

@@ -29,7 +29,7 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
 | 3 | Khu quản trị | Chưa bắt đầu |
 | 4 | Tích hợp AI | Chưa bắt đầu |
 | 5 | Thử nghiệm với học sinh | Chưa bắt đầu |
-| 3D | Phòng tranh 3D | Đang làm: bản thử chạy được, còn tối ưu và thuyết minh giọng nói |
+| 3D | Phòng tranh 3D | Đang làm: có ánh sáng và tour tự động có thuyết minh; còn giảm dung lượng, thử máy thật, giọng thu sẵn |
 
 ---
 
@@ -59,6 +59,10 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
 - [x] **P1.0g.** Tác phẩm bị ẩn/gỡ hiện thông báo; tác phẩm chờ duyệt và mã sai trả 404.
 - [x] **P1.0h.** Tour `/tour`: thanh tiến độ, nút trước/sau, phím ← →.
 - [x] **P1.0i.** API: `GET /api/artworks`, `GET /api/artworks/<mã>`, `GET /api/artworks/<mã>/qr`.
+- [x] **P1.0j. Giao diện responsive** (đã thử bằng Playwright ở 344–1920 px: Galaxy Fold/S, iPhone SE/15/Pro Max, iPad mini/iPad dọc và ngang, laptop, màn hình lớn):
+  - điện thoại: chữ và khoảng cách gọn hơn, lưới tranh 2 cột, chip chủ đề vuốt ngang, thanh Trước/Tiếp của tour dính đáy màn hình;
+  - tablet: trang tác phẩm một cột với tranh vừa khung, mã QR tự xếp theo bề rộng chỗ chứa;
+  - không trang nào bị cuộn ngang; ô tìm kiếm cỡ chữ 16 px để iPhone không tự phóng to.
 
 ### Còn lại
 
@@ -197,6 +201,10 @@ Phòng tranh 3D để người xem dạo quanh như đi triển lãm thật. Th�
 - [x] **3D.0d.** Đồ trang trí và khách tham quan từ Polyfork (CC BY 4.0, ghi công ở `public/models/CREDITS.md` và góc màn hình): ghế, cây, bục tượng, 3 nhân vật có hoạt ảnh.
 - [x] **3D.0e.** Máy không hỗ trợ WebGL hiện thông báo và link sang bản 2D; thư viện 3D chỉ tải ở trang này.
 - [x] **3D.0f.** Chỉnh cho điện thoại: thanh menu một dòng, đứng lùi xa hơn để thấy trọn tranh phía trên bảng thông tin.
+- [x] **3D.4. Ánh sáng:** phòng tối ấm, mỗi bức tranh có đèn rọi (đèn trên trần, chùm sáng, quầng sáng trên tường và sàn); tranh đang xem sáng hơn. Làm bằng ánh sáng giả (không đổ bóng thật) để điện thoại vẫn mượt.
+- [x] **3D.6. Tour tự động có thuyết minh:** bấm một nút là đi lần lượt từng bức, đọc lời dẫn, tên tranh, người vẽ và thuyết minh (hoặc mô tả của học sinh), nghe xong tự sang bức tiếp; tạm dừng/tiếp tục, tắt giọng (vẫn có phụ đề), dừng tour; tự đi bằng phím hoặc bấm sàn thì tour dừng; hết tour có màn hình cảm ơn.
+  - Giọng đọc: file âm thanh của tác phẩm nếu có (`audioUrl`), không thì giọng tiếng Việt của trình duyệt; máy không có giọng tiếng Việt thì chỉ hiện phụ đề.
+- [x] **3D.0g.** Responsive cho phòng 3D: điện thoại dọc/ngang (màn thấp thì nút chỉ còn biểu tượng), tablet, desktop; không còn footer làm trang cuộn dưới phòng 3D.
 
 ### Còn lại
 
@@ -204,14 +212,12 @@ Phòng tranh 3D để người xem dạo quanh như đi triển lãm thật. Th�
   - Xong khi: tổng mô hình dưới 1,5 MB, trang 3D mở xong dưới 5 giây trên 4G.
 - [ ] **3D.2. Thử trên điện thoại thật** (Android tầm trung + iPhone): có mượt không, nóng máy không, thời gian tải. Ghi kết quả vào đây.
 - [ ] **3D.3. Ảnh tranh riêng cho 3D:** bản thu nhỏ khoảng 1024 px để tải nhanh; làm cùng lúc với kho ảnh (DB.4).
-- [ ] **3D.4. Ánh sáng đẹp hơn:** đèn rọi riêng từng bức tranh, phòng tối hơn một chút để tranh nổi bật, bóng đổ mềm (chỉ bật trên máy tính nếu điện thoại chậm).
-- [ ] **3D.5. Thuyết minh bằng giọng nói trong phòng 3D:** đến gần tranh thì tự phát (âm thanh theo vị trí, đi xa thì nhỏ dần), có phụ đề. Cần: P1.3 hoặc 3D.7.
-- [ ] **3D.6. Tour tự động:** bấm một nút là camera tự đi từ tranh này sang tranh khác, phát thuyết minh, nghe xong tự chuyển tranh; bấm dừng bất cứ lúc nào.
+- [ ] **3D.5. Thuyết minh khi tự dạo (ngoài tour):** đến gần tranh thì tự phát (âm thanh theo vị trí, đi xa thì nhỏ dần). Phụ đề và thuyết minh trong tour đã có ở 3D.6. Cần: P1.3 hoặc 3D.7.
 - [ ] **3D.7. Học sinh tự thu âm giới thiệu tranh của mình** ngay trong form đăng tranh (P2.4): ghi âm trên trình duyệt, nghe lại, gửi kèm tranh, admin duyệt cùng tranh.
 - [ ] **3D.8. Giọng đọc AI tiếng Việt cho tranh không có bản thu âm:** tạo file âm thanh một lần khi tác phẩm được duyệt, lưu lại để phát; giáo viên/admin nghe thử trước khi bật.
 - [ ] **3D.9. Không đi xuyên đồ vật:** chặn va chạm với ghế, bục tượng, nhân vật.
 - [ ] **3D.10. Chia nhiều phòng theo chủ đề** khi nhiều tác phẩm (20 tranh thì sảnh dài khoảng 48 m): mỗi khu một phòng, có cửa và biển tên.
-- [ ] **3D.11. Test Playwright cho trang 3D:** mở trang, bắt đầu tour, bấm tranh, đi bằng phím, màn hình điện thoại; không có lỗi trong console.
+- [ ] **3D.11. Đưa test Playwright của trang 3D vào repo** (đã chạy thử ngoài repo: tour tự chuyển tranh, phụ đề, tạm dừng, tắt giọng, phím W dừng tour, màn hình kết thúc, điện thoại; không lỗi console). Làm cùng P1.7.
 - [ ] **3D.12 (để sau).** Thấy khách tham quan khác đang online trong phòng (Supabase Realtime). Chỉ làm khi các phần trên đã ổn.
 
 ---

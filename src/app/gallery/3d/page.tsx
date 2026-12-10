@@ -19,9 +19,10 @@ async function loadEntries() {
 
 export default async function Gallery3DPage() {
   const entries = await loadEntries();
-  // The 3D view fills the screen below the header: 57px = header (h-14) + its 1px border.
+  // The 3D view fills the screen below the header: 57px = header (56px) + its 1px border.
+  // data-fullscreen hides the site footer (globals.css), so the page never scrolls under the canvas.
   return (
-    <div className="h-[calc(100dvh-57px)] min-h-[480px]">
+    <div data-fullscreen className="h-[calc(100dvh-57px)] min-h-[300px]">
       <h1 className="sr-only">Phòng tranh 3D</h1>
       <Gallery3DLoader entries={entries} />
     </div>

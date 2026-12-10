@@ -141,7 +141,7 @@ const tour: Tour = {
     { code: "k7m2qa", note: "Mở đầu tour bằng sắc vàng của mùa lúa chín." },
     { code: "p3x8vd" },
     { code: "r5n1te", note: "Từ phong cảnh, chúng ta đến với những người thân yêu." },
-    { code: "w9c4hb", note: "Khu tranh lịch sử. Nhấn nút nghe để nghe thuyết minh." },
+    { code: "w9c4hb", note: "Chúng ta bước sang khu tranh lịch sử." },
     { code: "f2j6ks" },
     { code: "m8t3yg", note: "Thư giãn một chút với thế giới động vật." },
     { code: "b6q9we" },

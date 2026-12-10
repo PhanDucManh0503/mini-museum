@@ -13,18 +13,18 @@ export function ArtworkCard({ artwork, priority = false }: { artwork: PublicArtw
             src={artwork.imageUrl}
             alt={artwork.title}
             fill
-            sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+            sizes="(min-width: 1024px) 33vw, 50vw"
             className="object-contain"
             priority={priority}
           />
         </div>
       </div>
-      <div className="mt-3 px-1">
-        <p className="text-xs font-semibold uppercase tracking-wider text-accent">{themeLabel(artwork.theme)}</p>
-        <h3 className="mt-0.5 font-display text-lg font-semibold leading-snug group-hover:underline">
+      <div className="mt-2 px-0.5 sm:mt-3 sm:px-1">
+        <p className="text-[0.65rem] font-semibold uppercase tracking-wider text-accent sm:text-xs">{themeLabel(artwork.theme)}</p>
+        <h3 className="mt-0.5 font-display text-base font-semibold leading-snug group-hover:underline sm:text-lg">
           {artwork.title}
         </h3>
-        <p className="text-sm text-ink-soft">{artwork.artistName}</p>
+        <p className="text-xs text-ink-soft sm:text-sm">{artwork.artistName}</p>
       </div>
     </Link>
   );
@@ -32,7 +32,7 @@ export function ArtworkCard({ artwork, priority = false }: { artwork: PublicArtw
 
 export function ArtworkGrid({ artworks }: { artworks: PublicArtwork[] }) {
   return (
-    <ul className="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-8 sm:gap-y-10 lg:grid-cols-3">
       {artworks.map((artwork, i) => (
         <li key={artwork.code}>
           <ArtworkCard artwork={artwork} priority={i < 3} />

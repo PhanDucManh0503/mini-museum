@@ -17,7 +17,6 @@ const COLORS = {
   floor: "#a87c55",
   ceiling: "#faf8f3",
   frame: "#c49a5a",
-  mat: "#fffdf8",
   plaque: "#fffdf8",
 };
 
@@ -38,24 +37,39 @@ export type WalkRequest = { x: number; z: number; yaw?: number; pitch?: number; 
 export function GalleryScene({
   layout,
   hovered,
+  active,
   walkTo,
   onHover,
   onSelect,
   onWalk,
+  onArrive,
+  onManualMove,
 }: {
   layout: HallLayout;
   hovered: number | null;
+  /** The painting being looked at or narrated: its light is turned up. */
+  active: number | null;
   walkTo: WalkRequest | null;
   onHover: (index: number | null) => void;
   onSelect: (index: number) => void;
   onWalk: (x: number, z: number) => void;
+  /** Called with the request id when a walk request has been reached. */
+  onArrive: (id: number) => void;
+  /** Called when the visitor starts walking with the keyboard. */
+  onManualMove: () => void;
 }) {
+  // Gallery lighting: a dim, warm room where each painting has its own (faked) spotlight, which costs
+  // nothing per light, so it stays smooth on phones however many paintings there are.
+  const lampXs = [-layout.length / 3, 0, layout.length / 3];
   return (
     <>
-      <color attach="background" args={["#e9e2d4"]} />
-      <hemisphereLight args={["#fffaf0", "#a08060", 1.3]} />
-      <ambientLight intensity={1.2} />
-      <directionalLight position={[0, 10, 2]} intensity={1.0} />
+      <color attach="background" args={["#2e2620"]} />
+      <fog attach="fog" args={["#2e2620", 16, 48]} />
+      <hemisphereLight args={["#fff1dc", "#5a4636", 0.55]} />
+      <ambientLight intensity={0.3} />
+      {lampXs.map((x) => (
+        <pointLight key={x} position={[x, 3.6, 0]} intensity={9} color="#ffd9a8" />
+      ))}
 
       <Room layout={layout} onWalk={onWalk} />
       {layout.items.map((item) => (
@@ -63,13 +77,65 @@ export function GalleryScene({
           key={item.artwork.code}
           item={item}
           hovered={hovered === item.index}
+          active={active === item.index}
+          ceilingHeight={layout.height}
           onHover={onHover}
           onSelect={onSelect}
         />
       ))}
       <Furnishings layout={layout} />
-      <CameraRig layout={layout} walkTo={walkTo} />
+      <CameraRig layout={layout} walkTo={walkTo} onArrive={onArrive} onManualMove={onManualMove} />
     </>
+  );
+}
+
+/** A soft round glow (white centre fading to transparent), shared by every fake light. */
+let glowTextureCache: THREE.CanvasTexture | null = null;
+function glowTexture(): THREE.CanvasTexture {
+  if (glowTextureCache) return glowTextureCache;
+  const size = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d")!;
+  const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  g.addColorStop(0, "rgba(255,255,255,1)");
+  g.addColorStop(0.45, "rgba(255,255,255,0.55)");
+  g.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+  glowTextureCache = new THREE.CanvasTexture(canvas);
+  return glowTextureCache;
+}
+
+/** An additive glow on a surface: how a spotlight's pool of light looks, without a real light. */
+function Glow({
+  size,
+  color,
+  opacity,
+  ...props
+}: {
+  size: [number, number];
+  color: string;
+  opacity: number;
+  position: [number, number, number];
+  rotation?: [number, number, number];
+}) {
+  const map = useMemo(() => glowTexture(), []);
+  return (
+    <mesh {...props}>
+      <planeGeometry args={size} />
+      <meshBasicMaterial
+        map={map}
+        color={color}
+        transparent
+        opacity={opacity}
+        blending={THREE.AdditiveBlending}
+        depthWrite={false}
+        fog={false}
+        toneMapped={false}
+      />
+    </mesh>
   );
 }
 
@@ -110,10 +176,11 @@ function Room({ layout, onWalk }: { layout: HallLayout; onWalk: (x: number, z: n
         <planeGeometry args={[L, W]} />
         <meshStandardMaterial color={COLORS.ceiling} />
       </mesh>
-      {[-W / 4, W / 4].map((z) => (
-        <mesh key={z} position={[0, H - 0.02, z]} rotation-x={Math.PI / 2}>
-          <planeGeometry args={[L - 2, 0.25]} />
-          <meshBasicMaterial color="#fffdf5" />
+      {/* Lighting tracks along the ceiling, one above each wall of paintings. */}
+      {[-W / 2 + 1.1, W / 2 - 1.1].map((z) => (
+        <mesh key={z} position={[0, H - 0.03, z]}>
+          <boxGeometry args={[L - 1, 0.04, 0.08]} />
+          <meshStandardMaterial color="#2b2622" metalness={0.4} roughness={0.5} />
         </mesh>
       ))}
       {/* Long walls. */}
@@ -122,9 +189,10 @@ function Room({ layout, onWalk }: { layout: HallLayout; onWalk: (x: number, z: n
       {/* Entrance wall behind the visitor, accent wall with the banner at the far end. */}
       <Wall position={[-L / 2, H / 2, 0]} size={[W, H]} rotationY={Math.PI / 2} color={COLORS.wall} />
       <Wall position={[L / 2, H / 2, 0]} size={[W, H]} rotationY={-Math.PI / 2} color={COLORS.accentWall} />
+      <Glow size={[7, 4.5]} color="#ffcf9a" opacity={0.55} position={[L / 2 - 0.03, 2.5, 0]} rotation={[0, -Math.PI / 2, 0]} />
       <mesh position={[L / 2 - 0.02, 2.6, 0]} rotation-y={-Math.PI / 2}>
         <planeGeometry args={[4, 1.5]} />
-        <meshBasicMaterial map={banner} toneMapped={false} />
+        <meshBasicMaterial map={banner} toneMapped={false} fog={false} />
       </mesh>
       {/* Skirting boards. */}
       {[-1, 1].map((s) => (
@@ -161,11 +229,15 @@ function Wall({
 function Painting({
   item,
   hovered,
+  active,
+  ceilingHeight,
   onHover,
   onSelect,
 }: {
   item: PlacedArtwork;
   hovered: boolean;
+  active: boolean;
+  ceilingHeight: number;
   onHover: (index: number | null) => void;
   onSelect: (index: number) => void;
 }) {
@@ -204,33 +276,80 @@ function Painting({
 
   return (
     <group position={item.position} rotation-y={item.rotationY}>
+      {/* Spotlight on the wall around the painting; brighter when hovered or being narrated. */}
+      <Glow
+        size={[w + 2.6, h + 2.8]}
+        color="#ffd9a0"
+        opacity={active ? 1 : hovered ? 0.85 : 0.6}
+        position={[0, 0.2, -0.045]}
+      />
       {/* Gold frame, cream mat, then the painting itself (unlit, so its colours stay true). */}
       <mesh position={[0, 0, 0]} {...handlers}>
         <boxGeometry args={[w + 0.34, h + 0.34, 0.06]} />
         <meshStandardMaterial
           color={COLORS.frame}
-          metalness={0.15}
-          roughness={0.5}
-          emissive={hovered ? "#8a6a2a" : "#000000"}
+          metalness={0.2}
+          roughness={0.45}
+          emissive={active || hovered ? "#8a6a2a" : "#4a3818"}
         />
       </mesh>
       <mesh position={[0, 0, 0.01]}>
         <boxGeometry args={[w + 0.18, h + 0.18, 0.06]} />
-        <meshStandardMaterial color={COLORS.mat} />
+        <meshBasicMaterial color="#f4eee2" fog={false} />
       </mesh>
       <mesh position={[0, 0, 0.042]} {...handlers}>
         <planeGeometry args={[w, h]} />
-        <meshBasicMaterial map={texture} toneMapped={false} />
+        <meshBasicMaterial map={texture} toneMapped={false} fog={false} />
       </mesh>
       {/* Wall label beside the painting, at reading height. */}
       <mesh position={[w / 2 + 0.55, -0.35, 0.01]} {...handlers}>
         <planeGeometry args={[0.6, 0.28]} />
-        <meshBasicMaterial map={plaque} toneMapped={false} />
+        <meshBasicMaterial map={plaque} toneMapped={false} fog={false} />
       </mesh>
-      {/* Soft light pool on the floor in front of the painting. */}
-      <mesh position={[0, -item.position[1] + 0.004, 0.9]} rotation-x={-Math.PI / 2}>
-        <circleGeometry args={[0.9, 32]} />
-        <meshBasicMaterial color="#fff4dc" transparent opacity={0.18} />
+      <SpotFixture target={[0, 0, 0.05]} from={[0, ceilingHeight - item.position[1] - 0.12, 1.1]} />
+      {/* Pool of light on the floor in front of the painting. */}
+      <Glow
+        size={[2.6, 2.6]}
+        color="#ffe2b8"
+        opacity={active ? 0.55 : 0.35}
+        position={[0, -item.position[1] + 0.005, 0.9]}
+        rotation={[-Math.PI / 2, 0, 0]}
+      />
+    </group>
+  );
+}
+
+/** A small ceiling spotlight aimed at the painting, with a faint beam of light. */
+function SpotFixture({ from, target }: { from: [number, number, number]; target: [number, number, number] }) {
+  const { beamPosition, beamQuaternion, length, headQuaternion } = useMemo(() => {
+    const a = new THREE.Vector3(...from);
+    const b = new THREE.Vector3(...target);
+    const dir = b.clone().sub(a);
+    const length = dir.length();
+    dir.normalize();
+    // Cone tip (+y) at the lamp, open end toward the painting.
+    const beamQuaternion = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
+    const headQuaternion = beamQuaternion.clone();
+    return { beamPosition: a.clone().add(b).multiplyScalar(0.5), beamQuaternion, length, headQuaternion };
+  }, [from, target]);
+
+  return (
+    <group>
+      <mesh position={from} quaternion={headQuaternion}>
+        <cylinderGeometry args={[0.07, 0.1, 0.22, 16]} />
+        <meshStandardMaterial color="#26211d" metalness={0.5} roughness={0.4} />
+      </mesh>
+      <mesh position={beamPosition} quaternion={beamQuaternion}>
+        <coneGeometry args={[1.1, length, 32, 1, true]} />
+        <meshBasicMaterial
+          color="#ffe7c2"
+          transparent
+          opacity={0.045}
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+          side={THREE.DoubleSide}
+          fog={false}
+        />
       </mesh>
     </group>
   );
@@ -367,16 +486,30 @@ function Walker({
  * - W/S or ↑/↓ to walk, A/D to step sideways, ←/→ to turn.
  * - A walk request (clicking the floor or a painting) glides the visitor there.
  */
-function CameraRig({ layout, walkTo }: { layout: HallLayout; walkTo: WalkRequest | null }) {
+function CameraRig({
+  layout,
+  walkTo,
+  onArrive,
+  onManualMove,
+}: {
+  layout: HallLayout;
+  walkTo: WalkRequest | null;
+  onArrive: (id: number) => void;
+  onManualMove: () => void;
+}) {
   const { camera, gl } = useThree();
   const look = useRef({ yaw: layout.start.yaw, pitch: 0 });
   const pos = useRef(new THREE.Vector2(layout.start.x, layout.start.z));
-  const goal = useRef<{ x: number; z: number; yaw?: number; pitch: number } | null>(null);
+  const goal = useRef<{ x: number; z: number; yaw?: number; pitch: number; id: number } | null>(null);
+  const callbacks = useRef({ onArrive, onManualMove });
+  useEffect(() => {
+    callbacks.current = { onArrive, onManualMove };
+  }, [onArrive, onManualMove]);
   const keys = useRef(new Set<string>());
   const drag = useRef({ active: false, x: 0, y: 0 });
 
   useEffect(() => {
-    if (walkTo) goal.current = { x: walkTo.x, z: walkTo.z, yaw: walkTo.yaw, pitch: walkTo.pitch ?? 0 };
+    if (walkTo) goal.current = { x: walkTo.x, z: walkTo.z, yaw: walkTo.yaw, pitch: walkTo.pitch ?? 0, id: walkTo.id };
   }, [walkTo]);
 
   useEffect(() => {
@@ -408,6 +541,8 @@ function CameraRig({ layout, walkTo }: { layout: HallLayout; walkTo: WalkRequest
       const key = e.key.toLowerCase();
       if (!movementKeys.has(key)) return;
       e.preventDefault();
+      // Turning (←/→) is fine while listening; walking means the visitor took over.
+      if (!keys.current.has(key) && key !== "arrowleft" && key !== "arrowright") callbacks.current.onManualMove();
       keys.current.add(key);
     };
     const onKeyUp = (e: KeyboardEvent) => keys.current.delete(e.key.toLowerCase());
@@ -464,7 +599,10 @@ function CameraRig({ layout, walkTo }: { layout: HallLayout; walkTo: WalkRequest
         l.pitch += (g.pitch - l.pitch) * (1 - Math.exp(-5 * dt));
         yawDone = Math.abs(diff) < 0.005;
       }
-      if (dist < 0.01 && yawDone) goal.current = null;
+      if (dist < 0.01 && yawDone) {
+        goal.current = null;
+        callbacks.current.onArrive(g.id);
+      }
     }
 
     const b = layout.bounds;
