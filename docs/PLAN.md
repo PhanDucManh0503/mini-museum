@@ -109,11 +109,13 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Học sinh chỉ thấy và sửa hồ sơ, tác phẩm của chính mình.
   - Chỉ admin duyệt/ẩn/xóa tác phẩm, sửa tour, đổi vai trò, khóa tài khoản, đọc báo cáo và nhật ký.
   - Xong khi: có test chứng minh học sinh A không đọc/sửa được tác phẩm chờ duyệt của học sinh B.
-- [ ] **DB.4. Kho ảnh (Supabase Storage).** Cần: DB.1.
-  - Ảnh chờ duyệt để ở kho riêng tư (người ngoài không mở được kể cả khi biết link).
-  - Khi duyệt thì chuyển sang kho công khai.
+- [ ] **DB.4. Kho ảnh (Supabase Storage).** Thiết kế và các luồng: [IMAGE-STORAGE.md](IMAGE-STORAGE.md). Cần: DB.1.
+  - 3 kho: `originals` riêng tư (ảnh gốc, ảnh chờ duyệt; người ngoài không mở được kể cả khi biết link), `artworks` và `process` công khai (chỉ ảnh đã duyệt).
+  - Khi duyệt thì tạo ảnh WebP (2000 px cho trang, 1024 px cho phòng 3D) vào kho công khai; ẩn/gỡ thì xoá ảnh công khai.
+  - Cơ sở dữ liệu chỉ lưu đường dẫn trong kho; một hàm `publicImageUrl()` tạo link.
+  - Google Drive chỉ dùng để thầy cô gom tranh gốc, nhập sang kho bằng script (DB.6); web không đọc ảnh thẳng từ Drive.
 - [ ] **DB.5. Chuyển `repository.ts` sang đọc Supabase**, giữ nguyên tên và tham số các hàm. Trang và API không cần sửa. Cần: DB.2, DB.3.
-- [ ] **DB.6. Nhập 20 tác phẩm của P1.1 vào cơ sở dữ liệu** (script seed), xóa `sample-data.ts`. Cần: P1.1, DB.5.
+- [ ] **DB.6. Nhập 20 tác phẩm của P1.1 vào cơ sở dữ liệu** (script seed, đọc thư mục Google Drive của thầy cô: [luồng nhập](IMAGE-STORAGE.md#luồng-nhập-tranh-có-sẵn-từ-google-drive)), xóa `sample-data.ts`. Cần: P1.1, DB.5.
 - [ ] **DB.7. Sao lưu:** bật sao lưu tự động hoặc lịch xuất dữ liệu định kỳ; thử khôi phục một lần.
 - [ ] **DB.8. Không để project ngủ:** gói miễn phí tự tạm dừng sau 7 ngày không ai truy cập, làm mã QR đã in không mở được. Nâng gói Pro trong thời gian triển lãm hoặc đặt lịch gọi định kỳ.
 
@@ -147,7 +149,7 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
 - [ ] **P3.2. Trang tổng quan:** số tài khoản, số tác phẩm, số đang chờ duyệt, báo cáo chưa xử lý. Cần: P3.1.
 - [ ] **P3.3. Hàng chờ duyệt.** Cần: P3.1.
   - Xem ảnh lớn và thông tin; ba nút Duyệt / Yêu cầu sửa (kèm lời nhắn) / Từ chối (kèm lý do).
-  - Duyệt thì chuyển ảnh sang kho công khai, ghi `audit_log`, cập nhật trang công khai ngay (`revalidateTag("artworks")`).
+  - Duyệt thì tạo ảnh công khai từ bản gốc, ghi `audit_log`, cập nhật trang công khai ngay (`updateTag("artworks")` trong Server Action). Luồng chi tiết: [IMAGE-STORAGE.md](IMAGE-STORAGE.md#luồng-admin-duyệt-tranh).
 - [ ] **P3.4. Quản lý tác phẩm:** tìm, sửa, ẩn, hiện lại, gỡ, xử lý yêu cầu xóa; mọi thao tác ghi `audit_log`. Cần: P3.1.
 - [ ] **P3.5. Quản lý tài khoản:** xem danh sách, khóa/mở khóa, cấp/thu quyền admin. Xóa tài khoản phải xác nhận 2 bước. Cần: P3.1.
 - [ ] **P3.6. Quản lý tour:** thêm/bớt điểm dừng, kéo thả đổi thứ tự, sửa lời dẫn. Cần: P3.1.
