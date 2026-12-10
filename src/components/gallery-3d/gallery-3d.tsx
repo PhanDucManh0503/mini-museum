@@ -4,14 +4,20 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import Link from "next/link";
 import { Canvas } from "@react-three/fiber";
 import { useProgress } from "@react-three/drei";
-import { ArrowLeft, ArrowRight, Headphones, Info, Pause, Play, Square, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Headphones, Info, Layers, Pause, Play, Square, Volume2, VolumeX, X } from "lucide-react";
 import { NarrationPlayer } from "@/components/narration-player";
 import { splitSentences, useVietnameseVoice } from "@/components/speech";
 import { useNarrator, type Segment } from "@/components/gallery-3d/narrator";
-import { GalleryScene, useHoverCursorReset, type WalkRequest } from "@/components/gallery-3d/scene";
+import {
+  GalleryScene,
+  useHoverCursorReset,
+  type ProcessPlay,
+  type WalkRequest,
+} from "@/components/gallery-3d/scene";
 import type { PublicArtwork } from "@/lib/artworks/schema";
 import { themeLabel } from "@/lib/artworks/schema";
 import { layoutHall, type PlacedArtwork } from "@/lib/gallery-3d/layout";
+import { totalMs } from "@/lib/process/timeline";
 import { artworkPath } from "@/lib/site";
 
 export type Gallery3DEntry = { artwork: PublicArtwork; note?: string };
@@ -26,12 +32,24 @@ type Tour = { index: number; phase: "walking" | "ready" | "speaking" | "between"
 /** Pause after a painting's narration before walking to the next one. */
 const BETWEEN_PAINTINGS_MS = 1500;
 
-/** What the guide says at a painting: the tour note, an introduction, then the commentary or the student's words. */
-function tourScript({ artwork, note }: PlacedArtwork): Segment[] {
+/**
+ * What the guide says at a painting: the tour note, an introduction, the drawing process if there is one
+ * (played on the wall, `playProcess`), then the commentary or the student's words.
+ */
+function tourScript({ artwork, note }: PlacedArtwork, playProcess: () => void): Segment[] {
   const sentences: string[] = [];
   if (note) sentences.push(...splitSentences(note));
   sentences.push(`Đây là bức tranh ${artwork.title}, của bạn ${artwork.artistName}.`);
   const segments: Segment[] = sentences.map((text) => ({ text }));
+
+  if (artwork.processFrames) {
+    segments.push({
+      text: "Cùng xem bức tranh được vẽ qua từng bước, từ nét chì tới lúc hoàn thành.",
+      onStart: playProcess,
+      // Stay on this line until the reveal on the wall has finished.
+      minMs: totalMs(artwork.processFrames.length) + 300,
+    });
+  }
 
   if (artwork.audioUrl) {
     segments.push({ text: artwork.narration ?? `Lời giới thiệu của bạn ${artwork.artistName}.`, audioUrl: artwork.audioUrl });
@@ -54,7 +72,9 @@ export default function Gallery3D({ entries }: { entries: Gallery3DEntry[] }) {
   const [showHelp, setShowHelp] = useState(true);
   const [finished, setFinished] = useState(false);
   const [voiceOn, setVoiceOn] = useState(true);
+  const [processPlay, setProcessPlay] = useState<ProcessPlay | null>(null);
   const requestId = useRef(0);
+  const processId = useRef(0);
   useHoverCursorReset();
 
   const vietnamese = useVietnameseVoice();
@@ -75,6 +95,14 @@ export default function Gallery3D({ entries }: { entries: Gallery3DEntry[] }) {
   const setTour = useCallback((next: Tour | null) => {
     tourRef.current = next;
     setTourState(next);
+  }, []);
+
+  /** Plays a painting's drawing process on the wall (restarts it if already playing). */
+  const playProcess = useCallback((index: number) => {
+    setProcessPlay({ index, id: ++processId.current });
+  }, []);
+  const onProcessDone = useCallback((id: number) => {
+    setProcessPlay((p) => (p?.id === id ? null : p));
   }, []);
 
   /** Glides to the viewing spot of a painting; returns the request id. */
@@ -116,7 +144,7 @@ export default function Gallery3D({ entries }: { entries: Gallery3DEntry[] }) {
   const narrate = useCallback(
     (index: number) => {
       setTour({ index, phase: "speaking", paused: false });
-      speak(tourScript(layout.items[index]), () => {
+      speak(tourScript(layout.items[index], () => playProcess(index)), () => {
         const t = tourRef.current;
         if (!t || t.index !== index) return;
         setTour({ ...t, phase: "between" });
@@ -132,7 +160,7 @@ export default function Gallery3D({ entries }: { entries: Gallery3DEntry[] }) {
         }, BETWEEN_PAINTINGS_MS);
       });
     },
-    [layout, speak, setTour, startTourAt, stopTour, total],
+    [layout, speak, setTour, startTourAt, stopTour, total, playProcess],
   );
 
   const onArrive = useCallback(
@@ -234,6 +262,8 @@ export default function Gallery3D({ entries }: { entries: Gallery3DEntry[] }) {
             onWalk={walkFloor}
             onArrive={onArrive}
             onManualMove={onManualMove}
+            processPlay={processPlay}
+            onProcessDone={onProcessDone}
           />
         </Suspense>
       </Canvas>
@@ -354,9 +384,18 @@ export default function Gallery3D({ entries }: { entries: Gallery3DEntry[] }) {
               )}
             </div>
           )}
+          {current.artwork.processFrames && (
+            <button
+              type="button"
+              onClick={() => playProcess(current.index)}
+              className="mt-3 flex items-center gap-2 rounded-full bg-ink px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-ink/85"
+            >
+              <Layers aria-hidden className="size-4" /> Xem quá trình vẽ trên tường
+            </button>
+          )}
           <Link
             href={artworkPath(current.artwork.code)}
-            className="mt-3 inline-block text-sm font-semibold text-accent hover:underline"
+            className="mt-3 block text-sm font-semibold text-accent hover:underline"
           >
             Mở trang tác phẩm (có mã QR)
           </Link>

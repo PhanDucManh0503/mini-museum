@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { useAnimations, useGLTF, useTexture } from "@react-three/drei";
 import * as THREE from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { themeLabel } from "@/lib/artworks/schema";
 import { EYE_HEIGHT, type HallLayout, type PlacedArtwork } from "@/lib/gallery-3d/layout";
+import { frameAt, totalMs } from "@/lib/process/timeline";
 
 /** A pointer that moved more than this many pixels between press and release was a drag, not a click. */
 const CLICK_TOLERANCE_PX = 6;
@@ -34,6 +35,9 @@ Object.values(MODELS).forEach((url) => useGLTF.preload(url));
 /** Where to glide the visitor; `yaw` set means also turn to face that way. `id` makes repeated requests distinct. */
 export type WalkRequest = { x: number; z: number; yaw?: number; pitch?: number; id: number };
 
+/** Play the drawing process of painting `index` on the wall; `id` restarts it when asked again. */
+export type ProcessPlay = { index: number; id: number };
+
 export function GalleryScene({
   layout,
   hovered,
@@ -44,6 +48,8 @@ export function GalleryScene({
   onWalk,
   onArrive,
   onManualMove,
+  processPlay,
+  onProcessDone,
 }: {
   layout: HallLayout;
   hovered: number | null;
@@ -57,6 +63,8 @@ export function GalleryScene({
   onArrive: (id: number) => void;
   /** Called when the visitor starts walking with the keyboard. */
   onManualMove: () => void;
+  processPlay: ProcessPlay | null;
+  onProcessDone: (id: number) => void;
 }) {
   // Gallery lighting: a dim, warm room where each painting has its own (faked) spotlight, which costs
   // nothing per light, so it stays smooth on phones however many paintings there are.
@@ -81,6 +89,8 @@ export function GalleryScene({
           ceilingHeight={layout.height}
           onHover={onHover}
           onSelect={onSelect}
+          process={processPlay?.index === item.index ? processPlay : null}
+          onProcessDone={onProcessDone}
         />
       ))}
       <Furnishings layout={layout} />
@@ -233,6 +243,8 @@ function Painting({
   ceilingHeight,
   onHover,
   onSelect,
+  process,
+  onProcessDone,
 }: {
   item: PlacedArtwork;
   hovered: boolean;
@@ -240,7 +252,15 @@ function Painting({
   ceilingHeight: number;
   onHover: (index: number | null) => void;
   onSelect: (index: number) => void;
+  process: ProcessPlay | null;
+  onProcessDone: (id: number) => void;
 }) {
+  const frames = item.artwork.processFrames;
+  // Fetch the process photos while walking up to the painting, so the reveal starts on time.
+  useEffect(() => {
+    if (frames && active) useTexture.preload(frames);
+  }, [frames, active]);
+
   const texture = useTexture(item.artwork.imageUrl, (loaded) => {
     loaded.colorSpace = THREE.SRGBColorSpace;
     loaded.anisotropy = 4;
@@ -301,6 +321,11 @@ function Painting({
         <planeGeometry args={[w, h]} />
         <meshBasicMaterial map={texture} toneMapped={false} fog={false} />
       </mesh>
+      {frames && process && (
+        <Suspense fallback={null}>
+          <ProcessLayers key={process.id} frames={frames} width={w} height={h} onDone={() => onProcessDone(process.id)} />
+        </Suspense>
+      )}
       {/* Wall label beside the painting, at reading height. */}
       <mesh position={[w / 2 + 0.55, -0.35, 0.01]} {...handlers}>
         <planeGeometry args={[0.6, 0.28]} />
@@ -316,6 +341,69 @@ function Painting({
         rotation={[-Math.PI / 2, 0, 0]}
       />
     </group>
+  );
+}
+
+/**
+ * The drawing process played on the wall, over the painting: two layers, the current step and the next
+ * one fading in over it, on the same timeline as the 2D player. Unmounts at the end, leaving the painting
+ * (which is the last step).
+ */
+function ProcessLayers({
+  frames,
+  width,
+  height,
+  onDone,
+}: {
+  frames: string[];
+  width: number;
+  height: number;
+  onDone: () => void;
+}) {
+  const textures = useTexture(frames, (loaded) => {
+    for (const t of Array.isArray(loaded) ? loaded : [loaded]) t.colorSpace = THREE.SRGBColorSpace;
+  });
+  const baseMaterial = useRef<THREE.MeshBasicMaterial>(null);
+  const nextMaterial = useRef<THREE.MeshBasicMaterial>(null);
+  const startedAt = useRef<number | null>(null);
+  const done = useRef(false);
+
+  useFrame(({ clock }) => {
+    const now = clock.elapsedTime * 1000;
+    startedAt.current ??= now; // counted from the first frame shown, not from when loading began
+    const t = now - startedAt.current;
+    const { base, next, alpha } = frameAt(t, textures.length);
+    const bm = baseMaterial.current;
+    const nm = nextMaterial.current;
+    if (!bm || !nm) return;
+    bm.map = textures[base];
+    nm.map = textures[next ?? base];
+    nm.opacity = next === null ? 0 : alpha;
+    if (t > totalMs(textures.length) && !done.current) {
+      done.current = true;
+      onDone();
+    }
+  });
+
+  return (
+    <>
+      <mesh position={[0, 0, 0.043]}>
+        <planeGeometry args={[width, height]} />
+        <meshBasicMaterial ref={baseMaterial} map={textures[0]} toneMapped={false} fog={false} />
+      </mesh>
+      <mesh position={[0, 0, 0.044]}>
+        <planeGeometry args={[width, height]} />
+        <meshBasicMaterial
+          ref={nextMaterial}
+          map={textures[0]}
+          transparent
+          opacity={0}
+          depthWrite={false}
+          toneMapped={false}
+          fog={false}
+        />
+      </mesh>
+    </>
   );
 }
 
@@ -443,6 +531,9 @@ function Model({
   );
 }
 
+/** Hide the walking visitor when it comes this close (metres) to the camera. */
+const NEAR_CAMERA_M = 1.3;
+
 /** A visitor strolling up and down the hall. */
 function Walker({
   url,
@@ -461,7 +552,7 @@ function Walker({
 }) {
   const ref = useRef<THREE.Group>(null);
   const state = useRef({ x: fromX, dir: 1 });
-  useFrame((_, delta) => {
+  useFrame(({ camera }, delta) => {
     const s = state.current;
     s.x += s.dir * speed * Math.min(delta, 0.05);
     if (s.x > toX) s.dir = -1;
@@ -469,6 +560,9 @@ function Walker({
     if (ref.current) {
       ref.current.position.x = s.x;
       ref.current.rotation.y = s.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+      // Its path crosses the spots where visitors stand to look at the right-hand wall: rather than walk
+      // through the camera and fill the screen, it is hidden while closer than an arm's length or so.
+      ref.current.visible = Math.hypot(camera.position.x - s.x, camera.position.z - z) > NEAR_CAMERA_M;
     }
   });
   return (

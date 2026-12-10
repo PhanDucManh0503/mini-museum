@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { Layers } from "lucide-react";
 import type { PublicArtwork } from "@/lib/artworks/schema";
 import { themeLabel } from "@/lib/artworks/schema";
 import { artworkPath } from "@/lib/site";
@@ -17,6 +18,11 @@ export function ArtworkCard({ artwork, priority = false }: { artwork: PublicArtw
             className="object-contain"
             priority={priority}
           />
+          {artwork.processFrames && (
+            <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-semibold text-white sm:left-2 sm:top-2 sm:text-xs">
+              <Layers aria-hidden className="size-3" /> Quá trình vẽ
+            </span>
+          )}
         </div>
       </div>
       <div className="mt-2 px-0.5 sm:mt-3 sm:px-1">

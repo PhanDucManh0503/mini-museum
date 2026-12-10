@@ -48,6 +48,11 @@ export const ArtworkSchema = z.object({
   imageUrl: z.string().min(1),
   imageWidth: z.number().int().positive(),
   imageHeight: z.number().int().positive(),
+  /**
+   * Photos taken while drawing, already aligned to the same frame and size as `imageUrl`, from the first
+   * step to the finished picture (see /lab/process). Played as a step-by-step reveal.
+   */
+  processFrames: z.array(z.string().min(1)).min(2).max(8).optional(),
   status: ArtworkStatusSchema,
   createdAt: z.iso.datetime(),
 });

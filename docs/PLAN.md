@@ -30,7 +30,7 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
 | 4 | Tích hợp AI | Chưa bắt đầu |
 | 5 | Thử nghiệm với học sinh | Chưa bắt đầu |
 | 3D | Phòng tranh 3D | Đang làm: có ánh sáng và tour tự động có thuyết minh; còn giảm dung lượng, thử máy thật, giọng thu sẵn |
-| QV | Quá trình vẽ (ảnh chụp từng bước thành đoạn hiện dần) | Đang làm: có bản thử `/lab/process` |
+| QV | Quá trình vẽ (ảnh chụp từng bước thành đoạn hiện dần) | Đang làm: đã có trong triển lãm (1 tranh mẫu); còn form đăng tranh và lưu trữ |
 
 ---
 
@@ -234,11 +234,12 @@ Học sinh chụp vài ảnh trong lúc vẽ (2–6 ảnh, từ nét chì tới 
   - nắn phối cảnh, đưa giấy xám trong ảnh chụp về giấy trắng, cân màu theo tranh hoàn chỉnh, làm mờ mép ảnh;
   - trình phát hiện dần từng bước, có tạm dừng và thanh kéo; xuất video (MP4/WebM) và GIF;
   - chạy hoàn toàn trên trình duyệt (`src/lib/process/`), không cần server.
+- [x] **QV.1. Trong triển lãm chính:** tác phẩm có `processFrames` (ảnh đã nắn sẵn, cùng khung với ảnh tranh); trang tác phẩm và tour có nút "Xem quá trình vẽ"; thẻ tranh có nhãn "Quá trình vẽ". Tranh mẫu `n6c2go` (4 bước) đã vào bộ tranh và tour.
+  - Còn: thay tên tranh và tên người vẽ thật cho `n6c2go` (đang để "…Beyond. Go…", "Ẩn danh").
+- [x] **QV.2. Trong phòng 3D:** tour đọc tới bức có quá trình vẽ thì tranh trên tường tô dần từng bước, câu thuyết minh giữ tới khi tô xong; khi tự dạo có nút "Xem quá trình vẽ trên tường".
 
 ### Còn lại
 
-- [ ] **QV.1. Hiện quá trình vẽ ở trang tác phẩm** (`process` trong dữ liệu tác phẩm: danh sách ảnh đã nắn sẵn), nút "Xem quá trình vẽ".
-- [ ] **QV.2. Trong tour và phòng 3D:** khi thuyết minh tới bức có quá trình vẽ thì phát quá trình đó.
 - [ ] **QV.3. Form đăng tranh (P2.4) có mục "Ảnh quá trình vẽ"** (không bắt buộc): học sinh chọn ảnh, bấm 4 góc, "Tự căn khớp", xem trước; trình duyệt tải lên ảnh đã nắn. Cần: P2.4.
 - [ ] **QV.4. Lưu trữ:** ảnh đã nắn trong Supabase Storage, thứ tự các bước trong cơ sở dữ liệu. Cần: DB.3, DB.4.
 - [ ] **QV.5. Admin xem quá trình vẽ khi duyệt tranh** (P3.2), dùng làm bằng chứng tự vẽ.

@@ -32,11 +32,11 @@ export function ProcessViewer({
   }, [playing, index, n, last]);
 
   return (
-    <figure className="w-full">
+    <div className="w-full">
       <div className="artwork-frame">
         <div className="relative overflow-hidden bg-white" style={{ aspectRatio: `${width} / ${height}` }}>
           {frames.map((src, i) => (
-            // eslint-disable-next-line @next/next/no-img-element -- frames are generated in the browser (data URLs)
+            // eslint-disable-next-line @next/next/no-img-element -- stacked layers; also used with data URLs made in the browser
             <img
               key={i}
               src={src}
@@ -52,7 +52,7 @@ export function ProcessViewer({
         </div>
       </div>
 
-      <figcaption className="mt-3 flex items-center gap-3">
+      <div className="mt-3 flex items-center gap-3">
         <button
           type="button"
           onClick={() => setPlaying((p) => !p)}
@@ -77,7 +77,7 @@ export function ProcessViewer({
         <span className="w-14 shrink-0 text-right text-sm font-semibold tabular-nums">
           {index + 1}/{n}
         </span>
-      </figcaption>
-    </figure>
+      </div>
+    </div>
   );
 }

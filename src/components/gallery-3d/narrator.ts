@@ -11,7 +11,14 @@ import { readingTimeMs, vietnameseUtterance, vietnameseVoice } from "@/component
  * - With no Vietnamese voice (or with the voice turned off) the subtitles advance on a reading timer, so the
  *   tour still flows and no foreign voice mangles the Vietnamese.
  */
-export type Segment = { text: string; audioUrl?: string };
+export type Segment = {
+  text: string;
+  audioUrl?: string;
+  /** Runs when this segment starts (once: not again when resuming after a pause). */
+  onStart?: () => void;
+  /** Keep this segment at least this long, e.g. while something plays on screen. */
+  minMs?: number;
+};
 
 export type VoiceMode = "voice" | "subtitles";
 
@@ -21,6 +28,9 @@ type Run = {
   onDone: () => void;
   paused: boolean;
   token: number;
+  /** Index of the segment whose onStart has run, and when it started. */
+  started: number;
+  startedAt: number;
   timer?: ReturnType<typeof setTimeout>;
   audio?: HTMLAudioElement;
 };
@@ -55,10 +65,20 @@ export function useNarrator(mode: VoiceMode) {
       const token = ++r.token;
       const segment = r.segments[r.index];
       setCaption(segment.text);
+      if (r.started !== r.index) {
+        r.started = r.index;
+        r.startedAt = performance.now();
+        segment.onStart?.();
+      }
 
       const next = () => {
         if (run.current !== r || r.paused || r.token !== token) return;
         clearTimeout(r.timer);
+        const wait = (segment.minMs ?? 0) - (performance.now() - r.startedAt);
+        if (wait > 50) {
+          r.timer = setTimeout(next, wait);
+          return;
+        }
         r.index += 1;
         playSegment(r);
       };
@@ -101,7 +121,7 @@ export function useNarrator(mode: VoiceMode) {
   const speak = useCallback(
     (segments: Segment[], onDone: () => void) => {
       stop();
-      const r: Run = { segments, index: 0, onDone, paused: false, token: 0 };
+      const r: Run = { segments, index: 0, onDone, paused: false, token: 0, started: -1, startedAt: 0 };
       run.current = r;
       play(r);
     },

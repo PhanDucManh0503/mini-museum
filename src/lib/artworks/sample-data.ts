@@ -3,7 +3,8 @@ import { ArtworkSchema, TourSchema, type Artwork, type Tour } from "./schema";
 
 /**
  * SAMPLE DATA used until the database is connected.
- * The images in /public/artworks are placeholders, not student work.
+ * The SVG images in /public/artworks are placeholders, not student work. n6c2go is a real ballpoint drawing
+ * with its drawing-process photos; its title and artist name are placeholders until the author is confirmed.
  * The historical commentary should be checked by a teacher before real use.
  */
 const artworks: Artwork[] = [
@@ -108,6 +109,25 @@ const artworks: Artwork[] = [
     createdAt: "2026-12-01T08:00:00.000Z",
   },
   {
+    code: "n6c2go",
+    title: "…Beyond. Go…",
+    theme: "sang-tao",
+    artistName: "Ẩn danh",
+    description:
+      "Bốn nhân vật hoạt hình trong bốn ô dọc, vẽ bằng bút bi màu, mỗi ô một gam màu: tím, cam, xanh lá và xanh dương. Bạn ấy tô xong từng ô một, từ trái sang phải, và chụp lại sau mỗi ô.",
+    imageUrl: "/artworks/n6c2go.jpg",
+    imageWidth: 1488,
+    imageHeight: 1100,
+    processFrames: [
+      "/artworks/process/n6c2go-1.jpg",
+      "/artworks/process/n6c2go-2.jpg",
+      "/artworks/process/n6c2go-3.jpg",
+      "/artworks/n6c2go.jpg",
+    ],
+    status: "approved",
+    createdAt: "2026-12-10T08:00:00.000Z",
+  },
+  {
     // Was shown, then hidden: its link and QR code must show a notice.
     code: "x1d5rc",
     title: "Vườn hoa mùa xuân",
@@ -136,7 +156,7 @@ const artworks: Artwork[] = [
 const tour: Tour = {
   title: "Tour chính: Em vẽ quê hương và lịch sử",
   intro:
-    "Tour đi qua 8 tác phẩm, từ phong cảnh quê hương, chân dung người thân, các nhân vật lịch sử đến thế giới động vật và trí tưởng tượng.",
+    "Tour đi qua 9 tác phẩm, từ phong cảnh quê hương, chân dung người thân, các nhân vật lịch sử đến thế giới động vật, nhân vật hoạt hình và trí tưởng tượng.",
   stops: [
     { code: "k7m2qa", note: "Mở đầu tour bằng sắc vàng của mùa lúa chín." },
     { code: "p3x8vd" },
@@ -145,6 +165,7 @@ const tour: Tour = {
     { code: "f2j6ks" },
     { code: "m8t3yg", note: "Thư giãn một chút với thế giới động vật." },
     { code: "b6q9we" },
+    { code: "n6c2go", note: "Bức tranh này vẽ bằng bút bi màu, và bạn ấy đã chụp lại từng bước khi vẽ." },
     { code: "h4v7zn", note: "Kết thúc tour ở thành phố trong trí tưởng tượng." },
   ],
 };
