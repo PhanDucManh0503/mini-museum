@@ -52,8 +52,10 @@ export async function requireProfile(returnTo: string): Promise<Profile> {
  * here would let anyone build a sign-in link that lands people on their own page.
  */
 export function safeNext(next: unknown, fallback = "/account"): string {
-  if (typeof next !== "string" || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) {
-    return fallback;
-  }
-  return next;
+  if (typeof next !== "string" || !next.startsWith("/")) return fallback;
+  // Parse it as the browser will: it drops tabs and newlines and reads "\" as "/", so "/\t/evil.com" and
+  // "/\evil.com" both mean "//evil.com". Only a result still on this site is kept, rebuilt from its parts.
+  const base = "http://same.site";
+  const url = new URL(next, base);
+  return url.origin === base ? url.pathname + url.search + url.hash : fallback;
 }
