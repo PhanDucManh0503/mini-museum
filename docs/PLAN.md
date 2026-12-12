@@ -203,11 +203,13 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     - Từ chối: `update public.profiles set pending_display_name = null, pending_bio = null where public_code = '<mã>';`
     - Xem các bản đang chờ: `select public_code, display_name, pending_display_name, bio, pending_bio from public.profiles where pending_display_name is not null or pending_bio is not null;`
   - Trước khi trang quy định thôi là bản nháp (P2.2): phải có bước bắt đồng ý lại khi `RULES_VERSION` đổi, vì P2.3 đã công khai thêm hình đại diện và giới thiệu.
-- [ ] **P2.4** · _PhanDucManh0503_ · **Đăng tranh.** Cần: P2.1, DB.4.
+- [x] **P2.4** · _PhanDucManh0503_ · **Đăng tranh.** Cần: P2.1, DB.4.
   - Làm luôn phần P2.4 cần của các việc khác: bảng `artworks` (DB.2, theo [DATABASE.md](DATABASE.md) sau khi được duyệt), quyền đọc tranh của chính mình (DB.3), kho `originals` và link tải lên (DB.4), giới hạn 10 tranh/ngày/tài khoản trong `src/lib/limits.ts` (một phần P2.9; chỉ đếm tranh đã tải ảnh xong). Ô "Nhân vật từ" (không bắt buộc, gợi ý từ các bộ sưu tập đang có). Tranh bỏ dở: DB.9.
   - Form: chọn ảnh, nén trên máy trước khi gửi (`browser-image-compression`), nhập tên tranh, chọn chủ đề, viết giới thiệu (không bắt buộc), ô bắt buộc "Em là người vẽ bức tranh này và đồng ý chia sẻ".
   - Máy chủ: kiểm tra lại bằng Zod, chỉ nhận JPG/PNG/WebP, giới hạn dung lượng; lưu ảnh vào kho riêng tư, tạo mã 6 ký tự, trạng thái `chờ duyệt`.
   - Xong khi: gửi xong, tác phẩm ở trạng thái chờ duyệt và chưa xuất hiện ở trang công khai.
+  - Đã làm: `/account/artworks/new` (chỉ tài khoản `active`; link ở `/account`), hai Server Action trong `src/lib/artworks/actions.ts` (tạo tranh `pending` + link tải lên, rồi mở ảnh bằng `sharp` kiểm tra và ghi nhận), khoá bí mật chỉ ở `src/lib/supabase/admin.ts`, mã mới tránh cả 37 mã trong `catalog.json`. Ảnh: JPG/PNG/WebP, ≤ 10 MB, cạnh dài ≤ 3000 px, cạnh ngắn ≥ 400 px. Chưa gọi AI (`src/lib/ai`) trên tranh học sinh: chờ D6 và trang quy định (P4.2, P4.3). Lỗi phía máy chủ ghi ra log (`[submit] …`), học sinh chỉ thấy "Chưa gửi được".
+  - Đã thử (13/12/2026): tài khoản `active` gửi tranh → "Đã gửi tranh, đang chờ giáo viên duyệt" kèm mã; trong bảng là `pending`, có ảnh gốc trong `originals`; `/artworks/<mã>` trả 404, `/gallery` không có tranh; khoá công khai không đọc được bảng `artworks` và kho `originals`.
 - [ ] **P2.5. Trang "Tác phẩm của tôi":** xem trạng thái (chờ duyệt / đã duyệt / cần sửa / bị từ chối, kèm lý do). Cần: P2.4.
 - [ ] **P2.6. Sửa thông tin tác phẩm:** mã và QR giữ nguyên; sửa tác phẩm đã duyệt thì quay lại chờ duyệt. Cần: P2.5.
 - [ ] **P2.7. Yêu cầu xóa tác phẩm:** nút gửi yêu cầu và lưu yêu cầu (admin xử lý ở P3.4). Cần: P2.5.

@@ -1,0 +1,39 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { listFandoms } from "@/lib/artworks/repository";
+import { requireProfile } from "@/lib/auth/session";
+import { SubmitForm } from "./submit-form";
+
+export const metadata: Metadata = { title: "Đăng tranh", robots: { index: false } };
+
+/** Reads the session and may redirect before anything renders, so the page blocks rather than streams. */
+export const instant = false;
+
+/** P2.4: a confirmed student posts a drawing. It waits for a teacher and is not public until approved. */
+export default async function NewArtworkPage() {
+  const profile = await requireProfile("/account/artworks/new");
+
+  return (
+    <div className="mx-auto max-w-lg px-4 py-12 sm:py-16">
+      <p className="text-sm">
+        <Link href="/account" className="text-ink-soft underline underline-offset-2 hover:text-ink">
+          ← Tài khoản
+        </Link>
+      </p>
+      <h1 className="mt-3 font-display text-3xl font-bold">Đăng tranh</h1>
+      <p className="mt-3 text-ink-soft">
+        Tranh em gửi sẽ chờ giáo viên duyệt. Khi được duyệt, tranh mới hiện trong triển lãm, kèm tên hiển thị của em.
+      </p>
+
+      {profile.status === "active" ? (
+        <SubmitForm fandoms={await listFandoms()} />
+      ) : (
+        <p className="mt-8 rounded-lg bg-accent-soft px-4 py-3 text-sm text-accent">
+          {profile.status === "pending"
+            ? "Tài khoản của em đang chờ giáo viên xác nhận nên chưa đăng được tranh. Em hãy hỏi giáo viên mỹ thuật nhé."
+            : "Tài khoản đang bị khoá nên chưa đăng được tranh."}
+        </p>
+      )}
+    </div>
+  );
+}

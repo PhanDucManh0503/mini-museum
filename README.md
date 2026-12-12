@@ -17,7 +17,8 @@ npm run dev                  # http://localhost:3000
 
 Không có `.env.local` thì web vẫn chạy đủ, chỉ mất nút "Tham quan cùng mọi người" trong phòng 3D. Muốn bật nút đó,
 điền `NEXT_PUBLIC_SUPABASE_URL` và `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (xin khóa qua tin nhắn riêng, đừng dán vào
-repo hay nhóm chat). `SUPABASE_SECRET_KEY` để trống: web chưa cần.
+repo hay nhóm chat). Đăng tranh (`/account/artworks/new`) cần thêm `SUPABASE_SECRET_KEY`: khóa này chỉ dùng ở máy
+chủ, trong `src/lib/supabase/admin.ts`.
 
 Phần AI (gợi ý chủ đề, gắn cờ "cần xem kỹ") chỉ bật khi có `GEMINI_API_KEY` (dùng trước, có gói miễn phí) hoặc
 `ANTHROPIC_API_KEY`. Khóa chỉ nằm ở máy chủ, không có tiền tố `NEXT_PUBLIC_`; không có khóa thì web chạy như cũ, chỉ

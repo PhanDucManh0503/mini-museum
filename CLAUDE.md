@@ -30,7 +30,8 @@
 - Người vẽ là học sinh: chỉ hiện tên hiển thị, không lưu lớp, trường, địa chỉ, số điện thoại.
 - Người xem phòng 3D là ẩn danh: không thu thập gì, tên và nhân vật tạo từ id ngẫu nhiên, biểu cảm là danh sách cố
   định. Không thêm chỗ nào cho người xem tự gõ chữ mà người khác thấy được.
-- Không commit khóa. `.env.local` đã nằm trong `.gitignore`; trang web không dùng `SUPABASE_SECRET_KEY`.
+- Không commit khóa. `.env.local` đã nằm trong `.gitignore`. `SUPABASE_SECRET_KEY` chỉ dùng qua
+  `src/lib/supabase/admin.ts` (có `server-only`), trong Server Action đã kiểm tra người gọi và quyền của họ.
 
 ## Trước khi push
 

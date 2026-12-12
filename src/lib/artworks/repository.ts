@@ -80,6 +80,20 @@ export async function listArtworks(
 }
 
 /**
+ * The names in "Nhân vật từ" (fandom) of approved works, most used first, as suggestions in the posting form (P2.4),
+ * so a new drawing joins an existing collection instead of starting one spelled differently.
+ */
+export async function listFandoms(): Promise<string[]> {
+  "use cache";
+  cacheTag(ARTWORKS_CACHE_TAG);
+  cacheLife("hours");
+
+  const counts = new Map<string, number>();
+  for (const a of approved()) if (a.fandom) counts.set(a.fandom, (counts.get(a.fandom) ?? 0) + 1);
+  return [...counts].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0], "vi")).map(([name]) => name);
+}
+
+/**
  * A student's approved works, newest first, for their public profile /artists/<publicCode> (P2.3). Looked up by the
  * profile's public code, never by account id, which stays inside the database.
  *

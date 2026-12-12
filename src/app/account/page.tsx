@@ -20,7 +20,7 @@ const STATUS: Record<string, { label: string; detail: string }> = {
   locked: { label: "Đang bị khoá", detail: "Em hãy hỏi giáo viên mỹ thuật để biết thêm." },
 };
 
-/** The signed-in person's own page. Profile editing is /account/profile (P2.3); posting comes with P2.4. */
+/** The signed-in person's own page. Profile editing is /account/profile (P2.3), posting /account/artworks/new (P2.4). */
 export default async function AccountPage() {
   const profile = await requireProfile("/account");
   const status = STATUS[profile.status];
@@ -34,6 +34,11 @@ export default async function AccountPage() {
       </div>
 
       <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+        {profile.status === "active" && (
+          <Link href="/account/artworks/new" className="font-semibold text-accent underline underline-offset-2">
+            Đăng tranh
+          </Link>
+        )}
         <Link href="/account/profile" className="font-semibold text-accent underline underline-offset-2">
           Sửa hồ sơ
         </Link>

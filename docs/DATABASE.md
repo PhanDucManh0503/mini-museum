@@ -3,10 +3,10 @@
 Sơ đồ bảng trong Supabase (Postgres). File chạy thật là [`supabase/schema.sql`](../supabase/schema.sql); tài liệu này giải thích vì sao các bảng như vậy. Liên quan: DB.2–DB.5 trong [PLAN.md](PLAN.md), luồng ảnh trong [IMAGE-STORAGE.md](IMAGE-STORAGE.md).
 
 - `profiles`: đã có (P2.1, P2.2, P2.3), xem chú thích trong `schema.sql`.
-- `artworks`: **đề xuất, chờ duyệt** (mục dưới). Cần cho P2.4; là phần `artworks` của DB.2.
+- `artworks`: đã có (P2.4), mục dưới. Là phần `artworks` của DB.2.
 - `tours`, `tour_stops`, `reports`, `artwork_views`, `audit_log`, `artwork_process_frames`: chưa làm (DB.2, QV.4).
 
-## Bảng `artworks` (đề xuất cho P2.4, chờ duyệt)
+## Bảng `artworks` (P2.4)
 
 Một dòng cho mỗi bức tranh: tranh học sinh đăng (P2.4) và, sau DB.6, 37 tranh đang nằm trong `catalog.json`. Các cột theo `ArtworkSchema` trong `src/lib/artworks/schema.ts` và sơ đồ ảnh trong IMAGE-STORAGE.md, để DB.5 đổi `repository.ts` sang đọc bảng này mà trang và phòng 3D không phải sửa.
 
@@ -41,14 +41,14 @@ Theo IMAGE-STORAGE.md: **mọi thay đổi đi qua máy chủ Next.js**, nơi ki
 - **Học sinh không có quyền ghi thẳng vào bảng này**, kể cả tạo tranh. Server Action của P2.4 kiểm tra (đã đăng nhập, tài khoản `active`, Zod, dưới 10 tranh/ngày) rồi mới ghi bằng khoá bí mật `SUPABASE_SECRET_KEY` (chỉ ở máy chủ). Lý do: các cột `code`, `original_path`, kích thước ảnh, `status` phải do máy chủ đặt; nếu học sinh được ghi thì phải chặn từng cột, dễ sót.
 - **Học sinh đọc được tranh của chính mình** (RLS `owner_id = auth.uid()`), cho P2.5 "Tác phẩm của tôi".
 - **Người xem chỉ thấy tranh `approved`**, qua `repository.ts` (DB.5). Cách đọc (khoá bí mật trên máy chủ, hay một hàm như `get_public_profile`) để người làm DB.5 chọn; điều kiện bắt buộc: tranh `pending`, `changes_requested`, `rejected` không bao giờ lọt ra.
-- **Kho `originals`:** học sinh không đọc, không ghi tự do. Máy chủ cấp **link tải lên có hạn vài phút cho đúng một đường dẫn** `originals/{owner_id}/{id}/original.<đuôi>`; học sinh chỉ tải được đúng file đó. Không cần luật RLS cho học sinh trên kho.
+- **Kho `originals`:** học sinh không đọc, không ghi tự do. Máy chủ cấp **link tải lên cho đúng một đường dẫn** (Supabase cho link này hạn 2 giờ, không đổi được) `originals/{owner_id}/{id}/original.<đuôi>`; học sinh chỉ tải được đúng file đó. Không cần luật RLS cho học sinh trên kho.
 
 ### Mã 6 ký tự
 
 Máy chủ tạo mã ngẫu nhiên và thử lại nếu trùng, với **cả bảng `artworks` lẫn 37 mã trong `catalog.json`**: các tranh đó chưa vào bảng (DB.6) nhưng QR của chúng có thể đã được in.
 
-### Cần người duyệt chốt
+### Đã chốt (duyệt cùng PR #2)
 
-1. Danh sách cột ở trên, nhất là `artist_name` (chỉ cho tranh không có chủ) và việc thêm `changes_requested`.
-2. Xoá tài khoản thì xoá tranh của người đó (`on delete cascade`)? Trang quy định đã hứa như vậy. File ảnh trong kho không tự xoá theo: P3.5 (xoá tài khoản) phải xoá cả file.
+1. Danh sách cột ở trên, gồm `artist_name` (chỉ cho tranh không có chủ) và trạng thái `changes_requested`.
+2. Xoá tài khoản thì xoá tranh của người đó (`on delete cascade`). File ảnh trong kho không tự xoá theo: P3.5 (xoá tài khoản) phải xoá cả file.
 3. Học sinh không ghi thẳng vào bảng, mọi ghi đi qua máy chủ bằng khoá bí mật.
