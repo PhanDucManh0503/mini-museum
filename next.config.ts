@@ -4,6 +4,13 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  // On Vercel every new (image, width) pair is one paid transformation (5,000 a month on Hobby), so the
+  // site uses few widths and keeps the results for a month: about 4 per artwork instead of up to 15.
+  images: {
+    deviceSizes: [640, 1080, 1600],
+    imageSizes: [256],
+    minimumCacheTTL: 60 * 60 * 24 * 31,
+  },
   turbopack: {
     rules: {
       "*.css": {

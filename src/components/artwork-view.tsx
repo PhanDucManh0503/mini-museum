@@ -2,54 +2,78 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArtworkFigure } from "@/components/artwork-figure";
 import { NarrationPlayer } from "@/components/narration-player";
+import { lookingPrompts } from "@/lib/artworks/looking";
 import type { PublicArtwork } from "@/lib/artworks/schema";
 import { mediumLabel, themeLabel } from "@/lib/artworks/schema";
 
-/** A work shown large in its frame, with its details beside it. Used by the artwork page and the tour. */
-export function ArtworkView({ artwork, aside }: { artwork: PublicArtwork; aside?: ReactNode }) {
-  return (
-    <div className="grid items-start gap-6 sm:gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-10">
-      <ArtworkFigure artwork={artwork} />
+/**
+ * A work with its label and everything behind it. Used by the artwork page (opened from the QR code on the
+ * wall) and the tour. On phones the label comes first: the visitor is standing in front of the real drawing,
+ * so the name and the story matter more than another copy of the picture. On wide screens the picture sits on
+ * the left and the text on the right, as in a catalogue.
+ */
+export function ArtworkView({
+  artwork,
+  eyebrow,
+  actions,
+  aside,
+}: {
+  artwork: PublicArtwork;
+  /** Shown after the section name, e.g. "Tranh số 12/37". */
+  eyebrow?: ReactNode;
+  /** Buttons under the label (3D, share). */
+  actions?: ReactNode;
+  aside?: ReactNode;
+}) {
+  const prompts = lookingPrompts(artwork);
+  const paragraphs = artwork.description?.split(/\n\s*\n/).filter(Boolean) ?? [];
 
-      <div className="space-y-5 sm:space-y-6">
-        <div>
-          <Link
-            href={`/gallery?theme=${artwork.theme}`}
-            className="text-xs font-semibold uppercase tracking-wider text-accent hover:underline"
-          >
+  return (
+    <div className="grid items-start gap-5 sm:gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-rows-[auto_1fr] lg:gap-x-10 lg:gap-y-6">
+      {/* The label, in the usual museum order: title, artist, then what it is drawn with. */}
+      <header className="lg:col-start-2 lg:row-start-1">
+        <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
+          <Link href={`/gallery?theme=${artwork.theme}`} className="text-accent hover:underline">
             {themeLabel(artwork.theme)}
           </Link>
-          <h1 className="mt-1 font-display text-2xl font-bold leading-tight sm:text-4xl">{artwork.title}</h1>
-          <dl className="mt-2 space-y-0.5 text-ink-soft">
-            <div>
-              <dt className="inline">Người vẽ: </dt>
-              <dd className="inline font-semibold text-ink">{artwork.artistName}</dd>
+          {eyebrow && <> · {eyebrow}</>}
+        </p>
+        <h1 className="mt-1 font-display text-3xl font-bold leading-tight sm:text-4xl">{artwork.title}</h1>
+        <dl className="mt-2 space-y-0.5 text-ink-soft">
+          <div>
+            <dt className="sr-only">Người vẽ</dt>
+            <dd className="text-lg font-semibold text-ink">{artwork.artistName}</dd>
+          </div>
+          {(artwork.medium || artwork.fandom) && (
+            <div className="flex flex-wrap gap-x-2">
+              {artwork.medium && (
+                <>
+                  <dt className="sr-only">Chất liệu</dt>
+                  <dd>
+                    <Link href={`/gallery?medium=${artwork.medium}`} className="hover:text-ink hover:underline">
+                      {mediumLabel(artwork.medium)}
+                    </Link>
+                  </dd>
+                </>
+              )}
+              {artwork.medium && artwork.fandom && <span aria-hidden>·</span>}
+              {artwork.fandom && (
+                <>
+                  <dt className="sr-only">Nhân vật từ</dt>
+                  <dd>Nhân vật từ {artwork.fandom}</dd>
+                </>
+              )}
             </div>
-            {artwork.medium && (
-              <div>
-                <dt className="inline">Chất liệu: </dt>
-                <dd className="inline">
-                  <Link href={`/gallery?medium=${artwork.medium}`} className="text-ink hover:underline">
-                    {mediumLabel(artwork.medium)}
-                  </Link>
-                </dd>
-              </div>
-            )}
-            {artwork.fandom && (
-              <div>
-                <dt className="inline">Nhân vật từ: </dt>
-                <dd className="inline text-ink">{artwork.fandom}</dd>
-              </div>
-            )}
-          </dl>
-        </div>
+          )}
+        </dl>
+        {actions && <div className="mt-4 flex flex-wrap gap-2">{actions}</div>}
+      </header>
 
-        {artwork.description && (
-          <section aria-label="Giới thiệu tác phẩm">
-            <p className="leading-relaxed">{artwork.description}</p>
-          </section>
-        )}
+      <div className="lg:col-start-1 lg:row-span-2 lg:row-start-1">
+        <ArtworkFigure artwork={artwork} />
+      </div>
 
+      <div className="space-y-6 lg:col-start-2 lg:row-start-2">
         {(artwork.narration || artwork.audioUrl) && (
           <section aria-labelledby="narration-heading" className="space-y-3 rounded-2xl bg-accent-soft/60 p-4 sm:p-5">
             <h2 id="narration-heading" className="font-display text-lg font-semibold">
@@ -59,6 +83,30 @@ export function ArtworkView({ artwork, aside }: { artwork: PublicArtwork; aside?
             {artwork.narration && <p className="text-sm leading-relaxed text-ink-soft">{artwork.narration}</p>}
           </section>
         )}
+
+        {paragraphs.length > 0 && (
+          <section aria-labelledby="about-heading" className="space-y-3">
+            <h2 id="about-heading" className="font-display text-lg font-semibold">
+              Về bức tranh
+            </h2>
+            {paragraphs.map((p, i) => (
+              <p key={i} className="leading-relaxed">
+                {p}
+              </p>
+            ))}
+          </section>
+        )}
+
+        <section aria-labelledby="looking-heading" className="space-y-3 border-l-4 border-frame pl-4">
+          <h2 id="looking-heading" className="font-display text-lg font-semibold">
+            Nhìn kỹ hơn
+          </h2>
+          {prompts.map((p) => (
+            <p key={p} className="leading-relaxed text-ink-soft">
+              {p}
+            </p>
+          ))}
+        </section>
 
         {aside}
       </div>

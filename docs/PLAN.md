@@ -80,8 +80,26 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Xong khi: mỗi tranh lịch sử có nút phát âm thanh, nội dung đã được duyệt.
 - [ ] **P1.4. Ảnh xem trước khi chia sẻ link** (Zalo, Facebook): dùng ảnh JPG thật, vì các mạng xã hội không hiện ảnh SVG.
   - Xong khi: dán link một tác phẩm vào Zalo thấy đúng ảnh và tên tranh.
-- [ ] **P1.5. Trang in mã QR** `/print/qr`: mỗi tác phẩm một ô gồm mã QR, tên tranh, tên người vẽ, cỡ vừa để cắt dán cạnh tranh. Cần: D2 trước khi in thật.
-  - Xong khi: in thử trên giấy A4, quét được bằng 2 loại điện thoại khác nhau.
+- [x] **P1.5. Trang in nhãn** `/labels` (không có trong menu, không cho Google lập chỉ mục): 4 nhãn A6 một tờ A4
+  ngang, mỗi nhãn có khu, số thứ tự treo, tên tranh, người vẽ, chất liệu, mã QR và địa chỉ gõ tay. Theo hướng dẫn nhãn
+  của MGNSW và Smithsonian: chữ in tối thiểu 16–18 pt, không in nghiêng, QR nằm cạnh chữ và không lấn chữ. Trang báo
+  khi `NEXT_PUBLIC_SITE_URL` chưa đặt. Cần: D2 trước khi in thật.
+  - Còn: in thử trên giấy A4, quét bằng 2 loại điện thoại khác nhau.
+- [x] **P1.12. Trang tác phẩm cho người quét QR:** người xem đang đứng trước tranh thật, nên trên điện thoại nhãn
+  (tên, người vẽ, chất liệu) đứng đầu. Sau đó là nút "Xem trong phòng 3D" (mở thẳng trước bức tranh,
+  `/gallery/3d?tranh=<mã>`), nút "Chia sẻ" (bảng chia sẻ của điện thoại), rồi ảnh tranh cao tối đa 58% màn hình (bấm
+  để mở ảnh lớn). Tiếp theo là thuyết minh, "Về bức tranh" và "Nhìn kỹ hơn": câu hỏi quan sát chậm theo chất liệu và
+  nhân vật gốc, đúng với mọi tranh cùng chất liệu, nên trang không trống kể cả khi tranh chưa có mô tả. Thanh
+  "Tranh trước / Tranh tiếp" dính đáy màn hình đi theo số thứ tự treo, giống số trên nhãn. Bỏ khung mã QR khỏi trang
+  người xem.
+  - Thứ tự treo dùng chung cho nhãn, trang tác phẩm và phòng 3D (`getExhibitionOrder`: tour trước, rồi các tranh
+    còn lại).
+  - Tham khảo: trang tác phẩm của Art Institute of Chicago (repo `art-institute-of-chicago/artic.edu`), web
+    thuyết minh của ACMI (`ACMILabs/static-museum-audio-guide`), hướng dẫn nhãn của MGNSW.
+  - Còn: nội dung. 36/37 tranh chưa có mô tả, chưa tranh nào có thuyết minh hay tên người vẽ. Cần một Google Form
+    cho học sinh điền lời giới thiệu (khoảng 70 chữ, đoạn 2–3 câu), nhân vật, thời gian vẽ, ảnh từng bước.
+  - Sau đó: nút phát thuyết minh dính đáy màn hình khi có file âm thanh; "Tranh khác của bạn này" khi có tên người
+    vẽ; thả tim (dùng kênh Supabase đã có).
 - [ ] **P1.6.** `sitemap.xml`, `robots.txt`, favicon riêng; xóa ảnh mặc định của Next.js trong `public/`.
 - [ ] **P1.7. Cài Playwright và viết test cho luồng chính:**
   - mở trang chủ → triển lãm → lọc → mở tác phẩm;
@@ -298,6 +316,40 @@ Phòng tranh 3D để người xem dạo quanh như đi triển lãm thật. Th�
   dẫn đi cùng lúc, cùng tranh, cùng lời thuyết minh (tour tự động ở 3D.6, đồng bộ qua kênh realtime của 3D.12). Giáo
   viên tạm dừng hay chuyển tranh thì cả lớp theo; học sinh rời tour thì tự dạo tiếp. Cần: 3D.12, tài khoản giáo viên
   (P2.1).
+- [ ] **3D.16. Phòng con theo bộ sưu tập, khi có nhiều tranh** (thiết kế, chưa làm). Bây giờ mỗi khu lớn là một
+  phòng; khi học sinh tự đăng tranh (P2.4) sẽ có hàng trăm tranh, một phòng không chứa nổi. Thiết kế:
+  - **Phân loại hai cấp, không có cấp ba:** Khu (Anime, Manga, Game, Chân dung) → Bộ sưu tập (theo series hoặc game:
+    Genshin Impact, Jujutsu Kaisen…; với Chân dung là chủ đề). Chất liệu luôn là bộ lọc, không thành phòng.
+    Theo NN/g, quá 2 cấp mở dần thì khó dùng; theo Baymard, cái gì chung thuộc tính thì làm bộ lọc, đừng làm thêm mục.
+  - **Khi nào tách phòng con:** một bộ sưu tập có từ 10 tranh trở lên thì thành phòng con. Khu chỉ tách khi có trên
+    khoảng 24 tranh và ít nhất 2 bộ sưu tập đủ 10 tranh. Bộ sưu tập nhỏ hơn 10 tranh ở lại phòng của khu, gom thành
+    từng gian, hoặc vào phòng "Khác". Phòng con có trên khoảng 30–36 tranh thì chia I, II. Chỉ gộp lại khi xuống
+    dưới 6 tranh, để phòng không tách rồi gộp liên tục. Các con số trên 10 là ước lượng, ghi lại sau khi thử.
+  - **Bố cục 3D:** sảnh chính → cửa vào khu (giữ như bây giờ) → phòng của khu làm "phòng giới thiệu" (tranh nổi
+    bật và các tranh lẻ) → **lối mở hình vòm, không có cánh cửa**, xếp như răng lược dọc hai bên tường, mỗi lối dẫn
+    vào một phòng con. Phòng con là gian thẳng như các phòng bây giờ (3 tranh mỗi bên một gian, tranh chính ở tường
+    cuối) và là ngõ cụt quay về phòng khu, nên không ai lạc. Mỗi phòng khu có tối đa khoảng 8 lối; nhiều hơn thì thêm
+    một bức tường chỉ dẫn.
+  - **Định hướng ở mỗi ngưỡng cửa:** tên và mã phòng trên đầu lối vòm (vd. "A.2 · Genshin Impact", mã theo khu như
+    Louvre đánh số theo cánh); đứng ngoài lối đã thấy tranh chính của phòng con; màu tường phòng con theo màu khu,
+    nhạt hơn. Tên giống hệt ở 3D, trang danh sách và nhãn in.
+  - **Tải nhẹ:** chỉ tải ảnh của phòng đang đứng và ảnh nhỏ của các phòng kề; đến gần tranh mới tải ảnh nét. Bố cục
+    sinh từ cây phân loại, cùng dữ liệu thì luôn ra cùng một bố cục.
+  - **2D:** trang mỗi khu hiện các bộ sưu tập trên đầu, dạng thẻ có ảnh, rồi mới đến danh sách tranh. Có đường dẫn
+    (Triển lãm / Game / Genshin Impact) và vẫn có ô tìm kiếm, bộ lọc chất liệu.
+  - **Dữ liệu (cùng DB.2):** bảng `collections(id, section, slug, title, parent_id, status)` và bảng tên gốc cho
+    fandom kèm tên gọi khác ("Genshin" = "Genshin Impact"), để admin gom khi duyệt (P3). Mã QR vẫn là
+    `/artworks/<mã 6 ký tự>`, không chứa khu hay bộ sưu tập, nên đổi phân loại không làm hỏng nhãn đã in. Ảnh lưu theo
+    đường dẫn không đổi, sửa ảnh thì lưu đường dẫn mới (CDN của Supabase cần tới 60 giây để xóa bản cũ).
+  - Nguồn: [NN/g flat vs deep](https://www.nngroup.com/articles/flat-vs-deep-hierarchy/),
+    [NN/g progressive disclosure](https://www.nngroup.com/articles/progressive-disclosure/),
+    [Baymard over-categorization](https://baymard.com/blog/ecommerce-over-categorization),
+    [Bitgood & Lankford, định hướng trong bảo tàng](https://informalscience.org/research/museum-orientation-and-circulation/),
+    [Melton, nhiều tranh thì mỗi tranh được xem ít đi](https://archive.informalscience.org/sites/default/files/VSA-a0a2m4-a_5730.pdf),
+    [sơ đồ Louvre](https://api-www.louvre.fr/sites/default/files/2026-05/2026-05_Plan_Louvre_EN.pdf),
+    [Supabase Smart CDN](https://supabase.com/docs/guides/storage/cdn/smart-cdn).
+  - Xong khi: với bộ dữ liệu thử 300 tranh, khu Game tự tách thành các phòng con có lối vòm; điện thoại tầm trung vẫn
+    mượt; từ sảnh đến bất kỳ tranh nào không quá 3 lần qua lối.
 
 ---
 

@@ -69,7 +69,7 @@ export default async function TourStepPage({ params }: PageProps<"/tour/[step]">
         artwork={stop.artwork}
         aside={
           <Link href={artworkPath(stop.artwork.code)} className="inline-block text-sm font-semibold text-accent hover:underline">
-            Mở trang riêng của tác phẩm (có mã QR)
+            Mở trang riêng của tác phẩm
           </Link>
         }
       />

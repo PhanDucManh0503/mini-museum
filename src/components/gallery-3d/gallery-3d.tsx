@@ -310,6 +310,15 @@ export default function Gallery3D({ entries }: { entries: Gallery3DEntry[] }) {
     [startTourAt, walkToPainting],
   );
 
+  // /gallery/3d?tranh=<code> (from an artwork page) opens in front of that painting. Read once, in the browser:
+  // this component never renders on the server, and the page stays static.
+  useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get("tranh");
+    const index = code ? layout.items.findIndex((item) => item.artwork.code === code) : -1;
+    if (index >= 0) selectPainting(index);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only on arrival
+  }, []);
+
   const walkFloor = useCallback(
     (x: number, z: number) => {
       if (tourRef.current) stopTour();

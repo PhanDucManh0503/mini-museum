@@ -108,6 +108,26 @@ export async function listPublicCodes(): Promise<string[]> {
   return ARTWORKS.filter((a) => a.status !== "pending" && a.status !== "rejected").map((a) => a.code);
 }
 
+export type ExhibitEntry = { number: number; note?: string; artwork: PublicArtwork };
+
+/**
+ * Every approved work in hanging order: the tour first, then the rest, newest first. `number` is the work's
+ * number on its printed label, so "next work" on a phone is also the next one on the wall, and the 3D gallery
+ * hangs them in the same order.
+ */
+export async function getExhibitionOrder(): Promise<ExhibitEntry[]> {
+  "use cache";
+  cacheTag(ARTWORKS_CACHE_TAG);
+  cacheLife("hours");
+
+  const [tour, all] = await Promise.all([getTour(), listArtworks()]);
+  const inTour = new Set(tour.stops.map((s) => s.artwork.code));
+  return [
+    ...tour.stops.map((s) => ({ note: s.note, artwork: s.artwork })),
+    ...all.filter((a) => !inTour.has(a.code)).map((artwork) => ({ artwork })),
+  ].map((entry, i) => ({ number: i + 1, ...entry }));
+}
+
 /** The guided tour with its stops resolved to approved works. Stops whose work is no longer shown are skipped. */
 export async function getTour(): Promise<{ title: string; intro?: string; stops: TourStop[] }> {
   "use cache";

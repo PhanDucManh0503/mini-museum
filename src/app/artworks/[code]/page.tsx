@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { EyeOff } from "lucide-react";
+import { ArrowLeft, ArrowRight, EyeOff } from "lucide-react";
+import { ArtworkActions } from "@/components/artwork-actions";
 import { ArtworkCard } from "@/components/artwork-card";
 import { ArtworkView } from "@/components/artwork-view";
-import { QrPanel } from "@/components/qr-panel";
-import { getArtworkByCode, listArtworks, listPublicCodes } from "@/lib/artworks/repository";
+import { TourKeys } from "@/components/tour-keys";
+import { getArtworkByCode, getExhibitionOrder, listArtworks, listPublicCodes } from "@/lib/artworks/repository";
 import { summarizeArtwork, themeLabel } from "@/lib/artworks/schema";
 import { artworkPath } from "@/lib/site";
 
@@ -49,23 +50,46 @@ export default async function ArtworkPage({ params }: PageProps<"/artworks/[code
   if (result.kind === "unavailable") return <Unavailable reason={result.reason} />;
 
   const { artwork } = result;
-  const related = (await listArtworks({ theme: artwork.theme }))
-    .filter((a) => a.code !== artwork.code)
-    .slice(0, 4);
+  const [order, sameSection] = await Promise.all([getExhibitionOrder(), listArtworks({ theme: artwork.theme })]);
+  const at = order.findIndex((e) => e.artwork.code === artwork.code);
+  const entry = order[at];
+  const prev = order[at - 1];
+  const next = order[at + 1];
+  const related = sameSection.filter((a) => a.code !== artwork.code).slice(0, 4);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-      <nav aria-label="Vị trí" className="mb-6 text-sm text-ink-soft">
-        <Link href="/gallery" className="hover:underline">
-          Triển lãm
-        </Link>{" "}
-        /{" "}
-        <Link href={`/gallery?theme=${artwork.theme}`} className="hover:underline">
-          {themeLabel(artwork.theme)}
-        </Link>
-      </nav>
+    <div className="mx-auto max-w-6xl px-4 pt-5 sm:px-6 sm:py-10">
+      <TourKeys prev={prev ? artworkPath(prev.artwork.code) : null} next={next ? artworkPath(next.artwork.code) : null} />
 
-      <ArtworkView artwork={artwork} aside={<QrPanel code={artwork.code} title={artwork.title} />} />
+      <ArtworkView
+        artwork={artwork}
+        eyebrow={entry && `Tranh số ${entry.number}/${order.length}`}
+        actions={<ArtworkActions code={artwork.code} title={artwork.title} />}
+      />
+
+      {/* Next and previous in hanging order, so the phone walks along the wall with the visitor. Sticky on phones. */}
+      {entry && (
+        <nav
+          aria-label="Tranh trước và sau"
+          className="sticky bottom-0 z-10 -mx-4 mt-8 grid grid-cols-2 gap-3 border-t border-ink/10 bg-wall/95 px-4 py-2.5 backdrop-blur pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:static sm:mx-0 sm:mt-12 sm:bg-transparent sm:px-0 sm:pt-6 sm:pb-0 sm:backdrop-blur-none"
+        >
+          {prev ? (
+            <NeighbourLink href={artworkPath(prev.artwork.code)} number={prev.number} title={prev.artwork.title} dir="prev" />
+          ) : (
+            <span />
+          )}
+          {next ? (
+            <NeighbourLink href={artworkPath(next.artwork.code)} number={next.number} title={next.artwork.title} dir="next" />
+          ) : (
+            <Link
+              href="/gallery"
+              className="flex items-center justify-end gap-2 rounded-2xl bg-accent px-4 py-2 text-right text-sm font-semibold text-white"
+            >
+              Hết triển lãm, xem tất cả <ArrowRight aria-hidden className="size-4 shrink-0" />
+            </Link>
+          )}
+        </nav>
+      )}
 
       {related.length > 0 && (
         <section aria-labelledby="related-heading" className="mt-12 sm:mt-16">
@@ -82,6 +106,28 @@ export default async function ArtworkPage({ params }: PageProps<"/artworks/[code
         </section>
       )}
     </div>
+  );
+}
+
+function NeighbourLink({ href, number, title, dir }: { href: string; number: number; title: string; dir: "prev" | "next" }) {
+  const next = dir === "next";
+  return (
+    <Link
+      href={href}
+      rel={dir}
+      className={`flex min-w-0 items-center gap-2 rounded-2xl px-3 py-1.5 transition sm:px-4 sm:py-2.5 ${
+        next ? "justify-end bg-accent text-right text-white hover:bg-accent/90" : "border border-ink/15 bg-white/60 hover:bg-white"
+      }`}
+    >
+      {!next && <ArrowLeft aria-hidden className="size-4 shrink-0" />}
+      <span className="min-w-0">
+        <span className={`block text-xs ${next ? "text-white/80" : "text-ink-soft"}`}>
+          {next ? "Tranh tiếp" : "Tranh trước"} · số {number}
+        </span>
+        <span className="block truncate text-sm font-semibold">{title}</span>
+      </span>
+      {next && <ArrowRight aria-hidden className="size-4 shrink-0" />}
+    </Link>
   );
 }
 
