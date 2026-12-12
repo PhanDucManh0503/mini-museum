@@ -5,7 +5,7 @@
  * (profile pictures in P2.3, AI in P4…), update it here and change RULES_VERSION: each profile records the
  * version its owner accepted.
  */
-export const RULES_VERSION = "2026-12-12-draft";
+export const RULES_VERSION = "2026-12-12-draft-2";
 
 /** True until a teacher has approved the text (docs/PLAN.md P2.2): the page then says it is a draft. */
 export const RULES_DRAFT = true;
@@ -57,7 +57,13 @@ export const RULE_SECTIONS: readonly RuleSection[] = [
     title: "Thông tin nào được hiển thị",
     blocks: [
       "Mọi người chỉ thấy:",
-      ["tên hiển thị em đã chọn;", "những bức tranh của em đã được giáo viên duyệt, kèm tên tranh và lời giới thiệu em viết."],
+      [
+        "tên hiển thị em đã chọn;",
+        "hình đại diện: một con vật em chọn từ bộ hình có sẵn, không phải ảnh chụp;",
+        "lời giới thiệu ngắn về em, nếu em viết;",
+        "những bức tranh của em đã được giáo viên duyệt, kèm tên tranh và lời giới thiệu em viết.",
+      ],
+      "Các thông tin này nằm ở trang hồ sơ của em, chỉ khi tài khoản đã được giáo viên xác nhận. Tên và lời giới thiệu mới chỉ hiện sau khi giáo viên duyệt. Trang hồ sơ không được đưa lên các công cụ tìm kiếm như Google.",
       "Mini Museum không bao giờ hiện email, họ tên thật, lớp, trường hay số điện thoại của em.",
     ],
   },
@@ -67,7 +73,7 @@ export const RULE_SECTIONS: readonly RuleSection[] = [
     blocks: [
       [
         "Khi em đăng nhập, Google gửi cho Mini Museum email, họ tên và ảnh đại diện Google của em. Các thông tin này nằm trong hệ thống đăng nhập, không hiện ra ở đâu; chỉ thầy cô quản trị xem được, để biết tài khoản là của học sinh nào.",
-        "Tên hiển thị, trạng thái tài khoản (chờ xác nhận, đang hoạt động, bị khoá) và ngày em đồng ý quy định.",
+        "Tên hiển thị, hình đại diện, lời giới thiệu (cả bản em mới sửa đang chờ duyệt), trạng thái tài khoản (chờ xác nhận, đang hoạt động, bị khoá) và ngày em đồng ý quy định.",
         "Tranh em đăng, tên tranh và lời giới thiệu, cùng ảnh quá trình vẽ nếu em gửi.",
       ],
       "Người xem không có tài khoản thì Mini Museum không lưu gì về họ. Trong phòng tranh 3D, mỗi người chỉ là một nhân vật với tên ngẫu nhiên; vị trí và biểu cảm chỉ được gửi cho những người cùng khu lúc đó, không được lưu lại, và không có ô trò chuyện.",

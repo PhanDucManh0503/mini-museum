@@ -187,9 +187,19 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Còn: giáo viên duyệt nội dung (rồi đặt `RULES_DRAFT = false`, bỏ `-draft` khỏi `RULES_VERSION`); điền `CONTACT_EMAIL` khi có tài khoản `super_admin`; soạn mẫu giấy đồng ý của phụ huynh từ trang này.
   - `/rules` có trong sitemap; luồng e2e `rules` (footer → quy định → các mục báo cáo, xin xoá, phụ huynh).
   - Để sau: khi `RULES_VERSION` đổi, người đã đồng ý bản cũ phải đồng ý lại (trang quy định đã hứa điều này).
-- [ ] **P2.3** · _PhanDucManh0503_ · **Hồ sơ cá nhân.** Cần: P2.1.
+- [x] **P2.3** · _PhanDucManh0503_ · **Hồ sơ cá nhân.** Cần: P2.1.
   - Sửa tên hiển thị, ảnh đại diện, giới thiệu ngắn.
   - Trang công khai chỉ hiện các thông tin này và tác phẩm đã duyệt; không hiện email, lớp, trường, số điện thoại.
+  - Đã chốt (12/12/2026):
+    - **Ảnh đại diện** chọn từ bộ có sẵn (12 con vật × 6 màu, `src/lib/profile/fields.ts`), không tải ảnh lên: không có ảnh mặt trẻ em, không cần duyệt, không cần kho ảnh. Để sau P2.4: dùng một tranh đã duyệt của chính mình.
+    - **Tên và giới thiệu** sửa xong thì chờ giáo viên duyệt (`pending_display_name`, `pending_bio`), trang công khai giữ bản cũ; bộ lọc tự chặn ngay số điện thoại, email, đường link. Học sinh không còn quyền ghi thẳng `display_name`.
+    - **Trang công khai** `/artists/<mã 6 ký tự>`: chỉ đọc qua hàm `get_public_profile()` (tên, hình, giới thiệu; không trả id), chỉ tài khoản `active`; mã sai, tài khoản chờ xác nhận hoặc bị khoá đều 404. Không đưa vào sitemap, `noindex`: trang của trẻ em, người xem tìm tới qua tranh.
+    - **Tranh trên hồ sơ:** `listArtworksByArtist(publicCode)` trong `repository.ts`, tạm trả rỗng; P2.4/DB.5 làm cho nó trả tranh thật.
+  - Giáo viên duyệt bản sửa (trước khi có P3.5), trong SQL Editor, thay `<mã>` bằng mã hồ sơ:
+    - Duyệt: `update public.profiles set display_name = coalesce(pending_display_name, display_name), bio = case when pending_bio is null then bio else nullif(pending_bio, '') end, pending_display_name = null, pending_bio = null where public_code = '<mã>';`
+    - Từ chối: `update public.profiles set pending_display_name = null, pending_bio = null where public_code = '<mã>';`
+    - Xem các bản đang chờ: `select public_code, display_name, pending_display_name, bio, pending_bio from public.profiles where pending_display_name is not null or pending_bio is not null;`
+  - Trước khi trang quy định thôi là bản nháp (P2.2): phải có bước bắt đồng ý lại khi `RULES_VERSION` đổi, vì P2.3 đã công khai thêm hình đại diện và giới thiệu.
 - [ ] **P2.4. Đăng tranh.** Cần: P2.1, DB.4.
   - Form: chọn ảnh, nén trên máy trước khi gửi (`browser-image-compression`), nhập tên tranh, chọn chủ đề, viết giới thiệu (không bắt buộc), ô bắt buộc "Em là người vẽ bức tranh này và đồng ý chia sẻ".
   - Máy chủ: kiểm tra lại bằng Zod, chỉ nhận JPG/PNG/WebP, giới hạn dung lượng; lưu ảnh vào kho riêng tư, tạo mã 6 ký tự, trạng thái `chờ duyệt`.

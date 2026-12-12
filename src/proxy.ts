@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { artworkPageExists, tourStepExists } from "@/lib/artworks/repository";
+import { getPublicProfile } from "@/lib/profile/public";
 import { supabaseConfig } from "@/lib/supabase/server";
 
 /**
@@ -30,12 +31,16 @@ export const config = {
 
 const NOT_FOUND = "/khong-tim-thay";
 
-/** False only for a work page or tour step whose code does not exist. Every other path is left to the routes. */
+/**
+ * False only for a work page, tour step or public profile whose code does not exist (a profile that is not confirmed
+ * or is locked has no page either). Every other path is left to the routes.
+ */
 async function pageExists(pathname: string): Promise<boolean> {
   // No "." in the id: the works' image files (public/artworks/<code>.webp) are not pages.
-  const match = /^\/(artworks|tour)\/([^/.]+)$/.exec(pathname);
+  const match = /^\/(artworks|tour|artists)\/([^/.]+)$/.exec(pathname);
   if (!match) return true;
   const [, kind, id] = match;
+  if (kind === "artists") return (await getPublicProfile(id)) !== null;
   return kind === "artworks" ? artworkPageExists(id) : tourStepExists(id);
 }
 

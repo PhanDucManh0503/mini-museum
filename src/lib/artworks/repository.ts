@@ -79,6 +79,18 @@ export async function listArtworks(
     .map(toPublic);
 }
 
+/**
+ * A student's approved works, newest first, for their public profile /artists/<publicCode> (P2.3). Looked up by the
+ * profile's public code, never by account id, which stays inside the database.
+ *
+ * Empty for now: works have no owner until students post them (P2.4) and this file reads Supabase (DB.5). The
+ * catalog's imported works are by "Ẩn danh"; linking them to accounts, if wanted, is DB.6.
+ */
+export async function listArtworksByArtist(publicCode: string): Promise<PublicArtwork[]> {
+  void publicCode;
+  return [];
+}
+
 /** Pending and rejected works are reported as not found, so their existence is never revealed. */
 export async function getArtworkByCode(code: string): Promise<ArtworkLookup> {
   "use cache";
