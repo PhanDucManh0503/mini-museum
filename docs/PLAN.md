@@ -107,12 +107,17 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - mã sai → 404; tác phẩm ẩn → thông báo;
   - tour đi hết 1 → cuối.
 - [ ] **P1.8. CI trên GitHub Actions:** mỗi PR chạy lint, typecheck, build, Playwright. Cần: P1.7.
+  - Đã có (12/12/2026): `.github/workflows/ci.yml` chạy mỗi lần push lên `main` và mỗi PR: `npm ci`, lint (không cho
+    cảnh báo), `npm run typecheck` (`next typegen` rồi `tsc`), `npm run build`, có cache build của Next.js; lần push mới
+    hủy lần chạy cũ của cùng nhánh. Không cần khóa Supabase để build. Deploy vẫn do Vercel làm, không qua workflow này.
+  - Còn: thêm bước Playwright khi xong P1.7; bật "Require status checks" cho nhánh `main` trên GitHub (chủ repo bật).
 - [ ] **P1.9. Deploy lên Vercel** và đặt `NEXT_PUBLIC_SITE_URL`. Cần: D1, D2.
   - Xong khi: mở được trên điện thoại bằng 4G (không chung Wi-Fi), QR trỏ đúng tên miền thật.
   - Đã có bản trên Vercel (https://trien-lam-tranh-thcs.vercel.app) trong tài khoản Hobby của Mạnh. Gói Hobby chỉ
     deploy commit của chính chủ tài khoản với repo private, nên commit của người khác bị chặn ("Deployment was
     blocked"). Cần chọn: chủ tài khoản bấm deploy thủ công, chuyển project sang tài khoản người push nhiều nhất, hoặc
     gói Pro để làm chung ([Vercel](https://vercel.com/docs/deployments/troubleshoot-project-collaboration)).
+    Hướng dẫn cho chủ project: [DEPLOY-VERCEL.md](DEPLOY-VERCEL.md).
 - [ ] **P1.10. Kiểm tra trên điện thoại thật** (Android + iPhone): trang tải nhanh, chữ đọc được, nút bấm đủ to, giọng thuyết minh chạy. Cần: P1.9.
 - [ ] **P1.11.** Viết lại `README.md` (cách chạy, cấu trúc thư mục) và điền `CLAUDE.md` (quy ước của dự án).
 
