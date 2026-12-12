@@ -8,7 +8,9 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-    "import:drive": "node scripts/import-drive.mjs"
+    "import:drive": "node scripts/import-drive.mjs",
+    "images": "node scripts/build-images.mjs",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@google/genai": "^3.8.0",
@@ -28,6 +30,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",

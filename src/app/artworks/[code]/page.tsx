@@ -37,7 +37,10 @@ export async function generateMetadata({ params }: PageProps<"/artworks/[code]">
     openGraph: {
       title: artwork.title,
       description,
-      images: [{ url: artwork.imageUrl, width: artwork.imageWidth, height: artwork.imageHeight }],
+      // Zalo and Facebook show neither WebP nor SVG, so the preview is a JPG made by `npm run images`.
+      images: artwork.shareImageUrl
+        ? [{ url: artwork.shareImageUrl, width: 1200, height: 630, alt: artwork.title }]
+        : [{ url: artwork.imageUrl, width: artwork.imageWidth, height: artwork.imageHeight, alt: artwork.title }],
     },
   };
 }

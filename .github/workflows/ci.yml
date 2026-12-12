@@ -1,4 +1,5 @@
-# Checks every push to main and every pull request: lint, types, production build.
+# Checks every push to main and every pull request: lint, types, production build, then the Playwright tests
+# (e2e/) against that build.
 # Deploying is Vercel's job (its Git integration), not this workflow's.
 name: CI
 
@@ -17,9 +18,9 @@ permissions:
 
 jobs:
   check:
-    name: Lint, typecheck, build
+    name: Lint, typecheck, build, e2e
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
 
@@ -49,3 +50,36 @@ jobs:
         run: npm run build
         env:
           NEXT_TELEMETRY_DISABLED: 1
+
+      # The browser download is cached by Playwright version; the system libraries it needs are installed each time.
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v6
+        id: browsers
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
+      - name: Install Chromium
+        if: steps.browsers.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+
+      - name: Install Chromium system libraries
+        if: steps.browsers.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+
+      # playwright.config.ts starts `npm run start` on the build above when CI is set.
+      - name: End-to-end tests
+        run: npm run test:e2e
+        env:
+          NEXT_TELEMETRY_DISABLED: 1
+
+      - name: Upload test report
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7

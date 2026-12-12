@@ -20,7 +20,9 @@
  * metadata (EXIF/GPS is dropped):
  *   public/artworks/<code>.webp      display image, longest side 2000 px
  *   public/artworks/tex/<code>.webp  3D wall texture, longest side 1024 px
+ * then runs scripts/build-images.mjs for the link-preview JPGs.
  */
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -260,5 +262,9 @@ for (const a of textureOnly) {
 catalog.source = { folderId, importedAt };
 // A work whose image failed keeps imageWidth 0, which the app's schema check rejects at build: re-run to retry.
 await writeFile(CATALOG, `${JSON.stringify(catalog, null, 2)}\n`);
+// Link previews are made from the display images just written (see scripts/build-images.mjs).
+execFileSync(process.execPath, [path.join(ROOT, "scripts/build-images.mjs"), ...(force ? ["--force"] : [])], {
+  stdio: "inherit",
+});
 console.log(failed ? `Xong, ${failed} ảnh lỗi: chạy lại để thử tiếp.` : "Xong.");
 if (failed) process.exitCode = 1;

@@ -20,6 +20,9 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
   title: { default: `${SITE_NAME} · ${SITE_TAGLINE}`, template: `%s · ${SITE_NAME}` },
   description: "Triển lãm tranh vẽ của học sinh: tham quan theo tour, xem từng tác phẩm và quét mã QR.",
+  // The preview picture itself is src/app/opengraph-image.jpg; a work's page sets its own.
+  openGraph: { type: "website", siteName: SITE_NAME, locale: "vi_VN" },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

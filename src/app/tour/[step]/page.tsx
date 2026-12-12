@@ -28,7 +28,12 @@ async function loadStop(stepParam: string) {
 export async function generateMetadata({ params }: PageProps<"/tour/[step]">): Promise<Metadata> {
   const found = await loadStop((await params).step);
   return found
-    ? { title: `Tour ${found.stop.step}/${found.total}: ${found.stop.artwork.title}` }
+    ? {
+        title: `Tour ${found.stop.step}/${found.total}: ${found.stop.artwork.title}`,
+        openGraph: found.stop.artwork.shareImageUrl
+          ? { images: [{ url: found.stop.artwork.shareImageUrl, width: 1200, height: 630, alt: found.stop.artwork.title }] }
+          : undefined,
+      }
     : { title: "Tour", robots: { index: false } };
 }
 

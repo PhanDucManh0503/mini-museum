@@ -80,6 +80,12 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Xong khi: mỗi tranh lịch sử có nút phát âm thanh, nội dung đã được duyệt.
 - [ ] **P1.4. Ảnh xem trước khi chia sẻ link** (Zalo, Facebook): dùng ảnh JPG thật, vì các mạng xã hội không hiện ảnh SVG.
   - Xong khi: dán link một tác phẩm vào Zalo thấy đúng ảnh và tên tranh.
+  - Đã có (12/12/2026): `npm run images` (`scripts/build-images.mjs`) tạo `public/artworks/share/<mã>.jpg` 1200×630
+    cho từng tranh (cả bức tranh trên nền màu tường, viền khung) và `src/app/opengraph-image.jpg` cho các trang còn
+    lại (3 tranh mở đầu tour); `import:drive` tự chạy nó. Trang tác phẩm và từng bước tour dùng ảnh của tranh đó.
+    Sửa lỗi: trên Vercel chưa đặt `NEXT_PUBLIC_SITE_URL` nên `og:image` trỏ về `localhost`; nay `siteUrl()` lấy tên
+    miền production của Vercel khi biến đó chưa có.
+  - Còn: thử dán link vào Zalo sau khi Mạnh deploy.
 - [x] **P1.5. Trang in nhãn** `/labels` (không có trong menu, không cho Google lập chỉ mục): 4 nhãn A6 một tờ A4
   ngang, mỗi nhãn có khu, số thứ tự treo, tên tranh, người vẽ, chất liệu, mã QR và địa chỉ gõ tay. Theo hướng dẫn nhãn
   của MGNSW và Smithsonian: chữ in tối thiểu 16–18 pt, không in nghiêng, QR nằm cạnh chữ và không lấn chữ. Trang báo
@@ -100,17 +106,25 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     cho học sinh điền lời giới thiệu (khoảng 70 chữ, đoạn 2–3 câu), nhân vật, thời gian vẽ, ảnh từng bước.
   - Sau đó: nút phát thuyết minh dính đáy màn hình khi có file âm thanh; "Tranh khác của bạn này" khi có tên người
     vẽ; thả tim (dùng kênh Supabase đã có).
-- [ ] **P1.6.** `sitemap.xml`, `robots.txt`, favicon riêng; xóa ảnh mặc định của Next.js trong `public/`.
-- [ ] **P1.7. Cài Playwright và viết test cho luồng chính:**
+- [x] **P1.6.** `sitemap.xml` (`src/app/sitemap.ts`: trang chính và mọi tác phẩm, kèm ảnh), `robots.txt` (chặn
+  `/labels`, `/lab/`, `/api/`), favicon riêng (`src/app/icon.svg`: tòa bảo tàng trên nền màu nhấn, kèm
+  `favicon.ico` và `apple-icon.png` do `npm run images` tạo); đã xóa ảnh mặc định của Next.js trong `public/`.
+- [x] **P1.7. Cài Playwright và viết test cho luồng chính** (`e2e/`, chạy `npm run test:e2e`, trên máy tính và
+  điện thoại Pixel 7):
   - mở trang chủ → triển lãm → lọc → mở tác phẩm;
-  - quét QR (mở link trong mã) → đúng tác phẩm;
-  - mã sai → 404; tác phẩm ẩn → thông báo;
-  - tour đi hết 1 → cuối.
-- [ ] **P1.8. CI trên GitHub Actions:** mỗi PR chạy lint, typecheck, build, Playwright. Cần: P1.7.
+  - quét QR (mở link trong mã) → đúng tác phẩm: so mã QR server trả về với mã tạo lại từ địa chỉ đúng;
+  - mã sai → 404; tác phẩm ẩn → thông báo (tự bỏ qua khi `catalog.json` chưa có tác phẩm ẩn; P3.10 kiểm tra
+    lại khi có trang quản trị);
+  - tour đi hết 1 → cuối;
+  - ảnh xem trước là JPG; `robots.txt`, `sitemap.xml`;
+  - phòng 3D: link `?tranh=` mở đúng tranh; sơ đồ triển lãm có "Bạn ở đây" và đưa sang khu khác.
+- [x] **P1.8. CI trên GitHub Actions:** mỗi PR chạy lint, typecheck, build, Playwright. Cần: P1.7.
   - Đã có (12/12/2026): `.github/workflows/ci.yml` chạy mỗi lần push lên `main` và mỗi PR: `npm ci`, lint (không cho
     cảnh báo), `npm run typecheck` (`next typegen` rồi `tsc`), `npm run build`, có cache build của Next.js; lần push mới
     hủy lần chạy cũ của cùng nhánh. Không cần khóa Supabase để build. Deploy vẫn do Vercel làm, không qua workflow này.
-  - Còn: thêm bước Playwright khi xong P1.7; bật "Require status checks" cho nhánh `main` trên GitHub (chủ repo bật).
+  - Sau build, chạy Playwright với bản build đó (`npm run start`); Chromium được cache theo phiên bản Playwright;
+    test lỗi thì tải báo cáo lên mục Artifacts của lần chạy.
+  - Còn: bật "Require status checks" cho nhánh `main` trên GitHub (chủ repo bật).
 - [ ] **P1.9. Deploy lên Vercel** và đặt `NEXT_PUBLIC_SITE_URL`. Cần: D1, D2.
   - Xong khi: mở được trên điện thoại bằng 4G (không chung Wi-Fi), QR trỏ đúng tên miền thật.
   - Đã có bản trên Vercel (https://trien-lam-tranh-thcs.vercel.app) trong tài khoản Hobby của Mạnh. Gói Hobby chỉ

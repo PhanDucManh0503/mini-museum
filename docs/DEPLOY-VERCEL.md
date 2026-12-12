@@ -51,7 +51,7 @@ Vào project → **Settings** → **Environment Variables**, thêm cho môi trư
 |---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | Địa chỉ project Supabase, dạng `https://<mã>.supabase.co` (không có `/rest/v1/`) | Bật "Tham quan cùng mọi người" trong phòng 3D |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Khóa `sb_publishable_…` trong Supabase → Project Settings → API Keys | Như trên |
-| `NEXT_PUBLIC_SITE_URL` | Tên miền chính thức, vd. `https://ten-mien-cua-trien-lam.vn` | Địa chỉ in trong mã QR. Chỉ đặt khi đã chốt tên miền |
+| `NEXT_PUBLIC_SITE_URL` | Tên miền chính thức, vd. `https://ten-mien-cua-trien-lam.vn` | Địa chỉ in trong mã QR. Chỉ đặt khi đã chốt tên miền. Chưa đặt thì ảnh xem trước khi chia sẻ link và sitemap tự dùng tên miền production của Vercel (`trien-lam-tranh-thcs.vercel.app`) |
 
 - Nhân gửi URL và khóa qua tin nhắn riêng. **Không** dán khóa vào repo, issue hay nhóm chat chung.
 - **Không** thêm `SUPABASE_SECRET_KEY` (khóa bí mật). Web hiện không cần nó.
@@ -66,6 +66,9 @@ Mở trên điện thoại, nên thử bằng 4G:
 - [ ] https://trien-lam-tranh-thcs.vercel.app/labels mở được trang **In nhãn tranh** (trước đây là trang 404).
 - [ ] Mở một tranh, vd. `/artworks/n6c2go`: thấy tên tranh ở đầu, có mục **Nhìn kỹ hơn** và nút **Tranh tiếp**;
       không còn khung mã QR.
+- [ ] Dán link một tranh, vd. `https://trien-lam-tranh-thcs.vercel.app/artworks/n6c2go`, vào Zalo hoặc Messenger:
+      thấy ảnh tranh và tên tranh. Nếu Zalo còn nhớ bản cũ không có ảnh, thử link của một tranh khác.
+- [ ] Tab trình duyệt có biểu tượng tòa bảo tàng màu đỏ nâu, không còn biểu tượng tam giác của Vercel/Next.js.
 - [ ] `/gallery/3d`: góc trên bên trái có nút **"Chỉ có bạn ở khu này"** (chỉ có khi đã thêm 2 biến Supabase). Mở
       thêm một tab nữa thì nút đổi thành "2 người ở khu này".
 - [ ] Trên GitHub, commit mới nhất của `main` có dấu ✓ của **CI**.
