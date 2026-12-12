@@ -302,7 +302,14 @@ Phòng tranh 3D để người xem dạo quanh như đi triển lãm thật. Th�
 - [ ] **3D.5. Thuyết minh khi tự dạo (ngoài tour):** đến gần tranh thì tự phát (âm thanh theo vị trí, đi xa thì nhỏ dần). Phụ đề và thuyết minh trong tour đã có ở 3D.6. Cần: P1.3 hoặc 3D.7.
 - [ ] **3D.7. Học sinh tự thu âm giới thiệu tranh của mình** ngay trong form đăng tranh (P2.4): ghi âm trên trình duyệt, nghe lại, gửi kèm tranh, admin duyệt cùng tranh.
 - [ ] **3D.8. Giọng đọc AI tiếng Việt cho tranh không có bản thu âm:** tạo file âm thanh một lần khi tác phẩm được duyệt, lưu lại để phát; giáo viên/admin nghe thử trước khi bật.
-- [ ] **3D.9. Không đi xuyên đồ vật:** chặn va chạm với ghế, bục tượng, nhân vật.
+- [x] **3D.9. Không đi xuyên đồ vật:** chặn va chạm với ghế, bục tượng, nhân vật.
+  - Đã làm (12/12/2026): vị trí ghế, chậu cây, bục tượng và hai nhân vật đứng ở sảnh nằm trong `layout.ts` (trước ở
+    `scene.tsx`), mỗi thứ là một ô trên sàn theo kích thước đo từ mô hình. Đi bằng phím thì trượt dọc theo đồ vật; bấm
+    sàn, bấm tranh hay đi tour thì tự đi vòng qua góc (`src/lib/gallery-3d/obstacles.ts`). Ghế ở gian cuối lùi về sau
+    chỗ đứng xem tranh chính. Unit test đi thử mọi phòng với 37, 300 và 1.000 tranh: chỗ đứng xem tranh (cả trên điện
+    thoại), cửa và đường tour đều không vướng.
+  - Người đứng xem tranh và người đi dạo không chặn đường: họ tự ẩn khi đến gần, chặn thì sẽ va vào người vô hình.
+    Người xem khác (3D.12) cũng không chặn, để không ai bị kẹt.
 - [x] **3D.10. Chia nhiều phòng theo chủ đề.** Bố cục theo hai kiểu quen thuộc của bảo tàng (tham khảo skill
   kiến trúc `spatial-planning`, `concept-design` của repo Skills-Architects):
   - **Sảnh chính** là gian giữa cao 7 m, có giếng trời và bục tượng ở giữa làm mốc. Cửa vào các khu mở ở hai bên tường

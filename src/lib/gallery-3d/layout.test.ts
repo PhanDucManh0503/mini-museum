@@ -3,7 +3,8 @@ import catalog from "@/lib/artworks/catalog.json";
 import { MAX_ARCHES, ROOM_MAX } from "@/lib/artworks/collections";
 import type { PublicArtwork } from "@/lib/artworks/schema";
 import { demoEntries } from "./demo";
-import { arrivalPoint, layoutGallery, type GalleryLayout } from "./layout";
+import { arrivalPoint, layoutGallery, PHONE_STEP_BACK, stepBack, type GalleryLayout, type RoomLayout } from "./layout";
+import { BODY_RADIUS, grow, inside, stepToward, type Point } from "./obstacles";
 
 type Entry = { artwork: PublicArtwork; note?: string };
 
@@ -73,6 +74,45 @@ describe.each(sizes)("layoutGallery with %s", (_, entries) => {
       expect(p.x, room.id).toBeLessThanOrEqual(room.bounds.maxX);
       expect(p.z, room.id).toBeGreaterThanOrEqual(room.bounds.minZ);
       expect(p.z, room.id).toBeLessThanOrEqual(room.bounds.maxZ);
+    }
+  });
+
+  const allRooms = [layout.lobby, ...layout.rooms];
+  const blocked = (room: RoomLayout, p: Point) => room.obstacles.some((o) => inside(grow(o, BODY_RADIUS), p));
+
+  test("keeps the furniture off every place the visitor stands, and out of every doorway", () => {
+    for (const room of allRooms) {
+      const b = room.bounds;
+      const spots: [string, Point][] = [
+        ["start", room.start],
+        ...room.items.flatMap((item): [string, Point][] => [
+          [`view of ${item.artwork.code}`, item.view],
+          [`phone view of ${item.artwork.code}`, stepBack(item.view, PHONE_STEP_BACK)],
+        ]),
+        ...room.doors.flatMap((door): [string, Point][] => {
+          const edge = { west: { x: b.minX, z: door.along }, east: { x: b.maxX, z: door.along }, north: { x: door.along, z: b.minZ }, south: { x: door.along, z: b.maxZ } }[door.wall];
+          return [
+            [`arrival from ${door.to}`, arrivalPoint(layout, room.id, door.to)],
+            [`doorway to ${door.to}`, edge],
+          ];
+        }),
+      ];
+      for (const [name, spot] of spots) expect(blocked(room, spot), `${room.id}: ${name}`).toBe(false);
+    }
+  });
+
+  test("the tour walks round the furniture to every work in a room", () => {
+    for (const room of layout.rooms) {
+      let at: Point = arrivalPoint(layout, room.id, "lobby");
+      for (const item of room.items) {
+        let steps = 0;
+        while (Math.hypot(item.view.x - at.x, item.view.z - at.z) > 1e-6 && steps < 2000) {
+          at = stepToward(room.obstacles, room.bounds, at, item.view, 0.1);
+          if (blocked(room, at)) expect.fail(`${room.id}: walked into furniture on the way to ${item.artwork.code}`);
+          steps++;
+        }
+        expect(steps, `${room.id}: reaches ${item.artwork.code}`).toBeLessThan(2000);
+      }
     }
   });
 });

@@ -22,6 +22,7 @@
  */
 import { planSection, type SubRoomPlan } from "@/lib/artworks/collections";
 import { themeLabel, type PublicArtwork, type ThemeId } from "@/lib/artworks/schema";
+import type { Box } from "./obstacles";
 
 export const EYE_HEIGHT = 1.6;
 
@@ -46,6 +47,8 @@ const FEATURE_CENTER_Y = 1.8;
 const VIEW_DISTANCE = 2.7;
 /** Far enough back to see the section's name above the main work as well. */
 const FEATURE_VIEW_DISTANCE = 4.6;
+/** Portrait phones stand this much further back (gallery-3d.tsx), to see the whole painting above the panel. */
+export const PHONE_STEP_BACK = 1.3;
 /** Paintings sit slightly off the wall so the frame does not clip into it. */
 const WALL_OFFSET = 0.06;
 /** The visitor keeps this far from the walls. */
@@ -120,6 +123,33 @@ export type Door = {
 /** Piers and a ceiling beam across the room, between two bays. */
 export type Divider = { x: number };
 
+/**
+ * Furniture, and the characters that stand in the hall: drawn by the scene, solid to walk into (obstacles.ts).
+ * Characters face +z; `rotationY` turns them.
+ */
+export type Furniture = { kind: FurnitureKind; x: number; z: number; rotationY?: number };
+export type FurnitureKind = "bench" | "plant" | "plinth" | "elder" | "kid";
+
+/**
+ * Footprint on the floor (along x, along z), measured from the models at the height the scene draws them (bench
+ * 0.85 m, plant 1.6 m, plinth 0.9 m, characters about 1.5 m and 1.25 m). Benches stand along the x axis.
+ */
+const FOOTPRINT: Record<FurnitureKind, [number, number]> = {
+  bench: [1.8, 0.9],
+  plant: [0.8, 0.8],
+  plinth: [1.46, 1.46],
+  elder: [0.5, 0.5],
+  kid: [0.45, 0.45],
+};
+
+/** Room left between a bench and where a visitor stands, or the end of its bay. */
+const BENCH_CLEARANCE = 0.6;
+
+function footprint(f: Furniture): Box {
+  const [w, d] = FOOTPRINT[f.kind];
+  return { minX: f.x - w / 2, maxX: f.x + w / 2, minZ: f.z - d / 2, maxZ: f.z + d / 2 };
+}
+
 export type RoomLayout = {
   id: RoomId;
   kind: RoomKind;
@@ -142,7 +172,10 @@ export type RoomLayout = {
   /** Where the visitor appears when coming in through the entrance (west wall), looking down the room. */
   start: ViewPoint;
   /** Area the visitor may walk in (kept away from the walls). */
-  bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
+  bounds: Box;
+  furniture: Furniture[];
+  /** The furniture's footprints: the visitor walks round them. */
+  obstacles: Box[];
 };
 
 export type GalleryLayout = {
@@ -164,7 +197,7 @@ export function paintingSize(
   return aspect >= 1 ? { width: maxSide, height: maxSide / aspect } : { width: maxSide * aspect, height: maxSide };
 }
 
-function boundsOf(length: number, width: number): RoomLayout["bounds"] {
+function boundsOf(length: number, width: number): Box {
   return { minX: -length / 2 + MARGIN, maxX: length / 2 - MARGIN, minZ: -width / 2 + MARGIN, maxZ: width / 2 - MARGIN };
 }
 
@@ -268,6 +301,25 @@ function galleryRoom(spec: RoomSpec, firstIndex: number): RoomLayout {
   });
 
   const edges = [0, ...dividerOffsets, length];
+  const bayAreas = edges.slice(1).map((end, i) => ({ x: toRoom((edges[i] + end) / 2), length: end - edges[i] }));
+  const corner = (sx: number, sz: number): Furniture => ({ kind: "plant", x: sx * (half - 0.7), z: sz * (ROOM_WIDTH / 2 - 0.7) });
+  // In the last bay the visitor stands on the centre line to look at the main work: its bench goes behind that
+  // spot (a phone's, further back), or is left out when the bay is too short for it.
+  const benchHalf = FOOTPRINT.bench[0] / 2;
+  const behindFeatureView = half - FEATURE_VIEW_DISTANCE - PHONE_STEP_BACK - BENCH_CLEARANCE - benchHalf;
+  const benches = bayAreas.slice(1).flatMap((bay, i, rest): Furniture[] => {
+    const x = i === rest.length - 1 ? Math.min(bay.x, behindFeatureView) : bay.x;
+    return x - benchHalf >= bay.x - bay.length / 2 + BENCH_CLEARANCE ? [{ kind: "bench", x, z: 0 }] : [];
+  });
+  const furniture: Furniture[] = [
+    // A bench down the middle of each bay but the first, along the room: the view from the entrance to the main
+    // work stays clear.
+    ...benches,
+    // Plants flank the main work; the entrance's south corner is left clear for the door.
+    corner(1, -1),
+    corner(1, 1),
+    corner(-1, -1),
+  ];
   const doors: Door[] = [
     { ...spec.entrance, wall: "west", along: 0, ...doorSize(spec.entrance.kind) },
     ...spec.arches.map((arch, i) => ({
@@ -290,12 +342,14 @@ function galleryRoom(spec: RoomSpec, firstIndex: number): RoomLayout {
     length,
     width: ROOM_WIDTH,
     height: ROOM_HEIGHT,
-    bays: edges.slice(1).map((end, i) => ({ x: toRoom((edges[i] + end) / 2), length: end - edges[i] })),
+    bays: bayAreas,
     dividers: dividerOffsets.map((o) => ({ x: toRoom(o) })),
     items,
     doors,
     start: { x: -half + 1.6, z: 0, yaw: -Math.PI / 2 },
     bounds: boundsOf(length, ROOM_WIDTH),
+    furniture,
+    obstacles: furniture.map(footprint),
   };
 }
 
@@ -314,6 +368,22 @@ function hall(links: Link[]): RoomLayout {
     width: HALL_DOOR_WIDTH,
     height: HALL_DOOR_HEIGHT,
   }));
+  const north = doors.find((d) => d.wall === "north");
+  const hx = length / 2 - 0.7;
+  const hz = HALL_WIDTH / 2 - 0.7;
+  const furniture: Furniture[] = [
+    { kind: "plant", x: -hx, z: -hz },
+    { kind: "plant", x: -hx, z: hz },
+    { kind: "plant", x: hx, z: -hz },
+    { kind: "plant", x: hx, z: hz },
+    // The sculpture stands alone under the skylight, the landmark of the hall; benches either side of it.
+    { kind: "plinth", x: 0, z: 0 },
+    { kind: "bench", x: 0, z: -2.6 },
+    { kind: "bench", x: 0, z: 2.6 },
+    // A visitor looking out of the first doorway on the north wall, and a child looking up at the sculpture.
+    ...(north ? [{ kind: "elder", x: north.along + 0.8, z: -HALL_WIDTH / 2 + 2.2, rotationY: Math.PI } as const] : []),
+    { kind: "kid", x: -1.6, z: 1.4, rotationY: Math.atan2(1.6, -1.4) },
+  ];
   return {
     id: "lobby",
     kind: "lobby",
@@ -329,6 +399,8 @@ function hall(links: Link[]): RoomLayout {
     doors,
     start: { x: -length / 2 + 1.8, z: 0, yaw: -Math.PI / 2 },
     bounds: boundsOf(length, HALL_WIDTH),
+    furniture,
+    obstacles: furniture.map(footprint),
   };
 }
 

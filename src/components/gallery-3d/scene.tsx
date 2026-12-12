@@ -18,6 +18,7 @@ import { frameAt, totalMs } from "@/lib/process/timeline";
 import { visitorLook, type Pose, type RemotePose, type ShownEmote } from "@/components/gallery-3d/live-visitors";
 import { AVATAR_ANIMATIONS, AVATAR_CLIPS, AVATAR_HEIGHT, avatarModel, type AvatarId } from "@/lib/gallery-3d/avatars";
 import { ZOOMED_ABOVE, fovForZoom, pinchZoom, wheelZoom } from "@/lib/gallery-3d/zoom";
+import { pushOut, stepToward } from "@/lib/gallery-3d/obstacles";
 
 /** A pointer that moved more than this many pixels between press and release was a drag, not a click. */
 const CLICK_TOLERANCE_PX = 6;
@@ -1135,30 +1136,32 @@ function SpotFixture({ from, target }: { from: [number, number, number]; target:
 /* --------------------------------------------------------------------------------- furniture, visitors */
 
 function Furnishings({ room }: { room: RoomLayout }) {
-  const { length: L, width: W, items } = room;
+  const { length: L, items } = room;
   const half = L / 2;
-  const plant = (x: number, z: number) => <Model key={`${x},${z}`} url={MODELS.plant} height={1.6} position={[x, 0, z]} />;
+  // Placed by layout.ts, which also makes them solid to walk into.
+  const placed = room.furniture.map((f) => {
+    const key = `${f.kind}${f.x},${f.z}`;
+    const at: [number, number, number] = [f.x, 0, f.z];
+    switch (f.kind) {
+      case "bench":
+        return <Model key={key} url={MODELS.bench} height={0.85} position={at} />;
+      case "plant":
+        return <Model key={key} url={MODELS.plant} height={1.6} position={at} />;
+      case "plinth":
+        return (
+          <group key={key}>
+            <Model url={MODELS.plinth} height={0.9} position={at} />
+            <Model url={MODELS.sculpture} height={0.9} position={[f.x, 0.9, f.z]} rotationY={-Math.PI / 2} />
+          </group>
+        );
+      case "elder":
+        return <Character key={key} avatar={EXTRAS.elder} position={at} rotationY={f.rotationY} />;
+      case "kid":
+        return <Character key={key} avatar={EXTRAS.kid} height={1.25} position={at} rotationY={f.rotationY} />;
+    }
+  });
 
-  if (room.id === "lobby") {
-    // The sculpture stands alone under the skylight, the landmark of the hall; benches either side of it.
-    // Characters face +z; rotationY = atan2(dx, dz) turns them toward (dx, dz).
-    const north = room.doors.find((d) => d.wall === "north");
-    return (
-      <group>
-        {plant(-half + 0.7, -W / 2 + 0.7)}
-        {plant(-half + 0.7, W / 2 - 0.7)}
-        {plant(half - 0.7, -W / 2 + 0.7)}
-        {plant(half - 0.7, W / 2 - 0.7)}
-        <Model url={MODELS.plinth} height={0.9} position={[0, 0, 0]} />
-        <Model url={MODELS.sculpture} height={0.9} position={[0, 0.9, 0]} rotationY={-Math.PI / 2} />
-        {[-2.6, 2.6].map((z) => (
-          <Model key={z} url={MODELS.bench} height={0.85} position={[0, 0, z]} />
-        ))}
-        {north && <Character avatar={EXTRAS.elder} position={[north.along + 0.8, 0, -W / 2 + 2.2]} rotationY={Math.PI} />}
-        <Character avatar={EXTRAS.kid} height={1.25} position={[-1.6, 0, 1.4]} rotationY={Math.atan2(1.6, -1.4)} />
-      </group>
-    );
-  }
+  if (room.id === "lobby") return <group>{placed}</group>;
 
   const standBy = (i: number, offset: number) => {
     const item = items[i];
@@ -1175,18 +1178,10 @@ function Furnishings({ room }: { room: RoomLayout }) {
   const walkFrom = -half + 6;
   const walkTo = half - 5;
 
+  // The visitors standing at paintings and the one strolling are not solid: they hide as the camera comes near.
   return (
     <group>
-      {/* A bench down the middle of each bay but the first, along the room: the view from the entrance to the
-          main work stays clear. */}
-      {room.bays.slice(1).map((bay) => (
-        <Model key={bay.x} url={MODELS.bench} height={0.85} position={[bay.x, 0, 0]} />
-      ))}
-      {/* Plants flank the main work; the entrance's south corner is left clear for the door. */}
-      {plant(half - 0.7, -W / 2 + 0.7)}
-      {plant(half - 0.7, W / 2 - 0.7)}
-      {plant(-half + 0.7, -W / 2 + 0.7)}
-
+      {placed}
       {gentleman && (
         <Bystander at={gentleman.position}>
           <Character avatar={EXTRAS.elder} {...gentleman} />
@@ -1413,6 +1408,22 @@ function RemoteVisitor({
 
 /** How close to the walkable edge in front of a doorway counts as walking into it. */
 const DOOR_ZONE_M = 0.3;
+/** A walk to a spot that has not got closer for this long ignores the furniture (a safety net: the tour never stalls). */
+const STUCK_S = 1.5;
+
+type Goal = {
+  x: number;
+  z: number;
+  yaw?: number;
+  pitch: number;
+  id: number;
+  /** Moved out of the furniture yet (on the first frame). */
+  cleared: boolean;
+  /** Closest it has come, and for how long it has not come closer. */
+  closest: number;
+  stuckFor: number;
+  ghost: boolean;
+};
 
 /**
  * First-person camera.
@@ -1420,7 +1431,8 @@ const DOOR_ZONE_M = 0.3;
  * - Pinch with two fingers, or turn the mouse wheel, to zoom in on what is in front (src/lib/gallery-3d/zoom.ts).
  *   Walking somewhere, going through a door or `zoomReset` brings the view back to normal.
  * - W/S or ↑/↓ to walk, A/D to step sideways, ←/→ to turn.
- * - A walk request (clicking the floor or a painting) glides the visitor there.
+ * - A walk request (clicking the floor or a painting) glides the visitor there, round the furniture (obstacles.ts).
+ * - Furniture is solid: walking into it with the keys slides along it.
  * - A spawn request (after going through a door) puts the visitor there at once.
  * - Walking into a doorway calls `onDoor`.
  */
@@ -1448,7 +1460,7 @@ function CameraRig({
   const { camera, gl } = useThree();
   const look = useRef({ yaw: room.start.yaw, pitch: 0 });
   const pos = useRef(new THREE.Vector2(room.start.x, room.start.z));
-  const goal = useRef<{ x: number; z: number; yaw?: number; pitch: number; id: number } | null>(null);
+  const goal = useRef<Goal | null>(null);
   /** Off once a doorway has been used, until the visitor is placed in the next room. */
   const doorsArmed = useRef(true);
   const callbacks = useRef({ onArrive, onManualMove, onDoor, onZoomedChange });
@@ -1472,7 +1484,17 @@ function CameraRig({
 
   useEffect(() => {
     if (!walkTo) return;
-    goal.current = { x: walkTo.x, z: walkTo.z, yaw: walkTo.yaw, pitch: walkTo.pitch ?? 0, id: walkTo.id };
+    goal.current = {
+      x: walkTo.x,
+      z: walkTo.z,
+      yaw: walkTo.yaw,
+      pitch: walkTo.pitch ?? 0,
+      id: walkTo.id,
+      cleared: false,
+      closest: Infinity,
+      stuckFor: 0,
+      ghost: false,
+    };
     zoom.current.target = 1;
   }, [walkTo]);
 
@@ -1607,13 +1629,25 @@ function CameraRig({
 
     const g = goal.current;
     if (g) {
-      const dx = g.x - p.x;
-      const dz = g.z - p.y;
-      const dist = Math.hypot(dx, dz);
+      // A spot clicked on the floor under a bench: stand beside it instead. Done here, where `room` is current.
+      if (!g.cleared) {
+        Object.assign(g, pushOut(room.obstacles, room.bounds, g));
+        g.cleared = true;
+      }
+      const dist = Math.hypot(g.x - p.x, g.z - p.y);
       const step = Math.min(dist, Math.max(0.6, dist * 2.2) * dt);
       if (dist > 0.001) {
-        p.x += (dx / dist) * step;
-        p.y += (dz / dist) * step;
+        // Round the furniture in the way; a walk that stops getting closer (it should not) goes straight.
+        const next = g.ghost
+          ? { x: p.x + ((g.x - p.x) / dist) * step, z: p.y + ((g.z - p.y) / dist) * step }
+          : stepToward(room.obstacles, room.bounds, { x: p.x, z: p.y }, g, step);
+        p.set(next.x, next.z);
+      }
+      if (dist < g.closest - 0.05) {
+        g.closest = dist;
+        g.stuckFor = 0;
+      } else if ((g.stuckFor += dt) > STUCK_S) {
+        g.ghost = true;
       }
       let yawDone = true;
       if (g.yaw !== undefined) {
@@ -1631,6 +1665,11 @@ function CameraRig({
     const b = room.bounds;
     p.x = THREE.MathUtils.clamp(p.x, b.minX, b.maxX);
     p.y = THREE.MathUtils.clamp(p.y, b.minZ, b.maxZ);
+    // Walking into furniture with the keys slides along it.
+    if (!goal.current?.ghost) {
+      const out = pushOut(room.obstacles, b, { x: p.x, z: p.y });
+      p.set(out.x, out.z);
+    }
 
     // Pressed up against a doorway (walking or clicking the floor in front of it): go through.
     if (doorsArmed.current) {

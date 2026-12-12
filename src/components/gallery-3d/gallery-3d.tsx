@@ -42,6 +42,7 @@ import {
   roomById,
   roomLabel,
   stepBack,
+  PHONE_STEP_BACK,
   type Door,
   type PlacedArtwork,
   type RoomId,
@@ -216,7 +217,7 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
       // down, so the whole painting shows.
       const narrow = window.matchMedia("(max-width: 639px)").matches;
       const id = ++requestId.current;
-      setWalkTo({ ...(narrow ? stepBack(item.view, 1.3) : item.view), pitch: narrow ? -0.16 : 0, id });
+      setWalkTo({ ...(narrow ? stepBack(item.view, PHONE_STEP_BACK) : item.view), pitch: narrow ? -0.16 : 0, id });
       return id;
     },
     [layout, enterRoom],
