@@ -20,6 +20,9 @@ quy tắc dưới đây được `npm run test:check` tự kiểm tra trong CI, 
 - Sửa một lỗi: thêm test tái hiện lỗi đó ở tầng thấp nhất bắt được nó, rồi mới sửa.
 - Test kiểm tra hành vi người xem thấy (vai trò, tên nút, nội dung), không kiểm tra class CSS hay cấu trúc HTML. Dữ
   liệu lấy từ `catalog.json` (`e2e/support.ts`), không chép tên tranh vào test.
+- Truy cập (người dùng trình đọc màn hình, bàn phím, mắt kém): trang mới thì thêm vào danh sách trong
+  `e2e/a11y.spec.ts`; giao diện chỉ hiện khi bấm (hộp thoại, bảng) thì gọi `accessibilityProblems(page)` lúc nó đang mở,
+  trong test của luồng đó. Hàm này dùng axe, kiểm theo WCAG 2.2 mức AA.
 
 ## Sổ luồng e2e: `e2e/flows.json`
 

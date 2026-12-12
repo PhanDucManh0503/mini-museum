@@ -33,7 +33,11 @@ export function ArtworkView({
       {/* The label, in the usual museum order: title, artist, then what it is drawn with. */}
       <header className="lg:col-start-2 lg:row-start-1">
         <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
-          <Link href={`/gallery?theme=${artwork.theme}`} className="text-accent hover:underline">
+          {/* Underlined: next to grey text of about the same darkness, colour alone does not show it is a link. */}
+          <Link
+            href={`/gallery?theme=${artwork.theme}`}
+            className="text-accent underline decoration-accent/40 underline-offset-2 hover:decoration-accent"
+          >
             {themeLabel(artwork.theme)}
           </Link>
           {eyebrow && <> · {eyebrow}</>}

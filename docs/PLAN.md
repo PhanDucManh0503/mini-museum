@@ -453,6 +453,15 @@ Học sinh chụp vài ảnh trong lúc vẽ (2–6 ảnh, từ nét chì tới 
 ## Việc làm xuyên suốt
 
 - [ ] **X1.** Mỗi thay đổi lớn đi qua PR, người kia review, CI xanh mới merge.
-- [ ] **X2.** Kiểm tra truy cập: ảnh có mô tả thay thế, dùng được bằng bàn phím, độ tương phản chữ đủ đọc.
+- [x] **X2.** Kiểm tra truy cập: ảnh có mô tả thay thế, dùng được bằng bàn phím, độ tương phản chữ đủ đọc.
+  - Đã làm (12/12/2026): quét bằng axe (WCAG 2.2 AA) các trang chính trên máy tính và điện thoại, và phòng 3D lúc mở
+    hướng dẫn, sơ đồ, bảng tranh, tour. Đã sửa: link chủ đề trên trang tác phẩm chỉ khác chữ xung quanh ở màu (thêm
+    gạch chân), khung 3D có `aria-label` mà không có vai trò (thêm `role="img"`), dòng "Máy chưa có giọng đọc tiếng
+    Việt" chỉ đạt độ tương phản 3,9:1 trên tường sáng (nay 7:1). Các bảng nổi trên phòng 3D (axe không đo được vì cảnh
+    chuyển động) tính tay với nền đen là trường hợp xấu nhất: đều đạt 4,5:1. Bấm Tab qua trang chủ, triển lãm, trang
+    tác phẩm, phòng 3D: thứ tự hợp lý, chỗ nào cũng có viền focus, mọi nút trong phòng 3D tới được bằng bàn phím.
+  - Từ nay tự động: luồng e2e `a11y` quét các trang chính, `room-3d` quét phòng 3D lúc mở sơ đồ (`docs/TESTING.md`).
+  - Còn: `/rules` (P2.2) có link mục lục cao 16px trên điện thoại, dưới mức 24px để dễ bấm; thêm `/rules` vào
+    `e2e/a11y.spec.ts` khi sửa.
 - [ ] **X3.** Theo dõi chi phí hằng tháng (Vercel, Supabase, dịch vụ AI) và ghi vào đây.
 - [ ] **X4.** Cập nhật file này khi xong việc hoặc đổi kế hoạch (làm trong buổi họp tuần).

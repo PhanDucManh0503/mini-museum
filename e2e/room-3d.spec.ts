@@ -1,5 +1,5 @@
 import { devices, expect, test, type Page } from "@playwright/test";
-import { openRoom } from "./support";
+import { accessibilityProblems, openRoom } from "./support";
 
 test.describe.configure({ timeout: 120_000 });
 // Smaller than a laptop screen: CI draws the room without a GPU, and fewer pixels mean more frames a second.
@@ -17,6 +17,8 @@ test("the exhibition map shows where you are and takes you to another section", 
   const map = page.getByRole("dialog", { name: "Sơ đồ triển lãm" });
   await expect(map).toBeVisible();
   await expect(map.getByText("Bạn ở đây")).toBeVisible();
+  // The room's controls and the map dialog, as a screen reader or a keyboard meets them.
+  expect(await accessibilityProblems(page)).toEqual([]);
 
   await map.getByRole("button", { name: /Khu Game/ }).click();
   await expect(map).toHaveCount(0);

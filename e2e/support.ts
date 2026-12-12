@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
 
 type CatalogWork = { code: string; title: string; status: string; imageUrl: string };
@@ -20,4 +21,16 @@ export async function openRoom(page: Page, query = ""): Promise<string[]> {
   const help = page.getByRole("button", { name: "Cách tham quan" });
   if ((await help.getAttribute("aria-expanded")) === "true") await help.click();
   return errors;
+}
+
+/**
+ * The WCAG 2.0–2.2 level A and AA problems that axe finds on the page as it is now, one line each ("rule: element"),
+ * so a failing test names them. Colour contrast over the 3D room cannot be measured (the scene moves): its panels were
+ * checked by hand against black, the worst case (docs/PLAN.md, X2).
+ */
+export async function accessibilityProblems(page: Page): Promise<string[]> {
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+  return violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(" ")}`));
 }

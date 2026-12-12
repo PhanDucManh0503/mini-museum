@@ -44,10 +44,13 @@ const flows = new Map(registry.flows.map((f) => [f.id, f]));
 
 // ---------- docs/PLAN.md tasks ----------
 
-/** code → { done, dropped } from lines like "- [x] **P1.7. …" or "- [ ] ~~**P2.3. …~~". */
+/** A task code: "P1.7", "3D.11", or one without a dot, "X2", "D5". */
+const CODE = String.raw`[A-Z0-9]+\.\d+|[A-Z]+\d+`;
+
+/** code → { done, dropped } from lines like "- [x] **P1.7. …", "- [x] **X2.** …" or "- [ ] ~~**P2.3. …~~". */
 const tasks = new Map();
 for (const line of read("docs/PLAN.md").split("\n")) {
-  const m = line.match(/^\s*- \[( |x)\] (~~)?\*\*([A-Z0-9]+\.\d+)\b/);
+  const m = line.match(new RegExp(String.raw`^\s*- \[( |x)\] (~~)?\*\*(${CODE})\b`));
   if (m) tasks.set(m[3], { done: m[1] === "x", dropped: !!m[2] });
 }
 function checkTask(file, code, what) {
@@ -125,7 +128,7 @@ function checkSkips() {
     lines.forEach((line, i) => {
       if (!/\b(test|it|describe)(\.\w+)*\.(skip|fixme|todo)\b/.test(line)) return;
       const where = `${rel(full)}:${i + 1}`;
-      const until = line.match(/\(until ([A-Z0-9]+\.\d+)\)/);
+      const until = line.match(new RegExp(String.raw`\(until (${CODE})\)`));
       if (!until) {
         error(where, 'a skipped test must say until when, e.g. "… (until P3.10)", with a task in docs/PLAN.md');
         return;

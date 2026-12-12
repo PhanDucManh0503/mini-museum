@@ -413,6 +413,7 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
         camera={{ fov: BASE_FOV, near: 0.05, far: 100, position: [layout.lobby.start.x, 1.6, layout.lobby.start.z] }}
         dpr={[1, 1.75]}
         gl={{ antialias: true }}
+        role="img"
         aria-label="Phòng tranh 3D"
         className="touch-none"
       >
@@ -590,7 +591,7 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
             </p>
           )}
           {noVietnameseVoice && voiceOn && (
-            <p className="rounded-full bg-black/55 px-3 py-1 text-xs text-white/85">
+            <p className="rounded-full bg-black/65 px-3 py-1 text-xs text-white">
               Máy chưa có giọng đọc tiếng Việt nên đang hiện phụ đề.
             </p>
           )}
