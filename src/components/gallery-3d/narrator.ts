@@ -96,10 +96,16 @@ export function useNarrator(mode: VoiceMode) {
       }
       if (modeRef.current === "voice" && canSpeakVietnamese()) {
         const utterance = vietnameseUtterance(segment.text);
+        const spokenAt = performance.now();
         utterance.onend = next;
         utterance.onerror = (e) => {
-          // Cancelling (pause/stop/skip) also fires an error; only a real failure moves on.
-          if (e.error !== "interrupted" && e.error !== "canceled") next();
+          // Cancelling (pause/stop/skip) also fires an error: nothing to do.
+          if (e.error === "interrupted" || e.error === "canceled") return;
+          if (run.current !== r || r.paused || r.token !== token) return;
+          // The voice failed (often at once, e.g. no voice installed): keep the subtitle up for its reading time,
+          // as without a voice, instead of flashing through every sentence.
+          clearTimeout(r.timer);
+          onTimer(Math.max(0, readingTimeMs(segment.text) - (performance.now() - spokenAt)));
         };
         window.speechSynthesis.speak(utterance);
         // Some browsers never fire `end`; never let the tour get stuck.

@@ -6,6 +6,15 @@ test.describe.configure({ timeout: 180_000 });
 test.use({ viewport: { width: 960, height: 540 } });
 
 test("the audio tour narrates with subtitles, pauses, and stops when the visitor walks", async ({ page }) => {
+  // A browser whose speech fails at once, as headless Chromium on CI does (no voices installed): the same here
+  // as on CI, and the subtitles must still stay up long enough to read.
+  await page.addInitScript(() => {
+    window.speechSynthesis.speak = (utterance) => {
+      setTimeout(() =>
+        utterance.dispatchEvent(new SpeechSynthesisErrorEvent("error", { utterance, error: "synthesis-failed" })),
+      );
+    };
+  });
   const errors = await openRoom(page);
   const card = page.getByText(/Tour có thuyết minh · \d+\/\d+/);
   const subtitle = page.locator("p[aria-live=polite]");
