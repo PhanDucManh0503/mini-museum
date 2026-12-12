@@ -6,7 +6,7 @@ import { artworkPath, siteUrl } from "@/lib/site";
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = siteUrl();
   const artworks = await listArtworks();
-  const pages = ["/", "/gallery", "/gallery/3d", "/tour"].map((path) => ({ url: `${base}${path}` }));
+  const pages = ["/", "/gallery", "/gallery/3d", "/tour", "/rules"].map((path) => ({ url: `${base}${path}` }));
   return [
     ...pages,
     ...artworks.map((a) => ({

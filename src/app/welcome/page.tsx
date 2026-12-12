@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getCurrentProfile, getCurrentUserId, safeNext } from "@/lib/auth/session";
-import { RULES } from "@/lib/auth/rules";
+import { RULES_SUMMARY } from "@/lib/auth/rules";
 import { WelcomeForm } from "./welcome-form";
 
 export const metadata: Metadata = { title: "Chào mừng", robots: { index: false } };
@@ -22,13 +22,22 @@ export default async function WelcomePage({ searchParams }: PageProps<"/welcome"
 
       <section aria-labelledby="rules" className="mt-8 rounded-xl border border-ink/10 bg-white/60 p-5">
         <h2 id="rules" className="font-semibold">
-          Quy định
+          Quy định tóm tắt
         </h2>
         <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-ink-soft">
-          {RULES.map((rule) => (
+          {RULES_SUMMARY.map((rule) => (
             <li key={rule}>{rule}</li>
           ))}
         </ul>
+        {/* A new tab, so the name typed below is not lost. */}
+        <a
+          href="/rules"
+          target="_blank"
+          rel="noopener"
+          className="mt-4 inline-block text-sm font-semibold text-accent underline underline-offset-2"
+        >
+          Đọc đầy đủ quy định (mở tab mới)
+        </a>
       </section>
 
       <WelcomeForm next={next} />

@@ -11,8 +11,10 @@ import { serverSupabase } from "@/lib/supabase/server";
 export type Profile = {
   id: string;
   displayName: string;
-  role: "student" | "admin";
+  role: "student" | "admin" | "super_admin";
   status: "pending" | "active" | "locked";
+  /** Why the account is locked, written by a teacher. */
+  statusNote: string | null;
 };
 
 /** The signed-in user's id, or null. Verified (getClaims checks the token's signature), not just read. */
@@ -30,12 +32,18 @@ export const getCurrentProfile = cache(async (): Promise<Profile | null> => {
   const supabase = await serverSupabase();
   const { data, error } = await supabase!
     .from("profiles")
-    .select("id, display_name, role, status")
+    .select("id, display_name, role, status, status_note")
     .eq("id", id)
     .maybeSingle();
   if (error) throw new Error(`Could not read profile: ${error.message}`);
   if (!data) return null;
-  return { id: data.id, displayName: data.display_name, role: data.role, status: data.status };
+  return {
+    id: data.id,
+    displayName: data.display_name,
+    role: data.role,
+    status: data.status,
+    statusNote: data.status_note,
+  };
 });
 
 /** For pages that need an account: sends signed-out people to /login and new ones to /welcome. */
