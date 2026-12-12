@@ -12,6 +12,8 @@ import {
   Info,
   Layers,
   MapPin,
+  Maximize,
+  Minimize,
   Pause,
   Play,
   Shuffle,
@@ -25,6 +27,7 @@ import {
 import { NarrationPlayer } from "@/components/narration-player";
 import { splitSentences, useVietnameseVoice } from "@/components/speech";
 import { useNarrator, type Segment } from "@/components/gallery-3d/narrator";
+import { useFullscreen } from "@/components/gallery-3d/fullscreen";
 import { ExhibitionMap, Minimap } from "@/components/gallery-3d/exhibition-map";
 import { EMOTES, useLiveVisitors, type Emote, type Pose } from "@/components/gallery-3d/live-visitors";
 import {
@@ -364,16 +367,22 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
   );
   const closeMap = useCallback(() => setShowMap(false), []);
 
-  // M opens and closes the plan of the exhibition (not while typing in a field).
+  const rootRef = useRef<HTMLDivElement>(null);
+  const fullscreen = useFullscreen(rootRef);
+  const toggleFullscreen = fullscreen.toggle;
+
+  // M opens and closes the plan of the exhibition, F toggles full screen (not while typing in a field).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() !== "m" || e.altKey || e.ctrlKey || e.metaKey) return;
+      const key = e.key.toLowerCase();
+      if ((key !== "m" && key !== "f") || e.altKey || e.ctrlKey || e.metaKey) return;
       if ((e.target as HTMLElement | null)?.closest("input, textarea, select, [contenteditable=true]")) return;
-      setShowMap((v) => !v);
+      if (key === "m") setShowMap((v) => !v);
+      else toggleFullscreen();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [toggleFullscreen]);
 
   // While visiting a room, fetch the next one's images in visiting order (from the hall: the first room, where
   // the tour starts).
@@ -395,7 +404,11 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
   const touring = tour ? layout.items[tour.index] : null;
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-[#2e2620]">
+    <div
+      ref={rootRef}
+      // Covering the page (iPhone, see fullscreen.ts): over the site header, the whole screen.
+      className={`overflow-hidden bg-[#2e2620] ${fullscreen.covering ? "fixed inset-0 z-50" : "relative h-full w-full"}`}
+    >
       <Canvas
         camera={{ fov: BASE_FOV, near: 0.05, far: 100, position: [layout.lobby.start.x, 1.6, layout.lobby.start.z] }}
         dpr={[1, 1.75]}
@@ -446,19 +459,31 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
           className="pointer-events-auto inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-white/85 px-2.5 py-1.5 text-xs font-medium shadow-sm backdrop-blur hover:bg-white sm:px-3 sm:text-sm"
         >
           <ArrowLeft aria-hidden className="size-4" />
-          <span className="sm:hidden [@media(max-height:500px)]:sr-only">Danh sách</span>
+          {/* Icon only on narrow phones: the room menu in the middle would cover the word. */}
+          <span className="sm:hidden max-[400px]:sr-only [@media(max-height:500px)]:sr-only">Danh sách</span>
           <span className="hidden sm:inline [@media(max-height:500px)]:sr-only">Xem dạng danh sách</span>
         </Link>
-        <button
-          type="button"
-          onClick={() => setShowHelp((v) => !v)}
-          className="pointer-events-auto inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-white/85 px-2.5 py-1.5 text-xs font-medium shadow-sm backdrop-blur hover:bg-white sm:px-3 sm:text-sm"
-          aria-expanded={showHelp}
-        >
-          <Info aria-hidden className="size-4" />
-          {/* Icon only on phones: the room menu needs the width. */}
-          <span className="max-sm:sr-only [@media(max-height:500px)]:sr-only">Cách tham quan</span>
-        </button>
+        <div className="flex gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            onClick={() => setShowHelp((v) => !v)}
+            className="pointer-events-auto inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-white/85 px-2.5 py-1.5 text-xs font-medium shadow-sm backdrop-blur hover:bg-white sm:px-3 sm:text-sm"
+            aria-expanded={showHelp}
+          >
+            <Info aria-hidden className="size-4" />
+            {/* Icon only on phones: the room menu needs the width. */}
+            <span className="max-sm:sr-only [@media(max-height:500px)]:sr-only">Cách tham quan</span>
+          </button>
+          <button
+            type="button"
+            onClick={toggleFullscreen}
+            aria-label={fullscreen.full ? "Thoát toàn màn hình" : "Xem toàn màn hình"}
+            title={fullscreen.full ? "Thoát toàn màn hình (Esc)" : "Xem toàn màn hình (F)"}
+            className="pointer-events-auto inline-flex items-center rounded-full bg-white/85 px-2 py-1.5 shadow-sm backdrop-blur hover:bg-white sm:px-2.5"
+          >
+            {fullscreen.full ? <Minimize aria-hidden className="size-4" /> : <Maximize aria-hidden className="size-4" />}
+          </button>
+        </div>
       </div>
 
       {/* Jump to a room without walking: handy on phones. */}
@@ -519,7 +544,10 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
             </li>
             {/* Keyboard help only where there is a mouse, not on phones and tablets. */}
             <li>• Bản đồ nhỏ ở góc cho biết bạn đang đứng đâu và nhìn hướng nào; bấm vào để xem sơ đồ cả triển lãm.</li>
-            <li className="pointer-coarse:hidden">• Máy tính: W/S hoặc ↑/↓ để đi, A/D bước ngang, ←/→ để xoay, M để mở sơ đồ.</li>
+            <li>• Nút ở góc trên bên phải để xem toàn màn hình, bấm lại để thoát.</li>
+            <li className="pointer-coarse:hidden">
+              • Máy tính: W/S hoặc ↑/↓ để đi, A/D bước ngang, ←/→ để xoay, M để mở sơ đồ, F để xem toàn màn hình.
+            </li>
           </ul>
           <button
             type="button"

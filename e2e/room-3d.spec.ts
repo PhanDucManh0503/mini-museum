@@ -71,3 +71,30 @@ test("zooms in with two fingers on a phone and the wheel on a computer, and back
   await expect(page.getByRole("button", { name: "Thu nhỏ lại" })).toHaveCount(0, { timeout: 15_000 });
   expect(errors).toEqual([]);
 });
+
+test("goes full screen and back, or covers the whole page where the browser cannot (iPhone)", async ({ page }) => {
+  const errors = await openRoom(page);
+  const isFullscreen = () => page.evaluate(() => document.fullscreenElement !== null);
+
+  await page.getByRole("button", { name: "Xem toàn màn hình" }).click();
+  await expect.poll(isFullscreen).toBe(true);
+  await page.getByRole("button", { name: "Thoát toàn màn hình" }).click();
+  await expect.poll(isFullscreen).toBe(false);
+
+  // As on an iPhone: no full screen for a page, so the room covers the site header and the whole window.
+  await page.evaluate(() => Object.defineProperty(document, "fullscreenEnabled", { value: false, configurable: true }));
+  const banner = page.getByRole("banner");
+  await page.keyboard.press("f");
+  await expect(page.getByRole("button", { name: "Thoát toàn màn hình" })).toBeVisible();
+  expect(await isFullscreen()).toBe(false);
+  expect(await page.locator("canvas").boundingBox()).toEqual({ x: 0, y: 0, width: 960, height: 540 });
+  const headerCovered = await banner.evaluate((header) => {
+    const { left, top, width, height } = header.getBoundingClientRect();
+    return !header.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+  });
+  expect(headerCovered).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Xem toàn màn hình" })).toBeVisible();
+  expect((await page.locator("canvas").boundingBox())!.y).toBeGreaterThan(50);
+  expect(errors).toEqual([]);
+});

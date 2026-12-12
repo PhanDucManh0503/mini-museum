@@ -408,6 +408,11 @@ Phòng tranh 3D để người xem dạo quanh như đi triển lãm thật. Th�
     Pixel 7.
   - Máy dưới 20 khung hình/giây trước đây đi và tour chậm như quay chậm (mỗi khung hình chỉ tính tối đa 0,05 giây);
     nay tính đúng thời gian thật tới 10 khung hình/giây. Lỗi này lộ ra khi test tour 3D chạy trên CI không có GPU.
+- [x] **3D.18. Xem toàn màn hình** trên máy tính và điện thoại: nút ở góc trên bên phải (máy tính thêm phím F), Esc
+  hoặc bấm lại để thoát.
+  - Máy tính, Android, iPad: toàn màn hình thật của trình duyệt, chỉ phòng 3D.
+  - iPhone: Safari chỉ cho video toàn màn hình, nên phòng 3D phủ kín trang, che cả thanh menu của web; thanh địa chỉ
+    của Safari vẫn còn. Muốn kín hẳn thì thêm web vào Màn hình chính (chưa làm, cần web app manifest).
 
 ---
 
