@@ -10,7 +10,9 @@
     "typecheck": "next typegen && tsc --noEmit",
     "import:drive": "node scripts/import-drive.mjs",
     "images": "node scripts/build-images.mjs",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test": "vitest run",
+    "test:check": "node scripts/check-tests.mjs"
   },
   "dependencies": {
     "@google/genai": "^3.8.0",
@@ -32,7 +34,7 @@
   "devDependencies": {
     "@playwright/test": "^1.66.0",
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^20",
+    "@types/node": "^24.19.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/three": "^0.187.0",
@@ -40,6 +42,7 @@
     "eslint-config-next": "16.5.1",
     "sharp": "^0.35.6",
     "tailwindcss": "4.3.3",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^5.1.2"
   }
 }

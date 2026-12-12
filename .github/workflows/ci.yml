@@ -1,5 +1,5 @@
-# Checks every push to main and every pull request: lint, types, production build, then the Playwright tests
-# (e2e/) against that build.
+# Checks every push to main and every pull request: lint, types, unit tests, the test suite's own rules, production
+# build, then the Playwright tests (e2e/) against that build. See docs/TESTING.md.
 # Deploying is Vercel's job (its Git integration), not this workflow's.
 name: CI
 
@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   check:
-    name: Lint, typecheck, build, e2e
+    name: Lint, typecheck, tests, build
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -36,6 +36,13 @@ jobs:
 
       - name: Typecheck
         run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      # Every test still belongs to a flow, a task and a page that exist (docs/TESTING.md).
+      - name: Check the test suite
+        run: npm run test:check
 
       # Next.js reuses its build cache between runs: faster builds, same output.
       - uses: actions/cache@v6
@@ -75,6 +82,11 @@ jobs:
         run: npm run test:e2e
         env:
           NEXT_TELEMETRY_DISABLED: 1
+
+      # Time per flow, flaky and slow tests, in the run's summary page.
+      - name: E2E report
+        if: ${{ !cancelled() }}
+        run: npm run test:check -- --report test-results/e2e.json
 
       - name: Upload test report
         if: ${{ failure() }}

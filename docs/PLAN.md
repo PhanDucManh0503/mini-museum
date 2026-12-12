@@ -114,10 +114,15 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - mở trang chủ → triển lãm → lọc → mở tác phẩm;
   - quét QR (mở link trong mã) → đúng tác phẩm: so mã QR server trả về với mã tạo lại từ địa chỉ đúng;
   - mã sai → 404; tác phẩm ẩn → thông báo (tự bỏ qua khi `catalog.json` chưa có tác phẩm ẩn; P3.10 kiểm tra
-    lại khi có trang quản trị);
+    lại khi có trang quản trị). Test này tìm ra lỗi: lần đầu mở một mã sai, bản production trả 200 (Cache
+    Components gửi khung trang trước khi trang biết mã sai). Sửa bằng `src/proxy.ts`: kiểm tra mã tranh và bước
+    tour trước khi trang chạy, mã sai trả 404 ngay. Test dùng một mã mới mỗi lần chạy để lỗi này không quay lại;
   - tour đi hết 1 → cuối;
   - ảnh xem trước là JPG; `robots.txt`, `sitemap.xml`;
-  - phòng 3D: link `?tranh=` mở đúng tranh; sơ đồ triển lãm có "Bạn ở đây" và đưa sang khu khác.
+  - phòng 3D: link `?tranh=` mở đúng tranh; sơ đồ triển lãm có "Bạn ở đây" và đưa sang khu khác; tour 3D (3D.11).
+  - Quản lý bộ test: [TESTING.md](TESTING.md). Mỗi luồng một file, khai báo trong `e2e/flows.json` (mã việc, số test
+    tối đa); `npm run test:check` chạy trong CI, báo test lỗi thời (việc đã bỏ, trang đã xóa, skip quá hạn, unit test
+    mồ côi) và sau mỗi lần chạy ghi bảng theo luồng kèm test chập chờn, test chậm. Unit test bằng Vitest (`npm test`).
 - [x] **P1.8. CI trên GitHub Actions:** mỗi PR chạy lint, typecheck, build, Playwright. Cần: P1.7.
   - Đã có (12/12/2026): `.github/workflows/ci.yml` chạy mỗi lần push lên `main` và mỗi PR: `npm ci`, lint (không cho
     cảnh báo), `npm run typecheck` (`next typegen` rồi `tsc`), `npm run build`, có cache build của Next.js; lần push mới
@@ -133,7 +138,8 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     gói Pro để làm chung ([Vercel](https://vercel.com/docs/deployments/troubleshoot-project-collaboration)).
     Hướng dẫn cho chủ project: [DEPLOY-VERCEL.md](DEPLOY-VERCEL.md).
 - [ ] **P1.10. Kiểm tra trên điện thoại thật** (Android + iPhone): trang tải nhanh, chữ đọc được, nút bấm đủ to, giọng thuyết minh chạy. Cần: P1.9.
-- [ ] **P1.11.** Viết lại `README.md` (cách chạy, cấu trúc thư mục) và điền `CLAUDE.md` (quy ước của dự án).
+- [x] **P1.11.** Viết lại `README.md` (cách chạy, các lệnh, cấu trúc thư mục, tài liệu) và điền `CLAUDE.md` (quy ước
+  của dự án, giữ khối hướng dẫn do Next.js tự thêm ở cuối).
 
 ---
 
@@ -302,7 +308,11 @@ Phòng tranh 3D để người xem dạo quanh như đi triển lãm thật. Th�
     viết trên tường phía trên. Trần có ô kính lấy sáng thay cho ray đèn.
   - Mỗi khu khác nhau ở màu tường, sàn và ánh sáng (Game là phòng tối tím). Cửa sang khu tiếp ở tường bên, gần lối
     vào; tour đi từ tranh chính ở cuối phòng quay về phía cửa ra. Tác phẩm kết thúc tour luôn ở cuối khu cuối.
-- [ ] **3D.11. Đưa test Playwright của trang 3D vào repo** (đã chạy thử ngoài repo: tour tự chuyển tranh, phụ đề, tạm dừng, tắt giọng, phím W dừng tour, màn hình kết thúc, điện thoại; không lỗi console). Làm cùng P1.7.
+- [x] **3D.11. Đưa test Playwright của trang 3D vào repo** (đã chạy thử ngoài repo: tour tự chuyển tranh, phụ đề, tạm dừng, tắt giọng, phím W dừng tour, màn hình kết thúc, điện thoại; không lỗi console). Làm cùng P1.7.
+  - Đã có (12/12/2026): `e2e/tour-3d.spec.ts` (phụ đề, tạm dừng giữ nguyên phụ đề, tắt giọng vẫn có phụ đề, phím W và
+    nút Dừng thoát tour, tranh cuối xong thì hiện màn hình cảm ơn), `e2e/room-3d.spec.ts` (link `?tranh=`, sơ đồ triển
+    lãm); đều kiểm tra không có lỗi trên trang. Bố trí phòng có unit test `src/lib/gallery-3d/layout.test.ts` với 37,
+    300 và 1.000 tranh. Điện thoại vẫn thử bằng tay (3D.2): Playwright chỉ chạy 3D trên máy tính.
 - [ ] **3D.12. Tham quan nhiều người cùng lúc (realtime):** ai đang mở phòng 3D thì người khác thấy họ là một nhân vật
   đi lại trong cùng khu. Cần: DB.1 (dùng chung project Supabase).
   - **Dịch vụ:** Supabase Realtime. Web chạy trên Vercel, không giữ được kết nối WebSocket, nên cần dịch vụ realtime

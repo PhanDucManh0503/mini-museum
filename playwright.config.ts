@@ -1,4 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
+import registry from "./e2e/flows.json";
+
+/** Flows that only make sense with a keyboard and a big screen (the 3D room); see e2e/flows.json. */
+const desktopOnly = registry.flows.filter((f) => "desktopOnly" in f && f.desktopOnly).map((f) => `**/${f.id}.spec.ts`);
 
 /**
  * End-to-end tests for what a visitor does (docs/PLAN.md P1.7). `npm run test:e2e`
@@ -15,7 +19,10 @@ export default defineConfig({
   forbidOnly: CI,
   retries: CI ? 1 : 0,
   workers: CI ? 2 : undefined,
-  reporter: CI ? [["github"], ["html", { open: "never" }]] : "list",
+  // The JSON report feeds `npm run test:check -- --report` (flaky and slow tests, time per flow).
+  reporter: CI
+    ? [["github"], ["html", { open: "never" }], ["json", { outputFile: "test-results/e2e.json" }]]
+    : [["list"], ["json", { outputFile: "test-results/e2e.json" }]],
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: "retain-on-failure",
@@ -31,7 +38,7 @@ export default defineConfig({
       },
     },
     // The visitor who scans a label stands in the room with a phone.
-    { name: "phone", use: { ...devices["Pixel 7"] }, testIgnore: /gallery-3d/ },
+    { name: "phone", use: { ...devices["Pixel 7"] }, testIgnore: desktopOnly },
   ],
   webServer: {
     command: CI ? "npm run start" : "npm run dev",
