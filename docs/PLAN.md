@@ -184,7 +184,8 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Còn: thêm địa chỉ Vercel vào Redirect URLs của Supabase khi deploy (P1.9); thử trên điện thoại thật (P1.10).
 - [ ] **P2.2. Trang quy định sử dụng và bảo vệ trẻ em:** thông tin nào được hiển thị, nội dung nào bị cấm, cách báo cáo, cách xin xóa dữ liệu.
   - Đã có bản nháp `/rules` (nội dung trong `src/lib/auth/rules.ts`, phiên bản `2026-12-12-draft`): link từ footer, `/welcome` (tóm tắt 5 dòng + đọc đầy đủ), `/login`, `/account`. Có phần "Dành cho phụ huynh". `/account` hiện lý do khi tài khoản bị khoá (`status_note`); `schema.sql` thêm vai trò `super_admin` và cột `status_note`.
-  - Còn: giáo viên duyệt nội dung (rồi đặt `RULES_DRAFT = false`, bỏ `-draft` khỏi `RULES_VERSION`); điền `CONTACT_EMAIL` khi có tài khoản `super_admin`; soạn mẫu giấy đồng ý của phụ huynh từ trang này. Sau khi P2.1 vào main: thêm `/rules` vào sitemap và một test e2e (footer → trang quy định).
+  - Còn: giáo viên duyệt nội dung (rồi đặt `RULES_DRAFT = false`, bỏ `-draft` khỏi `RULES_VERSION`); điền `CONTACT_EMAIL` khi có tài khoản `super_admin`; soạn mẫu giấy đồng ý của phụ huynh từ trang này.
+  - `/rules` có trong sitemap; luồng e2e `rules` (footer → quy định → các mục báo cáo, xin xoá, phụ huynh).
   - Để sau: khi `RULES_VERSION` đổi, người đã đồng ý bản cũ phải đồng ý lại (trang quy định đã hứa điều này).
 - [ ] **P2.3. Hồ sơ cá nhân.** Cần: P2.1.
   - Sửa tên hiển thị, ảnh đại diện, giới thiệu ngắn.

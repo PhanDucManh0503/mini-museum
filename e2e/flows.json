@@ -7,6 +7,7 @@
     { "id": "not-found", "name": "Mã sai → 404; tranh đã gỡ → thông báo", "plan": ["P1.7"], "maxTests": 3 },
     { "id": "tour", "name": "Tour trên web từ đầu tới cuối", "plan": ["P1.7"], "maxTests": 3 },
     { "id": "share", "name": "Chia sẻ link và máy tìm kiếm", "plan": ["P1.4", "P1.6"], "maxTests": 3 },
+    { "id": "rules", "name": "Footer → quy định sử dụng: báo cáo, xin xoá", "plan": ["P2.2"], "maxTests": 2 },
     { "id": "room-3d", "name": "Phòng 3D: link tới tranh, sơ đồ triển lãm", "plan": ["3D.11", "3D.16"], "maxTests": 4, "desktopOnly": true },
     { "id": "tour-3d", "name": "Tour 3D có thuyết minh", "plan": ["3D.11", "3D.6"], "maxTests": 3, "desktopOnly": true }
   ]
