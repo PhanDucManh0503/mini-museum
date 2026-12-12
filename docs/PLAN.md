@@ -147,6 +147,19 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
 - [ ] **P1.10. Kiểm tra trên điện thoại thật** (Android + iPhone): trang tải nhanh, chữ đọc được, nút bấm đủ to, giọng thuyết minh chạy. Cần: P1.9.
 - [x] **P1.11.** Viết lại `README.md` (cách chạy, các lệnh, cấu trúc thư mục, tài liệu) và điền `CLAUDE.md` (quy ước
   của dự án, giữ khối hướng dẫn do Next.js tự thêm ở cuối).
+- [x] **P1.13. Giao diện và thuyết minh tiếng Anh:** nút "EN / VI" trên thanh đầu trang đổi chữ giao diện sang tiếng
+  Anh và ngược lại, máy nhớ lựa chọn (localStorage). Ở tiếng Anh, thuyết minh đọc bằng giọng tiếng Anh của máy. Đường dẫn không đổi, nên mã QR đã in vẫn đúng và mỗi trang vẫn là một trang tĩnh.
+  - Đã làm (13/12/2026): trang chủ, triển lãm, trang tác phẩm, tour, trang 404, phòng 3D (cả chữ vẽ trên tường,
+    sơ đồ, tên người xem cùng). Cách làm: `<T vi="…" en="…" />` (`src/components/i18n/t.tsx`) đưa cả hai thứ tiếng
+    vào trang và CSS chỉ hiện thứ tiếng mà `<html lang>` chọn; chữ không nằm trên màn hình (`aria-label`,
+    `placeholder`) và chữ vẽ trên canvas dùng `useT()`. Test: `e2e/language.spec.ts`.
+  - Thuyết minh: phòng 3D ghép câu giới thiệu (tên tranh, người vẽ, chất liệu, quá trình vẽ) bằng tiếng Anh và đọc
+    bằng giọng tiếng Anh; lời của học sinh đọc bằng tiếng Anh khi tranh có bản dịch (`descriptionEn`, `narrationEn`
+    trong `catalog.json`, sửa tay được như `description`). Hiện mới dịch mô tả của Go Beyond (n6c2go). Tranh mới đăng
+    (P2.4) chưa có bản dịch: có thể cho AI ở P4 dịch lúc kiểm tra tranh.
+  - Không dịch: tên tranh, mô tả và lời thuyết minh chưa có bản dịch, ghi âm của học sinh, ghi chú tour; tiêu đề tab
+    trình duyệt; trang dành cho ban tổ chức (`/labels`, `/lab/process`); phần tài khoản P2 (`/login`, `/account`,
+    `/welcome`, `/rules`, `/artists`, nút đăng nhập): khi làm thì bọc chữ bằng `<T>` như trên.
 
 ---
 

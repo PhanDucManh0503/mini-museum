@@ -2,7 +2,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { Layers } from "lucide-react";
 import type { PublicArtwork } from "@/lib/artworks/schema";
-import { mediumLabel, themeLabel } from "@/lib/artworks/schema";
+import { mediumText, themeText } from "@/lib/artworks/schema";
+import { T } from "@/components/i18n/t";
 import { artworkPath } from "@/lib/site";
 
 export function ArtworkCard({ artwork, priority = false }: { artwork: PublicArtwork; priority?: boolean }) {
@@ -21,15 +22,20 @@ export function ArtworkCard({ artwork, priority = false }: { artwork: PublicArtw
           />
           {artwork.processFrames && (
             <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-semibold text-white sm:left-2 sm:top-2 sm:text-xs">
-              <Layers aria-hidden className="size-3" /> Quá trình vẽ
+              <Layers aria-hidden className="size-3" /> <T vi="Quá trình vẽ" en="Drawing steps" />
             </span>
           )}
         </div>
       </div>
       <div className="mt-2 px-0.5 sm:mt-3 sm:px-1">
         <p className="truncate text-[0.65rem] font-semibold uppercase tracking-wider text-accent sm:text-xs">
-          {themeLabel(artwork.theme)}
-          {artwork.medium && <span className="text-ink-soft"> · {mediumLabel(artwork.medium)}</span>}
+          <T {...themeText(artwork.theme)} />
+          {artwork.medium && (
+            <span className="text-ink-soft">
+              {" "}
+              · <T {...mediumText(artwork.medium)} />
+            </span>
+          )}
         </p>
         <h3 className="mt-0.5 font-display text-base font-semibold leading-snug group-hover:underline sm:text-lg">
           {artwork.title}

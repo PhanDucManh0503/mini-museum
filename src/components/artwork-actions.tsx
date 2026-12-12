@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Box, Check, Share2 } from "lucide-react";
+import { T } from "@/components/i18n/t";
 import { artworkPath } from "@/lib/site";
 
 const BUTTON =
@@ -35,11 +36,11 @@ export function ArtworkActions({ code, title }: { code: string; title: string })
   return (
     <>
       <Link href={`/gallery/3d?tranh=${code}`} className={BUTTON}>
-        <Box aria-hidden className="size-4 text-accent" /> Xem trong phòng 3D
+        <Box aria-hidden className="size-4 text-accent" /> <T vi="Xem trong phòng 3D" en="See in the 3D gallery" />
       </Link>
       <button type="button" onClick={share} className={BUTTON}>
         {copied ? <Check aria-hidden className="size-4" /> : <Share2 aria-hidden className="size-4" />}
-        {copied ? "Đã sao chép liên kết" : "Chia sẻ"}
+        {copied ? <T vi="Đã sao chép liên kết" en="Link copied" /> : <T vi="Chia sẻ" en="Share" />}
       </button>
     </>
   );

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { Footprints } from "lucide-react";
+import { T } from "@/components/i18n/t";
 import { getTour } from "@/lib/artworks/repository";
 
 export const metadata: Metadata = {
@@ -14,7 +15,9 @@ export default async function TourPage() {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
-      <p className="text-xs font-semibold uppercase tracking-[0.15em] text-accent sm:text-sm sm:tracking-[0.2em]">Tham quan theo tour</p>
+      <p className="text-xs font-semibold uppercase tracking-[0.15em] text-accent sm:text-sm sm:tracking-[0.2em]">
+        <T vi="Tham quan theo tour" en="Guided tour" />
+      </p>
       <h1 className="mt-2 font-display text-[1.75rem] font-bold leading-tight sm:text-4xl">{tour.title}</h1>
       {tour.intro && <p className="mt-3 text-base text-ink-soft sm:mt-4 sm:text-lg">{tour.intro}</p>}
 
@@ -24,7 +27,7 @@ export default async function TourPage() {
             href="/tour/1"
             className="mt-6 inline-flex items-center gap-2 rounded-full bg-accent px-6 py-2.5 sm:mt-8 sm:py-3 font-semibold text-white shadow-sm transition hover:bg-accent/90"
           >
-            <Footprints aria-hidden className="size-5" /> Bắt đầu tour
+            <Footprints aria-hidden className="size-5" /> <T vi="Bắt đầu tour" en="Start the tour" />
           </Link>
 
           <ol className="mt-8 space-y-2 sm:mt-12 sm:space-y-3">
@@ -52,7 +55,12 @@ export default async function TourPage() {
           </ol>
         </>
       ) : (
-        <p className="mt-8 text-ink-soft">Tour đang được chuẩn bị. Mời bạn xem các tác phẩm trong khu triển lãm.</p>
+        <p className="mt-8 text-ink-soft">
+          <T
+            vi="Tour đang được chuẩn bị. Mời bạn xem các tác phẩm trong khu triển lãm."
+            en="The tour is being prepared. Meanwhile, see the works in the exhibition."
+          />
+        </p>
       )}
     </div>
   );

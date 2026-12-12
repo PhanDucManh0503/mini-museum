@@ -5,7 +5,10 @@ import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { Html, useAnimations, useGLTF, useTexture } from "@react-three/drei";
 import * as THREE from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
-import { mediumLabel, themeLabel, type ThemeId } from "@/lib/artworks/schema";
+import { mediumText, themeText, type ThemeId } from "@/lib/artworks/schema";
+import { useLang } from "@/components/i18n/use-lang";
+import type { Lang } from "@/lib/i18n/lang";
+import { localName } from "@/lib/i18n/names";
 import {
   EYE_HEIGHT,
   doorPlacement,
@@ -341,6 +344,11 @@ function Glow({
   );
 }
 
+/** "12 tác phẩm" / "12 works" on signs. */
+function worksCount(count: number, lang: Lang): string {
+  return lang === "en" ? `${count} ${count === 1 ? "work" : "works"}` : `${count} tác phẩm`;
+}
+
 /* ----------------------------------------------------------------------------------------------- room */
 
 /** How a wall is turned so that its front (a plane's +z) faces into the room. */
@@ -357,6 +365,8 @@ function Room({
 }) {
   const { length: L, width: W, height: H } = room;
   const isLobby = room.id === "lobby";
+  const lang = useLang();
+  const en = lang === "en";
   // Lettering painted on the end wall, no box: the museum's name in the hall, the section's name above its
   // main work in a room.
   const lettering = useMemo(
@@ -364,14 +374,35 @@ function Room({
       isLobby
         ? textTexture(1024, 480, null, [
             { text: "MINI MUSEUM", font: "700 128px Georgia, 'Times New Roman', serif", color: palette.bannerText, gap: 34 },
-            { text: "Tranh vẽ nhân vật của học sinh", font: "500 50px system-ui, sans-serif", color: palette.bannerSub, gap: 26 },
-            { text: "Các khu trưng bày mở ra hai bên sảnh", font: "500 36px system-ui, sans-serif", color: palette.bannerSub, gap: 0 },
+            {
+              text: en ? "Character drawings by students" : "Tranh vẽ nhân vật của học sinh",
+              font: "500 50px system-ui, sans-serif",
+              color: palette.bannerSub,
+              gap: 26,
+            },
+            {
+              text: en ? "The sections open off both sides of the hall" : "Các khu trưng bày mở ra hai bên sảnh",
+              font: "500 36px system-ui, sans-serif",
+              color: palette.bannerSub,
+              gap: 0,
+            },
           ])
         : textTexture(1024, 280, null, [
-            { text: room.title.toUpperCase(), font: "700 104px Georgia, 'Times New Roman', serif", color: palette.bannerText, gap: 22 },
+            {
+              text: localName(room.title, lang).toUpperCase(),
+              font: "700 104px Georgia, 'Times New Roman', serif",
+              color: palette.bannerText,
+              gap: 22,
+            },
             {
               // A sub-room says where it belongs: "G.1 · Khu Game · 12 tác phẩm".
-              text: [room.code, room.kind === "sub" && room.section && `Khu ${themeLabel(room.section)}`, `${room.total} tác phẩm`]
+              text: [
+                room.code,
+                room.kind === "sub" &&
+                  room.section &&
+                  (en ? `${themeText(room.section).en} section` : `Khu ${themeText(room.section).vi}`),
+                worksCount(room.total, lang),
+              ]
                 .filter(Boolean)
                 .join(" · "),
               font: "500 46px system-ui, sans-serif",
@@ -379,7 +410,7 @@ function Room({
               gap: 0,
             },
           ]),
-    [isLobby, palette, room.title, room.code, room.kind, room.section, room.total],
+    [isLobby, palette, room.title, room.code, room.kind, room.section, room.total, lang, en],
   );
   const letteringSize: [number, number] = isLobby ? [6, 2.81] : [3.4, 0.93];
   const letteringY = isLobby ? H - 2.2 : H - 0.95;
@@ -799,15 +830,21 @@ function Doorway({
   const { width: w, height: h, title, count } = door;
   const arch = door.kind === "arch";
   const big = room.id === "lobby";
+  const lang = useLang();
   const sign = useMemo(
     () =>
       textTexture(768, 192, to.accent, [
-        { text: title.toUpperCase(), font: `700 ${arch ? 56 : 64}px system-ui, sans-serif`, color: to.bannerText, gap: count === undefined ? 0 : 10 },
+        {
+          text: localName(title, lang).toUpperCase(),
+          font: `700 ${arch ? 56 : 64}px system-ui, sans-serif`,
+          color: to.bannerText,
+          gap: count === undefined ? 0 : 10,
+        },
         ...(count === undefined
           ? []
-          : [{ text: `${count} tác phẩm`, font: "500 40px system-ui, sans-serif", color: to.bannerSub, gap: 0 }]),
+          : [{ text: worksCount(count, lang), font: "500 40px system-ui, sans-serif", color: to.bannerSub, gap: 0 }]),
       ]),
-    [to, title, count, arch],
+    [to, title, count, arch, lang],
   );
   const vista = useMemo(() => vistaTexture(to, toLobby), [to, toLobby]);
   const handlers = {
@@ -926,11 +963,11 @@ function PeekArt({
 /* ------------------------------------------------------------------------------------------- paintings */
 
 const ACCENT = "#9a3b2e";
-const listenTextures: Partial<Record<"idle" | "playing", THREE.CanvasTexture>> = {};
+const listenTextures: Partial<Record<string, THREE.CanvasTexture>> = {};
 
-/** The speaker button's face: "🔈 Nghe", or "■ Dừng" while playing. Two textures shared by every painting. */
-function listenTexture(playing: boolean): THREE.CanvasTexture {
-  const key = playing ? "playing" : "idle";
+/** The speaker button's face: "🔈 Nghe", or "■ Dừng" while playing. Textures shared by every painting. */
+function listenTexture(playing: boolean, lang: Lang): THREE.CanvasTexture {
+  const key = `${playing ? "playing" : "idle"}-${lang}`;
   const cached = listenTextures[key];
   if (cached) return cached;
   const canvas = document.createElement("canvas");
@@ -970,7 +1007,8 @@ function listenTexture(playing: boolean): THREE.CanvasTexture {
   }
   ctx.font = "700 50px system-ui, sans-serif";
   ctx.textBaseline = "middle";
-  ctx.fillText(playing ? "Dừng" : "Nghe", 146, 68);
+  const label = lang === "en" ? (playing ? "Stop" : "Listen") : playing ? "Dừng" : "Nghe";
+  ctx.fillText(label, 146, 68, 180);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
@@ -1002,6 +1040,7 @@ function Painting({
   onProcessDone: (id: number) => void;
 }) {
   const frames = item.artwork.processFrames;
+  const lang = useLang();
   // Fetch the process photos while walking up to the painting, so the reveal starts on time.
   useEffect(() => {
     if (frames && active) useTexture.preload(frames);
@@ -1019,7 +1058,7 @@ function Painting({
         { text: item.artwork.title, font: "700 44px system-ui, sans-serif", color: "#231d16", gap: 22, wrap: 560 },
         { text: item.artwork.artistName, font: "500 34px system-ui, sans-serif", color: "#5c5246", gap: 14 },
         {
-          text: [themeLabel(item.artwork.theme), item.artwork.medium && mediumLabel(item.artwork.medium)]
+          text: [themeText(item.artwork.theme)[lang], item.artwork.medium && mediumText(item.artwork.medium)[lang]]
             .filter(Boolean)
             .join(" · ")
             .toUpperCase(),
@@ -1028,7 +1067,7 @@ function Painting({
           gap: 0,
         },
       ]),
-    [item.artwork],
+    [item.artwork, lang],
   );
 
   const { width: w, height: h } = item;
@@ -1104,7 +1143,7 @@ function Painting({
         }}
       >
         <planeGeometry args={[0.4, 0.153]} />
-        <meshBasicMaterial map={listenTexture(listening)} transparent toneMapped={false} fog={false} />
+        <meshBasicMaterial map={listenTexture(listening, lang)} transparent toneMapped={false} fog={false} />
       </mesh>
       <SpotFixture target={[0, 0, 0.05]} from={[0, ceilingHeight - item.position[1] - 0.12, 1.1]} />
       {/* Pool of light on the floor in front of the painting. */}
@@ -1431,7 +1470,8 @@ function RemoteVisitor({
   poses: RefObject<Map<string, RemotePose>>;
   emote?: ShownEmote;
 }) {
-  const name = useMemo(() => visitorLook(id).name, [id]);
+  const lang = useLang();
+  const name = useMemo(() => visitorLook(id, lang).name, [id, lang]);
   const ref = useRef<THREE.Group>(null);
   const tag = useRef<HTMLDivElement>(null);
   const shown = useRef<{ x: number; z: number; yaw: number; speed: number } | null>(null);

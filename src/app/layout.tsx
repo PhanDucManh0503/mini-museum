@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Be_Vietnam_Pro, Playfair_Display } from "next/font/google";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
+import { LANG_SCRIPT } from "@/lib/i18n/lang";
 import { SITE_NAME, SITE_TAGLINE, siteUrl } from "@/lib/site";
 import "./globals.css";
 
@@ -27,7 +28,15 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="vi" className={`${body.variable} ${display.variable} h-full antialiased`}>
+    // LANG_SCRIPT may switch lang to "en" before React hydrates: that difference is expected.
+    <html
+      lang="vi"
+      suppressHydrationWarning
+      className={`${body.variable} ${display.variable} h-full antialiased`}
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: LANG_SCRIPT }} />
+      </head>
       <body className="flex min-h-full flex-col font-sans">
         <SiteHeader />
         <main className="flex-1">{children}</main>

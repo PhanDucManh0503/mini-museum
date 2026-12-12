@@ -64,6 +64,7 @@ src/lib/artworks/         Dữ liệu tranh
   collections.ts          Chia khu lớn thành phòng nhỏ theo bộ sưu tập
 src/lib/ai/                Gọi AI ở máy chủ: gợi ý khu, chất liệu, tên tranh và gắn cờ cần xem kỹ (Gemini hoặc Claude)
 src/lib/gallery-3d/       Bố trí phòng 3D (sảnh, khu, phòng nhỏ, lối vòm)
+src/lib/i18n/             Giao diện tiếng Việt / tiếng Anh; <T>, useT() và nút đổi ngôn ngữ ở src/components/i18n/
 public/artworks/          Ảnh tranh: <mã>.webp (hiển thị), tex/ (phòng 3D), share/ (xem trước khi chia sẻ link)
 public/models/            Mô hình 3D, kèm nguồn và giấy phép trong CREDITS.md
 scripts/                  import-drive.mjs, build-images.mjs, check-tests.mjs, ai-eval.mts

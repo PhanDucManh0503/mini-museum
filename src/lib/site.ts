@@ -1,5 +1,6 @@
 export const SITE_NAME = "Mini Museum";
 export const SITE_TAGLINE = "Phòng tranh trực tuyến của học sinh";
+export const SITE_TAGLINE_EN = "An online gallery of students' art";
 
 /**
  * The public address printed inside QR codes. Set NEXT_PUBLIC_SITE_URL in production so printed codes

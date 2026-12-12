@@ -7,6 +7,7 @@
     { "id": "not-found", "name": "Mã sai → 404; tranh đã gỡ → thông báo", "plan": ["P1.7"], "maxTests": 3 },
     { "id": "tour", "name": "Tour trên web từ đầu tới cuối", "plan": ["P1.7"], "maxTests": 3 },
     { "id": "share", "name": "Chia sẻ link và máy tìm kiếm", "plan": ["P1.4", "P1.6"], "maxTests": 3 },
+    { "id": "language", "name": "Đổi giao diện sang tiếng Anh và lại tiếng Việt", "plan": ["P1.13"], "maxTests": 1 },
     { "id": "a11y", "name": "Kiểm tra truy cập tự động (axe) trên các trang chính", "plan": ["X2"], "maxTests": 1 },
     { "id": "rules", "name": "Footer → quy định sử dụng: báo cáo, xin xoá", "plan": ["P2.2"], "maxTests": 2 },
     { "id": "profile", "name": "Hồ sơ: mã sai → 404; sửa hồ sơ cần đăng nhập", "plan": ["P2.3"], "maxTests": 2 },

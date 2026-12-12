@@ -4,7 +4,10 @@ import { useEffect, useRef, type RefObject } from "react";
 import { DoorOpen, Map as MapIcon, MapPin, X } from "lucide-react";
 import { PALETTES } from "@/components/gallery-3d/scene";
 import type { Pose, RemotePose } from "@/components/gallery-3d/live-visitors";
+import { T } from "@/components/i18n/t";
+import { useLang, useT } from "@/components/i18n/use-lang";
 import { roomLabel, type GalleryLayout, type RoomId, type RoomLayout } from "@/lib/gallery-3d/layout";
+import { localName } from "@/lib/i18n/names";
 
 /**
  * Wayfinding for the 3D gallery, the way a museum does it: a printed-style plan of the whole exhibition (the hall
@@ -26,6 +29,8 @@ export function ExhibitionMap({
   onClose: () => void;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
+  const lang = useLang();
+  const t = useT();
   useEffect(() => {
     closeRef.current?.focus();
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -64,14 +69,19 @@ export function ExhibitionMap({
             <span
               className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-bold text-white"
               style={{ background: palette.accent }}
-              title="Thứ tự trong tour"
+              title={t("Thứ tự trong tour", "Order in the tour")}
             >
               {tourOrder(room.id)}
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block font-semibold leading-tight">{room.title}</span>
+              <span className="block font-semibold leading-tight">{localName(room.title, lang)}</span>
               <span className="block text-xs text-ink-soft">
-                {room.total} tác phẩm{subs.length ? ` · ${subs.length} phòng nhỏ` : ""}
+                {t(
+                  `${room.total} tác phẩm${subs.length ? ` · ${subs.length} phòng nhỏ` : ""}`,
+                  `${room.total} ${room.total === 1 ? "work" : "works"}${
+                    subs.length ? ` · ${subs.length} small ${subs.length === 1 ? "room" : "rooms"}` : ""
+                  }`,
+                )}
               </span>
               {current === room.id && <YouAreHere className="mt-1" />}
             </span>
@@ -89,7 +99,7 @@ export function ExhibitionMap({
                     }`}
                   >
                     {current === sub.id && <MapPin aria-hidden className="size-3" />}
-                    <span className="font-semibold">{sub.code}</span> {sub.title} · {sub.items.length}
+                    <span className="font-semibold">{sub.code}</span> {localName(sub.title, lang)} · {sub.items.length}
                   </button>
                 </li>
               ))}
@@ -114,18 +124,25 @@ export function ExhibitionMap({
         <div className="mb-3 flex items-start justify-between gap-3">
           <div>
             <h2 id="map-heading" className="flex items-center gap-2 font-display text-lg font-bold sm:text-xl">
-              <MapIcon aria-hidden className="size-5 text-accent" /> Sơ đồ triển lãm
+              <MapIcon aria-hidden className="size-5 text-accent" /> <T vi="Sơ đồ triển lãm" en="Exhibition map" />
             </h2>
             <p className="text-xs text-ink-soft sm:text-sm">
-              Bạn đang ở: <strong className="text-ink">{currentRoom ? roomLabel(currentRoom) : layout.lobby.title}</strong>.
-              Bấm vào một khu hay phòng để đi tới. Số trong vòng tròn là thứ tự của tour.
+              <T vi="Bạn đang ở:" en="You are in:" />{" "}
+              <strong className="text-ink">
+                {localName(currentRoom ? roomLabel(currentRoom) : layout.lobby.title, lang)}
+              </strong>
+              .{" "}
+              <T
+                vi="Bấm vào một khu hay phòng để đi tới. Số trong vòng tròn là thứ tự của tour."
+                en="Click a section or room to go there. The number in the circle is its order in the tour."
+              />
             </p>
           </div>
           <button
             ref={closeRef}
             type="button"
             onClick={onClose}
-            aria-label="Đóng sơ đồ"
+            aria-label={t("Đóng sơ đồ", "Close the map")}
             className="-m-1 rounded-full p-1.5 text-ink-soft hover:bg-wall-deep"
           >
             <X aria-hidden className="size-5" />
@@ -141,9 +158,9 @@ export function ExhibitionMap({
           }`}
         >
           <span className="absolute left-2 inline-flex items-center gap-1 text-[11px] font-sans font-semibold text-ink-soft">
-            <DoorOpen aria-hidden className="size-4" /> Lối vào
+            <DoorOpen aria-hidden className="size-4" /> <T vi="Lối vào" en="Entrance" />
           </span>
-          Sảnh chính
+          <T vi="Sảnh chính" en="Main hall" />
           {current === "lobby" && <YouAreHere className="absolute right-2" />}
         </button>
         <div className="grid grid-cols-2 items-start gap-2 sm:gap-3">{side("south").map((r) => card(r, "south"))}</div>
@@ -157,7 +174,7 @@ function YouAreHere({ className = "" }: { className?: string }) {
     <span
       className={`inline-flex shrink-0 items-center gap-0.5 rounded-full bg-accent px-1.5 py-0.5 font-sans text-[10px] font-semibold text-white ${className}`}
     >
-      <MapPin aria-hidden className="size-3" /> Bạn ở đây
+      <MapPin aria-hidden className="size-3" /> <T vi="Bạn ở đây" en="You are here" />
     </span>
   );
 }
@@ -191,6 +208,7 @@ export function Minimap({
   className?: string;
 }) {
   const svgRef = useRef<SVGSVGElement>(null);
+  const t = useT();
   const youRef = useRef<SVGGElement>(null);
   const othersRef = useRef<SVGGElement>(null);
   const windowRef = useRef<HTMLSpanElement>(null);
@@ -254,7 +272,7 @@ export function Minimap({
     <button
       type="button"
       onClick={onOpen}
-      aria-label={`Bạn đang ở ${title}. Mở sơ đồ triển lãm`}
+      aria-label={t(`Bạn đang ở ${title}. Mở sơ đồ triển lãm`, `You are in ${title}. Open the exhibition map`)}
       className={`group rounded-xl bg-white/88 p-1.5 text-left shadow-lg backdrop-blur hover:bg-white ${className}`}
     >
       <span className="mb-1 flex items-center gap-1 px-0.5 text-[11px] font-semibold leading-tight text-ink">

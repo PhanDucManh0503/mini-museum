@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, List } from "lucide-react";
 import { ArtworkView } from "@/components/artwork-view";
+import { SrName } from "@/components/i18n/sr-name";
+import { T } from "@/components/i18n/t";
 import { TourKeys } from "@/components/tour-keys";
 import { getTour } from "@/lib/artworks/repository";
 import { artworkPath } from "@/lib/site";
@@ -54,7 +56,7 @@ export default async function TourStepPage({ params }: PageProps<"/tour/[step]">
           href="/tour"
           className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-soft hover:text-ink"
         >
-          <List aria-hidden className="size-4" /> Danh sách tour
+          <List aria-hidden className="size-4" /> <T vi="Danh sách tour" en="Tour stops" />
         </Link>
         <div className="flex-1" aria-hidden>
           <div className="h-1.5 overflow-hidden rounded-full bg-wall-deep">
@@ -74,14 +76,15 @@ export default async function TourStepPage({ params }: PageProps<"/tour/[step]">
         artwork={stop.artwork}
         aside={
           <Link href={artworkPath(stop.artwork.code)} className="inline-block text-sm font-semibold text-accent hover:underline">
-            Mở trang riêng của tác phẩm
+            <T vi="Mở trang riêng của tác phẩm" en="Open the work's own page" />
           </Link>
         }
       />
 
       {/* On phones the buttons stick to the bottom of the screen, so the visitor never scrolls to find them. */}
+      <SrName id="tour-nav-name" vi="Điều hướng tour" en="Tour navigation" />
       <nav
-        aria-label="Điều hướng tour"
+        aria-labelledby="tour-nav-name"
         className="sticky bottom-0 z-10 -mx-4 mt-8 flex items-center justify-between gap-3 border-t border-ink/10 bg-wall/95 px-4 py-2.5 backdrop-blur pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:static sm:mx-0 sm:mt-12 sm:bg-transparent sm:px-0 sm:pt-6 sm:pb-0 sm:backdrop-blur-none"
       >
         {prev ? (
@@ -89,8 +92,12 @@ export default async function TourStepPage({ params }: PageProps<"/tour/[step]">
             href={prev}
             className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-ink/20 bg-white/60 px-4 py-2 text-sm font-semibold sm:py-2.5 sm:text-base transition hover:bg-white sm:px-5"
           >
-            <ArrowLeft aria-hidden className="size-5" /> <span className="sm:hidden">Trước</span>
-            <span className="hidden sm:inline">Tranh trước</span>
+            <ArrowLeft aria-hidden className="size-5" /> <span className="sm:hidden">
+              <T vi="Trước" en="Back" />
+            </span>
+            <span className="hidden sm:inline">
+              <T vi="Tranh trước" en="Previous work" />
+            </span>
           </Link>
         ) : (
           <span />
@@ -103,20 +110,32 @@ export default async function TourStepPage({ params }: PageProps<"/tour/[step]">
             href={next}
             className="inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white transition hover:bg-accent/90 sm:px-5 sm:py-2.5 sm:text-base"
           >
-            <span className="sm:hidden">Tiếp theo</span>
-            <span className="hidden sm:inline">Tranh tiếp theo</span> <ArrowRight aria-hidden className="size-5" />
+            <span className="sm:hidden">
+              <T vi="Tiếp theo" en="Next" />
+            </span>
+            <span className="hidden sm:inline">
+              <T vi="Tranh tiếp theo" en="Next work" />
+            </span>{" "}
+            <ArrowRight aria-hidden className="size-5" />
           </Link>
         ) : (
           <Link
             href="/gallery"
             className="inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white transition hover:bg-accent/90 sm:px-5 sm:py-2.5 sm:text-base"
           >
-            <span className="sm:hidden">Kết thúc tour</span>
-            <span className="hidden sm:inline">Kết thúc tour, xem tất cả tác phẩm</span> <ArrowRight aria-hidden className="size-5" />
+            <span className="sm:hidden">
+              <T vi="Kết thúc tour" en="End tour" />
+            </span>
+            <span className="hidden sm:inline">
+              <T vi="Kết thúc tour, xem tất cả tác phẩm" en="End the tour, see all works" />
+            </span>{" "}
+            <ArrowRight aria-hidden className="size-5" />
           </Link>
         )}
       </nav>
-      <p className="mt-3 hidden text-center text-xs text-ink-soft sm:block pointer-coarse:hidden">Mẹo: dùng phím ← → để chuyển tranh.</p>
+      <p className="mt-3 hidden text-center text-xs text-ink-soft sm:block pointer-coarse:hidden">
+        <T vi="Mẹo: dùng phím ← → để chuyển tranh." en="Tip: use the ← → keys to move between works." />
+      </p>
     </div>
   );
 }

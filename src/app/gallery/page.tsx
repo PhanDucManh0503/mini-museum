@@ -4,6 +4,11 @@ import { Suspense } from "react";
 import Image from "next/image";
 import { ChevronRight, Search } from "lucide-react";
 import { ArtworkGrid } from "@/components/artwork-card";
+import { SrName } from "@/components/i18n/sr-name";
+import { T } from "@/components/i18n/t";
+import { WorkCount } from "@/components/i18n/work-count";
+import type { Text } from "@/lib/i18n/lang";
+import { nameText } from "@/lib/i18n/names";
 import { collectionSlug, planSection } from "@/lib/artworks/collections";
 import { getExhibitionOrder, listArtworks } from "@/lib/artworks/repository";
 import {
@@ -11,11 +16,12 @@ import {
   THEMES,
   isMediumId,
   isThemeId,
-  mediumLabel,
-  themeLabel,
+  mediumText,
+  themeText,
   type MediumId,
   type ThemeId,
 } from "@/lib/artworks/schema";
+import { SearchInput } from "./search-input";
 
 export const metadata: Metadata = {
   title: "Triển lãm",
@@ -50,8 +56,15 @@ export default function GalleryPage({ searchParams }: PageProps<"/gallery">) {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
-      <h1 className="font-display text-2xl font-bold sm:text-4xl">Triển lãm</h1>
-      <p className="mt-1.5 text-sm text-ink-soft sm:mt-2 sm:text-base">Chọn một khu trưng bày, lọc theo chất liệu hoặc tìm theo tên tranh, nhân vật, người vẽ.</p>
+      <h1 className="font-display text-2xl font-bold sm:text-4xl">
+        <T vi="Triển lãm" en="Exhibition" />
+      </h1>
+      <p className="mt-1.5 text-sm text-ink-soft sm:mt-2 sm:text-base">
+        <T
+          vi="Chọn một khu trưng bày, lọc theo chất liệu hoặc tìm theo tên tranh, nhân vật, người vẽ."
+          en="Pick a section, filter by medium, or search by title, character or artist."
+        />
+      </p>
       <Suspense fallback={<GallerySkeleton />}>
         <GalleryResults filter={filter} />
       </Suspense>
@@ -89,20 +102,29 @@ async function GalleryResults({ filter }: { filter: Promise<Filter> }) {
     <>
       <div className="mt-6 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="space-y-2.5">
+          <SrName id="filter-theme-name" vi="Lọc theo thể loại" en="Filter by section" />
           <nav
-            aria-label="Lọc theo thể loại"
+            aria-labelledby="filter-theme-name"
             className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0"
           >
-            <ThemeChip href={galleryHref({ medium, q })} active={!theme} label="Tất cả" />
+            <ThemeChip href={galleryHref({ medium, q })} active={!theme} label={{ vi: "Tất cả", en: "All" }} />
             {THEMES.map((t) => (
-              <ThemeChip key={t.id} href={galleryHref({ theme: t.id, medium, q })} active={theme === t.id} label={t.label} />
+              <ThemeChip
+                key={t.id}
+                href={galleryHref({ theme: t.id, medium, q })}
+                active={theme === t.id}
+                label={themeText(t.id)}
+              />
             ))}
           </nav>
+          <SrName id="filter-medium-name" vi="Lọc theo chất liệu" en="Filter by medium" />
           <nav
-            aria-label="Lọc theo chất liệu"
+            aria-labelledby="filter-medium-name"
             className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0"
           >
-            <span className="shrink-0 text-xs font-semibold text-ink-soft">Chất liệu:</span>
+            <span className="shrink-0 text-xs font-semibold text-ink-soft">
+              <T vi="Chất liệu:" en="Medium:" />
+            </span>
             {MEDIUMS.map((m) => (
               <ThemeChip
                 key={m.id}
@@ -110,7 +132,7 @@ async function GalleryResults({ filter }: { filter: Promise<Filter> }) {
                 // Clicking the active medium again clears it.
                 href={galleryHref({ theme, collection, medium: medium === m.id ? undefined : m.id, q })}
                 active={medium === m.id}
-                label={m.label}
+                label={mediumText(m.id)}
               />
             ))}
           </nav>
@@ -120,21 +142,13 @@ async function GalleryResults({ filter }: { filter: Promise<Filter> }) {
           {collection && <input type="hidden" name="bo" value={collection} />}
           {medium && <input type="hidden" name="medium" value={medium} />}
           <label htmlFor="q" className="sr-only">
-            Tìm tác phẩm
+            <T vi="Tìm tác phẩm" en="Search works" />
           </label>
-          <input
-            id="q"
-            name="q"
-            type="search"
-            defaultValue={q}
-            placeholder="Tên tranh, nhân vật, người vẽ…"
-            className="w-full rounded-full border border-ink/15 bg-white px-4 py-2 text-[16px] placeholder:text-ink-soft/70 sm:text-sm"
-          />
-          <button
-            type="submit"
-            aria-label="Tìm"
-            className="rounded-full bg-ink p-2.5 text-white transition hover:bg-ink/85"
-          >
+          <SearchInput defaultValue={q} />
+          <button type="submit" className="rounded-full bg-ink p-2.5 text-white transition hover:bg-ink/85">
+            <span className="sr-only">
+              <T vi="Tìm" en="Search" />
+            </span>
             <Search aria-hidden className="size-4" />
           </button>
         </form>
@@ -143,7 +157,10 @@ async function GalleryResults({ filter }: { filter: Promise<Filter> }) {
       {theme && collections.length > 0 && (
         <nav aria-labelledby="collections-heading" className="mt-6">
           <h2 id="collections-heading" className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-soft">
-            Bộ sưu tập trong khu {themeLabel(theme)}
+            <T
+              vi={`Bộ sưu tập trong khu ${themeText(theme).vi}`}
+              en={`Collections in the ${themeText(theme).en} section`}
+            />
           </h2>
           <ul className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
             {collections.map((c) => {
@@ -167,9 +184,11 @@ async function GalleryResults({ filter }: { filter: Promise<Filter> }) {
                       className="size-14 shrink-0 rounded-lg bg-wall-deep object-cover"
                     />
                     <span className="min-w-0">
-                      <span className="block truncate font-semibold">{c.name}</span>
+                      <span className="block truncate font-semibold">
+                        <T {...nameText(c.name)} />
+                      </span>
                       <span className={`block text-xs ${active ? "text-white/75" : "text-ink-soft"}`}>
-                        {c.code} · {c.count} tác phẩm
+                        {c.code} · <WorkCount count={c.count} />
                       </span>
                     </span>
                   </Link>
@@ -181,27 +200,42 @@ async function GalleryResults({ filter }: { filter: Promise<Filter> }) {
       )}
 
       {/* Where the visitor is: Triển lãm / Game / Genshin Impact. */}
+      {current && theme && <SrName id="breadcrumb-name" vi="Vị trí" en="You are here" />}
       {current && theme && (
-        <nav aria-label="Vị trí" className="mt-5 flex flex-wrap items-center gap-1 text-sm text-ink-soft">
+        <nav aria-labelledby="breadcrumb-name" className="mt-5 flex flex-wrap items-center gap-1 text-sm text-ink-soft">
           <Link href={galleryHref({ medium, q })} className="hover:text-ink hover:underline">
-            Triển lãm
+            <T vi="Triển lãm" en="Exhibition" />
           </Link>
           <ChevronRight aria-hidden className="size-3.5" />
           <Link href={galleryHref({ theme, medium, q })} className="hover:text-ink hover:underline">
-            {themeLabel(theme)}
+            <T {...themeText(theme)} />
           </Link>
           <ChevronRight aria-hidden className="size-3.5" />
           <span aria-current="page" className="font-semibold text-ink">
-            {current.name}
+            <T {...nameText(current.name)} />
           </span>
         </nav>
       )}
 
       <p className="mt-6 text-sm text-ink-soft" aria-live="polite">
-        {artworks.length} tác phẩm
-        {current ? ` trong bộ sưu tập ${current.name}` : theme ? ` trong khu ${themeLabel(theme)}` : ""}
-        {medium ? `, vẽ bằng ${mediumLabel(medium).toLowerCase()}` : ""}
-        {q ? ` khớp với “${q}”` : ""}
+        <T
+          vi={[
+            `${artworks.length} tác phẩm`,
+            current ? ` trong bộ sưu tập ${current.name}` : theme ? ` trong khu ${themeText(theme).vi}` : "",
+            medium ? `, vẽ bằng ${mediumText(medium).vi.toLowerCase()}` : "",
+            q ? ` khớp với “${q}”` : "",
+          ].join("")}
+          en={[
+            `${artworks.length} ${artworks.length === 1 ? "work" : "works"}`,
+            current
+              ? ` in the ${nameText(current.name).en} collection`
+              : theme
+                ? ` in the ${themeText(theme).en} section`
+                : "",
+            medium ? `, in ${mediumText(medium).en.toLowerCase()}` : "",
+            q ? ` matching “${q}”` : "",
+          ].join("")}
+        />
       </p>
 
       <div className="mt-6">
@@ -209,9 +243,9 @@ async function GalleryResults({ filter }: { filter: Promise<Filter> }) {
           <ArtworkGrid artworks={artworks} />
         ) : (
           <div className="rounded-2xl border border-dashed border-ink/20 px-6 py-16 text-center text-ink-soft">
-            Chưa có tác phẩm nào phù hợp.{" "}
+            <T vi="Chưa có tác phẩm nào phù hợp." en="No works match." />{" "}
             <Link href="/gallery" className="font-semibold text-accent hover:underline">
-              Xem tất cả tác phẩm
+              <T vi="Xem tất cả tác phẩm" en="See all works" />
             </Link>
           </div>
         )}
@@ -220,7 +254,7 @@ async function GalleryResults({ filter }: { filter: Promise<Filter> }) {
   );
 }
 
-function ThemeChip({ href, active, label, small }: { href: string; active: boolean; label: string; small?: boolean }) {
+function ThemeChip({ href, active, label, small }: { href: string; active: boolean; label: Text; small?: boolean }) {
   const size = small ? "px-3 py-1 text-xs sm:text-sm" : "px-3.5 py-1.5 text-sm sm:px-4 sm:py-2";
   return (
     <Link
@@ -232,7 +266,7 @@ function ThemeChip({ href, active, label, small }: { href: string; active: boole
           : `shrink-0 whitespace-nowrap rounded-full border border-ink/15 bg-white/60 font-medium text-ink-soft hover:bg-white hover:text-ink ${size}`
       }
     >
-      {label}
+      <T {...label} />
     </Link>
   );
 }

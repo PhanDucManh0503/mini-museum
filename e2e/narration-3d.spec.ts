@@ -29,7 +29,7 @@ test("at a work, the visitor chooses to hear its narration, with subtitles, and 
 
   // Closing the panel keeps it playing; the card for the work in front can stop it there.
   await panel.getByRole("button", { name: "Đóng" }).click();
-  const card = page.getByText("Trước mặt bạn").locator("..");
+  const card = page.getByText("Trước mặt bạn").locator("xpath=ancestor::div[1]");
   await expect(card).toContainText("Go Beyond", { timeout: 90_000 });
   await expect(card.getByRole("button", { name: "Dừng nghe" })).toBeVisible();
 

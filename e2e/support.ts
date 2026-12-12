@@ -2,7 +2,14 @@ import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
 
-type CatalogWork = { code: string; title: string; status: string; imageUrl: string };
+type CatalogWork = {
+  code: string;
+  title: string;
+  status: string;
+  imageUrl: string;
+  description?: string;
+  descriptionEn?: string;
+};
 
 /** The catalog the site is built from, read directly so tests follow the data instead of hard-coding it. */
 const catalog: { artworks: CatalogWork[] } = JSON.parse(readFileSync("src/lib/artworks/catalog.json", "utf8"));
