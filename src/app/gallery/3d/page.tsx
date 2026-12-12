@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Gallery3DLoader } from "@/components/gallery-3d/loader";
+import { T } from "@/components/i18n/t";
 import { getExhibitionOrder } from "@/lib/artworks/repository";
 
 export const metadata: Metadata = {
@@ -14,7 +15,9 @@ export default async function Gallery3DPage() {
   // data-fullscreen hides the site footer (globals.css), so the page never scrolls under the canvas.
   return (
     <div data-fullscreen className="h-[calc(100dvh-57px)] min-h-[300px]">
-      <h1 className="sr-only">Phòng tranh 3D</h1>
+      <h1 className="sr-only">
+        <T vi="Phòng tranh 3D" en="3D gallery" />
+      </h1>
       <Gallery3DLoader entries={entries} />
     </div>
   );

@@ -5,9 +5,11 @@ import { ArrowLeft, ArrowRight, EyeOff } from "lucide-react";
 import { ArtworkActions } from "@/components/artwork-actions";
 import { ArtworkCard } from "@/components/artwork-card";
 import { ArtworkView } from "@/components/artwork-view";
+import { SrName } from "@/components/i18n/sr-name";
+import { T } from "@/components/i18n/t";
 import { TourKeys } from "@/components/tour-keys";
 import { getArtworkByCode, getExhibitionOrder, listArtworks, listPublicCodes } from "@/lib/artworks/repository";
-import { summarizeArtwork, themeLabel } from "@/lib/artworks/schema";
+import { summarizeArtwork, themeText } from "@/lib/artworks/schema";
 import { artworkPath } from "@/lib/site";
 
 /**
@@ -67,14 +69,17 @@ export default async function ArtworkPage({ params }: PageProps<"/artworks/[code
 
       <ArtworkView
         artwork={artwork}
-        eyebrow={entry && `Tranh số ${entry.number}/${order.length}`}
+        eyebrow={
+          entry && <T vi={`Tranh số ${entry.number}/${order.length}`} en={`Work ${entry.number} of ${order.length}`} />
+        }
         actions={<ArtworkActions code={artwork.code} title={artwork.title} />}
       />
 
       {/* Next and previous in hanging order, so the phone walks along the wall with the visitor. Sticky on phones. */}
+      {entry && <SrName id="neighbours-name" vi="Tranh trước và sau" en="Previous and next work" />}
       {entry && (
         <nav
-          aria-label="Tranh trước và sau"
+          aria-labelledby="neighbours-name"
           className="sticky bottom-0 z-10 -mx-4 mt-8 grid grid-cols-2 gap-3 border-t border-ink/10 bg-wall/95 px-4 py-2.5 backdrop-blur pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:static sm:mx-0 sm:mt-12 sm:bg-transparent sm:px-0 sm:pt-6 sm:pb-0 sm:backdrop-blur-none"
         >
           {prev ? (
@@ -89,7 +94,7 @@ export default async function ArtworkPage({ params }: PageProps<"/artworks/[code
               href="/gallery"
               className="flex items-center justify-end gap-2 rounded-2xl bg-accent px-4 py-2 text-right text-sm font-semibold text-white"
             >
-              Hết triển lãm, xem tất cả <ArrowRight aria-hidden className="size-4 shrink-0" />
+              <T vi="Hết triển lãm, xem tất cả" en="End of the exhibition, see all" /> <ArrowRight aria-hidden className="size-4 shrink-0" />
             </Link>
           )}
         </nav>
@@ -98,7 +103,10 @@ export default async function ArtworkPage({ params }: PageProps<"/artworks/[code
       {related.length > 0 && (
         <section aria-labelledby="related-heading" className="mt-12 sm:mt-16">
           <h2 id="related-heading" className="mb-4 font-display text-xl font-bold sm:mb-6 sm:text-2xl">
-            Cùng khu {themeLabel(artwork.theme)}
+            <T
+              vi={`Cùng khu ${themeText(artwork.theme).vi}`}
+              en={`More from the ${themeText(artwork.theme).en} section`}
+            />
           </h2>
           <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 sm:gap-x-6 sm:gap-y-10 lg:grid-cols-4">
             {related.map((a) => (
@@ -126,7 +134,8 @@ function NeighbourLink({ href, number, title, dir }: { href: string; number: num
       {!next && <ArrowLeft aria-hidden className="size-4 shrink-0" />}
       <span className="min-w-0">
         <span className={`block text-xs ${next ? "text-white/80" : "text-ink-soft"}`}>
-          {next ? "Tranh tiếp" : "Tranh trước"} · số {number}
+          {next ? <T vi="Tranh tiếp" en="Next" /> : <T vi="Tranh trước" en="Previous" />} ·{" "}
+          <T vi={`số ${number}`} en={`no. ${number}`} />
         </span>
         <span className="block truncate text-sm font-semibold">{title}</span>
       </span>
@@ -140,18 +149,25 @@ function Unavailable({ reason }: { reason: "hidden" | "removed" }) {
   return (
     <div className="mx-auto flex max-w-xl flex-col items-center px-4 py-24 text-center">
       <EyeOff aria-hidden className="size-10 text-ink-soft" />
-      <h1 className="mt-4 font-display text-3xl font-bold">Tác phẩm này hiện không được trưng bày</h1>
+      <h1 className="mt-4 font-display text-3xl font-bold">
+        <T vi="Tác phẩm này hiện không được trưng bày" en="This work is not on display" />
+      </h1>
       <p className="mt-3 text-ink-soft">
-        {reason === "removed"
-          ? "Tác phẩm đã được gỡ khỏi triển lãm."
-          : "Tác phẩm đang tạm ẩn và có thể sẽ được trưng bày lại sau."}{" "}
-        Mời bạn xem các tác phẩm khác trong triển lãm.
+        {reason === "removed" ? (
+          <T vi="Tác phẩm đã được gỡ khỏi triển lãm." en="It has been taken out of the exhibition." />
+        ) : (
+          <T
+            vi="Tác phẩm đang tạm ẩn và có thể sẽ được trưng bày lại sau."
+            en="It is hidden for now and may be shown again later."
+          />
+        )}{" "}
+        <T vi="Mời bạn xem các tác phẩm khác trong triển lãm." en="Have a look at the other works in the exhibition." />
       </p>
       <Link
         href="/gallery"
         className="mt-8 rounded-full bg-accent px-6 py-3 font-semibold text-white transition hover:bg-accent/90"
       >
-        Về khu triển lãm
+        <T vi="Về khu triển lãm" en="Back to the exhibition" />
       </Link>
     </div>
   );

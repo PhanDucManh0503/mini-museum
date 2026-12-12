@@ -13,6 +13,8 @@
  */
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
+import { useLang } from "@/components/i18n/use-lang";
+import type { Lang } from "@/lib/i18n/lang";
 import { browserSupabase } from "@/lib/supabase/browser";
 import type { RoomId } from "@/lib/gallery-3d/layout";
 import { AVATARS, isAvatarId, type AvatarId } from "@/lib/gallery-3d/avatars";
@@ -42,6 +44,9 @@ const MAX_COORD_M = 100;
 
 const ANIMALS = ["Mèo", "Cáo", "Gấu", "Thỏ", "Cú", "Sóc", "Rùa", "Cá heo", "Chim sẻ", "Hươu", "Gấu trúc", "Chim cánh cụt"];
 const COLORS = ["xanh", "cam", "tím", "hồng", "vàng", "đỏ", "nâu", "trắng"];
+// The same names in English, in the same order: each screen shows a visitor's name in its own interface language.
+const ANIMALS_EN = ["Cat", "Fox", "Bear", "Rabbit", "Owl", "Squirrel", "Turtle", "Dolphin", "Sparrow", "Deer", "Panda", "Penguin"];
+const COLORS_EN = ["Blue", "Orange", "Purple", "Pink", "Yellow", "Red", "Brown", "White"];
 
 const ID_PATTERN = /^[a-z0-9-]{8,40}$/;
 
@@ -52,10 +57,12 @@ function hash(text: string): number {
 }
 
 /** The name a visitor shows as, and the character they get if they pick none: the same on every screen. */
-export function visitorLook(id: string): { name: string; avatar: AvatarId } {
+export function visitorLook(id: string, lang: Lang = "vi"): { name: string; avatar: AvatarId } {
   const h = hash(id);
+  const animal = h % ANIMALS.length;
+  const color = Math.floor(h / ANIMALS.length) % COLORS.length;
   return {
-    name: `${ANIMALS[h % ANIMALS.length]} ${COLORS[Math.floor(h / ANIMALS.length) % COLORS.length]}`,
+    name: lang === "en" ? `${COLORS_EN[color]} ${ANIMALS_EN[animal]}` : `${ANIMALS[animal]} ${COLORS[color]}`,
     avatar: AVATARS[Math.floor(h / (ANIMALS.length * COLORS.length)) % AVATARS.length].id,
   };
 }
@@ -271,10 +278,11 @@ export function useLiveVisitors({
   }, [selfId]);
 
   const live = available && enabled;
+  const lang = useLang();
   return {
     available,
     connected: live && connected,
-    self: { name: visitorLook(selfId).name, avatar: selfAvatar, chosen },
+    self: { name: visitorLook(selfId, lang).name, avatar: selfAvatar, chosen },
     setAvatar,
     others: live ? others : [],
     avatars,

@@ -13,6 +13,12 @@
   --font-display: var(--font-display-face);
 }
 
+/* Interface text comes in both languages (src/components/i18n/t.tsx): show only the one <html lang> names. */
+html:not([lang="en"]) [data-t="en"],
+html[lang="en"] [data-t="vi"] {
+  display: none;
+}
+
 body {
   background: var(--color-wall);
   color: var(--color-ink);

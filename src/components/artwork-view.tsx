@@ -4,7 +4,8 @@ import { ArtworkFigure } from "@/components/artwork-figure";
 import { NarrationPlayer } from "@/components/narration-player";
 import { lookingPrompts } from "@/lib/artworks/looking";
 import type { PublicArtwork } from "@/lib/artworks/schema";
-import { mediumLabel, themeLabel } from "@/lib/artworks/schema";
+import { mediumText, themeText } from "@/lib/artworks/schema";
+import { T } from "@/components/i18n/t";
 
 /**
  * A work with its label and everything behind it. Used by the artwork page (opened from the QR code on the
@@ -27,6 +28,8 @@ export function ArtworkView({
 }) {
   const prompts = lookingPrompts(artwork);
   const paragraphs = artwork.description?.split(/\n\s*\n/).filter(Boolean) ?? [];
+  // The English translation when there is one; otherwise the student's own words in both languages.
+  const paragraphsEn = artwork.descriptionEn?.split(/\n\s*\n/).filter(Boolean) ?? paragraphs;
 
   return (
     <div className="grid items-start gap-5 sm:gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-rows-[auto_1fr] lg:gap-x-10 lg:gap-y-6">
@@ -38,24 +41,28 @@ export function ArtworkView({
             href={`/gallery?theme=${artwork.theme}`}
             className="text-accent underline decoration-accent/40 underline-offset-2 hover:decoration-accent"
           >
-            {themeLabel(artwork.theme)}
+            <T {...themeText(artwork.theme)} />
           </Link>
           {eyebrow && <> · {eyebrow}</>}
         </p>
         <h1 className="mt-1 font-display text-3xl font-bold leading-tight sm:text-4xl">{artwork.title}</h1>
         <dl className="mt-2 space-y-0.5 text-ink-soft">
           <div>
-            <dt className="sr-only">Người vẽ</dt>
+            <dt className="sr-only">
+              <T vi="Người vẽ" en="Artist" />
+            </dt>
             <dd className="text-lg font-semibold text-ink">{artwork.artistName}</dd>
           </div>
           {(artwork.medium || artwork.fandom) && (
             <div className="flex flex-wrap gap-x-2">
               {artwork.medium && (
                 <>
-                  <dt className="sr-only">Chất liệu</dt>
+                  <dt className="sr-only">
+                    <T vi="Chất liệu" en="Medium" />
+                  </dt>
                   <dd>
                     <Link href={`/gallery?medium=${artwork.medium}`} className="hover:text-ink hover:underline">
-                      {mediumLabel(artwork.medium)}
+                      <T {...mediumText(artwork.medium)} />
                     </Link>
                   </dd>
                 </>
@@ -63,8 +70,12 @@ export function ArtworkView({
               {artwork.medium && artwork.fandom && <span aria-hidden>·</span>}
               {artwork.fandom && (
                 <>
-                  <dt className="sr-only">Nhân vật từ</dt>
-                  <dd>Nhân vật từ {artwork.fandom}</dd>
+                  <dt className="sr-only">
+                    <T vi="Nhân vật từ" en="Character from" />
+                  </dt>
+                  <dd>
+                    <T vi={`Nhân vật từ ${artwork.fandom}`} en={`Character from ${artwork.fandom}`} />
+                  </dd>
                 </>
               )}
             </div>
@@ -81,33 +92,46 @@ export function ArtworkView({
         {(artwork.narration || artwork.audioUrl) && (
           <section aria-labelledby="narration-heading" className="space-y-3 rounded-2xl bg-accent-soft/60 p-4 sm:p-5">
             <h2 id="narration-heading" className="font-display text-lg font-semibold">
-              Thuyết minh
+              <T vi="Thuyết minh" en="Narration" />
             </h2>
-            <NarrationPlayer audioUrl={artwork.audioUrl} text={artwork.narration} />
-            {artwork.narration && <p className="text-sm leading-relaxed text-ink-soft">{artwork.narration}</p>}
+            <NarrationPlayer audioUrl={artwork.audioUrl} text={artwork.narration} textEn={artwork.narrationEn} />
+            {artwork.narration && (
+              <p className="text-sm leading-relaxed text-ink-soft">
+                <T vi={artwork.narration} en={artwork.narrationEn ?? artwork.narration} />
+              </p>
+            )}
           </section>
         )}
 
         {paragraphs.length > 0 && (
           <section aria-labelledby="about-heading" className="space-y-3">
             <h2 id="about-heading" className="font-display text-lg font-semibold">
-              Về bức tranh
+              <T vi="Về bức tranh" en="About this work" />
             </h2>
-            {paragraphs.map((p, i) => (
-              <p key={i} className="leading-relaxed">
-                {p}
-              </p>
-            ))}
+            <T
+              as="div"
+              className="space-y-3"
+              vi={paragraphs.map((p, i) => (
+                <p key={i} className="leading-relaxed">
+                  {p}
+                </p>
+              ))}
+              en={paragraphsEn.map((p, i) => (
+                <p key={i} className="leading-relaxed">
+                  {p}
+                </p>
+              ))}
+            />
           </section>
         )}
 
         <section aria-labelledby="looking-heading" className="space-y-3 border-l-4 border-frame pl-4">
           <h2 id="looking-heading" className="font-display text-lg font-semibold">
-            Nhìn kỹ hơn
+            <T vi="Nhìn kỹ hơn" en="Look closer" />
           </h2>
           {prompts.map((p) => (
-            <p key={p} className="leading-relaxed text-ink-soft">
-              {p}
+            <p key={p.vi} className="leading-relaxed text-ink-soft">
+              <T {...p} />
             </p>
           ))}
         </section>

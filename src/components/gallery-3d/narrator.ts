@@ -1,15 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { readingTimeMs, vietnameseUtterance, vietnameseVoice } from "@/components/speech";
+import { readingTimeMs, utteranceIn, voiceFor } from "@/components/speech";
+import type { Lang } from "@/lib/i18n/lang";
 
 /**
  * Plays a narration as a list of segments, one subtitle per segment.
  * - A segment with `audioUrl` plays that file (a student's recording or pre-generated voice).
- * - Otherwise the text is spoken by the browser's Vietnamese voice, one sentence at a time so the subtitle
- *   always matches what is being said.
- * - With no Vietnamese voice (or with the voice turned off) the subtitles advance on a reading timer, so the
- *   tour still flows and no foreign voice mangles the Vietnamese.
+ * - Otherwise the text is spoken by the browser's voice for the narration's language (Vietnamese or English), one
+ *   sentence at a time so the subtitle always matches what is being said.
+ * - With no voice for that language (or with the voice turned off) the subtitles advance on a reading timer, so the
+ *   narration still flows and no foreign voice mangles the text.
  */
 export type Segment = {
   text: string;
@@ -26,6 +27,7 @@ type Run = {
   segments: Segment[];
   index: number;
   onDone: () => void;
+  lang: Lang;
   paused: boolean;
   token: number;
   /** Index of the segment whose onStart has run, and when it started. */
@@ -35,10 +37,10 @@ type Run = {
   audio?: HTMLAudioElement;
 };
 
-/** True when the browser can speak Vietnamese, or when we cannot tell yet (voices not loaded). */
-function canSpeakVietnamese(): boolean {
+/** True when the browser can speak the language, or when we cannot tell yet (voices not loaded). */
+function canSpeak(lang: Lang): boolean {
   if (!("speechSynthesis" in window)) return false;
-  return window.speechSynthesis.getVoices().length === 0 || Boolean(vietnameseVoice());
+  return window.speechSynthesis.getVoices().length === 0 || Boolean(voiceFor(lang));
 }
 
 export function useNarrator(mode: VoiceMode) {
@@ -94,8 +96,8 @@ export function useNarrator(mode: VoiceMode) {
         audio.play().catch(next);
         return;
       }
-      if (modeRef.current === "voice" && canSpeakVietnamese()) {
-        const utterance = vietnameseUtterance(segment.text);
+      if (modeRef.current === "voice" && canSpeak(r.lang)) {
+        const utterance = utteranceIn(r.lang, segment.text);
         const spokenAt = performance.now();
         utterance.onend = next;
         utterance.onerror = (e) => {
@@ -125,9 +127,9 @@ export function useNarrator(mode: VoiceMode) {
   }, [halt]);
 
   const speak = useCallback(
-    (segments: Segment[], onDone: () => void) => {
+    (segments: Segment[], onDone: () => void, lang: Lang = "vi") => {
       stop();
-      const r: Run = { segments, index: 0, onDone, paused: false, token: 0, started: -1, startedAt: 0 };
+      const r: Run = { segments, index: 0, onDone, lang, paused: false, token: 0, started: -1, startedAt: 0 };
       run.current = r;
       play(r);
     },

@@ -5,6 +5,8 @@ import { useState, type CSSProperties } from "react";
 import { ImageIcon, Layers, ZoomIn } from "lucide-react";
 import { ProcessViewer } from "@/components/process/process-viewer";
 import type { PublicArtwork } from "@/lib/artworks/schema";
+import { T } from "@/components/i18n/t";
+import { useT } from "@/components/i18n/use-lang";
 
 /**
  * The work in its frame; works with drawing-process photos can switch to the step-by-step reveal.
@@ -14,6 +16,7 @@ import type { PublicArtwork } from "@/lib/artworks/schema";
 export function ArtworkFigure({ artwork }: { artwork: PublicArtwork }) {
   const [showProcess, setShowProcess] = useState(false);
   const frames = artwork.processFrames;
+  const t = useT();
 
   return (
     <figure
@@ -27,7 +30,7 @@ export function ArtworkFigure({ artwork }: { artwork: PublicArtwork }) {
           href={artwork.imageUrl}
           target="_blank"
           rel="noopener"
-          aria-label={`Mở ảnh lớn của tác phẩm ${artwork.title}`}
+          aria-label={t(`Mở ảnh lớn của tác phẩm ${artwork.title}`, `Open a large picture of ${artwork.title}`)}
           className="artwork-frame block cursor-zoom-in"
         >
           <Image
@@ -51,11 +54,15 @@ export function ArtworkFigure({ artwork }: { artwork: PublicArtwork }) {
           >
             {showProcess ? (
               <>
-                <ImageIcon aria-hidden className="size-4" /> Xem tranh hoàn chỉnh
+                <ImageIcon aria-hidden className="size-4" /> <T vi="Xem tranh hoàn chỉnh" en="See the finished work" />
               </>
             ) : (
               <>
-                <Layers aria-hidden className="size-4 text-accent" /> Xem quá trình vẽ · {frames.length} bước
+                <Layers aria-hidden className="size-4 text-accent" />{" "}
+                <T
+                  vi={`Xem quá trình vẽ · ${frames.length} bước`}
+                  en={`See how it was drawn · ${frames.length} steps`}
+                />
               </>
             )}
           </button>
@@ -67,7 +74,7 @@ export function ArtworkFigure({ artwork }: { artwork: PublicArtwork }) {
             rel="noopener"
             className="inline-flex items-center gap-1.5 px-2 py-2 text-sm font-medium text-ink-soft hover:text-ink"
           >
-            <ZoomIn aria-hidden className="size-4" /> Phóng to xem nét vẽ
+            <ZoomIn aria-hidden className="size-4" /> <T vi="Phóng to xem nét vẽ" en="Zoom in on the lines" />
           </a>
         )}
       </div>

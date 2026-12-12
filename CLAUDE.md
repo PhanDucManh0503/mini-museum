@@ -5,6 +5,8 @@
 ## Ngôn ngữ
 
 - Chữ trên giao diện, tài liệu trong `docs/`: tiếng Việt.
+- Giao diện có thêm tiếng Anh (nút EN/VI, P1.13): chữ mới trên giao diện viết cả hai thứ tiếng bằng
+  `<T vi="…" en="…" />`; `aria-label`, `placeholder` và chữ vẽ trên canvas dùng `useT()`.
 - Comment trong code, tên biến, commit message: tiếng Anh.
 
 ## Viết code

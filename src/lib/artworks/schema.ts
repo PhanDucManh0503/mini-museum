@@ -1,11 +1,12 @@
 import { z } from "zod";
+import type { Text } from "../i18n/lang.ts";
 
 /** Exhibition sections, from the Drive folder layout (2D/anime, 2D/manga, 2D/game, Chân dung). Field name kept as `theme`. */
 export const THEMES = [
-  { id: "anime", label: "Anime" },
-  { id: "manga", label: "Manga" },
-  { id: "game", label: "Game" },
-  { id: "chan-dung", label: "Chân dung" },
+  { id: "anime", label: "Anime", en: "Anime" },
+  { id: "manga", label: "Manga", en: "Manga" },
+  { id: "game", label: "Game", en: "Games" },
+  { id: "chan-dung", label: "Chân dung", en: "Portraits" },
 ] as const;
 
 export const ThemeIdSchema = z.enum(THEMES.map((t) => t.id) as [ThemeId, ...ThemeId[]]);
@@ -13,6 +14,12 @@ export type ThemeId = (typeof THEMES)[number]["id"];
 
 export function themeLabel(id: ThemeId): string {
   return THEMES.find((t) => t.id === id)?.label ?? id;
+}
+
+/** The section's name in both interface languages. */
+export function themeText(id: ThemeId): Text {
+  const theme = THEMES.find((t) => t.id === id);
+  return { vi: theme?.label ?? id, en: theme?.en ?? id };
 }
 
 export function isThemeId(value: unknown): value is ThemeId {
@@ -31,11 +38,11 @@ export function summarizeArtwork(a: { title: string; theme: ThemeId; medium?: Me
 
 /** What the work is drawn with: a second way to browse, across sections. */
 export const MEDIUMS = [
-  { id: "but-bi-xanh", label: "Bút bi xanh" },
-  { id: "but-bi-mau", label: "Bút bi màu" },
-  { id: "chi-mau", label: "Chì màu" },
-  { id: "chi-than", label: "Chì than" },
-  { id: "mau-nuoc", label: "Màu nước" },
+  { id: "but-bi-xanh", label: "Bút bi xanh", en: "Blue ballpoint pen" },
+  { id: "but-bi-mau", label: "Bút bi màu", en: "Coloured ballpoint pens" },
+  { id: "chi-mau", label: "Chì màu", en: "Coloured pencils" },
+  { id: "chi-than", label: "Chì than", en: "Charcoal" },
+  { id: "mau-nuoc", label: "Màu nước", en: "Watercolour" },
 ] as const;
 
 export const MediumIdSchema = z.enum(MEDIUMS.map((m) => m.id) as [MediumId, ...MediumId[]]);
@@ -43,6 +50,12 @@ export type MediumId = (typeof MEDIUMS)[number]["id"];
 
 export function mediumLabel(id: MediumId): string {
   return MEDIUMS.find((m) => m.id === id)?.label ?? id;
+}
+
+/** The medium's name in both interface languages. */
+export function mediumText(id: MediumId): Text {
+  const medium = MEDIUMS.find((m) => m.id === id);
+  return { vi: medium?.label ?? id, en: medium?.en ?? id };
 }
 
 export function isMediumId(value: unknown): value is MediumId {
@@ -76,6 +89,9 @@ export const ArtworkSchema = z.object({
   description: z.string().trim().max(2000).optional(),
   /** Commentary text: read on the page and spoken by the narration player. */
   narration: z.string().trim().max(3000).optional(),
+  /** English translations of `description` and `narration`, shown and spoken when the interface is in English. */
+  descriptionEn: z.string().trim().max(2000).optional(),
+  narrationEn: z.string().trim().max(3000).optional(),
   /** A recorded or pre-generated audio file. Takes priority over speaking `narration`. */
   audioUrl: z.string().optional(),
   imageUrl: z.string().min(1),

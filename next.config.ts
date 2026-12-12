@@ -2,6 +2,10 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
+  // F12 shows only minified code: no source maps in the browser (the default, kept on purpose) and no
+  // "X-Powered-By: Next.js" header.
+  productionBrowserSourceMaps: false,
+  poweredByHeader: false,
   partialPrefetching: true,
   // On Vercel every new (image, width) pair is one paid transformation (5,000 a month on Hobby), so the
   // site uses few widths and keeps the results for a month: about 4 per artwork instead of up to 15.
