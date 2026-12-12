@@ -51,6 +51,7 @@ Vào project → **Settings** → **Environment Variables**, thêm cho môi trư
 |---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | Địa chỉ project Supabase, dạng `https://<mã>.supabase.co` (không có `/rest/v1/`) | Bật "Tham quan cùng mọi người" trong phòng 3D |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Khóa `sb_publishable_…` trong Supabase → Project Settings → API Keys | Như trên |
+| `CRON_SECRET` | Một chuỗi ngẫu nhiên dài, tạo bằng `openssl rand -hex 32` | Lịch gọi hằng ngày `/api/keep-alive` (trong `vercel.json`) giữ project Supabase không tự tạm dừng sau 7 ngày không dùng (DB.8). Vercel tự gửi chuỗi này khi gọi; thiếu nó thì lịch gọi bị từ chối |
 | `NEXT_PUBLIC_SITE_URL` | Tên miền chính thức, vd. `https://ten-mien-cua-trien-lam.vn` | Địa chỉ in trong mã QR. Chỉ đặt khi đã chốt tên miền. Chưa đặt thì ảnh xem trước khi chia sẻ link và sitemap tự dùng tên miền production của Vercel (`trien-lam-tranh-thcs.vercel.app`) |
 
 - Nhân gửi URL và khóa qua tin nhắn riêng. **Không** dán khóa vào repo, issue hay nhóm chat chung.
@@ -71,6 +72,8 @@ Mở trên điện thoại, nên thử bằng 4G:
 - [ ] Tab trình duyệt có biểu tượng tòa bảo tàng màu đỏ nâu, không còn biểu tượng tam giác của Vercel/Next.js.
 - [ ] `/gallery/3d`: góc trên bên trái có nút **"Chỉ có bạn ở khu này"** (chỉ có khi đã thêm 2 biến Supabase). Mở
       thêm một tab nữa thì nút đổi thành "2 người ở khu này".
+- [ ] Project → **Settings** → **Cron Jobs** có `/api/keep-alive` (chỉ chạy trên bản Production). Bấm **Run** một lần:
+      log trả `{"ok":true}`. Gói Hobby chạy mỗi ngày một lần, vào một lúc nào đó trong khung giờ 3:00 UTC.
 - [ ] Trên GitHub, commit mới nhất của `main` có dấu ✓ của **CI**.
 
 ## Lâu dài

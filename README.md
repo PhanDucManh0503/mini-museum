@@ -55,6 +55,7 @@ src/app/                  Trang (App Router)
   labels/                 Trang in nhãn tranh có mã QR (không có trong menu)
   lab/process/            Công cụ căn ảnh chụp từng bước vẽ (thử nghiệm)
   api/artworks/[code]/qr  Ảnh mã QR của một bức tranh
+  api/keep-alive          Lịch gọi hằng ngày (vercel.json) để Supabase không tự tạm dừng
 src/components/           Thành phần giao diện; gallery-3d/ là phòng 3D (three.js qua React Three Fiber)
 src/lib/artworks/         Dữ liệu tranh
   catalog.json            Danh sách tranh (sửa tay được: tên, người vẽ, mô tả…)
