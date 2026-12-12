@@ -83,6 +83,8 @@ export const ArtworkSchema = z.object({
   imageHeight: z.number().int().positive(),
   /** A smaller copy (longest side about 1024 px) for the 3D room, so phones do not load full-size images. */
   textureUrl: z.string().min(1).optional(),
+  /** Link preview for social apps: 1200×630 JPG, the picture whole on the wall colour (`npm run images`). */
+  shareImageUrl: z.string().min(1).optional(),
   /**
    * Photos taken while drawing, already aligned to the same frame and size as `imageUrl`, from the first
    * step to the finished picture (see /lab/process). Played as a step-by-step reveal.

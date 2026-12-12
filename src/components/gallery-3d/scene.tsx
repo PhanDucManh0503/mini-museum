@@ -5,22 +5,35 @@ import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { Html, useAnimations, useGLTF, useTexture } from "@react-three/drei";
 import * as THREE from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
-import { mediumLabel, themeLabel } from "@/lib/artworks/schema";
+import { mediumLabel, themeLabel, type ThemeId } from "@/lib/artworks/schema";
 import {
   EYE_HEIGHT,
   doorPlacement,
   type Door,
   type PlacedArtwork,
-  type RoomId,
   type RoomLayout,
   type WallId,
 } from "@/lib/gallery-3d/layout";
 import { frameAt, totalMs } from "@/lib/process/timeline";
 import { visitorLook, type Pose, type RemotePose, type ShownEmote } from "@/components/gallery-3d/live-visitors";
 import { AVATAR_ANIMATIONS, AVATAR_CLIPS, AVATAR_HEIGHT, avatarModel, type AvatarId } from "@/lib/gallery-3d/avatars";
+import { ZOOMED_ABOVE, fovForZoom, pinchZoom, wheelZoom } from "@/lib/gallery-3d/zoom";
+import { pushOut, stepToward } from "@/lib/gallery-3d/obstacles";
 
 /** A pointer that moved more than this many pixels between press and release was a drag, not a click. */
 const CLICK_TOLERANCE_PX = 6;
+
+/**
+ * Until when a pinch counts as going on (performance.now()). While two fingers are down, and briefly after, a finger
+ * that barely moved must not count as a tap on a painting, a doorway or the floor.
+ */
+const pinch = { until: 0 };
+const PINCH_SETTLE_MS = 350;
+
+/** A real tap or click: the pointer stayed put, and it was not one finger of a pinch. */
+function isTap(e: ThreeEvent<MouseEvent>): boolean {
+  return e.delta <= CLICK_TOLERANCE_PX && performance.now() > pinch.until;
+}
 
 /** Picture frames and wall labels look the same in every room. */
 const COLORS = {
@@ -47,7 +60,7 @@ export type RoomPalette = {
   bannerSub: string;
 };
 
-export const PALETTES: Record<RoomId, RoomPalette> = {
+export const PALETTES: Record<"lobby" | ThemeId, RoomPalette> = {
   lobby: {
     wall: "#f1ebdf",
     accent: "#9a3b2e",
@@ -119,9 +132,9 @@ export const PALETTES: Record<RoomId, RoomPalette> = {
   },
 };
 
-/** Name shown on a door sign and the room banner. */
-export function roomTitle(id: RoomId): string {
-  return id === "lobby" ? "Sảnh chính" : `Khu ${themeLabel(id)}`;
+/** A room's colours: its section's (sub-rooms share them, so a wing reads as one place), or the hall's. */
+export function paletteOf(section: ThemeId | null): RoomPalette {
+  return PALETTES[section ?? "lobby"];
 }
 
 const MODELS = {
@@ -158,7 +171,6 @@ export type ProcessPlay = { index: number; id: number };
 
 export function GalleryScene({
   room,
-  roomCounts,
   nextRoomTextures,
   hovered,
   active,
@@ -174,10 +186,10 @@ export function GalleryScene({
   onProcessDone,
   poseRef,
   live,
+  zoomReset,
+  onZoomedChange,
 }: {
   room: RoomLayout;
-  /** Number of works in each section, for the door signs. */
-  roomCounts: Partial<Record<RoomId, number>>;
   /** Images of the room behind the end door, fetched in the background while this one is visited. */
   nextRoomTextures: string[];
   hovered: number | null;
@@ -199,8 +211,12 @@ export function GalleryScene({
   /** Filled every frame with where the visitor stands and looks, for others to see. */
   poseRef?: RefObject<Pose | null>;
   live?: LiveVisitors;
+  /** Changing this number zooms the view back out to normal. */
+  zoomReset: number;
+  /** Called when the view starts or stops being zoomed in (pinch or mouse wheel). */
+  onZoomedChange: (zoomed: boolean) => void;
 }) {
-  const palette = PALETTES[room.id];
+  const palette = paletteOf(room.section);
   useEffect(() => {
     if (nextRoomTextures.length) useTexture.preload(nextRoomTextures);
   }, [nextRoomTextures]);
@@ -219,16 +235,14 @@ export function GalleryScene({
         <pointLight key={x} position={[x, room.height - 0.6, 0]} intensity={room.id === "lobby" ? 14 : 9} color={palette.light} />
       ))}
 
-      <Room room={room} palette={palette} count={roomCounts[room.id]} onWalk={onWalk} />
+      <Room room={room} palette={palette} onWalk={onWalk} />
       {room.doors.map((door) => (
         <Doorway
-          key={`${door.wall}-${door.to}`}
+          key={`${door.wall}-${door.along}-${door.to}`}
           door={door}
           room={room}
-          to={PALETTES[door.to]}
+          to={paletteOf(door.toSection)}
           toLobby={door.to === "lobby"}
-          title={roomTitle(door.to)}
-          count={roomCounts[door.to]}
           onEnter={onDoor}
         />
       ))}
@@ -262,6 +276,8 @@ export function GalleryScene({
         onManualMove={onManualMove}
         onDoor={onDoor}
         poseRef={poseRef}
+        zoomReset={zoomReset}
+        onZoomedChange={onZoomedChange}
       />
     </>
   );
@@ -325,12 +341,10 @@ const WALL_ROTATION: Record<WallId, number> = { west: Math.PI / 2, east: -Math.P
 function Room({
   room,
   palette,
-  count,
   onWalk,
 }: {
   room: RoomLayout;
   palette: RoomPalette;
-  count?: number;
   onWalk: (x: number, z: number) => void;
 }) {
   const { length: L, width: W, height: H } = room;
@@ -346,16 +360,24 @@ function Room({
             { text: "Các khu trưng bày mở ra hai bên sảnh", font: "500 36px system-ui, sans-serif", color: palette.bannerSub, gap: 0 },
           ])
         : textTexture(1024, 280, null, [
-            { text: roomTitle(room.id).toUpperCase(), font: "700 104px Georgia, 'Times New Roman', serif", color: palette.bannerText, gap: 22 },
-            { text: `${count ?? room.items.length} tác phẩm`, font: "500 46px system-ui, sans-serif", color: palette.bannerSub, gap: 0 },
+            { text: room.title.toUpperCase(), font: "700 104px Georgia, 'Times New Roman', serif", color: palette.bannerText, gap: 22 },
+            {
+              // A sub-room says where it belongs: "G.1 · Khu Game · 12 tác phẩm".
+              text: [room.code, room.kind === "sub" && room.section && `Khu ${themeLabel(room.section)}`, `${room.total} tác phẩm`]
+                .filter(Boolean)
+                .join(" · "),
+              font: "500 46px system-ui, sans-serif",
+              color: palette.bannerSub,
+              gap: 0,
+            },
           ]),
-    [isLobby, palette, room.id, count, room.items.length],
+    [isLobby, palette, room.title, room.code, room.kind, room.section, room.total],
   );
   const letteringSize: [number, number] = isLobby ? [6, 2.81] : [3.4, 0.93];
   const letteringY = isLobby ? H - 2.2 : H - 0.95;
 
   const onFloorClick = (e: ThreeEvent<MouseEvent>) => {
-    if (e.delta > CLICK_TOLERANCE_PX) return;
+    if (!isTap(e)) return;
     onWalk(e.point.x, e.point.z);
   };
 
@@ -707,44 +729,82 @@ function vistaTexture(p: RoomPalette, toLobby: boolean): { texture: THREE.Canvas
   return { texture, art: { cx: VISTA_W / 2, cy: top + fh * 0.55, maxW: fw * 0.42 } };
 }
 
+/** An arched opening, `w` wide and `h` tall at the crown, standing on y = 0 and centred on x = 0. */
+function archShape<T extends THREE.Path>(w: number, h: number, shape: T): T {
+  const r = w / 2;
+  shape.moveTo(-r, 0);
+  shape.lineTo(r, 0);
+  shape.lineTo(r, h - r);
+  shape.absarc(0, h - r, r, 0, Math.PI, false);
+  shape.lineTo(-r, 0);
+  return shape;
+}
+
+/** The opening of an archway (textured with the view through it), and its frame standing out from the wall. */
+function useArchGeometry(w: number, h: number, jamb: number, reveal: number) {
+  const opening = useMemo(() => {
+    const geometry = new THREE.ShapeGeometry(archShape(w, h, new THREE.Shape()), 24);
+    // ShapeGeometry's UVs are its x, y in metres: map them onto the 0-1 square of the view texture.
+    const pos = geometry.attributes.position;
+    const uv = new Float32Array(pos.count * 2);
+    for (let i = 0; i < pos.count; i++) {
+      uv[i * 2] = (pos.getX(i) + w / 2) / w;
+      uv[i * 2 + 1] = pos.getY(i) / h;
+    }
+    geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+    return geometry;
+  }, [w, h]);
+  const frame = useMemo(() => {
+    const outer = archShape(w + 2 * jamb, h + jamb, new THREE.Shape());
+    outer.holes.push(archShape(w, h, new THREE.Path()));
+    return new THREE.ExtrudeGeometry(outer, { depth: reveal, bevelEnabled: false, curveSegments: 24 });
+  }, [w, h, jamb, reveal]);
+  useEffect(
+    () => () => {
+      opening.dispose();
+      frame.dispose();
+    },
+    [opening, frame],
+  );
+  return { opening, frame };
+}
+
 /**
- * A doorway through a thick wall: jambs and lintel in the colours of the room it leads to, a sign above, and
- * through the opening a view of that room with its main work on the far wall. Clicking it, or walking into
- * it (see CameraRig), goes through.
+ * A way through a thick wall, in the colours of the room it leads to, with a sign above and, through the opening,
+ * a view of that room with its main work on the far wall. A door has square jambs and a lintel; an archway (into a
+ * sub-room) is open and rounded, so it reads as part of the same wing rather than a separate space. Clicking it,
+ * or walking into it (see CameraRig), goes through.
  */
 function Doorway({
   door,
   room,
   to,
   toLobby,
-  title,
-  count,
   onEnter,
 }: {
   door: Door;
   room: RoomLayout;
   to: RoomPalette;
   toLobby: boolean;
-  title: string;
-  count?: number;
   onEnter: (door: Door) => void;
 }) {
-  const { width: w, height: h } = door;
+  const { width: w, height: h, title, count } = door;
+  const arch = door.kind === "arch";
   const big = room.id === "lobby";
   const sign = useMemo(
     () =>
       textTexture(768, 192, to.accent, [
-        { text: title.toUpperCase(), font: "700 64px system-ui, sans-serif", color: to.bannerText, gap: count === undefined ? 0 : 10 },
+        { text: title.toUpperCase(), font: `700 ${arch ? 56 : 64}px system-ui, sans-serif`, color: to.bannerText, gap: count === undefined ? 0 : 10 },
         ...(count === undefined
           ? []
           : [{ text: `${count} tác phẩm`, font: "500 40px system-ui, sans-serif", color: to.bannerSub, gap: 0 }]),
       ]),
-    [to, title, count],
+    [to, title, count, arch],
   );
   const vista = useMemo(() => vistaTexture(to, toLobby), [to, toLobby]);
   const handlers = {
     onClick: (e: ThreeEvent<MouseEvent>) => {
-      if (e.delta > CLICK_TOLERANCE_PX) return;
+      if (!isTap(e)) return;
       e.stopPropagation();
       onEnter(door);
     },
@@ -760,15 +820,22 @@ function Doorway({
   const { x, z } = doorPlacement(room, door);
   const jamb = big ? 0.28 : 0.2;
   const reveal = big ? 0.45 : 0.35;
-  const signSize: [number, number] = big ? [2.8, 0.7] : [2, 0.5];
+  const signSize: [number, number] = big ? [2.8, 0.7] : arch ? [2.4, 0.6] : [2, 0.5];
+  const archGeometry = useArchGeometry(w, h, jamb, reveal);
   return (
     <group position={[x, 0, z]} rotation-y={WALL_ROTATION[door.wall]}>
       <group {...handlers}>
         {/* The opening, with the next room seen through it. */}
-        <mesh position={[0, h / 2, 0.01]}>
-          <planeGeometry args={[w, h]} />
-          <meshBasicMaterial map={vista.texture} toneMapped={false} fog={false} />
-        </mesh>
+        {arch ? (
+          <mesh geometry={archGeometry.opening} position-z={0.01}>
+            <meshBasicMaterial map={vista.texture} toneMapped={false} fog={false} />
+          </mesh>
+        ) : (
+          <mesh position={[0, h / 2, 0.01]}>
+            <planeGeometry args={[w, h]} />
+            <meshBasicMaterial map={vista.texture} toneMapped={false} fog={false} />
+          </mesh>
+        )}
         {door.peek && (
           <Suspense fallback={null}>
             <PeekArt
@@ -779,24 +846,32 @@ function Doorway({
             />
           </Suspense>
         )}
-        {/* Sign above the door. */}
-        <mesh position={[0, h + (big ? 0.75 : 0.55), 0.03]}>
+        {/* Sign above the opening. */}
+        <mesh position={[0, h + (big ? 0.75 : arch ? 0.6 : 0.55), 0.03]}>
           <planeGeometry args={signSize} />
           <meshBasicMaterial map={sign} toneMapped={false} fog={false} />
         </mesh>
       </group>
       <Glow size={[w * 1.2, h * 1.1]} color={to.light} opacity={0.3} position={[0, h * 0.45, 0.02]} />
-      {/* Jambs and lintel stand out from the wall, so the doorway reads as a passage through it. */}
-      {[-1, 1].map((s) => (
-        <mesh key={s} position={[(s * (w + jamb)) / 2, h / 2, reveal / 2]}>
-          <boxGeometry args={[jamb, h + jamb, reveal]} />
+      {arch ? (
+        <mesh geometry={archGeometry.frame}>
           <meshStandardMaterial color={to.accent} roughness={0.6} />
         </mesh>
-      ))}
-      <mesh position={[0, h + jamb / 2, reveal / 2]}>
-        <boxGeometry args={[w + 2 * jamb, jamb, reveal]} />
-        <meshStandardMaterial color={to.accent} roughness={0.6} />
-      </mesh>
+      ) : (
+        <>
+          {/* Jambs and lintel stand out from the wall, so the doorway reads as a passage through it. */}
+          {[-1, 1].map((s) => (
+            <mesh key={s} position={[(s * (w + jamb)) / 2, h / 2, reveal / 2]}>
+              <boxGeometry args={[jamb, h + jamb, reveal]} />
+              <meshStandardMaterial color={to.accent} roughness={0.6} />
+            </mesh>
+          ))}
+          <mesh position={[0, h + jamb / 2, reveal / 2]}>
+            <boxGeometry args={[w + 2 * jamb, jamb, reveal]} />
+            <meshStandardMaterial color={to.accent} roughness={0.6} />
+          </mesh>
+        </>
+      )}
       {/* Threshold stone, and the next room's light spilling onto the floor. */}
       <mesh position={[0, 0.01, reveal / 2]}>
         <boxGeometry args={[w, 0.02, reveal]} />
@@ -894,7 +969,7 @@ function Painting({
   const { width: w, height: h } = item;
   const handlers = {
     onClick: (e: ThreeEvent<MouseEvent>) => {
-      if (e.delta > CLICK_TOLERANCE_PX) return;
+      if (!isTap(e)) return;
       e.stopPropagation();
       onSelect(item.index);
     },
@@ -1061,30 +1136,32 @@ function SpotFixture({ from, target }: { from: [number, number, number]; target:
 /* --------------------------------------------------------------------------------- furniture, visitors */
 
 function Furnishings({ room }: { room: RoomLayout }) {
-  const { length: L, width: W, items } = room;
+  const { length: L, items } = room;
   const half = L / 2;
-  const plant = (x: number, z: number) => <Model key={`${x},${z}`} url={MODELS.plant} height={1.6} position={[x, 0, z]} />;
+  // Placed by layout.ts, which also makes them solid to walk into.
+  const placed = room.furniture.map((f) => {
+    const key = `${f.kind}${f.x},${f.z}`;
+    const at: [number, number, number] = [f.x, 0, f.z];
+    switch (f.kind) {
+      case "bench":
+        return <Model key={key} url={MODELS.bench} height={0.85} position={at} />;
+      case "plant":
+        return <Model key={key} url={MODELS.plant} height={1.6} position={at} />;
+      case "plinth":
+        return (
+          <group key={key}>
+            <Model url={MODELS.plinth} height={0.9} position={at} />
+            <Model url={MODELS.sculpture} height={0.9} position={[f.x, 0.9, f.z]} rotationY={-Math.PI / 2} />
+          </group>
+        );
+      case "elder":
+        return <Character key={key} avatar={EXTRAS.elder} position={at} rotationY={f.rotationY} />;
+      case "kid":
+        return <Character key={key} avatar={EXTRAS.kid} height={1.25} position={at} rotationY={f.rotationY} />;
+    }
+  });
 
-  if (room.id === "lobby") {
-    // The sculpture stands alone under the skylight, the landmark of the hall; benches either side of it.
-    // Characters face +z; rotationY = atan2(dx, dz) turns them toward (dx, dz).
-    const north = room.doors.find((d) => d.wall === "north");
-    return (
-      <group>
-        {plant(-half + 0.7, -W / 2 + 0.7)}
-        {plant(-half + 0.7, W / 2 - 0.7)}
-        {plant(half - 0.7, -W / 2 + 0.7)}
-        {plant(half - 0.7, W / 2 - 0.7)}
-        <Model url={MODELS.plinth} height={0.9} position={[0, 0, 0]} />
-        <Model url={MODELS.sculpture} height={0.9} position={[0, 0.9, 0]} rotationY={-Math.PI / 2} />
-        {[-2.6, 2.6].map((z) => (
-          <Model key={z} url={MODELS.bench} height={0.85} position={[0, 0, z]} />
-        ))}
-        {north && <Character avatar={EXTRAS.elder} position={[north.along + 0.8, 0, -W / 2 + 2.2]} rotationY={Math.PI} />}
-        <Character avatar={EXTRAS.kid} height={1.25} position={[-1.6, 0, 1.4]} rotationY={Math.atan2(1.6, -1.4)} />
-      </group>
-    );
-  }
+  if (room.id === "lobby") return <group>{placed}</group>;
 
   const standBy = (i: number, offset: number) => {
     const item = items[i];
@@ -1101,18 +1178,10 @@ function Furnishings({ room }: { room: RoomLayout }) {
   const walkFrom = -half + 6;
   const walkTo = half - 5;
 
+  // The visitors standing at paintings and the one strolling are not solid: they hide as the camera comes near.
   return (
     <group>
-      {/* A bench down the middle of each bay but the first, along the room: the view from the entrance to the
-          main work stays clear. */}
-      {room.bays.slice(1).map((bay) => (
-        <Model key={bay.x} url={MODELS.bench} height={0.85} position={[bay.x, 0, 0]} />
-      ))}
-      {/* Plants flank the main work; the entrance's south corner is left clear for the door. */}
-      {plant(half - 0.7, -W / 2 + 0.7)}
-      {plant(half - 0.7, W / 2 - 0.7)}
-      {plant(-half + 0.7, -W / 2 + 0.7)}
-
+      {placed}
       {gentleman && (
         <Bystander at={gentleman.position}>
           <Character avatar={EXTRAS.elder} {...gentleman} />
@@ -1339,12 +1408,31 @@ function RemoteVisitor({
 
 /** How close to the walkable edge in front of a doorway counts as walking into it. */
 const DOOR_ZONE_M = 0.3;
+/** A walk to a spot that has not got closer for this long ignores the furniture (a safety net: the tour never stalls). */
+const STUCK_S = 1.5;
+
+type Goal = {
+  x: number;
+  z: number;
+  yaw?: number;
+  pitch: number;
+  id: number;
+  /** Moved out of the furniture yet (on the first frame). */
+  cleared: boolean;
+  /** Closest it has come, and for how long it has not come closer. */
+  closest: number;
+  stuckFor: number;
+  ghost: boolean;
+};
 
 /**
  * First-person camera.
  * - Drag (mouse or finger) to look around.
+ * - Pinch with two fingers, or turn the mouse wheel, to zoom in on what is in front (src/lib/gallery-3d/zoom.ts).
+ *   Walking somewhere, going through a door or `zoomReset` brings the view back to normal.
  * - W/S or ↑/↓ to walk, A/D to step sideways, ←/→ to turn.
- * - A walk request (clicking the floor or a painting) glides the visitor there.
+ * - A walk request (clicking the floor or a painting) glides the visitor there, round the furniture (obstacles.ts).
+ * - Furniture is solid: walking into it with the keys slides along it.
  * - A spawn request (after going through a door) puts the visitor there at once.
  * - Walking into a doorway calls `onDoor`.
  */
@@ -1356,6 +1444,8 @@ function CameraRig({
   onManualMove,
   onDoor,
   poseRef,
+  zoomReset,
+  onZoomedChange,
 }: {
   room: RoomLayout;
   walkTo: WalkRequest | null;
@@ -1364,17 +1454,21 @@ function CameraRig({
   onManualMove: () => void;
   onDoor: (door: Door) => void;
   poseRef?: RefObject<Pose | null>;
+  zoomReset: number;
+  onZoomedChange: (zoomed: boolean) => void;
 }) {
   const { camera, gl } = useThree();
   const look = useRef({ yaw: room.start.yaw, pitch: 0 });
   const pos = useRef(new THREE.Vector2(room.start.x, room.start.z));
-  const goal = useRef<{ x: number; z: number; yaw?: number; pitch: number; id: number } | null>(null);
+  const goal = useRef<Goal | null>(null);
   /** Off once a doorway has been used, until the visitor is placed in the next room. */
   const doorsArmed = useRef(true);
-  const callbacks = useRef({ onArrive, onManualMove, onDoor });
+  const callbacks = useRef({ onArrive, onManualMove, onDoor, onZoomedChange });
   useEffect(() => {
-    callbacks.current = { onArrive, onManualMove, onDoor };
-  }, [onArrive, onManualMove, onDoor]);
+    callbacks.current = { onArrive, onManualMove, onDoor, onZoomedChange };
+  }, [onArrive, onManualMove, onDoor, onZoomedChange]);
+  /** Magnification: `target` follows the fingers or the wheel, `current` eases toward it every frame. */
+  const zoom = useRef({ target: 1, current: 1, reported: false });
   const keys = useRef(new Set<string>());
   const drag = useRef({ active: false, x: 0, y: 0 });
 
@@ -1385,33 +1479,99 @@ function CameraRig({
     look.current = { yaw: spawn.yaw, pitch: 0 };
     goal.current = null;
     doorsArmed.current = true;
+    zoom.current.target = 1;
   }, [spawn]);
 
   useEffect(() => {
-    if (walkTo) goal.current = { x: walkTo.x, z: walkTo.z, yaw: walkTo.yaw, pitch: walkTo.pitch ?? 0, id: walkTo.id };
+    if (!walkTo) return;
+    goal.current = {
+      x: walkTo.x,
+      z: walkTo.z,
+      yaw: walkTo.yaw,
+      pitch: walkTo.pitch ?? 0,
+      id: walkTo.id,
+      cleared: false,
+      closest: Infinity,
+      stuckFor: 0,
+      ghost: false,
+    };
+    zoom.current.target = 1;
   }, [walkTo]);
+
+  useEffect(() => {
+    zoom.current.target = 1;
+  }, [zoomReset]);
 
   useEffect(() => {
     const el = gl.domElement;
     const d = drag.current;
+    const z = zoom.current;
+    /** Fingers (or the mouse) currently pressed on the room, by pointer id. */
+    const down = new Map<number, { x: number; y: number }>();
+    let pinchFrom = 0;
+    const spread = () => {
+      const [a, b] = [...down.values()];
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    };
 
     const onDown = (e: PointerEvent) => {
+      if (e.target !== el) return;
+      down.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (down.size === 2) {
+        // A second finger: stop looking around and pinch instead.
+        d.active = false;
+        pinchFrom = spread();
+        pinch.until = Infinity;
+        return;
+      }
+      if (down.size > 2) return;
       d.active = true;
       d.x = e.clientX;
       d.y = e.clientY;
     };
     const onMove = (e: PointerEvent) => {
+      const p = down.get(e.pointerId);
+      if (p) {
+        p.x = e.clientX;
+        p.y = e.clientY;
+      }
+      if (down.size >= 2 && pinchFrom > 0) {
+        if (!p) return;
+        const now = spread();
+        z.target = pinchZoom(z.target, pinchFrom, now);
+        pinchFrom = now;
+        return;
+      }
       if (!d.active) return;
       const dx = e.clientX - d.x;
       const dy = e.clientY - d.y;
       d.x = e.clientX;
       d.y = e.clientY;
-      look.current.yaw += dx * 0.005;
-      look.current.pitch = THREE.MathUtils.clamp(look.current.pitch + dy * 0.004, -0.6, 0.6);
+      // Zoomed in, the same drag turns the view less, so what is under the finger stays under it.
+      const turn = 1 / z.current;
+      look.current.yaw += dx * 0.005 * turn;
+      look.current.pitch = THREE.MathUtils.clamp(look.current.pitch + dy * 0.004 * turn, -0.6, 0.6);
       if (goal.current && Math.abs(dx) + Math.abs(dy) > 1) goal.current.yaw = undefined;
     };
-    const onUp = () => {
-      d.active = false;
+    const onUp = (e: PointerEvent) => {
+      down.delete(e.pointerId);
+      if (pinchFrom > 0 && down.size < 2) {
+        pinchFrom = 0;
+        pinch.until = performance.now() + PINCH_SETTLE_MS;
+        // One finger left on the screen carries on looking around from where it is, without a jump.
+        const [rest] = [...down.values()];
+        if (rest) {
+          d.active = true;
+          d.x = rest.x;
+          d.y = rest.y;
+        }
+        return;
+      }
+      if (down.size === 0) d.active = false;
+    };
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      z.target = wheelZoom(z.target, e.deltaY);
     };
     const movementKeys = new Set(["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"]);
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1428,23 +1588,29 @@ function CameraRig({
     const onBlur = () => keys.current.clear();
 
     el.addEventListener("pointerdown", onDown);
+    el.addEventListener("wheel", onWheel, { passive: false });
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
     window.addEventListener("blur", onBlur);
     return () => {
       el.removeEventListener("pointerdown", onDown);
+      el.removeEventListener("wheel", onWheel);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
     };
   }, [gl]);
 
-  useFrame((_, rawDelta) => {
-    const dt = Math.min(rawDelta, 0.05);
+  useFrame((state, rawDelta) => {
+    // Real time down to 10 frames a second, so a slow phone walks and tours at the same pace as a fast one; the cap
+    // only stops a jump after the tab was hidden. (At 0.05 every phone under 20 fps walked in slow motion.)
+    const dt = Math.min(rawDelta, 0.1);
     const k = keys.current;
     const l = look.current;
     const p = pos.current;
@@ -1463,13 +1629,25 @@ function CameraRig({
 
     const g = goal.current;
     if (g) {
-      const dx = g.x - p.x;
-      const dz = g.z - p.y;
-      const dist = Math.hypot(dx, dz);
+      // A spot clicked on the floor under a bench: stand beside it instead. Done here, where `room` is current.
+      if (!g.cleared) {
+        Object.assign(g, pushOut(room.obstacles, room.bounds, g));
+        g.cleared = true;
+      }
+      const dist = Math.hypot(g.x - p.x, g.z - p.y);
       const step = Math.min(dist, Math.max(0.6, dist * 2.2) * dt);
       if (dist > 0.001) {
-        p.x += (dx / dist) * step;
-        p.y += (dz / dist) * step;
+        // Round the furniture in the way; a walk that stops getting closer (it should not) goes straight.
+        const next = g.ghost
+          ? { x: p.x + ((g.x - p.x) / dist) * step, z: p.y + ((g.z - p.y) / dist) * step }
+          : stepToward(room.obstacles, room.bounds, { x: p.x, z: p.y }, g, step);
+        p.set(next.x, next.z);
+      }
+      if (dist < g.closest - 0.05) {
+        g.closest = dist;
+        g.stuckFor = 0;
+      } else if ((g.stuckFor += dt) > STUCK_S) {
+        g.ghost = true;
       }
       let yawDone = true;
       if (g.yaw !== undefined) {
@@ -1487,6 +1665,11 @@ function CameraRig({
     const b = room.bounds;
     p.x = THREE.MathUtils.clamp(p.x, b.minX, b.maxX);
     p.y = THREE.MathUtils.clamp(p.y, b.minZ, b.maxZ);
+    // Walking into furniture with the keys slides along it.
+    if (!goal.current?.ghost) {
+      const out = pushOut(room.obstacles, b, { x: p.x, z: p.y });
+      p.set(out.x, out.z);
+    }
 
     // Pressed up against a doorway (walking or clicking the floor in front of it): go through.
     if (doorsArmed.current) {
@@ -1512,6 +1695,21 @@ function CameraRig({
 
     camera.position.set(p.x, EYE_HEIGHT, p.y);
     camera.rotation.set(l.pitch, l.yaw, 0, "YXZ");
+
+    // Ease the zoom toward where the fingers or the wheel left it; touch the projection only while it changes.
+    const zm = zoom.current;
+    if (zm.current !== zm.target) {
+      zm.current += (zm.target - zm.current) * (1 - Math.exp(-12 * dt));
+      if (Math.abs(zm.target - zm.current) < 0.002) zm.current = zm.target;
+      const cam = state.camera as THREE.PerspectiveCamera;
+      cam.fov = fovForZoom(zm.current);
+      cam.updateProjectionMatrix();
+      const zoomed = zm.current > ZOOMED_ABOVE;
+      if (zoomed !== zm.reported) {
+        zm.reported = zoomed;
+        callbacks.current.onZoomedChange(zoomed);
+      }
+    }
     if (poseRef) {
       const pose = (poseRef.current ??= { x: 0, z: 0, yaw: 0 });
       pose.x = p.x;
@@ -1559,7 +1757,8 @@ function textTexture(width: number, height: number, background: string | null, l
   for (const r of rows) {
     ctx.font = r.font;
     ctx.fillStyle = r.color;
-    ctx.fillText(r.text, width / 2, y);
+    // Long names are squeezed to fit rather than cut off.
+    ctx.fillText(r.text, width / 2, y, width * 0.92);
     y += r.size * 1.15 + r.gapAfter;
   }
 

@@ -7,7 +7,7 @@ import { TourKeys } from "@/components/tour-keys";
 import { getTour } from "@/lib/artworks/repository";
 import { artworkPath } from "@/lib/site";
 
-/** Same reasoning as /artworks/[code]: the page is the one stop in the URL, and a bad step must be a real 404. */
+/** Same reasoning as /artworks/[code]: the page is the one stop in the URL; src/proxy.ts answers 404 for a bad step. */
 export const instant = false;
 
 export async function generateStaticParams() {
@@ -28,7 +28,12 @@ async function loadStop(stepParam: string) {
 export async function generateMetadata({ params }: PageProps<"/tour/[step]">): Promise<Metadata> {
   const found = await loadStop((await params).step);
   return found
-    ? { title: `Tour ${found.stop.step}/${found.total}: ${found.stop.artwork.title}` }
+    ? {
+        title: `Tour ${found.stop.step}/${found.total}: ${found.stop.artwork.title}`,
+        openGraph: found.stop.artwork.shareImageUrl
+          ? { images: [{ url: found.stop.artwork.shareImageUrl, width: 1200, height: 630, alt: found.stop.artwork.title }] }
+          : undefined,
+      }
     : { title: "Tour", robots: { index: false } };
 }
 
@@ -69,7 +74,7 @@ export default async function TourStepPage({ params }: PageProps<"/tour/[step]">
         artwork={stop.artwork}
         aside={
           <Link href={artworkPath(stop.artwork.code)} className="inline-block text-sm font-semibold text-accent hover:underline">
-            Mở trang riêng của tác phẩm (có mã QR)
+            Mở trang riêng của tác phẩm
           </Link>
         }
       />

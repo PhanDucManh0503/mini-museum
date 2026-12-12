@@ -78,3 +78,29 @@ body:has([data-fullscreen]) > footer {
   80% { opacity: 1; transform: translateY(-10px); }
   100% { opacity: 0; transform: translateY(-16px); }
 }
+
+/* Wall labels (/labels): four A6 labels per A4 landscape sheet, with a thin cut line around each. */
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 0;
+  }
+  body > header,
+  body > footer {
+    display: none;
+  }
+  body {
+    background: white;
+  }
+  .label-sheet-item {
+    display: inline-flex;
+    width: 148.5mm;
+    height: 105mm;
+    aspect-ratio: auto;
+    padding: 9mm 10mm;
+    vertical-align: top;
+    outline: 0.2mm dashed #bbb;
+    outline-offset: -0.1mm;
+    print-color-adjust: exact;
+  }
+}

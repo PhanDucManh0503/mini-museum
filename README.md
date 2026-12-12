@@ -1,36 +1,76 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Mini Museum
 
-## Getting Started
+Phòng tranh trực tuyến của học sinh: xem tranh theo khu, đi tour có thuyết minh, quét mã QR trên nhãn tranh để mở
+trang của bức tranh, và dạo phòng tranh 3D cùng người khác.
 
-First, run the development server:
+Bản đang chạy: https://trien-lam-tranh-thcs.vercel.app · Kế hoạch và phân việc: [docs/PLAN.md](docs/PLAN.md)
+
+## Chạy trên máy
+
+Cần Node.js 24 (CI dùng bản này) và npm.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm ci
+cp .env.example .env.local   # không bắt buộc, xem bên dưới
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Không có `.env.local` thì web vẫn chạy đủ, chỉ mất nút "Tham quan cùng mọi người" trong phòng 3D. Muốn bật nút đó,
+điền `NEXT_PUBLIC_SUPABASE_URL` và `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (xin khóa qua tin nhắn riêng, đừng dán vào
+repo hay nhóm chat). `SUPABASE_SECRET_KEY` để trống: web chưa cần.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Mở bằng điện thoại cùng Wi-Fi: `http://<IP máy tính>:3000`. Mã QR tạo trên máy dev trỏ về đúng địa chỉ đó.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Các lệnh
 
-## Learn More
+| Lệnh | Làm gì |
+|---|---|
+| `npm run dev` | Chạy bản dev |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | Sinh kiểu cho route (`next typegen`) rồi chạy `tsc` |
+| `npm run build` · `npm run start` | Build bản production và chạy nó |
+| `npm test` | Unit test (Vitest), file `*.test.ts` nằm cạnh file được test |
+| `npm run test:e2e` | Test Playwright trong `e2e/` (dùng lại bản dev đang chạy ở cổng 3000 nếu có). Lần đầu cài trình duyệt: `npx playwright install chromium` |
+| `npm run test:check` | Kiểm tra bộ test còn đúng chỗ: test lỗi thời, skip quá hạn, test mở trang đã xóa ([quy tắc](docs/TESTING.md)) |
+| `npm run import:drive` | Lấy tranh mới từ thư mục Google Drive, tạo ảnh ([chi tiết](docs/IMAGE-STORAGE.md)) |
+| `npm run images` | Tạo ảnh xem trước khi chia sẻ link và favicon từ ảnh đã có |
 
-To learn more about Next.js, take a look at the following resources:
+Mỗi lần push lên `main` hay mở PR, GitHub Actions chạy lint, typecheck, unit test, `test:check`, build rồi test
+Playwright trên bản build ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)). Chạy lint, typecheck và `npm test`
+trên máy trước khi push cho đỡ mất công.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Cấu trúc
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```
+src/app/                  Trang (App Router)
+  page.tsx                Trang chủ
+  gallery/                Triển lãm: lọc theo khu, chất liệu, bộ sưu tập; gallery/3d là phòng tranh 3D
+  artworks/[code]/        Trang của một bức tranh, là trang mã QR mở ra
+  tour/                   Tour có thuyết minh, từng bước một
+  labels/                 Trang in nhãn tranh có mã QR (không có trong menu)
+  lab/process/            Công cụ căn ảnh chụp từng bước vẽ (thử nghiệm)
+  api/artworks/[code]/qr  Ảnh mã QR của một bức tranh
+src/components/           Thành phần giao diện; gallery-3d/ là phòng 3D (three.js qua React Three Fiber)
+src/lib/artworks/         Dữ liệu tranh
+  catalog.json            Danh sách tranh (sửa tay được: tên, người vẽ, mô tả…)
+  schema.ts               Kiểu dữ liệu và kiểm tra (zod)
+  repository.ts           Mọi trang đọc dữ liệu qua đây
+  collections.ts          Chia khu lớn thành phòng nhỏ theo bộ sưu tập
+src/lib/gallery-3d/       Bố trí phòng 3D (sảnh, khu, phòng nhỏ, lối vòm)
+public/artworks/          Ảnh tranh: <mã>.webp (hiển thị), tex/ (phòng 3D), share/ (xem trước khi chia sẻ link)
+public/models/            Mô hình 3D, kèm nguồn và giấy phép trong CREDITS.md
+scripts/                  import-drive.mjs, build-images.mjs, check-tests.mjs
+e2e/                      Test Playwright, mỗi luồng một file; flows.json là sổ luồng
+docs/                     Kế hoạch, lưu trữ ảnh, hướng dẫn deploy
+```
 
-## Deploy on Vercel
+Mỗi bức tranh có một **mã 6 ký tự** (vd. `n6c2go`) nằm trong link và trong mã QR đã in. Mã không bao giờ đổi, kể cả
+khi sửa tên tranh.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Tài liệu
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- [docs/PLAN.md](docs/PLAN.md): việc cần làm, ai đang làm, việc nào chờ quyết định.
+- [docs/IMAGE-STORAGE.md](docs/IMAGE-STORAGE.md): ảnh tranh lưu ở đâu, nhập từ Google Drive thế nào.
+- [docs/DEPLOY-VERCEL.md](docs/DEPLOY-VERCEL.md): deploy lên Vercel và đặt biến môi trường.
+- [docs/TESTING.md](docs/TESTING.md): viết test gì, để ở đâu, và các quy tắc CI tự kiểm tra.
+- [CLAUDE.md](CLAUDE.md): quy ước viết code của dự án.

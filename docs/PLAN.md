@@ -85,19 +85,66 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Xong khi: mỗi tranh lịch sử có nút phát âm thanh, nội dung đã được duyệt.
 - [ ] **P1.4. Ảnh xem trước khi chia sẻ link** (Zalo, Facebook): dùng ảnh JPG thật, vì các mạng xã hội không hiện ảnh SVG.
   - Xong khi: dán link một tác phẩm vào Zalo thấy đúng ảnh và tên tranh.
-- [ ] **P1.5. Trang in mã QR** `/print/qr`: mỗi tác phẩm một ô gồm mã QR, tên tranh, tên người vẽ, cỡ vừa để cắt dán cạnh tranh. Cần: D2 trước khi in thật.
-  - Xong khi: in thử trên giấy A4, quét được bằng 2 loại điện thoại khác nhau.
-- [ ] **P1.6.** `sitemap.xml`, `robots.txt`, favicon riêng; xóa ảnh mặc định của Next.js trong `public/`.
-- [ ] **P1.7. Cài Playwright và viết test cho luồng chính:**
+  - Đã có (12/12/2026): `npm run images` (`scripts/build-images.mjs`) tạo `public/artworks/share/<mã>.jpg` 1200×630
+    cho từng tranh (cả bức tranh trên nền màu tường, viền khung) và `src/app/opengraph-image.jpg` cho các trang còn
+    lại (3 tranh mở đầu tour); `import:drive` tự chạy nó. Trang tác phẩm và từng bước tour dùng ảnh của tranh đó.
+    Sửa lỗi: trên Vercel chưa đặt `NEXT_PUBLIC_SITE_URL` nên `og:image` trỏ về `localhost`; nay `siteUrl()` lấy tên
+    miền production của Vercel khi biến đó chưa có.
+  - Còn: thử dán link vào Zalo sau khi Mạnh deploy.
+- [x] **P1.5. Trang in nhãn** `/labels` (không có trong menu, không cho Google lập chỉ mục): 4 nhãn A6 một tờ A4
+  ngang, mỗi nhãn có khu, số thứ tự treo, tên tranh, người vẽ, chất liệu, mã QR và địa chỉ gõ tay. Theo hướng dẫn nhãn
+  của MGNSW và Smithsonian: chữ in tối thiểu 16–18 pt, không in nghiêng, QR nằm cạnh chữ và không lấn chữ. Trang báo
+  khi `NEXT_PUBLIC_SITE_URL` chưa đặt. Cần: D2 trước khi in thật.
+  - Còn: in thử trên giấy A4, quét bằng 2 loại điện thoại khác nhau.
+- [x] **P1.12. Trang tác phẩm cho người quét QR:** người xem đang đứng trước tranh thật, nên trên điện thoại nhãn
+  (tên, người vẽ, chất liệu) đứng đầu. Sau đó là nút "Xem trong phòng 3D" (mở thẳng trước bức tranh,
+  `/gallery/3d?tranh=<mã>`), nút "Chia sẻ" (bảng chia sẻ của điện thoại), rồi ảnh tranh cao tối đa 58% màn hình (bấm
+  để mở ảnh lớn). Tiếp theo là thuyết minh, "Về bức tranh" và "Nhìn kỹ hơn": câu hỏi quan sát chậm theo chất liệu và
+  nhân vật gốc, đúng với mọi tranh cùng chất liệu, nên trang không trống kể cả khi tranh chưa có mô tả. Thanh
+  "Tranh trước / Tranh tiếp" dính đáy màn hình đi theo số thứ tự treo, giống số trên nhãn. Bỏ khung mã QR khỏi trang
+  người xem.
+  - Thứ tự treo dùng chung cho nhãn, trang tác phẩm và phòng 3D (`getExhibitionOrder`: tour trước, rồi các tranh
+    còn lại).
+  - Tham khảo: trang tác phẩm của Art Institute of Chicago (repo `art-institute-of-chicago/artic.edu`), web
+    thuyết minh của ACMI (`ACMILabs/static-museum-audio-guide`), hướng dẫn nhãn của MGNSW.
+  - Còn: nội dung. 36/37 tranh chưa có mô tả, chưa tranh nào có thuyết minh hay tên người vẽ. Cần một Google Form
+    cho học sinh điền lời giới thiệu (khoảng 70 chữ, đoạn 2–3 câu), nhân vật, thời gian vẽ, ảnh từng bước.
+  - Sau đó: nút phát thuyết minh dính đáy màn hình khi có file âm thanh; "Tranh khác của bạn này" khi có tên người
+    vẽ; thả tim (dùng kênh Supabase đã có).
+- [x] **P1.6.** `sitemap.xml` (`src/app/sitemap.ts`: trang chính và mọi tác phẩm, kèm ảnh), `robots.txt` (chặn
+  `/labels`, `/lab/`, `/api/`), favicon riêng (`src/app/icon.svg`: tòa bảo tàng trên nền màu nhấn, kèm
+  `favicon.ico` và `apple-icon.png` do `npm run images` tạo); đã xóa ảnh mặc định của Next.js trong `public/`.
+- [x] **P1.7. Cài Playwright và viết test cho luồng chính** (`e2e/`, chạy `npm run test:e2e`, trên máy tính và
+  điện thoại Pixel 7):
   - mở trang chủ → triển lãm → lọc → mở tác phẩm;
-  - quét QR (mở link trong mã) → đúng tác phẩm;
-  - mã sai → 404; tác phẩm ẩn → thông báo;
-  - tour đi hết 1 → cuối.
-- [ ] **P1.8. CI trên GitHub Actions:** mỗi PR chạy lint, typecheck, build, Playwright. Cần: P1.7.
+  - quét QR (mở link trong mã) → đúng tác phẩm: so mã QR server trả về với mã tạo lại từ địa chỉ đúng;
+  - mã sai → 404; tác phẩm ẩn → thông báo (tự bỏ qua khi `catalog.json` chưa có tác phẩm ẩn; P3.10 kiểm tra
+    lại khi có trang quản trị). Test này tìm ra lỗi: lần đầu mở một mã sai, bản production trả 200 (Cache
+    Components gửi khung trang trước khi trang biết mã sai). Sửa bằng `src/proxy.ts`: kiểm tra mã tranh và bước
+    tour trước khi trang chạy, mã sai trả 404 ngay. Test dùng một mã mới mỗi lần chạy để lỗi này không quay lại;
+  - tour đi hết 1 → cuối;
+  - ảnh xem trước là JPG; `robots.txt`, `sitemap.xml`;
+  - phòng 3D: link `?tranh=` mở đúng tranh; sơ đồ triển lãm có "Bạn ở đây" và đưa sang khu khác; tour 3D (3D.11).
+  - Quản lý bộ test: [TESTING.md](TESTING.md). Mỗi luồng một file, khai báo trong `e2e/flows.json` (mã việc, số test
+    tối đa); `npm run test:check` chạy trong CI, báo test lỗi thời (việc đã bỏ, trang đã xóa, skip quá hạn, unit test
+    mồ côi) và sau mỗi lần chạy ghi bảng theo luồng kèm test chập chờn, test chậm. Unit test bằng Vitest (`npm test`).
+- [x] **P1.8. CI trên GitHub Actions:** mỗi PR chạy lint, typecheck, build, Playwright. Cần: P1.7.
+  - Đã có (12/12/2026): `.github/workflows/ci.yml` chạy mỗi lần push lên `main` và mỗi PR: `npm ci`, lint (không cho
+    cảnh báo), `npm run typecheck` (`next typegen` rồi `tsc`), `npm run build`, có cache build của Next.js; lần push mới
+    hủy lần chạy cũ của cùng nhánh. Không cần khóa Supabase để build. Deploy vẫn do Vercel làm, không qua workflow này.
+  - Sau build, chạy Playwright với bản build đó (`npm run start`); Chromium được cache theo phiên bản Playwright;
+    test lỗi thì tải báo cáo lên mục Artifacts của lần chạy.
+  - Còn: bật "Require status checks" cho nhánh `main` trên GitHub (chủ repo bật).
 - [ ] **P1.9. Deploy lên Vercel** và đặt `NEXT_PUBLIC_SITE_URL`. Cần: D1, D2.
   - Xong khi: mở được trên điện thoại bằng 4G (không chung Wi-Fi), QR trỏ đúng tên miền thật.
+  - Đã có bản trên Vercel (https://trien-lam-tranh-thcs.vercel.app) trong tài khoản Hobby của Mạnh. Gói Hobby chỉ
+    deploy commit của chính chủ tài khoản với repo private, nên commit của người khác bị chặn ("Deployment was
+    blocked"). Cần chọn: chủ tài khoản bấm deploy thủ công, chuyển project sang tài khoản người push nhiều nhất, hoặc
+    gói Pro để làm chung ([Vercel](https://vercel.com/docs/deployments/troubleshoot-project-collaboration)).
+    Hướng dẫn cho chủ project: [DEPLOY-VERCEL.md](DEPLOY-VERCEL.md).
 - [ ] **P1.10. Kiểm tra trên điện thoại thật** (Android + iPhone): trang tải nhanh, chữ đọc được, nút bấm đủ to, giọng thuyết minh chạy. Cần: P1.9.
-- [ ] **P1.11.** Viết lại `README.md` (cách chạy, cấu trúc thư mục) và điền `CLAUDE.md` (quy ước của dự án).
+- [x] **P1.11.** Viết lại `README.md` (cách chạy, các lệnh, cấu trúc thư mục, tài liệu) và điền `CLAUDE.md` (quy ước
+  của dự án, giữ khối hướng dẫn do Next.js tự thêm ở cuối).
 
 ---
 
@@ -263,7 +310,14 @@ Phòng tranh 3D để người xem dạo quanh như đi triển lãm thật. Th�
 - [ ] **3D.5. Thuyết minh khi tự dạo (ngoài tour):** đến gần tranh thì tự phát (âm thanh theo vị trí, đi xa thì nhỏ dần). Phụ đề và thuyết minh trong tour đã có ở 3D.6. Cần: P1.3 hoặc 3D.7.
 - [ ] **3D.7. Học sinh tự thu âm giới thiệu tranh của mình** ngay trong form đăng tranh (P2.4): ghi âm trên trình duyệt, nghe lại, gửi kèm tranh, admin duyệt cùng tranh.
 - [ ] **3D.8. Giọng đọc AI tiếng Việt cho tranh không có bản thu âm:** tạo file âm thanh một lần khi tác phẩm được duyệt, lưu lại để phát; giáo viên/admin nghe thử trước khi bật.
-- [ ] **3D.9. Không đi xuyên đồ vật:** chặn va chạm với ghế, bục tượng, nhân vật.
+- [x] **3D.9. Không đi xuyên đồ vật:** chặn va chạm với ghế, bục tượng, nhân vật.
+  - Đã làm (12/12/2026): vị trí ghế, chậu cây, bục tượng và hai nhân vật đứng ở sảnh nằm trong `layout.ts` (trước ở
+    `scene.tsx`), mỗi thứ là một ô trên sàn theo kích thước đo từ mô hình. Đi bằng phím thì trượt dọc theo đồ vật; bấm
+    sàn, bấm tranh hay đi tour thì tự đi vòng qua góc (`src/lib/gallery-3d/obstacles.ts`). Ghế ở gian cuối lùi về sau
+    chỗ đứng xem tranh chính. Unit test đi thử mọi phòng với 37, 300 và 1.000 tranh: chỗ đứng xem tranh (cả trên điện
+    thoại), cửa và đường tour đều không vướng.
+  - Người đứng xem tranh và người đi dạo không chặn đường: họ tự ẩn khi đến gần, chặn thì sẽ va vào người vô hình.
+    Người xem khác (3D.12) cũng không chặn, để không ai bị kẹt.
 - [x] **3D.10. Chia nhiều phòng theo chủ đề.** Bố cục theo hai kiểu quen thuộc của bảo tàng (tham khảo skill
   kiến trúc `spatial-planning`, `concept-design` của repo Skills-Architects):
   - **Sảnh chính** là gian giữa cao 7 m, có giếng trời và bục tượng ở giữa làm mốc. Cửa vào các khu mở ở hai bên tường
@@ -273,7 +327,11 @@ Phòng tranh 3D để người xem dạo quanh như đi triển lãm thật. Th�
     viết trên tường phía trên. Trần có ô kính lấy sáng thay cho ray đèn.
   - Mỗi khu khác nhau ở màu tường, sàn và ánh sáng (Game là phòng tối tím). Cửa sang khu tiếp ở tường bên, gần lối
     vào; tour đi từ tranh chính ở cuối phòng quay về phía cửa ra. Tác phẩm kết thúc tour luôn ở cuối khu cuối.
-- [ ] **3D.11. Đưa test Playwright của trang 3D vào repo** (đã chạy thử ngoài repo: tour tự chuyển tranh, phụ đề, tạm dừng, tắt giọng, phím W dừng tour, màn hình kết thúc, điện thoại; không lỗi console). Làm cùng P1.7.
+- [x] **3D.11. Đưa test Playwright của trang 3D vào repo** (đã chạy thử ngoài repo: tour tự chuyển tranh, phụ đề, tạm dừng, tắt giọng, phím W dừng tour, màn hình kết thúc, điện thoại; không lỗi console). Làm cùng P1.7.
+  - Đã có (12/12/2026): `e2e/tour-3d.spec.ts` (phụ đề, tạm dừng giữ nguyên phụ đề, tắt giọng vẫn có phụ đề, phím W và
+    nút Dừng thoát tour, tranh cuối xong thì hiện màn hình cảm ơn), `e2e/room-3d.spec.ts` (link `?tranh=`, sơ đồ triển
+    lãm); đều kiểm tra không có lỗi trên trang. Bố trí phòng có unit test `src/lib/gallery-3d/layout.test.ts` với 37,
+    300 và 1.000 tranh. Điện thoại vẫn thử bằng tay (3D.2): Playwright chỉ chạy 3D trên máy tính.
 - [ ] **3D.12. Tham quan nhiều người cùng lúc (realtime):** ai đang mở phòng 3D thì người khác thấy họ là một nhân vật
   đi lại trong cùng khu. Cần: DB.1 (dùng chung project Supabase).
   - **Dịch vụ:** Supabase Realtime. Web chạy trên Vercel, không giữ được kết nối WebSocket, nên cần dịch vụ realtime
@@ -310,6 +368,54 @@ Phòng tranh 3D để người xem dạo quanh như đi triển lãm thật. Th�
   dẫn đi cùng lúc, cùng tranh, cùng lời thuyết minh (tour tự động ở 3D.6, đồng bộ qua kênh realtime của 3D.12). Giáo
   viên tạm dừng hay chuyển tranh thì cả lớp theo; học sinh rời tour thì tự dạo tiếp. Cần: 3D.12, tài khoản giáo viên
   (P2.1).
+- [x] **3D.16. Phòng con theo bộ sưu tập, khi có nhiều tranh.** Bây giờ mỗi khu lớn là một phòng; khi học sinh tự
+  đăng tranh (P2.4) sẽ có hàng trăm tranh, một phòng không chứa nổi. Đã làm (12/12/2026); với 37 tranh thật chưa khu
+  nào đủ lớn nên phòng 3D trông như cũ. Xem thử trên máy dev: `/gallery/3d?demo=300` (hoặc `?demo=1000`), dữ liệu giả
+  chỉ có ở `npm run dev`.
+  - **Phân loại hai cấp, không có cấp ba** (`src/lib/artworks/collections.ts`, dùng chung cho 3D và trang danh sách):
+    Khu (Anime, Manga, Game, Chân dung) → Bộ sưu tập theo trường "nhân vật từ" (Genshin Impact, Jujutsu Kaisen…).
+    Chất liệu luôn là bộ lọc, không thành phòng. Theo NN/g, quá 2 cấp mở dần thì khó dùng; theo Baymard, cái gì
+    chung thuộc tính thì làm bộ lọc, đừng làm thêm mục.
+  - **Khi nào tách phòng con:** khu có trên 24 tranh thì tách. Bộ sưu tập từ 10 tranh có phòng riêng. Nhóm nhỏ hơn ở
+    lại phòng của khu (tối đa 18 tranh, tranh chính của khu luôn ở đây); phần còn lại vào phòng "Tranh khác" (khu
+    không có bộ sưu tập nào thì là "Chân dung II, III…"). Mỗi phòng tối đa 24 tranh; bộ sưu tập lớn hơn chia phần
+    I, II, III nối tiếp nhau. Mỗi phòng khu tối đa 8 lối vòm; bộ sưu tập nhỏ nhất ngoài số đó vào "Tranh khác". Các
+    số trên 10 là ước lượng, cần thử với người xem thật. Chưa có "chỉ gộp lại khi xuống dưới 6 tranh": cần lưu bố cục
+    cũ, làm khi có cơ sở dữ liệu.
+  - **Bố cục 3D** (`src/lib/gallery-3d/layout.ts`): sảnh chính → cửa vào khu (như cũ) → phòng của khu làm "phòng giới
+    thiệu": **lối mở hình vòm, không có cánh cửa**, xếp xen kẽ hai bên tường ngay sau lối vào, mỗi bộ sưu tập một
+    lối. Phòng con là gian thẳng như các phòng khác (3 tranh mỗi bên một gian, tranh chính ở tường cuối) và là ngõ
+    cụt quay về phòng khu; bộ sưu tập nhiều phần thì cuối mỗi phần có lối vòm sang phần sau. Quay lại phòng khu thì
+    đứng ngay trước lối vòm vừa đi ra.
+  - **Định hướng ở mỗi ngưỡng cửa:** trên lối vòm có bảng mã và tên phòng (vd. "A.1–A.2 · Jujutsu Kaisen", "30 tác
+    phẩm", mã theo khu như Louvre đánh số phòng theo cánh); nhìn qua lối vòm thấy tranh chính của phòng bên trong.
+    Tường cuối phòng con ghi tên và "A.1 · Khu Anime · 22 tác phẩm". Phòng con dùng chung màu của khu, nên cả cánh
+    đọc như một nơi. Ô chọn phòng liệt kê phòng con thụt vào dưới khu.
+  - **Trang danh sách:** chọn một khu đã tách thì hiện các thẻ bộ sưu tập (ảnh, tên, mã phòng, số tranh) trên đầu;
+    bấm vào thì lọc (`/gallery?theme=game&bo=genshin-impact`) và có đường dẫn Triển lãm › Game › Genshin Impact.
+  - **Mã QR không đổi:** vẫn là `/artworks/<mã 6 ký tự>`, không chứa khu hay bộ sưu tập, nên đổi phân loại không làm
+    hỏng nhãn đã in.
+  - Đã thử: bố cục 37 / 300 / 1.000 tranh đúng thứ tự tour, không trùng, không lối nào chồng lên tranh; bấm lối vòm
+    vào phòng con, đi bộ ra lại phòng khu; các test 3D cũ vẫn qua; không lỗi console.
+  - **Còn:** khi có cơ sở dữ liệu (DB.2), bảng `collections(id, section, slug, title, status)` và bảng tên gọi khác
+    ("Genshin" = "Genshin Impact") để admin gom khi duyệt (P3), thay cho việc so tên `fandom`. Ảnh lưu theo đường dẫn
+    không đổi, sửa ảnh thì lưu đường dẫn mới (CDN của Supabase cần tới 60 giây để xóa bản cũ). Tải nhẹ hơn khi rất
+    nhiều tranh: chỉ tải ảnh nhỏ của phòng kề, đến gần tranh mới tải ảnh nét. Thử điện thoại thật với `?demo=300`.
+  - Nguồn: [NN/g flat vs deep](https://www.nngroup.com/articles/flat-vs-deep-hierarchy/),
+    [NN/g progressive disclosure](https://www.nngroup.com/articles/progressive-disclosure/),
+    [Baymard over-categorization](https://baymard.com/blog/ecommerce-over-categorization),
+    [Bitgood & Lankford, định hướng trong bảo tàng](https://informalscience.org/research/museum-orientation-and-circulation/),
+    [Melton, nhiều tranh thì mỗi tranh được xem ít đi](https://archive.informalscience.org/sites/default/files/VSA-a0a2m4-a_5730.pdf),
+    [sơ đồ Louvre](https://api-www.louvre.fr/sites/default/files/2026-05/2026-05_Plan_Louvre_EN.pdf),
+    [Supabase Smart CDN](https://supabase.com/docs/guides/storage/cdn/smart-cdn).
+- [x] **3D.17. Điều khiển trên điện thoại mượt hơn.**
+  - Chụm hoặc mở hai ngón để phóng to, thu nhỏ (máy tính: lăn chuột), như Street View: đứng yên tại chỗ, góc nhìn
+    hẹp lại để xem gần nét vẽ, tối đa 3 lần. Đi sang tranh khác, qua cửa hoặc bấm "Thu nhỏ lại" thì về bình thường.
+    Khi đang phóng to, kéo một ngón xoay chậm lại cho đúng ngón tay. Hai ngón của một lần chụm không bị tính là bấm
+    vào tranh, cửa hay sàn. Phần tính toán ở `src/lib/gallery-3d/zoom.ts` (có unit test); e2e giả lập hai ngón trên
+    Pixel 7.
+  - Máy dưới 20 khung hình/giây trước đây đi và tour chậm như quay chậm (mỗi khung hình chỉ tính tối đa 0,05 giây);
+    nay tính đúng thời gian thật tới 10 khung hình/giây. Lỗi này lộ ra khi test tour 3D chạy trên CI không có GPU.
 
 ---
 
