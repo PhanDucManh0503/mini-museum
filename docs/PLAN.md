@@ -46,6 +46,10 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
 - [ ] **D4. Ai duyệt nội dung lịch sử** (thuyết minh về Bác Hồ, Đại tướng Võ Nguyên Giáp…)? Nên là giáo viên. Chặn: P1.3.
 - [x] **D5. Học sinh dưới 16 tuổi đăng ký thế nào:** cần phụ huynh/giáo viên xác nhận, hay chỉ cho giáo viên tạo tài khoản? Chặn: P2.1.
   - Đã chốt (11/12/2026): ai cũng tự đăng nhập bằng Google, nhưng tài khoản mới ở trạng thái `chờ xác nhận` cho tới khi giáo viên xác nhận; chưa xác nhận thì chưa đăng tranh được (P2.4). Màn xác nhận của giáo viên làm cùng phần admin (P3).
+  - Đồng ý của phụ huynh làm trên giấy, ngoài web: giáo viên phát giấy đồng ý (soạn từ trang quy định P2.2), thu lại, giữ danh sách "đã có giấy"; giấy không đưa lên web. Nên hỏi nhà trường đã có mẫu đồng ý chung đầu năm bao gồm việc đăng tranh lên web chưa. Giấy này cũng là phần "xác nhận đồng ý đăng" còn thiếu của D3. Trang quy định ghi: "Trước khi em đăng tranh, nhà trường cần bố mẹ em ký giấy đồng ý. Giáo viên chỉ xác nhận tài khoản khi đã nhận được giấy này. Nếu tài khoản của em đang "chờ xác nhận", em hãy hỏi giáo viên mỹ thuật."
+  - Luồng: nhà trường xin giấy đồng ý của phụ huynh (Luật 91/2025/QH15) → học sinh đăng nhập, qua `/welcome` → `pending` → giáo viên đối chiếu họ tên/email Google (chỉ admin thấy) với danh sách lớp và giấy đồng ý → `active`, hoặc đổi tên hiển thị rồi xác nhận, hoặc `locked` kèm lý do. Chỉ `active` mới đăng tranh được, chặn bằng RLS (DB.3). Trước khi có P3.5, giáo viên đổi `status` bằng tay trong Supabase Table Editor.
+  - Vai trò (chốt 12/12/2026): `super_admin` là **một tài khoản riêng** do trưởng bộ môn hoặc nhà trường giữ, có toàn quyền và là người duy nhất cấp/thu quyền `admin`; giáo viên (vd. giáo viên mỹ thuật) dùng Gmail của mình với vai trò `admin`: xác nhận/khoá học sinh, duyệt tranh, xử lý báo cáo, không đổi được vai trò của ai; học sinh là `student`. Người giữ project Supabase (D1) đứng trên `super_admin` và là đường cứu khi mất tài khoản này. Mọi tài khoản `admin`/`super_admin` bật xác minh 2 bước. Gmail mới phải có trong Test users của Google Auth Platform khi app còn ở chế độ Testing.
+  - Cấp quyền trước khi có P3.5: người đó đăng nhập và qua `/welcome` một lần, rồi chạy trong SQL Editor: `update public.profiles set role = 'admin', status = 'active' where id = (select id from auth.users where email = '<gmail>');`
 - [ ] **D6. Dịch vụ AI dùng gói trả phí** (dữ liệu không bị dùng để huấn luyện) **hay miễn phí?** Đề xuất trả phí vì là ảnh của học sinh: gói miễn phí của Gemini cho Google dùng dữ liệu gửi lên để cải thiện sản phẩm. Chi phí ước tính 2–5 USD/tháng ([chọn model](#chọn-model-tra-ngày-10122026)). Chặn: P4.1.
 
 ---
@@ -101,7 +105,7 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
 
 - [ ] **DB.1. Tạo project Supabase**, lưu khóa vào `.env.local` và biến môi trường trên Vercel. Không commit khóa. Cần: D1.
 - [ ] **DB.2. Viết `supabase/schema.sql`** (đang trống). Nên ngồi chốt sơ đồ bảng cùng nhau trước khi viết. Các bảng:
-  - `profiles`: id (= tài khoản đăng nhập), tên hiển thị, ảnh đại diện, giới thiệu ngắn, vai trò (`student` / `admin`), trạng thái (hoạt động / bị khóa).
+  - `profiles`: id (= tài khoản đăng nhập), tên hiển thị, ảnh đại diện, giới thiệu ngắn, vai trò (`student` / `admin` / `super_admin`, xem D5), trạng thái (chờ xác nhận / hoạt động / bị khóa) và lý do khóa.
   - `artworks`: mã 6 ký tự, chủ nhân, tên tranh, chủ đề, mô tả, thuyết minh, file âm thanh, ảnh, kích thước ảnh, trạng thái, lý do từ chối, thời gian tạo/duyệt.
   - `tours`, `tour_stops`: tour và thứ tự các điểm dừng.
   - `reports`: báo cáo nội dung từ người xem.
@@ -132,6 +136,9 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Đã thử (12/12/2026): đăng nhập Google → chọn tên, đồng ý quy định → `/account` "Chờ giáo viên xác nhận" → đăng xuất → đăng nhập lại không qua bước chào mừng. Người chưa đăng nhập đọc/ghi `profiles` bị từ chối.
   - Còn: thêm địa chỉ Vercel vào Redirect URLs của Supabase khi deploy (P1.9); thử trên điện thoại thật (P1.10).
 - [ ] **P2.2. Trang quy định sử dụng và bảo vệ trẻ em:** thông tin nào được hiển thị, nội dung nào bị cấm, cách báo cáo, cách xin xóa dữ liệu.
+  - Đã có bản nháp `/rules` (nội dung trong `src/lib/auth/rules.ts`, phiên bản `2026-12-12-draft`): link từ footer, `/welcome` (tóm tắt 5 dòng + đọc đầy đủ), `/login`, `/account`. Có phần "Dành cho phụ huynh". `/account` hiện lý do khi tài khoản bị khoá (`status_note`); `schema.sql` thêm vai trò `super_admin` và cột `status_note`.
+  - Còn: giáo viên duyệt nội dung (rồi đặt `RULES_DRAFT = false`, bỏ `-draft` khỏi `RULES_VERSION`); điền `CONTACT_EMAIL` khi có tài khoản `super_admin`; soạn mẫu giấy đồng ý của phụ huynh từ trang này. Sau khi P2.1 vào main: thêm `/rules` vào sitemap và một test e2e (footer → trang quy định).
+  - Để sau: khi `RULES_VERSION` đổi, người đã đồng ý bản cũ phải đồng ý lại (trang quy định đã hứa điều này).
 - [ ] **P2.3. Hồ sơ cá nhân.** Cần: P2.1.
   - Sửa tên hiển thị, ảnh đại diện, giới thiệu ngắn.
   - Trang công khai chỉ hiện các thông tin này và tác phẩm đã duyệt; không hiện email, lớp, trường, số điện thoại.
@@ -150,14 +157,15 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
 
 ## Giai đoạn 3: Khu quản trị
 
-- [ ] **P3.1. Bảo vệ khu `/admin`:** chỉ tài khoản có vai trò `admin` vào được; kiểm tra ở cả máy chủ và cơ sở dữ liệu, không chỉ ẩn nút trên giao diện. Nên làm đầu tiên trong giai đoạn này.
+- [ ] **P3.1. Bảo vệ khu `/admin`:** chỉ tài khoản có vai trò `admin` hoặc `super_admin` vào được; kiểm tra ở cả máy chủ và cơ sở dữ liệu, không chỉ ẩn nút trên giao diện. Nên làm đầu tiên trong giai đoạn này.
   - Xong khi: tài khoản học sinh gọi thẳng API quản trị cũng bị từ chối.
 - [ ] **P3.2. Trang tổng quan:** số tài khoản, số tác phẩm, số đang chờ duyệt, báo cáo chưa xử lý. Cần: P3.1.
 - [ ] **P3.3. Hàng chờ duyệt.** Cần: P3.1.
   - Xem ảnh lớn và thông tin; ba nút Duyệt / Yêu cầu sửa (kèm lời nhắn) / Từ chối (kèm lý do).
   - Duyệt thì tạo ảnh công khai từ bản gốc, ghi `audit_log`, cập nhật trang công khai ngay (`updateTag("artworks")` trong Server Action). Luồng chi tiết: [IMAGE-STORAGE.md](IMAGE-STORAGE.md#luồng-admin-duyệt-tranh).
 - [ ] **P3.4. Quản lý tác phẩm:** tìm, sửa, ẩn, hiện lại, gỡ, xử lý yêu cầu xóa; mọi thao tác ghi `audit_log`. Cần: P3.1.
-- [ ] **P3.5. Quản lý tài khoản:** xem danh sách, khóa/mở khóa, cấp/thu quyền admin. Xóa tài khoản phải xác nhận 2 bước. Cần: P3.1.
+- [ ] **P3.5. Quản lý tài khoản:** xem danh sách, xác nhận tài khoản chờ, đổi tên hiển thị, khóa/mở khóa kèm lý do, cấp/thu quyền admin. Xóa tài khoản phải xác nhận 2 bước. Cần: P3.1.
+  - Chỉ `super_admin` cấp/thu quyền `admin` và đụng được tới tài khoản admin; kiểm tra trong một hàm của cơ sở dữ liệu (vd. `set_role`), không chỉ ẩn nút. Mọi lần đổi quyền ghi `audit_log`.
 - [ ] **P3.6. Quản lý tour:** thêm/bớt điểm dừng, kéo thả đổi thứ tự, sửa lời dẫn. Cần: P3.1.
 - [ ] **P3.7. Quản lý thuyết minh:** tải file âm thanh lên cho một tác phẩm, hoặc tạo bằng công cụ đọc văn bản rồi nghe thử trước khi lưu. Cần: P3.1.
 - [ ] **P3.8. Xử lý báo cáo nội dung:** xem, ẩn tác phẩm bị báo cáo, đánh dấu đã xử lý. Cần: P2.8, P3.4.

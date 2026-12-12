@@ -44,10 +44,13 @@ export function SiteHeader() {
 export function SiteFooter() {
   return (
     <footer className="mt-16 border-t border-ink/10 bg-wall-deep/60">
-      <div className="mx-auto max-w-6xl px-4 py-6 text-sm text-ink-soft sm:px-6">
+      <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-sm text-ink-soft sm:flex-row sm:justify-between sm:px-6">
         <p>
           {SITE_NAME}: {SITE_TAGLINE}. Tác phẩm thuộc quyền của học sinh sáng tác.
         </p>
+        <Link href="/rules" className="shrink-0 underline underline-offset-2 hover:text-ink">
+          Quy định sử dụng
+        </Link>
       </div>
     </footer>
   );

@@ -20,6 +20,14 @@ create table if not exists public.profiles (
   created_at timestamptz not null default now()
 );
 
+-- Added after the first version (P2.2). `alter` so that running this file again updates a table that already exists.
+-- super_admin: one separate account held by the head of department or the school; the only one that grants or
+-- removes `admin` (D5, P3.5). Changed only from the SQL Editor until P3.5 adds a checked function for it.
+alter table public.profiles drop constraint if exists profiles_role_check;
+alter table public.profiles add constraint profiles_role_check check (role in ('student', 'admin', 'super_admin'));
+-- Why an account is locked, shown to its owner on /account. Written by a teacher, never by the student.
+alter table public.profiles add column if not exists status_note text check (char_length(status_note) <= 200);
+
 alter table public.profiles enable row level security;
 
 -- Column privileges decide what a signed-in person may write: their name and which rules they accepted.

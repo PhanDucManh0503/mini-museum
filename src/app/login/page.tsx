@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { signInWithGoogle } from "@/lib/auth/actions";
 import { getCurrentUserId, safeNext } from "@/lib/auth/session";
@@ -54,6 +55,13 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
 
       <p className="mt-6 text-sm text-ink-soft">
         Mật khẩu chỉ nhập trên trang của Google; Mini Museum không biết và không lưu mật khẩu của em.
+      </p>
+      <p className="mt-3 text-sm text-ink-soft">
+        Xem{" "}
+        <Link href="/rules" className="underline underline-offset-2 hover:text-ink">
+          quy định sử dụng
+        </Link>{" "}
+        để biết Mini Museum lưu và hiển thị những gì.
       </p>
     </div>
   );

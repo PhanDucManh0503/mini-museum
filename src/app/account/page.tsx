@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { signOut } from "@/lib/auth/actions";
 import { requireProfile } from "@/lib/auth/session";
 
@@ -10,10 +11,11 @@ export const instant = false;
 const STATUS: Record<string, { label: string; detail: string }> = {
   pending: {
     label: "Chờ giáo viên xác nhận",
-    detail: "Tài khoản của em đã được tạo. Khi giáo viên xác nhận, em sẽ đăng được tranh.",
+    detail:
+      "Tài khoản của em đã được tạo. Giáo viên sẽ xác nhận khi nhà trường đã nhận giấy đồng ý của bố mẹ em; sau đó em đăng được tranh.",
   },
   active: { label: "Đang hoạt động", detail: "Em có thể đăng tranh để giáo viên duyệt." },
-  locked: { label: "Đang bị khoá", detail: "Em hãy liên hệ giáo viên để biết thêm." },
+  locked: { label: "Đang bị khoá", detail: "Em hãy hỏi giáo viên mỹ thuật để biết thêm." },
 };
 
 /** The signed-in person's own page. Profile editing comes with P2.3, posting with P2.4. */
@@ -29,7 +31,21 @@ export default async function AccountPage() {
         <dt className="text-sm text-ink-soft">Trạng thái tài khoản</dt>
         <dd className="mt-1 font-semibold">{status.label}</dd>
         <dd className="mt-1 text-sm text-ink-soft">{status.detail}</dd>
+        {profile.status === "locked" && profile.statusNote && (
+          <dd className="mt-2 text-sm">
+            <span className="text-ink-soft">Lý do: </span>
+            {profile.statusNote}
+          </dd>
+        )}
       </dl>
+
+      <p className="mt-6 text-sm text-ink-soft">
+        Muốn xoá tranh hoặc tài khoản?{" "}
+        <Link href="/rules#xoa-du-lieu" className="underline underline-offset-2 hover:text-ink">
+          Xem cách xin xoá
+        </Link>
+        .
+      </p>
 
       <form action={signOut} className="mt-8">
         <button

@@ -32,7 +32,7 @@ export function WelcomeForm({ next }: { next: string }) {
 
       <label className="flex items-start gap-3">
         <input type="checkbox" name="acceptRules" required className="mt-1 size-5 shrink-0 accent-accent" />
-        <span>Em đã đọc và đồng ý với quy định ở trên.</span>
+        <span>Em đã đọc và đồng ý với quy định sử dụng của Mini Museum.</span>
       </label>
 
       {state.error && (
