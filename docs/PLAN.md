@@ -44,7 +44,8 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Đã có: 37 tranh trong thư mục Drive "Tranh vẽ nhân vật - Khoa học Kỹ thuật", đã nhập vào web (P1.1).
   - Còn thiếu: tên người vẽ của cả 37 tranh (đang để "Ẩn danh"), tên 4 tranh chân dung chụp từ Zalo (đang là "Chưa đặt tên"), xác nhận đồng ý đăng.
 - [ ] **D4. Ai duyệt nội dung lịch sử** (thuyết minh về Bác Hồ, Đại tướng Võ Nguyên Giáp…)? Nên là giáo viên. Chặn: P1.3.
-- [ ] **D5. Học sinh dưới 16 tuổi đăng ký thế nào:** cần phụ huynh/giáo viên xác nhận, hay chỉ cho giáo viên tạo tài khoản? Chặn: P2.1.
+- [x] **D5. Học sinh dưới 16 tuổi đăng ký thế nào:** cần phụ huynh/giáo viên xác nhận, hay chỉ cho giáo viên tạo tài khoản? Chặn: P2.1.
+  - Đã chốt (11/12/2026): ai cũng tự đăng nhập bằng Google, nhưng tài khoản mới ở trạng thái `chờ xác nhận` cho tới khi giáo viên xác nhận; chưa xác nhận thì chưa đăng tranh được (P2.4). Màn xác nhận của giáo viên làm cùng phần admin (P3).
 - [ ] **D6. Dịch vụ AI dùng gói trả phí** (dữ liệu không bị dùng để huấn luyện) **hay miễn phí?** Đề xuất trả phí vì là ảnh của học sinh: gói miễn phí của Gemini cho Google dùng dữ liệu gửi lên để cải thiện sản phẩm. Chi phí ước tính 2–5 USD/tháng ([chọn model](#chọn-model-tra-ngày-10122026)). Chặn: P4.1.
 
 ---
@@ -125,8 +126,11 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
 
 ## Giai đoạn 2: Tài khoản học sinh, đăng tranh chờ duyệt
 
-- [ ] **P2.1. Đăng nhập bằng Google** (Supabase Auth): nút đăng nhập, phiên đăng nhập, bước chọn tên hiển thị và đồng ý quy định ở lần đầu. Cần: D5, DB.1.
+- [x] **P2.1. Đăng nhập bằng Google** (Supabase Auth): nút đăng nhập, phiên đăng nhập, bước chọn tên hiển thị và đồng ý quy định ở lần đầu. Cần: D5, DB.1.
   - Xong khi: đăng nhập, đăng xuất được; không lưu mật khẩu nào trên hệ thống.
+  - Đã có code: `/login`, `/auth/callback`, `/welcome` (tên hiển thị + quy định tạm, P2.2 thay), `/account` (trạng thái + đăng xuất), nút tài khoản trên header, `src/proxy.ts` làm mới phiên (chỉ khi có cookie `sb-`, khách xem tranh không tốn lượt gọi Supabase), kiểm tra đăng nhập tập trung ở `src/lib/auth/session.ts`. Bảng `profiles` trong `supabase/schema.sql`: học sinh chỉ ghi được tên và phiên bản quy định, không tự đổi được vai trò/trạng thái.
+  - Đã thử (12/12/2026): đăng nhập Google → chọn tên, đồng ý quy định → `/account` "Chờ giáo viên xác nhận" → đăng xuất → đăng nhập lại không qua bước chào mừng. Người chưa đăng nhập đọc/ghi `profiles` bị từ chối.
+  - Còn: thêm địa chỉ Vercel vào Redirect URLs của Supabase khi deploy (P1.9); thử trên điện thoại thật (P1.10).
 - [ ] **P2.2. Trang quy định sử dụng và bảo vệ trẻ em:** thông tin nào được hiển thị, nội dung nào bị cấm, cách báo cáo, cách xin xóa dữ liệu.
 - [ ] **P2.3. Hồ sơ cá nhân.** Cần: P2.1.
   - Sửa tên hiển thị, ảnh đại diện, giới thiệu ngắn.
