@@ -187,7 +187,7 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Còn: giáo viên duyệt nội dung (rồi đặt `RULES_DRAFT = false`, bỏ `-draft` khỏi `RULES_VERSION`); điền `CONTACT_EMAIL` khi có tài khoản `super_admin`; soạn mẫu giấy đồng ý của phụ huynh từ trang này.
   - `/rules` có trong sitemap; luồng e2e `rules` (footer → quy định → các mục báo cáo, xin xoá, phụ huynh).
   - Để sau: khi `RULES_VERSION` đổi, người đã đồng ý bản cũ phải đồng ý lại (trang quy định đã hứa điều này).
-- [ ] **P2.3. Hồ sơ cá nhân.** Cần: P2.1.
+- [ ] **P2.3** · _PhanDucManh0503_ · **Hồ sơ cá nhân.** Cần: P2.1.
   - Sửa tên hiển thị, ảnh đại diện, giới thiệu ngắn.
   - Trang công khai chỉ hiện các thông tin này và tác phẩm đã duyệt; không hiện email, lớp, trường, số điện thoại.
 - [ ] **P2.4. Đăng tranh.** Cần: P2.1, DB.4.
