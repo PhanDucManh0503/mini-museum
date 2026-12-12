@@ -148,9 +148,12 @@ const EXTRAS = { elder: "lorekeeper", kid: "protagonist-b", teen: "protagonist-a
   string,
   AvatarId
 >;
+// Loaded with the page: what the hall shows. The characters seen only in the section rooms come with the background
+// fetch of the next room (GalleryScene), so they do not hold up the first view.
 Object.values(MODELS).forEach((url) => useGLTF.preload(url));
 Object.values(AVATAR_ANIMATIONS).forEach((url) => useGLTF.preload(url));
-Object.values(EXTRAS).forEach((id) => useGLTF.preload(avatarModel(id)));
+[EXTRAS.elder, EXTRAS.kid].forEach((id) => useGLTF.preload(avatarModel(id)));
+const ROOM_EXTRAS = [EXTRAS.teen, EXTRAS.stroller];
 
 /** Other visitors in this room (live-visitors.ts): who, where (read every frame), their character and emotes. */
 export type LiveVisitors = {
@@ -190,7 +193,10 @@ export function GalleryScene({
   onZoomedChange,
 }: {
   room: RoomLayout;
-  /** Images of the room behind the end door, fetched in the background while this one is visited. */
+  /**
+   * Images of the room behind the end door, fetched in the background while this one is visited. Empty until the
+   * first view has loaded, so the fetch never slows it down.
+   */
   nextRoomTextures: string[];
   hovered: number | null;
   /** The painting being looked at or narrated: its light is turned up. */
@@ -218,7 +224,9 @@ export function GalleryScene({
 }) {
   const palette = paletteOf(room.section);
   useEffect(() => {
-    if (nextRoomTextures.length) useTexture.preload(nextRoomTextures);
+    if (!nextRoomTextures.length) return;
+    useTexture.preload(nextRoomTextures);
+    ROOM_EXTRAS.forEach((id) => useGLTF.preload(avatarModel(id)));
   }, [nextRoomTextures]);
 
   // Gallery lighting: a dim, warm room where each painting has its own (faked) spotlight, which costs

@@ -9,18 +9,35 @@ const catalog: { artworks: CatalogWork[] } = JSON.parse(readFileSync("src/lib/ar
 export const works = catalog.artworks;
 export const shown = works.filter((a) => a.status === "approved");
 
+const LOADING = "Đang mở cửa phòng tranh";
+
 /**
  * Opens the 3D room and waits until it has loaded, with the help panel closed. Returns the page errors seen, which
- * a test should expect to be empty at its end.
+ * a test should expect to be empty at its end. Also counts how often the loading screen appears (loadingScreenShows).
  */
 export async function openRoom(page: Page, query = ""): Promise<string[]> {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  await page.addInitScript((text) => {
+    const w = window as unknown as { loadingShows: number };
+    w.loadingShows = 0;
+    let shown = false;
+    new MutationObserver(() => {
+      const now = document.body?.innerText.includes(text) ?? false;
+      if (now && !shown) w.loadingShows++;
+      shown = now;
+    }).observe(document, { subtree: true, childList: true, characterData: true });
+  }, LOADING);
   await page.goto(`/gallery/3d${query}`);
-  await expect(page.getByText("Đang mở cửa phòng tranh")).toHaveCount(0, { timeout: 90_000 });
+  await expect(page.getByText(LOADING)).toHaveCount(0, { timeout: 90_000 });
   const help = page.getByRole("button", { name: "Cách tham quan" });
   if ((await help.getAttribute("aria-expanded")) === "true") await help.click();
   return errors;
+}
+
+/** How many times the 3D room's loading screen has appeared since openRoom: once, if nothing ever covered the room again. */
+export function loadingScreenShows(page: Page): Promise<number> {
+  return page.evaluate(() => (window as unknown as { loadingShows: number }).loadingShows);
 }
 
 /**

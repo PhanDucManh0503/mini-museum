@@ -138,6 +138,9 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
   const [showMap, setShowMap] = useState(false);
   /** Zoomed in with two fingers or the mouse wheel; bumping zoomReset zooms back out. */
   const [zoomed, setZoomed] = useState(false);
+  /** The first view has loaded: the loading screen is gone for good and background fetching may start. */
+  const [loaded, setLoaded] = useState(false);
+  const onLoaded = useCallback(() => setLoaded(true), []);
   const [zoomReset, setZoomReset] = useState(0);
   const [finished, setFinished] = useState(false);
   const [voiceOn, setVoiceOn] = useState(true);
@@ -420,7 +423,7 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
         <Suspense fallback={null}>
           <GalleryScene
             room={room}
-            nextRoomTextures={nextRoomTextures}
+            nextRoomTextures={loaded ? nextRoomTextures : []}
             hovered={hovered}
             active={activeIndex}
             walkTo={walkTo}
@@ -441,7 +444,7 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
         </Suspense>
       </Canvas>
 
-      <LoadingOverlay />
+      {!loaded && <LoadingOverlay onDone={onLoaded} />}
 
       {/* Stepping into another room: a short fade from dark, and the room's name. */}
       {visit > 0 && (
@@ -919,9 +922,17 @@ function ControlButton({
   );
 }
 
-function LoadingOverlay() {
-  const { active, progress } = useProgress();
-  if (!active) return null;
+/**
+ * Covers the room until the first view has loaded. Only once: later loads (another room's paintings, the background
+ * fetch of the next room) happen behind the room, and each painting appears as soon as its image arrives.
+ */
+function LoadingOverlay({ onDone }: { onDone: () => void }) {
+  const { active, progress, total } = useProgress();
+  const done = total > 0 && !active;
+  useEffect(() => {
+    if (done) onDone();
+  }, [done, onDone]);
+  if (done) return null;
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-wall">
       <p className="font-display text-lg font-semibold">Đang mở cửa phòng tranh…</p>

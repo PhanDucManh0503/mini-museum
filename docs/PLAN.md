@@ -306,6 +306,12 @@ Phòng tranh 3D để người xem dạo quanh như đi triển lãm thật. Th�
 - [ ] **3D.1. Giảm dung lượng mô hình:** đã thay 3 nhân vật Polyfork (4,5 MB) bằng nhân vật KayKit nén meshopt (70–165 KB
   mỗi con, xem 3D.14); cả thư mục `public/models` còn 1,5 MB, và nhân vật của khách khác chỉ tải khi có người dùng nó.
   - Xong khi: trang 3D mở xong dưới 5 giây trên 4G (còn đo trên máy thật, cùng 3D.2).
+  - Đo giả lập (12/12/2026, bản build, Pixel 7, CPU chậm 4 lần, lần đầu vào, chưa có cache): 4G thường (9 Mbps) mở
+    xong sau 3,1 giây, 4G yếu (1,6 Mbps) sau 8,6 giây; tải 1,5 MB (JS 0,56, ảnh tranh thấy qua cửa sảnh 0,43, mô hình
+    0,28). Trước đó màn hình chờ đợi cả ảnh của phòng kế tiếp (tải sẵn chạy nền) nên 4G yếu mất 16 giây và 3 MB, và màn
+    hình chờ còn hiện lại che phòng mỗi lần tải nền (4G thường: tắt lúc 3,4 giây, hiện lại, xong hẳn lúc 5,2 giây). Nay
+    màn hình chờ chỉ che lần đầu; tải sẵn phòng kế và 2 nhân vật chỉ đứng trong các khu bắt đầu sau khi phòng đã hiện;
+    sang phòng mới thì tranh hiện dần khi ảnh về. e2e `room-3d` kiểm màn hình chờ chỉ hiện một lần.
 - [ ] **3D.2. Thử trên điện thoại thật** (Android tầm trung + iPhone): có mượt không, nóng máy không, thời gian tải. Ghi kết quả vào đây.
 - [x] **3D.3. Ảnh tranh riêng cho 3D:** `textureUrl`, bản 1024 px (WebP, 3,9 MB cho 37 tranh) do script nhập ảnh tạo; phòng 3D không tải ảnh 2000 px nữa. Khi có kho ảnh (DB.4) thì thành `texture.webp`.
 - [ ] **3D.5. Thuyết minh khi tự dạo (ngoài tour):** đến gần tranh thì tự phát (âm thanh theo vị trí, đi xa thì nhỏ dần). Phụ đề và thuyết minh trong tour đã có ở 3D.6. Cần: P1.3 hoặc 3D.7.

@@ -1,5 +1,5 @@
 import { devices, expect, test, type Page } from "@playwright/test";
-import { accessibilityProblems, openRoom } from "./support";
+import { accessibilityProblems, loadingScreenShows, openRoom } from "./support";
 
 test.describe.configure({ timeout: 120_000 });
 // Smaller than a laptop screen: CI draws the room without a GPU, and fewer pixels mean more frames a second.
@@ -23,6 +23,9 @@ test("the exhibition map shows where you are and takes you to another section", 
   await map.getByRole("button", { name: /Khu Game/ }).click();
   await expect(map).toHaveCount(0);
   await expect(page.locator("select")).toHaveValue("game");
+  // The new room's paintings load behind it, each appearing when it arrives: the loading screen never comes back.
+  await page.waitForTimeout(2000);
+  expect(await loadingScreenShows(page)).toBe(1);
 
   // The M key opens it and Esc closes it again.
   await page.keyboard.press("m");
