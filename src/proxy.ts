@@ -1,20 +1,62 @@
+import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { artworkPageExists, tourStepExists } from "@/lib/artworks/repository";
+import { supabaseConfig } from "@/lib/supabase/server";
 
 /**
- * A wrong work code or tour step must answer a real 404, before the page starts streaming: with Cache Components the
- * page's own notFound() comes after a 200 has been sent (node_modules/next/dist/docs/app/api-reference/file-conventions/
- * loading.md, "Status codes"). A printed QR code that points nowhere then shows up as a 404 in logs and search tools.
- * Unknown paths are rewritten to a path no route matches, which renders src/app/not-found.tsx with a 404.
+ * Runs before every page, for two things:
+ *
+ * 1. A wrong work code or tour step must answer a real 404, before the page starts streaming: with Cache Components
+ *    the page's own notFound() comes after a 200 has been sent (node_modules/next/dist/docs/app/api-reference/
+ *    file-conventions/loading.md, "Status codes"). A printed QR code that points nowhere then shows up as a 404 in
+ *    logs and search tools. Unknown paths are rewritten to a path no route matches, which renders
+ *    src/app/not-found.tsx with a 404.
+ * 2. Keeps a signed-in person's session fresh: when the access token has expired, Supabase swaps it for a new one
+ *    here and the new cookies go out with the response, before any page reads them. This only refreshes; it does
+ *    not decide who may see what. Pages and actions check that through src/lib/auth/session.ts, and the database
+ *    through row level security.
  */
-export const config = { matcher: ["/artworks/:code", "/tour/:step"] };
+export async function proxy(request: NextRequest) {
+  if (!(await pageExists(request.nextUrl.pathname))) return NextResponse.rewrite(new URL(NOT_FOUND, request.url));
+  return refreshSession(request);
+}
+
+export const config = {
+  matcher: [
+    // Pages only: skip Next's own files, API routes and static assets (artwork images, 3D models, sounds).
+    "/((?!_next/static|_next/image|api/|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|glb|gltf|bin|mp3|ogg|wav|json)$).*)",
+  ],
+};
 
 const NOT_FOUND = "/khong-tim-thay";
 
-export async function proxy(request: NextRequest) {
-  const [, kind, id] = request.nextUrl.pathname.split("/");
-  // The matcher also catches the works' image files (public/artworks/<code>.webp): those are not pages.
-  if (id.includes(".")) return;
-  const exists = kind === "artworks" ? await artworkPageExists(id) : await tourStepExists(id);
-  if (!exists) return NextResponse.rewrite(new URL(NOT_FOUND, request.url));
+/** False only for a work page or tour step whose code does not exist. Every other path is left to the routes. */
+async function pageExists(pathname: string): Promise<boolean> {
+  // No "." in the id: the works' image files (public/artworks/<code>.webp) are not pages.
+  const match = /^\/(artworks|tour)\/([^/.]+)$/.exec(pathname);
+  if (!match) return true;
+  const [, kind, id] = match;
+  return kind === "artworks" ? artworkPageExists(id) : tourStepExists(id);
+}
+
+async function refreshSession(request: NextRequest) {
+  const config = supabaseConfig();
+  // Visitors who never signed in carry no Supabase cookie: let them through without calling Supabase.
+  if (!config || !request.cookies.getAll().some((c) => c.name.startsWith("sb-"))) return NextResponse.next();
+
+  let response = NextResponse.next({ request });
+  const supabase = createServerClient(config.url, config.key, {
+    cookies: {
+      getAll: () => request.cookies.getAll(),
+      setAll(toSet, headers) {
+        for (const { name, value } of toSet) request.cookies.set(name, value);
+        response = NextResponse.next({ request });
+        for (const { name, value, options } of toSet) response.cookies.set(name, value, options);
+        for (const [key, value] of Object.entries(headers ?? {})) response.headers.set(key, value);
+      },
+    },
+  });
+  // Loads the session from the cookies and refreshes it if needed; setAll above writes the result.
+  await supabase.auth.getClaims();
+  return response;
 }

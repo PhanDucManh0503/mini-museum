@@ -1,7 +1,6 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
   // On Vercel every new (image, width) pair is one paid transformation (5,000 a month on Hobby), so the
@@ -10,6 +9,17 @@ const nextConfig: NextConfig = {
     deviceSizes: [640, 1080, 1600],
     imageSizes: [256],
     minimumCacheTTL: 60 * 60 * 24 * 31,
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "nrqfutseziqtqknyxefc.supabase.co",
+        pathname: "/storage/v1/object/public/**",
+      },
+      {
+        protocol: "https",
+        hostname: "placehold.co",
+      },
+    ],
   },
   turbopack: {
     rules: {

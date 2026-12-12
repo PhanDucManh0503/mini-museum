@@ -1,5 +1,7 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { Landmark } from "lucide-react";
+import { AccountLink, AccountLinkFallback } from "@/components/account-link";
 import { SITE_NAME, SITE_TAGLINE } from "@/lib/site";
 
 const NAV = [
@@ -11,24 +13,29 @@ const NAV = [
 export function SiteHeader() {
   return (
     <header className="border-b border-ink/10 bg-wall/90 backdrop-blur supports-[backdrop-filter]:bg-wall/75 sticky top-0 z-20">
-      <div className="mx-auto flex h-[56px] max-w-6xl items-center justify-between gap-x-4 px-4 sm:px-6">
+      <div className="mx-auto flex h-[56px] max-w-6xl items-center justify-between gap-x-2 px-4 sm:gap-x-4 sm:px-6">
         <Link href="/" className="flex shrink-0 items-center gap-2">
           <Landmark aria-hidden className="size-5 text-accent sm:size-6" />
           <span className="whitespace-nowrap font-display text-base font-bold tracking-tight sm:text-xl">{SITE_NAME}</span>
         </Link>
-        <nav aria-label="Điều hướng chính" className="flex gap-0.5 text-sm font-medium sm:gap-1">
-          {NAV.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="whitespace-nowrap rounded-full px-2.5 py-2 text-ink-soft transition hover:bg-wall-deep hover:text-ink sm:px-3"
-            >
-              {/* Short labels on phones keep the header on one line (the 3D page relies on its height). */}
-              <span className="sm:hidden">{item.short}</span>
-              <span className="hidden sm:inline">{item.label}</span>
-            </Link>
-          ))}
-        </nav>
+        <div className="flex items-center gap-0.5 sm:gap-1">
+          <nav aria-label="Điều hướng chính" className="flex gap-0.5 text-sm font-medium sm:gap-1">
+            {NAV.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="whitespace-nowrap rounded-full px-2 py-2 text-ink-soft transition hover:bg-wall-deep hover:text-ink sm:px-3"
+              >
+                {/* Short labels on phones keep the header on one line (the 3D page relies on its height). */}
+                <span className="sm:hidden">{item.short}</span>
+                <span className="hidden sm:inline">{item.label}</span>
+              </Link>
+            ))}
+          </nav>
+          <Suspense fallback={<AccountLinkFallback />}>
+            <AccountLink />
+          </Suspense>
+        </div>
       </div>
     </header>
   );
