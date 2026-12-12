@@ -12,9 +12,11 @@
     "images": "node scripts/build-images.mjs",
     "test:e2e": "playwright test",
     "test": "vitest run",
-    "test:check": "node scripts/check-tests.mjs"
+    "test:check": "node scripts/check-tests.mjs",
+    "ai:eval": "node --env-file-if-exists=.env.local scripts/ai-eval.mts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
     "@google/genai": "^3.8.0",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
@@ -28,6 +30,7 @@
     "qrcode": "^1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "server-only": "^0.0.1",
     "three": "^0.187.0",
     "zod": "^4.6.7"
   },

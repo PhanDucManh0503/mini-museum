@@ -19,6 +19,10 @@ Không có `.env.local` thì web vẫn chạy đủ, chỉ mất nút "Tham quan
 điền `NEXT_PUBLIC_SUPABASE_URL` và `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (xin khóa qua tin nhắn riêng, đừng dán vào
 repo hay nhóm chat). `SUPABASE_SECRET_KEY` để trống: web chưa cần.
 
+Phần AI (gợi ý chủ đề, gắn cờ "cần xem kỹ") chỉ bật khi có `GEMINI_API_KEY` (dùng trước, có gói miễn phí) hoặc
+`ANTHROPIC_API_KEY`. Khóa chỉ nằm ở máy chủ, không có tiền tố `NEXT_PUBLIC_`; không có khóa thì web chạy như cũ, chỉ
+không có gợi ý.
+
 Mở bằng điện thoại cùng Wi-Fi: `http://<IP máy tính>:3000`. Mã QR tạo trên máy dev trỏ về đúng địa chỉ đó.
 
 ## Các lệnh
@@ -34,6 +38,7 @@ Mở bằng điện thoại cùng Wi-Fi: `http://<IP máy tính>:3000`. Mã QR t
 | `npm run test:check` | Kiểm tra bộ test còn đúng chỗ: test lỗi thời, skip quá hạn, test mở trang đã xóa ([quy tắc](docs/TESTING.md)) |
 | `npm run import:drive` | Lấy tranh mới từ thư mục Google Drive, tạo ảnh ([chi tiết](docs/IMAGE-STORAGE.md)) |
 | `npm run images` | Tạo ảnh xem trước khi chia sẻ link và favicon từ ảnh đã có |
+| `npm run ai:eval` | Cho AI đoán khu và chất liệu của các tranh đã duyệt, in tỉ lệ đúng và chi phí (P4.4). Đọc khóa trong `.env.local`; `-- claude` để dùng Claude |
 
 Mỗi lần push lên `main` hay mở PR, GitHub Actions chạy lint, typecheck, unit test, `test:check`, build rồi test
 Playwright trên bản build ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)). Chạy lint, typecheck và `npm test`
@@ -56,10 +61,11 @@ src/lib/artworks/         Dữ liệu tranh
   schema.ts               Kiểu dữ liệu và kiểm tra (zod)
   repository.ts           Mọi trang đọc dữ liệu qua đây
   collections.ts          Chia khu lớn thành phòng nhỏ theo bộ sưu tập
+src/lib/ai/                Gọi AI ở máy chủ: gợi ý khu, chất liệu, tên tranh và gắn cờ cần xem kỹ (Gemini hoặc Claude)
 src/lib/gallery-3d/       Bố trí phòng 3D (sảnh, khu, phòng nhỏ, lối vòm)
 public/artworks/          Ảnh tranh: <mã>.webp (hiển thị), tex/ (phòng 3D), share/ (xem trước khi chia sẻ link)
 public/models/            Mô hình 3D, kèm nguồn và giấy phép trong CREDITS.md
-scripts/                  import-drive.mjs, build-images.mjs, check-tests.mjs
+scripts/                  import-drive.mjs, build-images.mjs, check-tests.mjs, ai-eval.mts
 e2e/                      Test Playwright, mỗi luồng một file; flows.json là sổ luồng
 docs/                     Kế hoạch, lưu trữ ảnh, hướng dẫn deploy
 ```

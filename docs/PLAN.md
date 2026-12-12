@@ -51,6 +51,8 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Vai trò (chốt 12/12/2026): `super_admin` là **một tài khoản riêng** do trưởng bộ môn hoặc nhà trường giữ, có toàn quyền và là người duy nhất cấp/thu quyền `admin`; giáo viên (vd. giáo viên mỹ thuật) dùng Gmail của mình với vai trò `admin`: xác nhận/khoá học sinh, duyệt tranh, xử lý báo cáo, không đổi được vai trò của ai; học sinh là `student`. Người giữ project Supabase (D1) đứng trên `super_admin` và là đường cứu khi mất tài khoản này. Mọi tài khoản `admin`/`super_admin` bật xác minh 2 bước. Gmail mới phải có trong Test users của Google Auth Platform khi app còn ở chế độ Testing.
   - Cấp quyền trước khi có P3.5: người đó đăng nhập và qua `/welcome` một lần, rồi chạy trong SQL Editor: `update public.profiles set role = 'admin', status = 'active' where id = (select id from auth.users where email = '<gmail>');`
 - [ ] **D6. Dịch vụ AI dùng gói trả phí** (dữ liệu không bị dùng để huấn luyện) **hay miễn phí?** Đề xuất trả phí vì là ảnh của học sinh: gói miễn phí của Gemini cho Google dùng dữ liệu gửi lên để cải thiện sản phẩm. Chi phí ước tính 2–5 USD/tháng ([chọn model](#chọn-model-tra-ngày-10122026)). Chặn: P4.1.
+  - 12/12/2026: thử trước bằng gói miễn phí của Gemini (`gemini-3.5-flash-lite`), chỉ trên tranh đã công khai
+    (`npm run ai:eval`). Trước khi bật cho học sinh đăng tranh thật thì chốt lại D6.
 
 ---
 
@@ -265,6 +267,13 @@ Giá và tên model đổi nhanh: xem lại trang giá trước khi làm. Chất
 
 
 - [ ] **P4.1. Kết nối dịch vụ AI** (theo bảng chọn model ở trên) trong `src/lib/ai/`. Khóa API chỉ nằm ở máy chủ. Đặt giới hạn số lần gọi và theo dõi chi phí hằng tháng. Cần: D6.
+  - Đã có code (12/12/2026): `checkUpload()` trong `src/lib/ai/` gọi AI một lần, trả gợi ý khu, chất liệu, tên, fandom
+    và cờ "cần xem kỹ" kèm lý do; kết quả kiểm tra bằng Zod. Có `GEMINI_API_KEY` thì dùng Gemini 3.5 Flash-Lite (gói
+    miễn phí), không thì Claude Haiku 5.5 (`ANTHROPIC_API_KEY`); không có khóa hoặc gọi lỗi thì trả `null`, không chặn
+    việc đăng. Mỗi tài khoản tối đa 20 lần/ngày (đếm trong bộ nhớ từng máy chủ), mỗi lần gọi
+    ghi chi phí vào log.
+  - Còn lại: tạo khóa Gemini và chạy `npm run ai:eval`; chốt D6 và D1 (ai giữ tài khoản AI) trước khi thêm khóa vào
+    Vercel; nếu trả phí thì đặt giới hạn chi tiêu hằng tháng trong trang quản lý. Lưu chi phí vào database khi có DB.
 - [ ] **P4.2. Đề xuất chủ đề khi đăng tranh.** Cần: P4.1, P2.4.
   - AI xem ảnh và gợi ý chủ đề ngay trong form đăng tranh; học sinh/admin sửa được trước khi lưu.
   - Kết quả AI được kiểm tra bằng Zod, lỗi thì bỏ qua (không chặn việc đăng).
@@ -274,6 +283,9 @@ Giá và tên model đổi nhanh: xem lại trang giá trước khi làm. Chất
 - [ ] **P4.4. Bộ ảnh kiểm thử cho AI** (khoảng 30–50 ảnh đã biết đáp án) để đo AI đoán chủ đề và gắn cờ đúng bao nhiêu phần trăm trước khi bật cho người dùng thật. Cần: P4.2, P4.3.
   - Có sẵn: 37 tranh đã nhập từ Drive, đáp án thể loại và chất liệu lấy từ thư mục (`catalog.json`).
   - Xong khi: có con số độ chính xác ghi lại trong file này.
+  - Đã có script: `npm run ai:eval` chạy đúng lệnh gọi của form đăng tranh trên các tranh đã duyệt, in tỉ lệ đúng khu,
+    đúng chất liệu, số tranh bị gắn cờ nhầm (tranh đã duyệt đều ổn) và chi phí (37 tranh: 0 USD trên gói miễn phí của
+    Gemini, khoảng 0,01 USD trên Claude). Chưa chạy: chờ khóa API. Chưa có ảnh "cần xem kỹ" thật để đo phần bắt đúng.
 - [ ] **P4.5. Hỗ trợ viết giới thiệu:** gợi ý câu, sửa chính tả trong form đăng tranh; học sinh xem, sửa, bấm xác nhận mới lưu. Cần: P4.1.
 - [ ] **P4.6. Tóm tắt thống kê** cho admin bằng lời (vd. "Tháng này có 34 tác phẩm mới, chủ đề Động vật tăng mạnh"). Cần: P4.1, P3.9.
 - [ ] **P4.7. Trợ lý hỏi đáp cho admin.** Cần: P4.1.
