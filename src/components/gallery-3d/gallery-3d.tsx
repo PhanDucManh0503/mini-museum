@@ -24,6 +24,7 @@ import {
 import { NarrationPlayer } from "@/components/narration-player";
 import { splitSentences, useVietnameseVoice } from "@/components/speech";
 import { useNarrator, type Segment } from "@/components/gallery-3d/narrator";
+import { ExhibitionMap, Minimap } from "@/components/gallery-3d/exhibition-map";
 import { EMOTES, useLiveVisitors, type Emote, type Pose } from "@/components/gallery-3d/live-visitors";
 import {
   GalleryScene,
@@ -127,6 +128,8 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
   const [hovered, setHovered] = useState<number | null>(null);
   const [walkTo, setWalkTo] = useState<WalkRequest | null>(null);
   const [showHelp, setShowHelp] = useState(true);
+  /** The plan of the whole exhibition (M key, or the minimap). */
+  const [showMap, setShowMap] = useState(false);
   const [finished, setFinished] = useState(false);
   const [voiceOn, setVoiceOn] = useState(true);
   const [processPlay, setProcessPlay] = useState<ProcessPlay | null>(null);
@@ -346,6 +349,25 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
     [stopTour, enterRoom],
   );
   const onDoor = useCallback((door: Door) => goToRoom(door.to), [goToRoom]);
+  const goFromMap = useCallback(
+    (id: RoomId) => {
+      setShowMap(false);
+      goToRoom(id);
+    },
+    [goToRoom],
+  );
+  const closeMap = useCallback(() => setShowMap(false), []);
+
+  // M opens and closes the plan of the exhibition (not while typing in a field).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "m" || e.altKey || e.ctrlKey || e.metaKey) return;
+      if ((e.target as HTMLElement | null)?.closest("input, textarea, select, [contenteditable=true]")) return;
+      setShowMap((v) => !v);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   // While visiting a room, fetch the next one's images in visiting order (from the hall: the first room, where
   // the tour starts).
@@ -426,7 +448,8 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
           aria-expanded={showHelp}
         >
           <Info aria-hidden className="size-4" />
-          <span className="[@media(max-height:500px)]:sr-only">Cách tham quan</span>
+          {/* Icon only on phones: the room menu needs the width. */}
+          <span className="max-sm:sr-only [@media(max-height:500px)]:sr-only">Cách tham quan</span>
         </button>
       </div>
 
@@ -483,7 +506,8 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
             <li>• Bấm “Tour có thuyết minh” để được dẫn đi xem từng bức tranh qua các phòng và nghe giới thiệu.</li>
             <li>• Hoặc tự do: kéo chuột/vuốt để nhìn, bấm xuống sàn để đi tới, bấm vào tranh để xem.</li>
             {/* Keyboard help only where there is a mouse, not on phones and tablets. */}
-            <li className="pointer-coarse:hidden">• Máy tính: W/S hoặc ↑/↓ để đi, A/D bước ngang, ←/→ để xoay.</li>
+            <li>• Bản đồ nhỏ ở góc cho biết bạn đang đứng đâu và nhìn hướng nào; bấm vào để xem sơ đồ cả triển lãm.</li>
+            <li className="pointer-coarse:hidden">• Máy tính: W/S hoặc ↑/↓ để đi, A/D bước ngang, ←/→ để xoay, M để mở sơ đồ.</li>
           </ul>
           <button
             type="button"
@@ -610,6 +634,19 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
         </div>
       )}
 
+      {/* Where am I: the current room's plan. Bottom left on computers; on phones top right, only while nothing
+          else (help, tour card, painting panel) is open there. */}
+      <Minimap
+        room={room}
+        poseRef={poseRef}
+        others={live.poses}
+        title={roomLabel(room)}
+        onOpen={() => setShowMap(true)}
+        className={`absolute right-2.5 top-12 w-36 sm:bottom-3 sm:left-4 sm:right-auto sm:top-auto sm:w-52 [@media(max-height:500px)]:hidden ${
+          tour || current || showHelp ? "max-sm:hidden" : ""
+        }`}
+      />
+
       {/* Bottom controls */}
       {total > 0 && (
         <nav
@@ -657,6 +694,8 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
           </ControlButton>
         </nav>
       )}
+
+      {showMap && <ExhibitionMap layout={layout} current={roomId} onGo={goFromMap} onClose={closeMap} />}
 
       <p className="pointer-events-none absolute bottom-1 right-2 hidden text-[10px] text-white/50 lg:block">
         Mô hình 3D: Polyfork (polyfork.dev), CC BY 4.0
