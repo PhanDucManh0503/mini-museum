@@ -15,6 +15,14 @@ export type Profile = {
   status: "pending" | "active" | "locked";
   /** Why the account is locked, written by a teacher. */
   statusNote: string | null;
+  /** In /artists/<code>. */
+  publicCode: string;
+  /** "<animal>:<colour>", or null for the default (src/lib/profile/fields.ts). */
+  avatar: string | null;
+  bio: string | null;
+  /** Changes waiting for a teacher. pendingBio "" means the bio is to be removed. */
+  pendingDisplayName: string | null;
+  pendingBio: string | null;
 };
 
 /** The signed-in user's id, or null. Verified (getClaims checks the token's signature), not just read. */
@@ -32,7 +40,7 @@ export const getCurrentProfile = cache(async (): Promise<Profile | null> => {
   const supabase = await serverSupabase();
   const { data, error } = await supabase!
     .from("profiles")
-    .select("id, display_name, role, status, status_note")
+    .select("id, display_name, role, status, status_note, public_code, avatar, bio, pending_display_name, pending_bio")
     .eq("id", id)
     .maybeSingle();
   if (error) throw new Error(`Could not read profile: ${error.message}`);
@@ -43,6 +51,11 @@ export const getCurrentProfile = cache(async (): Promise<Profile | null> => {
     role: data.role,
     status: data.status,
     statusNote: data.status_note,
+    publicCode: data.public_code,
+    avatar: data.avatar,
+    bio: data.bio,
+    pendingDisplayName: data.pending_display_name,
+    pendingBio: data.pending_bio,
   };
 });
 

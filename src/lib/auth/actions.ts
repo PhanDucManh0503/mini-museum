@@ -1,8 +1,10 @@
 "use server";
 
+import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { avatarSchema, bioSchema, displayNameSchema } from "@/lib/profile/fields";
 import { getCurrentProfile, getCurrentUserId, safeNext } from "@/lib/auth/session";
 import { RULES_VERSION } from "@/lib/auth/rules";
 import { serverSupabase } from "@/lib/supabase/server";
@@ -37,10 +39,7 @@ export async function signOut() {
 }
 
 const welcomeSchema = z.object({
-  displayName: z
-    .string()
-    .transform((s) => s.normalize("NFC").replace(/\s+/g, " ").trim())
-    .pipe(z.string().min(2, "Tên hiển thị cần ít nhất 2 ký tự.").max(40, "Tên hiển thị tối đa 40 ký tự.")),
+  displayName: displayNameSchema,
   acceptRules: z.literal("on", { error: "Em cần đồng ý quy định để tiếp tục." }),
   next: z.string().optional(),
 });
@@ -62,10 +61,56 @@ export async function completeWelcome(_prev: WelcomeState, formData: FormData): 
     const { error } = await supabase!
       .from("profiles")
       .insert({ id: userId, display_name: parsed.data.displayName, rules_version: RULES_VERSION });
-    // 23505: the profile already exists (the form was sent twice): carry on as if this one succeeded.
-    if (error && error.code !== "23505") {
+    // 23505 is a duplicate: usually the form sent twice, and then the profile exists and all is well. It could
+    // also be the rare clash of two random public codes, so check rather than assume.
+    if (error && !(error.code === "23505" && (await profileExists(userId)))) {
       return { error: "Chưa lưu được, em thử lại sau ít phút nhé.", displayName: typed };
     }
   }
   redirect(next);
+}
+
+async function profileExists(userId: string): Promise<boolean> {
+  const supabase = await serverSupabase();
+  const { data } = await supabase!.from("profiles").select("id").eq("id", userId).maybeSingle();
+  return data !== null;
+}
+
+const profileSchema = z.object({
+  displayName: displayNameSchema,
+  bio: bioSchema,
+  avatar: avatarSchema,
+});
+
+export type ProfileFormState = { error?: string; saved?: boolean; values?: Record<string, string> };
+
+/**
+ * Saves the profile form (P2.3). The avatar changes at once (it comes from a fixed set); a new name or bio waits
+ * for a teacher in pending_display_name / pending_bio, and the public page keeps the approved ones meanwhile.
+ * Sending back the approved value withdraws a change that was waiting.
+ */
+export async function updateProfile(_prev: ProfileFormState, formData: FormData): Promise<ProfileFormState> {
+  const profile = await getCurrentProfile();
+  if (!profile) redirect("/login?next=/account/profile");
+  const values = Object.fromEntries([...formData].map(([k, v]) => [k, String(v)]));
+  if (profile.status === "locked") return { error: "Tài khoản đang bị khoá nên chưa sửa được hồ sơ.", values };
+
+  const parsed = profileSchema.safeParse(values);
+  if (!parsed.success) return { error: parsed.error.issues[0].message, values };
+  const { displayName, bio, avatar } = parsed.data;
+
+  const supabase = await serverSupabase();
+  const { error } = await supabase!
+    .from("profiles")
+    .update({
+      avatar,
+      pending_display_name: displayName === profile.displayName ? null : displayName,
+      pending_bio: bio === (profile.bio ?? "") ? null : bio,
+    })
+    .eq("id", profile.id);
+  if (error) return { error: "Chưa lưu được, em thử lại sau ít phút nhé.", values };
+
+  // Profiles are read per request, never cached: re-render this page so it shows the new avatar and what waits.
+  refresh();
+  return { saved: true };
 }
