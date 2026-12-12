@@ -1,0 +1,54 @@
+# Cơ sở dữ liệu
+
+Sơ đồ bảng trong Supabase (Postgres). File chạy thật là [`supabase/schema.sql`](../supabase/schema.sql); tài liệu này giải thích vì sao các bảng như vậy. Liên quan: DB.2–DB.5 trong [PLAN.md](PLAN.md), luồng ảnh trong [IMAGE-STORAGE.md](IMAGE-STORAGE.md).
+
+- `profiles`: đã có (P2.1, P2.2, P2.3), xem chú thích trong `schema.sql`.
+- `artworks`: **đề xuất, chờ duyệt** (mục dưới). Cần cho P2.4; là phần `artworks` của DB.2.
+- `tours`, `tour_stops`, `reports`, `artwork_views`, `audit_log`, `artwork_process_frames`: chưa làm (DB.2, QV.4).
+
+## Bảng `artworks` (đề xuất cho P2.4, chờ duyệt)
+
+Một dòng cho mỗi bức tranh: tranh học sinh đăng (P2.4) và, sau DB.6, 37 tranh đang nằm trong `catalog.json`. Các cột theo `ArtworkSchema` trong `src/lib/artworks/schema.ts` và sơ đồ ảnh trong IMAGE-STORAGE.md, để DB.5 đổi `repository.ts` sang đọc bảng này mà trang và phòng 3D không phải sửa.
+
+| Cột | Kiểu | Ghi chú | Ứng với `Artwork` |
+|---|---|---|---|
+| `id` | uuid, khoá chính | id nội bộ, dùng trong đường dẫn kho `originals/{owner_id}/{id}/` | (không có) |
+| `code` | text, duy nhất, `^[a-z0-9]{6}$` | mã cố định trong link và QR, **không bao giờ đổi** | `code` |
+| `owner_id` | uuid → `profiles.id`, có thể trống | người đăng. Trống với tranh nhập từ Drive (DB.6). Xoá tài khoản thì xoá tranh (`on delete cascade`), đúng như trang quy định đã hứa | (không có) |
+| `artist_name` | text, có thể trống | chỉ cho tranh không có chủ (nhập từ Drive): "Ẩn danh" hoặc tên đã được đồng ý (D3). Tranh có chủ lấy tên hiển thị hiện tại của chủ, không chép vào đây, để đổi tên là đổi ở mọi tranh | `artistName` = tên của chủ, nếu không thì `artist_name`, nếu không thì "Ẩn danh" |
+| `title` | text, 1–120 ký tự | | `title` |
+| `theme` | text: `anime` `manga` `game` `chan-dung` | khu trưng bày | `theme` |
+| `medium` | text, có thể trống: 5 chất liệu đang có | | `medium` |
+| `fandom` | text, có thể trống, ≤ 80 | "nhân vật từ" (Genshin Impact…), để gom bộ sưu tập | `fandom` |
+| `description` | text, có thể trống, ≤ 2000 | lời giới thiệu của học sinh | `description` |
+| `narration`, `audio_path` | text, có thể trống | lời thuyết minh và file âm thanh, admin thêm (P1.3, P3.7) | `narration`, `audioUrl` |
+| `status` | text, mặc định `pending` | `pending` `changes_requested` `approved` `rejected` `hidden` `removed`. **Thêm `changes_requested`** so với Zod hiện tại (vòng đời trong IMAGE-STORAGE.md) | `status` |
+| `review_note` | text, có thể trống, ≤ 300 | lý do từ chối hoặc lời nhắn khi yêu cầu sửa, học sinh thấy ở P2.5 | (không có) |
+| `original_path` | text, có thể trống | đường dẫn ảnh gốc trong `originals`. **Trống = học sinh chưa tải ảnh xong** (tranh bỏ dở) | (không có) |
+| `image_width`, `image_height` | int, có thể trống | kích thước ảnh gốc, máy chủ đọc từ chính file | `imageWidth`, `imageHeight` |
+| `image_version` | int, mặc định 0 | `n` trong `artworks/{code}/v{n}/`, tăng mỗi lần thay ảnh (IMAGE-STORAGE.md) | (không có) |
+| `display_path`, `texture_path`, `share_path` | text, có thể trống | ảnh công khai, chỉ có khi `approved` (tạo lúc duyệt, P3.3) | `imageUrl`, `textureUrl`, `shareImageUrl` qua `publicImageUrl()` |
+| `created_at` | timestamptz | lúc tạo dòng (bước 1 của luồng đăng) | |
+| `submitted_at` | timestamptz, có thể trống | lúc tải ảnh xong; giới hạn 10 tranh/ngày đếm theo cột này | |
+| `approved_at`, `approved_by` | timestamptz, uuid → `profiles.id` | | `createdAt` (trang công khai dùng `approved_at`) |
+
+Ảnh quá trình vẽ nằm ở bảng riêng `artwork_process_frames` (QV.4), không thuộc P2.4.
+
+### Ai đọc, ai ghi
+
+Theo IMAGE-STORAGE.md: **mọi thay đổi đi qua máy chủ Next.js**, nơi kiểm tra đăng nhập, vai trò và giới hạn.
+
+- **Học sinh không có quyền ghi thẳng vào bảng này**, kể cả tạo tranh. Server Action của P2.4 kiểm tra (đã đăng nhập, tài khoản `active`, Zod, dưới 10 tranh/ngày) rồi mới ghi bằng khoá bí mật `SUPABASE_SECRET_KEY` (chỉ ở máy chủ). Lý do: các cột `code`, `original_path`, kích thước ảnh, `status` phải do máy chủ đặt; nếu học sinh được ghi thì phải chặn từng cột, dễ sót.
+- **Học sinh đọc được tranh của chính mình** (RLS `owner_id = auth.uid()`), cho P2.5 "Tác phẩm của tôi".
+- **Người xem chỉ thấy tranh `approved`**, qua `repository.ts` (DB.5). Cách đọc (khoá bí mật trên máy chủ, hay một hàm như `get_public_profile`) để người làm DB.5 chọn; điều kiện bắt buộc: tranh `pending`, `changes_requested`, `rejected` không bao giờ lọt ra.
+- **Kho `originals`:** học sinh không đọc, không ghi tự do. Máy chủ cấp **link tải lên có hạn vài phút cho đúng một đường dẫn** `originals/{owner_id}/{id}/original.<đuôi>`; học sinh chỉ tải được đúng file đó. Không cần luật RLS cho học sinh trên kho.
+
+### Mã 6 ký tự
+
+Máy chủ tạo mã ngẫu nhiên và thử lại nếu trùng, với **cả bảng `artworks` lẫn 37 mã trong `catalog.json`**: các tranh đó chưa vào bảng (DB.6) nhưng QR của chúng có thể đã được in.
+
+### Cần người duyệt chốt
+
+1. Danh sách cột ở trên, nhất là `artist_name` (chỉ cho tranh không có chủ) và việc thêm `changes_requested`.
+2. Xoá tài khoản thì xoá tranh của người đó (`on delete cascade`)? Trang quy định đã hứa như vậy. File ảnh trong kho không tự xoá theo: P3.5 (xoá tài khoản) phải xoá cả file.
+3. Học sinh không ghi thẳng vào bảng, mọi ghi đi qua máy chủ bằng khoá bí mật.
