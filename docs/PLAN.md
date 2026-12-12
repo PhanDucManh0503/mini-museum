@@ -153,7 +153,7 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
 ## Cơ sở dữ liệu (làm trước giai đoạn 2)
 
 - [ ] **DB.1. Tạo project Supabase**, lưu khóa vào `.env.local` và biến môi trường trên Vercel. Không commit khóa. Cần: D1.
-- [ ] **DB.2. Viết `supabase/schema.sql`** (đang trống). Nên ngồi chốt sơ đồ bảng cùng nhau trước khi viết. Các bảng:
+- [ ] **DB.2. Viết `supabase/schema.sql`** (đang trống). Nên ngồi chốt sơ đồ bảng cùng nhau trước khi viết. Sơ đồ và lý do: [DATABASE.md](DATABASE.md) (bảng `artworks` đang chờ duyệt, cho P2.4). Các bảng:
   - `profiles`: id (= tài khoản đăng nhập), tên hiển thị, ảnh đại diện, giới thiệu ngắn, vai trò (`student` / `admin` / `super_admin`, xem D5), trạng thái (chờ xác nhận / hoạt động / bị khóa) và lý do khóa.
   - `artworks`: mã 6 ký tự, chủ nhân, tên tranh, chủ đề, mô tả, thuyết minh, file âm thanh, ảnh, kích thước ảnh, trạng thái, lý do từ chối, thời gian tạo/duyệt.
   - `tours`, `tour_stops`: tour và thứ tự các điểm dừng.
@@ -174,6 +174,7 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
 - [ ] **DB.6. Nhập tác phẩm của P1.1 vào cơ sở dữ liệu** ([luồng nhập](IMAGE-STORAGE.md#luồng-nhập-tranh-có-sẵn-từ-google-drive)): đổi `scripts/import-drive.mjs` từ ghi `catalog.json` + `public/artworks/` sang ghi bảng `artworks` + Storage; giữ nguyên mã 6 ký tự đang có để QR đã in vẫn mở được. Cần: P1.1, DB.5.
 - [ ] **DB.7. Sao lưu:** bật sao lưu tự động hoặc lịch xuất dữ liệu định kỳ; thử khôi phục một lần.
 - [ ] **DB.8. Không để project ngủ:** gói miễn phí tự tạm dừng sau 7 ngày không ai truy cập, làm mã QR đã in không mở được. Nâng gói Pro trong thời gian triển lãm hoặc đặt lịch gọi định kỳ.
+- [ ] **DB.9. Dọn tranh bỏ dở:** tranh `pending` mà sau 24 giờ vẫn chưa có ảnh (`original_path` trống: học sinh tắt máy giữa lúc tải lên) thì xoá, bằng `pg_cron` của Supabase (phải bật trong Dashboard) hoặc Vercel Cron. Chưa gấp: tranh bỏ dở không hiện ở đâu và không có file trong kho. Cần: P2.4.
 
 ---
 
@@ -202,7 +203,8 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     - Từ chối: `update public.profiles set pending_display_name = null, pending_bio = null where public_code = '<mã>';`
     - Xem các bản đang chờ: `select public_code, display_name, pending_display_name, bio, pending_bio from public.profiles where pending_display_name is not null or pending_bio is not null;`
   - Trước khi trang quy định thôi là bản nháp (P2.2): phải có bước bắt đồng ý lại khi `RULES_VERSION` đổi, vì P2.3 đã công khai thêm hình đại diện và giới thiệu.
-- [ ] **P2.4. Đăng tranh.** Cần: P2.1, DB.4.
+- [ ] **P2.4** · _PhanDucManh0503_ · **Đăng tranh.** Cần: P2.1, DB.4.
+  - Làm luôn phần P2.4 cần của các việc khác: bảng `artworks` (DB.2, theo [DATABASE.md](DATABASE.md) sau khi được duyệt), quyền đọc tranh của chính mình (DB.3), kho `originals` và link tải lên (DB.4), giới hạn 10 tranh/ngày/tài khoản trong `src/lib/limits.ts` (một phần P2.9; chỉ đếm tranh đã tải ảnh xong). Ô "Nhân vật từ" (không bắt buộc, gợi ý từ các bộ sưu tập đang có). Tranh bỏ dở: DB.9.
   - Form: chọn ảnh, nén trên máy trước khi gửi (`browser-image-compression`), nhập tên tranh, chọn chủ đề, viết giới thiệu (không bắt buộc), ô bắt buộc "Em là người vẽ bức tranh này và đồng ý chia sẻ".
   - Máy chủ: kiểm tra lại bằng Zod, chỉ nhận JPG/PNG/WebP, giới hạn dung lượng; lưu ảnh vào kho riêng tư, tạo mã 6 ký tự, trạng thái `chờ duyệt`.
   - Xong khi: gửi xong, tác phẩm ở trạng thái chờ duyệt và chưa xuất hiện ở trang công khai.
