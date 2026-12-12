@@ -78,7 +78,7 @@ export const DISPLAY_NAME_MAX = 40;
 export const BIO_MAX = 160;
 
 /** One line of text as typed, tidied: one kind of Vietnamese accents, single spaces. */
-function tidy(s: string): string {
+export function tidy(s: string): string {
   return s.normalize("NFC").replace(/\s+/g, " ").trim();
 }
 
