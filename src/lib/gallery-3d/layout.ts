@@ -8,6 +8,11 @@
  * - Each section room is a short gallery split into bays by piers and a ceiling beam, so it never reads as a
  *   tunnel. Its main work hangs alone on the end wall, closing the view down the room; the other works hang
  *   on the side walls. The door to the next section is in the side wall near the entrance.
+ * - A big section splits into sub-rooms, one per collection (src/lib/artworks/collections.ts). Its own room then
+ *   becomes the section's introduction: open archways, no doors, line its side walls near the entrance like the
+ *   teeth of a comb, each framing the main work of the sub-room behind it, with the room's code and name above.
+ *   A sub-room is a short gallery like the others and a dead end: its only way out is the archway back. A
+ *   collection too big for one room continues through an archway at the far end of each part (I → II → III).
  *
  * Only one room is shown at a time, so each has its own coordinates, centred on the origin.
  *
@@ -15,7 +20,8 @@
  * x = +length/2, north wall at z = -width/2 (faces +z), south wall at z = +width/2 (faces -z).
  * Camera yaw: 0 looks toward -z (north), PI toward +z (south), -PI/2 toward +x (east), PI/2 toward -x (west).
  */
-import type { PublicArtwork, ThemeId } from "@/lib/artworks/schema";
+import { planSection, type SubRoomPlan } from "@/lib/artworks/collections";
+import { themeLabel, type PublicArtwork, type ThemeId } from "@/lib/artworks/schema";
 
 export const EYE_HEIGHT = 1.6;
 
@@ -54,10 +60,22 @@ const HALL_DOOR_WIDTH = 2.4;
 const HALL_DOOR_HEIGHT = 3.4;
 /** Between two doorways on the same long wall of the hall. */
 const HALL_DOOR_SPACING = 6;
+/** Archways into sub-rooms: rounded at the top, wider apart than paintings. */
+const ARCH_WIDTH = 2.4;
+const ARCH_HEIGHT = 3.4;
+const ARCH_SPACING = 4.4;
+/** At most this many archways per wall in one bay, then a pier. */
+const ARCHES_PER_BAY = 2;
+/** The archway to a collection's next part: this far past the last painting slot, and the room this much longer. */
+const ONWARD_OFFSET = 3.4;
+const ONWARD_EXTRA = 3;
 /** Where a visitor coming back to the hall appears: this far in front of the doorway they came through. */
 const RETURN_DISTANCE = 2;
 
-export type RoomId = "lobby" | ThemeId;
+/** "lobby", a section ("game"), or a sub-room ("game.genshin-impact"). */
+export type RoomId = string;
+
+export type RoomKind = "lobby" | "section" | "sub";
 
 export type WallId = "west" | "east" | "north" | "south";
 
@@ -66,7 +84,7 @@ export type ViewPoint = { x: number; z: number; yaw: number };
 export type PlacedArtwork = {
   /** Position in the whole gallery (tour order), across rooms. */
   index: number;
-  room: ThemeId;
+  room: RoomId;
   artwork: PublicArtwork;
   note?: string;
   wall: WallId;
@@ -81,9 +99,15 @@ export type PlacedArtwork = {
   view: ViewPoint;
 };
 
-/** A doorway; walking into it (or clicking it) goes to room `to`. */
+/** A doorway or an open archway; walking into it (or clicking it) goes to room `to`. */
 export type Door = {
   to: RoomId;
+  kind: "door" | "arch";
+  /** Section of the room behind it (its colours), or null for the hall. */
+  toSection: ThemeId | null;
+  /** On the sign above it. */
+  title: string;
+  count?: number;
   wall: WallId;
   /** Position along the wall: z on the west and east walls, x on the north and south walls. */
   along: number;
@@ -98,6 +122,15 @@ export type Divider = { x: number };
 
 export type RoomLayout = {
   id: RoomId;
+  kind: RoomKind;
+  /** Null for the hall. */
+  section: ThemeId | null;
+  /** "Khu Game", "Genshin Impact". */
+  title: string;
+  /** Sub-rooms only: "G.1". */
+  code?: string;
+  /** Works in this room, or in the whole section for a section room. */
+  total: number;
   length: number;
   width: number;
   height: number;
@@ -114,7 +147,7 @@ export type RoomLayout = {
 
 export type GalleryLayout = {
   lobby: RoomLayout;
-  /** Section rooms, in visiting order. */
+  /** Section rooms and their sub-rooms, in visiting order: each section, then its sub-rooms. */
   rooms: RoomLayout[];
   /** Every painting, in tour order: rooms one after another. */
   items: PlacedArtwork[];
@@ -135,32 +168,65 @@ function boundsOf(length: number, width: number): RoomLayout["bounds"] {
   return { minX: -length / 2 + MARGIN, maxX: length / 2 - MARGIN, minZ: -width / 2 + MARGIN, maxZ: width / 2 - MARGIN };
 }
 
-/** Splits `n` slots into bays of at most SLOTS_PER_BAY, as even as possible (5 → 3 + 2, 4 → 2 + 2). */
-function baySizes(n: number): number[] {
-  const count = Math.max(1, Math.ceil(n / SLOTS_PER_BAY));
+/** Splits `n` slots into bays of at most `perBay`, as even as possible (5 → 3 + 2, 4 → 2 + 2). */
+function baySizes(n: number, perBay = SLOTS_PER_BAY): number[] {
+  if (n <= 0) return [];
+  const count = Math.ceil(n / perBay);
   return Array.from({ length: count }, (_, i) => Math.floor(n / count) + (i < n % count ? 1 : 0));
 }
 
-function sectionRoom(id: ThemeId, entries: Entry[], firstIndex: number, next: RoomId, peekOf: (id: RoomId) => string | undefined): RoomLayout {
-  const [featured, ...rest] = entries;
-  const perWall = Math.max(1, Math.ceil(rest.length / 2));
-  const sizes = baySizes(perWall);
+/** The way into a room behind a doorway: what its sign says and what is seen through it. */
+type Link = Omit<Door, "wall" | "along" | "width" | "height">;
+
+type RoomSpec = {
+  id: RoomId;
+  kind: "section" | "sub";
+  section: ThemeId;
+  title: string;
+  code?: string;
+  total: number;
+  entries: Entry[];
+  /** Archways to sub-rooms, alternating north and south walls from the entrance. */
+  arches: Link[];
+  /** In the entrance (west) wall: the hall's door, or the archway back to the section. */
+  entrance: Link;
+  /** In the south wall near the entrance: the next section's door. */
+  next?: Link;
+  /** In the south wall near the end: the archway to the next part of the same collection. */
+  onward?: Link;
+};
+
+/** A gallery room: archways (if any) nearest the entrance, then bays of paintings, the main work on the end wall. */
+function galleryRoom(spec: RoomSpec, firstIndex: number): RoomLayout {
+  const [featured, ...rest] = spec.entries;
+  const archesPerWall = Math.ceil(spec.arches.length / 2);
+  // A room always has at least one painting slot per wall, so even a short room has some depth.
+  const paintingsPerWall = Math.max(spec.arches.length ? 0 : 1, Math.ceil(rest.length / 2));
+  const bays = [
+    ...baySizes(archesPerWall, ARCHES_PER_BAY).map((n) => ({ n, spacing: ARCH_SPACING, arch: true })),
+    ...baySizes(paintingsPerWall).map((n) => ({ n, spacing: SLOT_SPACING, arch: false })),
+  ];
 
   // Slot positions from the entrance toward the end wall, with a pier gap between bays.
+  const archXs: number[] = [];
   const slotXs: number[] = [];
   const dividerOffsets: number[] = [];
   let x = ENTRY_SPACE;
-  sizes.forEach((size, b) => {
+  let lastSpacing = SLOT_SPACING;
+  bays.forEach((bay, b) => {
     if (b > 0) {
-      dividerOffsets.push(x - SLOT_SPACING + (SLOT_SPACING + PIER_GAP) / 2);
+      dividerOffsets.push(x + (PIER_GAP - lastSpacing) / 2);
       x += PIER_GAP;
     }
-    for (let s = 0; s < size; s++) {
-      slotXs.push(x);
-      x += SLOT_SPACING;
+    for (let i = 0; i < bay.n; i++) {
+      (bay.arch ? archXs : slotXs).push(x);
+      x += bay.spacing;
     }
+    lastSpacing = bay.spacing;
   });
-  const length = x - SLOT_SPACING + END_SPACE;
+  const lastSlot = x - lastSpacing;
+  // Room for the archway to the next part between the last painting and the end wall.
+  const length = lastSlot + END_SPACE + (spec.onward ? ONWARD_EXTRA : 0);
   const half = length / 2;
   const toRoom = (offset: number) => -half + offset;
 
@@ -169,7 +235,7 @@ function sectionRoom(id: ThemeId, entries: Entry[], firstIndex: number, next: Ro
     const { width, height } = paintingSize(featured.artwork.imageWidth, featured.artwork.imageHeight, FEATURE_MAX_SIDE);
     items.push({
       index: firstIndex,
-      room: id,
+      room: spec.id,
       ...featured,
       wall: "east",
       feature: true,
@@ -189,7 +255,7 @@ function sectionRoom(id: ThemeId, entries: Entry[], firstIndex: number, next: Ro
     const north = wall === "north";
     items.push({
       index: firstIndex + 1 + i,
-      room: id,
+      room: spec.id,
       ...entry,
       wall,
       feature: false,
@@ -202,39 +268,58 @@ function sectionRoom(id: ThemeId, entries: Entry[], firstIndex: number, next: Ro
   });
 
   const edges = [0, ...dividerOffsets, length];
-  const bays = edges.slice(1).map((end, i) => ({ x: toRoom((edges[i] + end) / 2), length: end - edges[i] }));
+  const doors: Door[] = [
+    { ...spec.entrance, wall: "west", along: 0, ...doorSize(spec.entrance.kind) },
+    ...spec.arches.map((arch, i) => ({
+      ...arch,
+      wall: (i % 2 === 0 ? "north" : "south") as WallId,
+      along: toRoom(archXs[Math.floor(i / 2)]),
+      ...doorSize("arch"),
+    })),
+  ];
+  if (spec.next) doors.push({ ...spec.next, wall: "south", along: -half + 1.7, ...doorSize("door") });
+  if (spec.onward) doors.push({ ...spec.onward, wall: "south", along: toRoom(lastSlot + ONWARD_OFFSET), ...doorSize("arch") });
 
   return {
-    id,
+    id: spec.id,
+    kind: spec.kind,
+    section: spec.section,
+    title: spec.title,
+    code: spec.code,
+    total: spec.total,
     length,
     width: ROOM_WIDTH,
     height: ROOM_HEIGHT,
-    bays,
+    bays: edges.slice(1).map((end, i) => ({ x: toRoom((edges[i] + end) / 2), length: end - edges[i] })),
     dividers: dividerOffsets.map((o) => ({ x: toRoom(o) })),
     items,
-    doors: [
-      { to: "lobby", wall: "west", along: 0, width: DOOR_WIDTH, height: DOOR_HEIGHT },
-      { to: next, wall: "south", along: -half + 1.7, width: DOOR_WIDTH, height: DOOR_HEIGHT, peek: peekOf(next) },
-    ],
+    doors,
     start: { x: -half + 1.6, z: 0, yaw: -Math.PI / 2 },
     bounds: boundsOf(length, ROOM_WIDTH),
   };
 }
 
+function doorSize(kind: Door["kind"]): { width: number; height: number } {
+  return kind === "arch" ? { width: ARCH_WIDTH, height: ARCH_HEIGHT } : { width: DOOR_WIDTH, height: DOOR_HEIGHT };
+}
+
 /** The central hall: doorways alternate between the north and south walls, front to back. */
-function hall(order: ThemeId[], peekOf: (id: RoomId) => string | undefined): RoomLayout {
-  const perWall = Math.max(1, Math.ceil(order.length / 2));
+function hall(links: Link[]): RoomLayout {
+  const perWall = Math.max(1, Math.ceil(links.length / 2));
   const length = Math.max(16, perWall * HALL_DOOR_SPACING + 4);
-  const doors: Door[] = order.map((to, i) => ({
-    to,
+  const doors: Door[] = links.map((link, i) => ({
+    ...link,
     wall: i % 2 === 0 ? "north" : "south",
     along: (Math.floor(i / 2) - (perWall - 1) / 2) * HALL_DOOR_SPACING,
     width: HALL_DOOR_WIDTH,
     height: HALL_DOOR_HEIGHT,
-    peek: peekOf(to),
   }));
   return {
     id: "lobby",
+    kind: "lobby",
+    section: null,
+    title: "Sảnh chính",
+    total: 0,
     length,
     width: HALL_WIDTH,
     height: HALL_HEIGHT,
@@ -247,37 +332,129 @@ function hall(order: ThemeId[], peekOf: (id: RoomId) => string | undefined): Roo
   };
 }
 
+const imageOf = (entry: Entry | undefined) => entry && (entry.artwork.textureUrl ?? entry.artwork.imageUrl);
+
 export function layoutGallery(entries: Entry[]): GalleryLayout {
-  const byRoom = new Map<ThemeId, Entry[]>();
+  const bySection = new Map<ThemeId, Entry[]>();
   for (const entry of entries) {
-    const list = byRoom.get(entry.artwork.theme) ?? [];
+    const list = bySection.get(entry.artwork.theme) ?? [];
     list.push(entry);
-    byRoom.set(entry.artwork.theme, list);
+    bySection.set(entry.artwork.theme, list);
   }
-  const order = [...byRoom.keys()];
-  // The tour's closing work (its last stop with a note) still ends the 3D tour: last in its room, and its
-  // room visited last.
+  const order = [...bySection.keys()];
+  // The tour's closing work (its last stop with a note) still ends the 3D tour: last in its section's own room,
+  // that section visited last, and its sub-rooms (if any) before its own room.
   const closing = entries.findLast((e) => e.note);
   if (closing) {
     const id = closing.artwork.theme;
-    const list = byRoom.get(id)!;
+    const list = bySection.get(id)!;
     if (list[0] !== closing) list.push(...list.splice(list.indexOf(closing), 1));
     order.push(...order.splice(order.indexOf(id), 1));
   }
-  const peekOf = (id: RoomId) => {
-    const main = id === "lobby" ? undefined : byRoom.get(id)?.[0]?.artwork;
-    return main ? (main.textureUrl ?? main.imageUrl) : undefined;
+  const plans = order.map((id) => planSection(id, bySection.get(id)!));
+  if (closing) {
+    // Keep the closing work out of every collection: it stays in the section's own room, last.
+    const plan = plans[plans.length - 1];
+    for (const sub of plan.subRooms) sub.entries = sub.entries.filter((e) => e !== closing);
+    plan.subRooms = plan.subRooms.filter((sub) => sub.entries.length);
+    if (!plan.entries.includes(closing)) plan.entries.push(closing);
+  }
+
+  const sectionLink = (i: number): Link => {
+    const plan = plans[i];
+    return {
+      to: plan.section,
+      kind: "door",
+      toSection: plan.section,
+      title: `Khu ${themeLabel(plan.section)}`,
+      count: plan.total,
+      peek: imageOf(plan.entries[0]),
+    };
   };
+  const lobbyLink: Link = { to: "lobby", kind: "door", toSection: null, title: "Sảnh chính" };
 
   const rooms: RoomLayout[] = [];
   let firstIndex = 0;
-  order.forEach((id, i) => {
-    const list = byRoom.get(id)!;
-    rooms.push(sectionRoom(id, list, firstIndex, order[i + 1] ?? "lobby", peekOf));
-    firstIndex += list.length;
+  const add = (room: RoomLayout) => {
+    rooms.push(room);
+    firstIndex += room.items.length;
+  };
+  plans.forEach((plan, i) => {
+    const sectionTitle = `Khu ${themeLabel(plan.section)}`;
+    const subLink = (sub: SubRoomPlan<Entry>): Link => ({
+      to: sub.id,
+      kind: "arch",
+      toSection: plan.section,
+      title: roomLabel(sub),
+      count: sub.entries.length,
+      peek: imageOf(sub.entries[0]),
+    });
+    const subs = plan.subRooms.map((sub, k) => {
+      const previous = sub.part > 0 ? plan.subRooms[k - 1] : null;
+      const following = sub.part + 1 < sub.parts ? plan.subRooms[k + 1] : null;
+      return galleryRoom(
+        {
+          id: sub.id,
+          kind: "sub",
+          section: plan.section,
+          title: sub.title,
+          code: sub.code,
+          total: sub.entries.length,
+          entries: sub.entries,
+          arches: [],
+          entrance: previous
+            ? subLink(previous)
+            : { to: plan.section, kind: "arch", toSection: plan.section, title: sectionTitle, peek: imageOf(plan.entries[0]) },
+          onward: following ? subLink(following) : undefined,
+        },
+        0,
+      );
+    });
+    // One archway per collection, to its first part; the sign covers all its parts ("G.1–G.3 · Genshin Impact").
+    const collectionArches: Link[] = plan.subRooms
+      .filter((sub) => sub.part === 0)
+      .map((sub) => {
+        const parts = plan.subRooms.filter((other) => other.name === sub.name && other.collection === sub.collection);
+        const codes = parts.length > 1 ? `${parts[0].code}–${parts[parts.length - 1].code}` : sub.code;
+        return {
+          ...subLink(sub),
+          title: `${codes} · ${sub.name}`,
+          count: parts.reduce((sum, other) => sum + other.entries.length, 0),
+        };
+      });
+    const own = (first: number) =>
+      galleryRoom(
+        {
+          id: plan.section,
+          kind: "section",
+          section: plan.section,
+          title: sectionTitle,
+          total: plan.total,
+          entries: plan.entries,
+          arches: collectionArches,
+          entrance: lobbyLink,
+          next: i + 1 < plans.length ? sectionLink(i + 1) : lobbyLink,
+        },
+        first,
+      );
+    // Sub-rooms were laid out from index 0: shift their works to their place in the tour.
+    const placeSubs = () =>
+      subs.forEach((room) => {
+        room.items.forEach((item) => (item.index += firstIndex));
+        add(room);
+      });
+    const closingHere = closing && i === plans.length - 1;
+    if (closingHere) placeSubs();
+    add(own(firstIndex));
+    if (!closingHere) placeSubs();
   });
 
-  return { lobby: hall(order, peekOf), rooms, items: rooms.flatMap((r) => r.items) };
+  return { lobby: hall(plans.map((_, i) => sectionLink(i))), rooms, items: rooms.flatMap((r) => r.items) };
+}
+
+/** Name of a room for signs and menus: "Sảnh chính", "Khu Game", "G.1 · Genshin Impact". */
+export function roomLabel(room: Pick<RoomLayout, "title" | "code">): string {
+  return room.code ? `${room.code} · ${room.title}` : room.title;
 }
 
 export function roomById(layout: GalleryLayout, id: RoomId): RoomLayout {
@@ -300,11 +477,13 @@ export function doorPlacement(room: RoomLayout, door: Door): { x: number; z: num
   }
 }
 
-/** Where the visitor appears in room `to`: at its entrance, or, back in the hall, in front of the doorway of `from`. */
+/**
+ * Where the visitor appears in room `to`: in front of the doorway that leads back to where they came from (the
+ * hall's door of a section, a section's archway to a sub-room), or at the room's entrance.
+ */
 export function arrivalPoint(layout: GalleryLayout, to: RoomId, from?: RoomId): ViewPoint {
   const room = roomById(layout, to);
-  if (to !== "lobby" || !from) return room.start;
-  const back = room.doors.find((d) => d.to === from);
+  const back = from && room.doors.find((d) => d.to === from);
   if (!back) return room.start;
   const { x, z, inwardYaw } = doorPlacement(room, back);
   // Step into the room: the inward direction of yaw θ is (-sin θ, -cos θ).

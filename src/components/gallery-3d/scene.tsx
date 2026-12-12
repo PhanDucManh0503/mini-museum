@@ -5,13 +5,12 @@ import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { Html, useAnimations, useGLTF, useTexture } from "@react-three/drei";
 import * as THREE from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
-import { mediumLabel, themeLabel } from "@/lib/artworks/schema";
+import { mediumLabel, themeLabel, type ThemeId } from "@/lib/artworks/schema";
 import {
   EYE_HEIGHT,
   doorPlacement,
   type Door,
   type PlacedArtwork,
-  type RoomId,
   type RoomLayout,
   type WallId,
 } from "@/lib/gallery-3d/layout";
@@ -47,7 +46,7 @@ export type RoomPalette = {
   bannerSub: string;
 };
 
-export const PALETTES: Record<RoomId, RoomPalette> = {
+export const PALETTES: Record<"lobby" | ThemeId, RoomPalette> = {
   lobby: {
     wall: "#f1ebdf",
     accent: "#9a3b2e",
@@ -119,9 +118,9 @@ export const PALETTES: Record<RoomId, RoomPalette> = {
   },
 };
 
-/** Name shown on a door sign and the room banner. */
-export function roomTitle(id: RoomId): string {
-  return id === "lobby" ? "Sảnh chính" : `Khu ${themeLabel(id)}`;
+/** A room's colours: its section's (sub-rooms share them, so a wing reads as one place), or the hall's. */
+export function paletteOf(section: ThemeId | null): RoomPalette {
+  return PALETTES[section ?? "lobby"];
 }
 
 const MODELS = {
@@ -158,7 +157,6 @@ export type ProcessPlay = { index: number; id: number };
 
 export function GalleryScene({
   room,
-  roomCounts,
   nextRoomTextures,
   hovered,
   active,
@@ -176,8 +174,6 @@ export function GalleryScene({
   live,
 }: {
   room: RoomLayout;
-  /** Number of works in each section, for the door signs. */
-  roomCounts: Partial<Record<RoomId, number>>;
   /** Images of the room behind the end door, fetched in the background while this one is visited. */
   nextRoomTextures: string[];
   hovered: number | null;
@@ -200,7 +196,7 @@ export function GalleryScene({
   poseRef?: RefObject<Pose | null>;
   live?: LiveVisitors;
 }) {
-  const palette = PALETTES[room.id];
+  const palette = paletteOf(room.section);
   useEffect(() => {
     if (nextRoomTextures.length) useTexture.preload(nextRoomTextures);
   }, [nextRoomTextures]);
@@ -219,16 +215,14 @@ export function GalleryScene({
         <pointLight key={x} position={[x, room.height - 0.6, 0]} intensity={room.id === "lobby" ? 14 : 9} color={palette.light} />
       ))}
 
-      <Room room={room} palette={palette} count={roomCounts[room.id]} onWalk={onWalk} />
+      <Room room={room} palette={palette} onWalk={onWalk} />
       {room.doors.map((door) => (
         <Doorway
-          key={`${door.wall}-${door.to}`}
+          key={`${door.wall}-${door.along}-${door.to}`}
           door={door}
           room={room}
-          to={PALETTES[door.to]}
+          to={paletteOf(door.toSection)}
           toLobby={door.to === "lobby"}
-          title={roomTitle(door.to)}
-          count={roomCounts[door.to]}
           onEnter={onDoor}
         />
       ))}
@@ -325,12 +319,10 @@ const WALL_ROTATION: Record<WallId, number> = { west: Math.PI / 2, east: -Math.P
 function Room({
   room,
   palette,
-  count,
   onWalk,
 }: {
   room: RoomLayout;
   palette: RoomPalette;
-  count?: number;
   onWalk: (x: number, z: number) => void;
 }) {
   const { length: L, width: W, height: H } = room;
@@ -346,10 +338,18 @@ function Room({
             { text: "Các khu trưng bày mở ra hai bên sảnh", font: "500 36px system-ui, sans-serif", color: palette.bannerSub, gap: 0 },
           ])
         : textTexture(1024, 280, null, [
-            { text: roomTitle(room.id).toUpperCase(), font: "700 104px Georgia, 'Times New Roman', serif", color: palette.bannerText, gap: 22 },
-            { text: `${count ?? room.items.length} tác phẩm`, font: "500 46px system-ui, sans-serif", color: palette.bannerSub, gap: 0 },
+            { text: room.title.toUpperCase(), font: "700 104px Georgia, 'Times New Roman', serif", color: palette.bannerText, gap: 22 },
+            {
+              // A sub-room says where it belongs: "G.1 · Khu Game · 12 tác phẩm".
+              text: [room.code, room.kind === "sub" && room.section && `Khu ${themeLabel(room.section)}`, `${room.total} tác phẩm`]
+                .filter(Boolean)
+                .join(" · "),
+              font: "500 46px system-ui, sans-serif",
+              color: palette.bannerSub,
+              gap: 0,
+            },
           ]),
-    [isLobby, palette, room.id, count, room.items.length],
+    [isLobby, palette, room.title, room.code, room.kind, room.section, room.total],
   );
   const letteringSize: [number, number] = isLobby ? [6, 2.81] : [3.4, 0.93];
   const letteringY = isLobby ? H - 2.2 : H - 0.95;
@@ -707,39 +707,77 @@ function vistaTexture(p: RoomPalette, toLobby: boolean): { texture: THREE.Canvas
   return { texture, art: { cx: VISTA_W / 2, cy: top + fh * 0.55, maxW: fw * 0.42 } };
 }
 
+/** An arched opening, `w` wide and `h` tall at the crown, standing on y = 0 and centred on x = 0. */
+function archShape<T extends THREE.Path>(w: number, h: number, shape: T): T {
+  const r = w / 2;
+  shape.moveTo(-r, 0);
+  shape.lineTo(r, 0);
+  shape.lineTo(r, h - r);
+  shape.absarc(0, h - r, r, 0, Math.PI, false);
+  shape.lineTo(-r, 0);
+  return shape;
+}
+
+/** The opening of an archway (textured with the view through it), and its frame standing out from the wall. */
+function useArchGeometry(w: number, h: number, jamb: number, reveal: number) {
+  const opening = useMemo(() => {
+    const geometry = new THREE.ShapeGeometry(archShape(w, h, new THREE.Shape()), 24);
+    // ShapeGeometry's UVs are its x, y in metres: map them onto the 0-1 square of the view texture.
+    const pos = geometry.attributes.position;
+    const uv = new Float32Array(pos.count * 2);
+    for (let i = 0; i < pos.count; i++) {
+      uv[i * 2] = (pos.getX(i) + w / 2) / w;
+      uv[i * 2 + 1] = pos.getY(i) / h;
+    }
+    geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+    return geometry;
+  }, [w, h]);
+  const frame = useMemo(() => {
+    const outer = archShape(w + 2 * jamb, h + jamb, new THREE.Shape());
+    outer.holes.push(archShape(w, h, new THREE.Path()));
+    return new THREE.ExtrudeGeometry(outer, { depth: reveal, bevelEnabled: false, curveSegments: 24 });
+  }, [w, h, jamb, reveal]);
+  useEffect(
+    () => () => {
+      opening.dispose();
+      frame.dispose();
+    },
+    [opening, frame],
+  );
+  return { opening, frame };
+}
+
 /**
- * A doorway through a thick wall: jambs and lintel in the colours of the room it leads to, a sign above, and
- * through the opening a view of that room with its main work on the far wall. Clicking it, or walking into
- * it (see CameraRig), goes through.
+ * A way through a thick wall, in the colours of the room it leads to, with a sign above and, through the opening,
+ * a view of that room with its main work on the far wall. A door has square jambs and a lintel; an archway (into a
+ * sub-room) is open and rounded, so it reads as part of the same wing rather than a separate space. Clicking it,
+ * or walking into it (see CameraRig), goes through.
  */
 function Doorway({
   door,
   room,
   to,
   toLobby,
-  title,
-  count,
   onEnter,
 }: {
   door: Door;
   room: RoomLayout;
   to: RoomPalette;
   toLobby: boolean;
-  title: string;
-  count?: number;
   onEnter: (door: Door) => void;
 }) {
-  const { width: w, height: h } = door;
+  const { width: w, height: h, title, count } = door;
+  const arch = door.kind === "arch";
   const big = room.id === "lobby";
   const sign = useMemo(
     () =>
       textTexture(768, 192, to.accent, [
-        { text: title.toUpperCase(), font: "700 64px system-ui, sans-serif", color: to.bannerText, gap: count === undefined ? 0 : 10 },
+        { text: title.toUpperCase(), font: `700 ${arch ? 56 : 64}px system-ui, sans-serif`, color: to.bannerText, gap: count === undefined ? 0 : 10 },
         ...(count === undefined
           ? []
           : [{ text: `${count} tác phẩm`, font: "500 40px system-ui, sans-serif", color: to.bannerSub, gap: 0 }]),
       ]),
-    [to, title, count],
+    [to, title, count, arch],
   );
   const vista = useMemo(() => vistaTexture(to, toLobby), [to, toLobby]);
   const handlers = {
@@ -760,15 +798,22 @@ function Doorway({
   const { x, z } = doorPlacement(room, door);
   const jamb = big ? 0.28 : 0.2;
   const reveal = big ? 0.45 : 0.35;
-  const signSize: [number, number] = big ? [2.8, 0.7] : [2, 0.5];
+  const signSize: [number, number] = big ? [2.8, 0.7] : arch ? [2.4, 0.6] : [2, 0.5];
+  const archGeometry = useArchGeometry(w, h, jamb, reveal);
   return (
     <group position={[x, 0, z]} rotation-y={WALL_ROTATION[door.wall]}>
       <group {...handlers}>
         {/* The opening, with the next room seen through it. */}
-        <mesh position={[0, h / 2, 0.01]}>
-          <planeGeometry args={[w, h]} />
-          <meshBasicMaterial map={vista.texture} toneMapped={false} fog={false} />
-        </mesh>
+        {arch ? (
+          <mesh geometry={archGeometry.opening} position-z={0.01}>
+            <meshBasicMaterial map={vista.texture} toneMapped={false} fog={false} />
+          </mesh>
+        ) : (
+          <mesh position={[0, h / 2, 0.01]}>
+            <planeGeometry args={[w, h]} />
+            <meshBasicMaterial map={vista.texture} toneMapped={false} fog={false} />
+          </mesh>
+        )}
         {door.peek && (
           <Suspense fallback={null}>
             <PeekArt
@@ -779,24 +824,32 @@ function Doorway({
             />
           </Suspense>
         )}
-        {/* Sign above the door. */}
-        <mesh position={[0, h + (big ? 0.75 : 0.55), 0.03]}>
+        {/* Sign above the opening. */}
+        <mesh position={[0, h + (big ? 0.75 : arch ? 0.6 : 0.55), 0.03]}>
           <planeGeometry args={signSize} />
           <meshBasicMaterial map={sign} toneMapped={false} fog={false} />
         </mesh>
       </group>
       <Glow size={[w * 1.2, h * 1.1]} color={to.light} opacity={0.3} position={[0, h * 0.45, 0.02]} />
-      {/* Jambs and lintel stand out from the wall, so the doorway reads as a passage through it. */}
-      {[-1, 1].map((s) => (
-        <mesh key={s} position={[(s * (w + jamb)) / 2, h / 2, reveal / 2]}>
-          <boxGeometry args={[jamb, h + jamb, reveal]} />
+      {arch ? (
+        <mesh geometry={archGeometry.frame}>
           <meshStandardMaterial color={to.accent} roughness={0.6} />
         </mesh>
-      ))}
-      <mesh position={[0, h + jamb / 2, reveal / 2]}>
-        <boxGeometry args={[w + 2 * jamb, jamb, reveal]} />
-        <meshStandardMaterial color={to.accent} roughness={0.6} />
-      </mesh>
+      ) : (
+        <>
+          {/* Jambs and lintel stand out from the wall, so the doorway reads as a passage through it. */}
+          {[-1, 1].map((s) => (
+            <mesh key={s} position={[(s * (w + jamb)) / 2, h / 2, reveal / 2]}>
+              <boxGeometry args={[jamb, h + jamb, reveal]} />
+              <meshStandardMaterial color={to.accent} roughness={0.6} />
+            </mesh>
+          ))}
+          <mesh position={[0, h + jamb / 2, reveal / 2]}>
+            <boxGeometry args={[w + 2 * jamb, jamb, reveal]} />
+            <meshStandardMaterial color={to.accent} roughness={0.6} />
+          </mesh>
+        </>
+      )}
       {/* Threshold stone, and the next room's light spilling onto the floor. */}
       <mesh position={[0, 0.01, reveal / 2]}>
         <boxGeometry args={[w, 0.02, reveal]} />
@@ -1559,7 +1612,8 @@ function textTexture(width: number, height: number, background: string | null, l
   for (const r of rows) {
     ctx.font = r.font;
     ctx.fillStyle = r.color;
-    ctx.fillText(r.text, width / 2, y);
+    // Long names are squeezed to fit rather than cut off.
+    ctx.fillText(r.text, width / 2, y, width * 0.92);
     y += r.size * 1.15 + r.gapAfter;
   }
 

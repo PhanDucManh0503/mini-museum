@@ -8,6 +8,8 @@
  */
 import { cacheLife, cacheTag } from "next/cache";
 import { ARTWORKS, TOUR } from "./catalog";
+import { collectionSlug } from "./collections";
+import { normalizeForSearch } from "./search";
 import {
   PublicArtworkSchema,
   mediumLabel,
@@ -30,16 +32,6 @@ export type TourStop = { step: number; note?: string; artwork: PublicArtwork };
 /** Drops moderation fields (and anything else not in the public schema) before data leaves the server. */
 function toPublic(artwork: Artwork): PublicArtwork {
   return PublicArtworkSchema.parse(artwork);
-}
-
-/** Lowercase, strip Vietnamese diacritics, and turn đ into d, so "canh dong" finds "Cánh đồng". */
-export function normalizeForSearch(text: string): string {
-  return text
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
-    .replace(/đ/g, "d")
-    .trim();
 }
 
 /**
@@ -66,9 +58,12 @@ function searchText(a: Artwork): string {
     .join(" ");
 }
 
-/** Approved works, newest first, optionally filtered by section and medium, and by a search (see searchText). */
+/**
+ * Approved works, newest first, optionally filtered by section, medium and collection (slug of `fandom`, see
+ * collections.ts), and by a search (see searchText).
+ */
 export async function listArtworks(
-  filter: { theme?: ThemeId; medium?: MediumId; q?: string } = {},
+  filter: { theme?: ThemeId; medium?: MediumId; collection?: string; q?: string } = {},
 ): Promise<PublicArtwork[]> {
   "use cache";
   cacheTag(ARTWORKS_CACHE_TAG);
@@ -78,6 +73,7 @@ export async function listArtworks(
   return approved()
     .filter((a) => !filter.theme || a.theme === filter.theme)
     .filter((a) => !filter.medium || a.medium === filter.medium)
+    .filter((a) => !filter.collection || (a.fandom && collectionSlug(a.fandom) === filter.collection))
     .filter((a) => matches(searchText(a)))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .map(toPublic);

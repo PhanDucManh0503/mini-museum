@@ -27,7 +27,6 @@ import { useNarrator, type Segment } from "@/components/gallery-3d/narrator";
 import { EMOTES, useLiveVisitors, type Emote, type Pose } from "@/components/gallery-3d/live-visitors";
 import {
   GalleryScene,
-  roomTitle,
   useHoverCursorReset,
   type ProcessPlay,
   type SpawnRequest,
@@ -39,11 +38,13 @@ import {
   arrivalPoint,
   layoutGallery,
   roomById,
+  roomLabel,
   stepBack,
   type Door,
   type PlacedArtwork,
   type RoomId,
 } from "@/lib/gallery-3d/layout";
+import { demoEntries, demoSize } from "@/lib/gallery-3d/demo";
 import { AVATARS, avatarLabel, avatarThumb, type AvatarId } from "@/lib/gallery-3d/avatars";
 import { totalMs } from "@/lib/process/timeline";
 import { artworkPath } from "@/lib/site";
@@ -104,13 +105,14 @@ function tourScript({ artwork, note }: PlacedArtwork, playProcess: () => void): 
   return segments;
 }
 
-export default function Gallery3D({ entries }: { entries: Gallery3DEntry[] }) {
+export default function Gallery3D({ entries: realEntries }: { entries: Gallery3DEntry[] }) {
+  // ?demo=300 on the dev server: a made-up big exhibition, to try sub-rooms (lib/gallery-3d/demo.ts).
+  const [entries] = useState(() => {
+    const size = demoSize();
+    return size ? demoEntries(realEntries, size) : realEntries;
+  });
   const layout = useMemo(() => layoutGallery(entries), [entries]);
   const total = layout.items.length;
-  const roomCounts = useMemo(
-    () => Object.fromEntries(layout.rooms.map((r) => [r.id, r.items.length])) as Partial<Record<RoomId, number>>,
-    [layout],
-  );
 
   // The room on screen. Callbacks that fire later read the ref, so it mirrors the state.
   const [roomId, setRoomIdState] = useState<RoomId>("lobby");
@@ -345,12 +347,13 @@ export default function Gallery3D({ entries }: { entries: Gallery3DEntry[] }) {
   );
   const onDoor = useCallback((door: Door) => goToRoom(door.to), [goToRoom]);
 
-  // While visiting a room, fetch the next one's images (from the hall: the first room, where the tour starts).
+  // While visiting a room, fetch the next one's images in visiting order (from the hall: the first room, where
+  // the tour starts).
   const nextRoomTextures = useMemo(() => {
-    const nextId = roomId === "lobby" ? layout.rooms[0]?.id : room.doors.find((d) => d.to !== "lobby")?.to;
-    if (!nextId || nextId === "lobby") return [];
-    return roomById(layout, nextId).items.map((i) => i.artwork.textureUrl ?? i.artwork.imageUrl);
-  }, [layout, room, roomId]);
+    const next = layout.rooms[layout.rooms.indexOf(room) + 1];
+    if (!next) return [];
+    return next.items.map((i) => i.artwork.textureUrl ?? i.artwork.imageUrl);
+  }, [layout, room]);
 
   const step = (delta: number) => {
     const from = tour?.index ?? selected;
@@ -375,7 +378,6 @@ export default function Gallery3D({ entries }: { entries: Gallery3DEntry[] }) {
         <Suspense fallback={null}>
           <GalleryScene
             room={room}
-            roomCounts={roomCounts}
             nextRoomTextures={nextRoomTextures}
             hovered={hovered}
             active={activeIndex}
@@ -402,7 +404,7 @@ export default function Gallery3D({ entries }: { entries: Gallery3DEntry[] }) {
         <div key={visit} aria-hidden className="pointer-events-none absolute inset-0">
           <div className="absolute inset-0 animate-[room-fade_0.8s_ease-out_forwards] bg-black motion-reduce:hidden" />
           <p className="absolute inset-x-0 top-[38%] animate-[room-title_2.2s_ease-out_forwards] text-center font-display text-3xl font-bold text-white opacity-0 drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)] sm:text-5xl">
-            {roomTitle(roomId)}
+            {roomLabel(room)}
           </p>
         </div>
       )}
@@ -436,12 +438,14 @@ export default function Gallery3D({ entries }: { entries: Gallery3DEntry[] }) {
           <select
             value={roomId}
             onChange={(e) => goToRoom(e.target.value as RoomId)}
-            className="cursor-pointer rounded-full bg-transparent py-0.5 pr-1 font-semibold outline-offset-2"
+            // A native select is as wide as its longest option: keep long sub-room names from covering the buttons beside it.
+            className="max-w-[34vw] cursor-pointer truncate rounded-full bg-transparent py-0.5 pr-1 font-semibold outline-offset-2 sm:max-w-[18rem]"
           >
-            <option value="lobby">{roomTitle("lobby")}</option>
+            <option value="lobby">{layout.lobby.title}</option>
+            {/* Sub-rooms are listed under their section, indented. */}
             {layout.rooms.map((r) => (
               <option key={r.id} value={r.id}>
-                {roomTitle(r.id)} ({r.items.length})
+                {r.kind === "sub" ? `\u00a0\u00a0\u00a0${roomLabel(r)}` : r.title} ({r.items.length})
               </option>
             ))}
           </select>
@@ -466,7 +470,16 @@ export default function Gallery3D({ entries }: { entries: Gallery3DEntry[] }) {
         <div className="absolute left-1/2 top-12 max-h-[calc(100%-8rem)] w-[min(92vw,26rem)] -translate-x-1/2 overflow-y-auto rounded-2xl bg-white/92 p-3.5 text-[13px] shadow-lg sm:top-16 sm:max-h-[calc(100%-9rem)] sm:p-4 sm:text-sm backdrop-blur [@media(max-height:500px)]:top-3 [@media(max-height:500px)]:max-h-[calc(100%-5rem)] [@media(max-height:500px)]:w-[min(60vw,26rem)]">
           <p className="font-display text-[15px] font-semibold sm:text-base">Chào mừng đến phòng tranh</p>
           <ul className="mt-2 space-y-1 text-ink-soft">
-            <li>• Mỗi khu là một phòng riêng: {layout.rooms.map((r) => roomTitle(r.id).replace("Khu ", "")).join(", ")}. Bấm vào cửa hoặc đi thẳng vào cửa để sang phòng, hay chọn khu ở ô phía trên.</li>
+            <li>
+              • Mỗi khu là một phòng riêng:{" "}
+              {layout.rooms
+                .filter((r) => r.kind === "section")
+                .map((r) => r.title.replace("Khu ", ""))
+                .join(", ")}
+              . Bấm vào cửa hoặc đi thẳng vào cửa để sang phòng, hay chọn phòng ở ô phía trên.
+              {layout.rooms.some((r) => r.kind === "sub") &&
+                " Khu nhiều tranh có thêm các phòng nhỏ theo bộ sưu tập, vào qua lối vòm hai bên phòng."}
+            </li>
             <li>• Bấm “Tour có thuyết minh” để được dẫn đi xem từng bức tranh qua các phòng và nghe giới thiệu.</li>
             <li>• Hoặc tự do: kéo chuột/vuốt để nhìn, bấm xuống sàn để đi tới, bấm vào tranh để xem.</li>
             {/* Keyboard help only where there is a mouse, not on phones and tablets. */}

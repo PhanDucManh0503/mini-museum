@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Search } from "lucide-react";
+import Image from "next/image";
+import { ChevronRight, Search } from "lucide-react";
 import { ArtworkGrid } from "@/components/artwork-card";
-import { listArtworks } from "@/lib/artworks/repository";
+import { collectionSlug, planSection } from "@/lib/artworks/collections";
+import { getExhibitionOrder, listArtworks } from "@/lib/artworks/repository";
 import {
   MEDIUMS,
   THEMES,
@@ -20,11 +22,16 @@ export const metadata: Metadata = {
   description: "Tất cả tác phẩm đang trưng bày, lọc theo thể loại, chất liệu hoặc tìm theo tên tranh.",
 };
 
-type Filter = { theme?: ThemeId; medium?: MediumId; q?: string };
+type Filter = { theme?: ThemeId; medium?: MediumId; collection?: string; q?: string };
 
 /** Link to the gallery with this filter; undefined fields are left out of the URL. */
-function galleryHref({ theme, medium, q }: Filter): string {
-  const params = new URLSearchParams({ ...(theme && { theme }), ...(medium && { medium }), ...(q && { q }) });
+function galleryHref({ theme, medium, collection, q }: Filter): string {
+  const params = new URLSearchParams({
+    ...(theme && { theme }),
+    ...(collection && theme && { bo: collection }),
+    ...(medium && { medium }),
+    ...(q && { q }),
+  });
   const query = params.toString();
   return query ? `/gallery?${query}` : "/gallery";
 }
@@ -33,7 +40,9 @@ function readFilter(sp: Record<string, string | string[] | undefined>): Filter {
   const theme = typeof sp.theme === "string" && isThemeId(sp.theme) ? sp.theme : undefined;
   const medium = typeof sp.medium === "string" && isMediumId(sp.medium) ? sp.medium : undefined;
   const q = typeof sp.q === "string" && sp.q.trim() ? sp.q.trim().slice(0, 100) : undefined;
-  return { theme, medium, q };
+  // A collection only makes sense inside its section ("bo" = bộ sưu tập).
+  const collection = theme && typeof sp.bo === "string" && /^[a-z0-9-]{1,60}$/.test(sp.bo) ? sp.bo : undefined;
+  return { theme, medium, collection, q };
 }
 
 export default function GalleryPage({ searchParams }: PageProps<"/gallery">) {
@@ -50,9 +59,31 @@ export default function GalleryPage({ searchParams }: PageProps<"/gallery">) {
   );
 }
 
+/**
+ * A section's collections: the same groups, names and room codes as its sub-rooms in the 3D gallery (planSection),
+ * so "G.1 · Genshin Impact" means the same thing everywhere. Empty while the section fits in one room.
+ */
+async function sectionCollections(theme: ThemeId) {
+  const entries = (await getExhibitionOrder()).filter((e) => e.artwork.theme === theme);
+  const plan = planSection(theme, entries);
+  const byCollection = new Map<string, { slug: string; name: string; code: string; count: number; cover: (typeof entries)[number]["artwork"] }>();
+  for (const room of plan.subRooms) {
+    if (!room.collection || byCollection.has(room.collection)) continue;
+    // Counted like the filtered list below: every work of the collection, including one hung as the section's
+    // main work in its own room.
+    const count = entries.filter((e) => e.artwork.fandom && collectionSlug(e.artwork.fandom) === room.collection).length;
+    byCollection.set(room.collection, { slug: room.collection, name: room.name, code: room.code, count, cover: room.entries[0].artwork });
+  }
+  return [...byCollection.values()];
+}
+
 async function GalleryResults({ filter }: { filter: Promise<Filter> }) {
-  const { theme, medium, q } = await filter;
-  const artworks = await listArtworks({ theme, medium, q });
+  const { theme, medium, collection, q } = await filter;
+  const [artworks, collections] = await Promise.all([
+    listArtworks({ theme, medium, collection, q }),
+    theme ? sectionCollections(theme) : Promise.resolve([]),
+  ]);
+  const current = collections.find((c) => c.slug === collection);
 
   return (
     <>
@@ -77,7 +108,7 @@ async function GalleryResults({ filter }: { filter: Promise<Filter> }) {
                 key={m.id}
                 small
                 // Clicking the active medium again clears it.
-                href={galleryHref({ theme, medium: medium === m.id ? undefined : m.id, q })}
+                href={galleryHref({ theme, collection, medium: medium === m.id ? undefined : m.id, q })}
                 active={medium === m.id}
                 label={m.label}
               />
@@ -86,6 +117,7 @@ async function GalleryResults({ filter }: { filter: Promise<Filter> }) {
         </div>
         <form action="/gallery" role="search" className="flex w-full items-center gap-2 lg:max-w-sm">
           {theme && <input type="hidden" name="theme" value={theme} />}
+          {collection && <input type="hidden" name="bo" value={collection} />}
           {medium && <input type="hidden" name="medium" value={medium} />}
           <label htmlFor="q" className="sr-only">
             Tìm tác phẩm
@@ -108,9 +140,66 @@ async function GalleryResults({ filter }: { filter: Promise<Filter> }) {
         </form>
       </div>
 
+      {theme && collections.length > 0 && (
+        <nav aria-labelledby="collections-heading" className="mt-6">
+          <h2 id="collections-heading" className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-soft">
+            Bộ sưu tập trong khu {themeLabel(theme)}
+          </h2>
+          <ul className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
+            {collections.map((c) => {
+              const active = c.slug === collection;
+              return (
+                <li key={c.slug} className="shrink-0">
+                  <Link
+                    // Clicking the open collection again goes back to the whole section.
+                    href={galleryHref({ theme, medium, collection: active ? undefined : c.slug, q })}
+                    aria-current={active ? "page" : undefined}
+                    className={`flex w-56 items-center gap-3 rounded-2xl border p-2 pr-3 transition ${
+                      active ? "border-ink bg-ink text-white" : "border-ink/15 bg-white/60 hover:bg-white"
+                    }`}
+                  >
+                    <Image
+                      src={c.cover.imageUrl}
+                      alt=""
+                      width={56}
+                      height={56}
+                      sizes="56px"
+                      className="size-14 shrink-0 rounded-lg bg-wall-deep object-cover"
+                    />
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold">{c.name}</span>
+                      <span className={`block text-xs ${active ? "text-white/75" : "text-ink-soft"}`}>
+                        {c.code} · {c.count} tác phẩm
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+      )}
+
+      {/* Where the visitor is: Triển lãm / Game / Genshin Impact. */}
+      {current && theme && (
+        <nav aria-label="Vị trí" className="mt-5 flex flex-wrap items-center gap-1 text-sm text-ink-soft">
+          <Link href={galleryHref({ medium, q })} className="hover:text-ink hover:underline">
+            Triển lãm
+          </Link>
+          <ChevronRight aria-hidden className="size-3.5" />
+          <Link href={galleryHref({ theme, medium, q })} className="hover:text-ink hover:underline">
+            {themeLabel(theme)}
+          </Link>
+          <ChevronRight aria-hidden className="size-3.5" />
+          <span aria-current="page" className="font-semibold text-ink">
+            {current.name}
+          </span>
+        </nav>
+      )}
+
       <p className="mt-6 text-sm text-ink-soft" aria-live="polite">
         {artworks.length} tác phẩm
-        {theme ? ` trong khu ${themeLabel(theme)}` : ""}
+        {current ? ` trong bộ sưu tập ${current.name}` : theme ? ` trong khu ${themeLabel(theme)}` : ""}
         {medium ? `, vẽ bằng ${mediumLabel(medium).toLowerCase()}` : ""}
         {q ? ` khớp với “${q}”` : ""}
       </p>
