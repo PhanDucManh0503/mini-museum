@@ -50,11 +50,40 @@ test("the audio tour narrates with subtitles, pauses, and stops when the visitor
   expect(errors).toEqual([]);
 });
 
-test("the audio tour ends with a thank-you screen after the last work", async ({ page }) => {
+test("the audio tour waits after each work, then ends with a thank-you screen", async ({ page }) => {
   const errors = await openRoom(page);
   // On a fresh room, "previous" from the first work goes round to the last one.
   await page.getByRole("button", { name: "Tranh trước" }).click();
   await page.getByRole("button", { name: "Tour có thuyết minh", exact: true }).click();
-  await expect(page.getByText("Cảm ơn bạn đã tham quan!")).toBeVisible({ timeout: 150_000 });
+  // Once the narration is over the tour stays at the work until the visitor goes on.
+  const end = page.getByRole("button", { name: "Kết thúc tour" });
+  await expect(end).toBeVisible({ timeout: 150_000 });
+  await expect(page.getByText(/· Đã nghe xong/)).toBeVisible();
+  await page.waitForTimeout(3000);
+  await expect(page.getByText("Cảm ơn bạn đã tham quan!")).toHaveCount(0);
+  await end.click();
+  await expect(page.getByText("Cảm ơn bạn đã tham quan!")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("standing at a work, the visitor can choose to hear its narration, which stops when they turn away", async ({
+  page,
+}) => {
+  // The work with a description and drawing steps: its narration is long enough to still be playing below.
+  const errors = await openRoom(page, "?tranh=n6c2go");
+  const subtitle = page.locator("p[aria-live=polite]");
+  await page.getByRole("complementary", { name: "Thông tin tác phẩm" }).getByRole("button", { name: "Đóng" }).click();
+
+  const card = page.getByText("Trước mặt bạn").locator("..");
+  await expect(card).toContainText("Go Beyond", { timeout: 90_000 });
+  await expect(subtitle).toHaveCount(0);
+  await card.getByRole("button", { name: "Nghe thuyết minh" }).click();
+  await expect(subtitle).not.toBeEmpty();
+  await expect(card.getByRole("button", { name: "Dừng nghe" })).toBeVisible();
+
+  await page.keyboard.down("ArrowLeft");
+  await expect(card).toHaveCount(0, { timeout: 30_000 });
+  await page.keyboard.up("ArrowLeft");
+  await expect(subtitle).toHaveCount(0);
   expect(errors).toEqual([]);
 });

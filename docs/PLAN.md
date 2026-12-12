@@ -319,7 +319,7 @@ Phòng tranh 3D để người xem dạo quanh như đi triển lãm thật. Th�
 - [x] **3D.0e.** Máy không hỗ trợ WebGL hiện thông báo và link sang bản 2D; thư viện 3D chỉ tải ở trang này.
 - [x] **3D.0f.** Chỉnh cho điện thoại: thanh menu một dòng, đứng lùi xa hơn để thấy trọn tranh phía trên bảng thông tin.
 - [x] **3D.4. Ánh sáng:** phòng tối ấm, mỗi bức tranh có đèn rọi (đèn trên trần, chùm sáng, quầng sáng trên tường và sàn); tranh đang xem sáng hơn. Làm bằng ánh sáng giả (không đổ bóng thật) để điện thoại vẫn mượt.
-- [x] **3D.6. Tour tự động có thuyết minh:** bấm một nút là đi lần lượt từng bức, đọc lời dẫn, tên tranh, người vẽ và thuyết minh (hoặc mô tả của học sinh), nghe xong tự sang bức tiếp; tạm dừng/tiếp tục, tắt giọng (vẫn có phụ đề), dừng tour; tự đi bằng phím hoặc bấm sàn thì tour dừng; hết tour có màn hình cảm ơn.
+- [x] **3D.6. Tour tự động có thuyết minh:** bấm một nút là đi lần lượt từng bức, đọc lời dẫn, tên tranh, người vẽ và thuyết minh (hoặc mô tả của học sinh); nghe xong thì đứng chờ, người xem bấm "Đi tiếp" (hoặc "Nghe lại") như dùng máy thuyết minh thật, không tự bị kéo sang bức sau (12/12/2026); tạm dừng/tiếp tục, tắt giọng (vẫn có phụ đề), dừng tour; tự đi bằng phím hoặc bấm sàn thì tour dừng; hết tour có màn hình cảm ơn.
   - Giọng đọc: file âm thanh của tác phẩm nếu có (`audioUrl`), không thì giọng tiếng Việt của trình duyệt; máy không có giọng tiếng Việt thì chỉ hiện phụ đề.
 - [x] **3D.0g.** Responsive cho phòng 3D: điện thoại dọc/ngang (màn thấp thì nút chỉ còn biểu tượng), tablet, desktop; không còn footer làm trang cuộn dưới phòng 3D.
 
@@ -336,7 +336,7 @@ Phòng tranh 3D để người xem dạo quanh như đi triển lãm thật. Th�
     sang phòng mới thì tranh hiện dần khi ảnh về. e2e `room-3d` kiểm màn hình chờ chỉ hiện một lần.
 - [ ] **3D.2. Thử trên điện thoại thật** (Android tầm trung + iPhone): có mượt không, nóng máy không, thời gian tải. Ghi kết quả vào đây.
 - [x] **3D.3. Ảnh tranh riêng cho 3D:** `textureUrl`, bản 1024 px (WebP, 3,9 MB cho 37 tranh) do script nhập ảnh tạo; phòng 3D không tải ảnh 2000 px nữa. Khi có kho ảnh (DB.4) thì thành `texture.webp`.
-- [ ] **3D.5. Thuyết minh khi tự dạo (ngoài tour):** đến gần tranh thì tự phát (âm thanh theo vị trí, đi xa thì nhỏ dần). Phụ đề và thuyết minh trong tour đã có ở 3D.6. Cần: P1.3 hoặc 3D.7.
+- [x] **3D.5. Thuyết minh khi tự dạo (ngoài tour):** đứng trước một bức tranh (đúng phòng, nhìn về phía tranh, không xa quá chỗ đứng xem 2 m) thì hiện thẻ "Trước mặt bạn" có nút "Nghe thuyết minh"; khung thông tin tranh cũng có nút này. Người xem tự chọn nghe, không tự phát. Lời đọc như trong tour nhưng bỏ lời dẫn viết riêng cho tour; quay đi hay đi chỗ khác thì dừng. (`src/lib/gallery-3d/facing.ts`)
 - [ ] **3D.7. Học sinh tự thu âm giới thiệu tranh của mình** ngay trong form đăng tranh (P2.4): ghi âm trên trình duyệt, nghe lại, gửi kèm tranh, admin duyệt cùng tranh.
 - [ ] **3D.8. Giọng đọc AI tiếng Việt cho tranh không có bản thu âm:** tạo file âm thanh một lần khi tác phẩm được duyệt, lưu lại để phát; giáo viên/admin nghe thử trước khi bật.
 - [x] **3D.9. Không đi xuyên đồ vật:** chặn va chạm với ghế, bục tượng, nhân vật.
