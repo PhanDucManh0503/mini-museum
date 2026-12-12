@@ -1,7 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { openRoom } from "./support";
 
-test.describe.configure({ timeout: 120_000 });
+test.describe.configure({ timeout: 180_000 });
+// Smaller than a laptop screen: CI draws the room without a GPU, and fewer pixels mean more frames a second.
+test.use({ viewport: { width: 960, height: 540 } });
 
 test("the audio tour narrates with subtitles, pauses, and stops when the visitor walks", async ({ page }) => {
   const errors = await openRoom(page);
@@ -12,7 +14,7 @@ test("the audio tour narrates with subtitles, pauses, and stops when the visitor
   await tourButton.click();
   await expect(card).toContainText("· 1/");
   // The tour walks to the first work before it speaks: slow without a GPU, as on CI.
-  await expect(subtitle).not.toBeEmpty({ timeout: 30_000 });
+  await expect(subtitle).not.toBeEmpty({ timeout: 90_000 });
 
   await page.getByRole("button", { name: "Tạm dừng" }).click();
   await expect(card).toContainText("Đang tạm dừng");
@@ -44,6 +46,6 @@ test("the audio tour ends with a thank-you screen after the last work", async ({
   // On a fresh room, "previous" from the first work goes round to the last one.
   await page.getByRole("button", { name: "Tranh trước" }).click();
   await page.getByRole("button", { name: "Tour có thuyết minh", exact: true }).click();
-  await expect(page.getByText("Cảm ơn bạn đã tham quan!")).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText("Cảm ơn bạn đã tham quan!")).toBeVisible({ timeout: 150_000 });
   expect(errors).toEqual([]);
 });

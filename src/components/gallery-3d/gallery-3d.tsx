@@ -20,6 +20,7 @@ import {
   Volume2,
   VolumeX,
   X,
+  ZoomOut,
 } from "lucide-react";
 import { NarrationPlayer } from "@/components/narration-player";
 import { splitSentences, useVietnameseVoice } from "@/components/speech";
@@ -46,6 +47,7 @@ import {
   type RoomId,
 } from "@/lib/gallery-3d/layout";
 import { demoEntries, demoSize } from "@/lib/gallery-3d/demo";
+import { BASE_FOV } from "@/lib/gallery-3d/zoom";
 import { AVATARS, avatarLabel, avatarThumb, type AvatarId } from "@/lib/gallery-3d/avatars";
 import { totalMs } from "@/lib/process/timeline";
 import { artworkPath } from "@/lib/site";
@@ -130,6 +132,9 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
   const [showHelp, setShowHelp] = useState(true);
   /** The plan of the whole exhibition (M key, or the minimap). */
   const [showMap, setShowMap] = useState(false);
+  /** Zoomed in with two fingers or the mouse wheel; bumping zoomReset zooms back out. */
+  const [zoomed, setZoomed] = useState(false);
+  const [zoomReset, setZoomReset] = useState(0);
   const [finished, setFinished] = useState(false);
   const [voiceOn, setVoiceOn] = useState(true);
   const [processPlay, setProcessPlay] = useState<ProcessPlay | null>(null);
@@ -391,7 +396,7 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#2e2620]">
       <Canvas
-        camera={{ fov: 70, near: 0.05, far: 100, position: [layout.lobby.start.x, 1.6, layout.lobby.start.z] }}
+        camera={{ fov: BASE_FOV, near: 0.05, far: 100, position: [layout.lobby.start.x, 1.6, layout.lobby.start.z] }}
         dpr={[1, 1.75]}
         gl={{ antialias: true }}
         aria-label="Phòng tranh 3D"
@@ -415,6 +420,8 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
             onProcessDone={onProcessDone}
             poseRef={poseRef}
             live={{ ids: live.others, poses: live.poses, avatars: live.avatars, emotes: live.emotes }}
+            zoomReset={zoomReset}
+            onZoomedChange={setZoomed}
           />
         </Suspense>
       </Canvas>
@@ -505,6 +512,10 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
             </li>
             <li>• Bấm “Tour có thuyết minh” để được dẫn đi xem từng bức tranh qua các phòng và nghe giới thiệu.</li>
             <li>• Hoặc tự do: kéo chuột/vuốt để nhìn, bấm xuống sàn để đi tới, bấm vào tranh để xem.</li>
+            <li>
+              • Muốn nhìn gần nét vẽ: <span className="pointer-fine:hidden">mở rộng hai ngón trên màn hình</span>
+              <span className="pointer-coarse:hidden">lăn chuột</span> để phóng to, đứng yên tại chỗ.
+            </li>
             {/* Keyboard help only where there is a mouse, not on phones and tablets. */}
             <li>• Bản đồ nhỏ ở góc cho biết bạn đang đứng đâu và nhìn hướng nào; bấm vào để xem sơ đồ cả triển lãm.</li>
             <li className="pointer-coarse:hidden">• Máy tính: W/S hoặc ↑/↓ để đi, A/D bước ngang, ←/→ để xoay, M để mở sơ đồ.</li>
@@ -646,6 +657,17 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
           tour || current || showHelp ? "max-sm:hidden" : ""
         }`}
       />
+
+      {/* Zoomed in (pinch or wheel): one tap back to the normal view, just above the controls. */}
+      {zoomed && (
+        <button
+          type="button"
+          onClick={() => setZoomReset((n) => n + 1)}
+          className="absolute inset-x-0 bottom-[calc(max(0.5rem,env(safe-area-inset-bottom))+3rem)] mx-auto flex w-fit items-center gap-1.5 rounded-full bg-black/65 px-3 py-1.5 text-[13px] font-semibold text-white shadow-lg backdrop-blur sm:bottom-[4.25rem] sm:text-sm"
+        >
+          <ZoomOut aria-hidden className="size-4" /> Thu nhỏ lại
+        </button>
+      )}
 
       {/* Bottom controls */}
       {total > 0 && (

@@ -17,9 +17,22 @@ import {
 import { frameAt, totalMs } from "@/lib/process/timeline";
 import { visitorLook, type Pose, type RemotePose, type ShownEmote } from "@/components/gallery-3d/live-visitors";
 import { AVATAR_ANIMATIONS, AVATAR_CLIPS, AVATAR_HEIGHT, avatarModel, type AvatarId } from "@/lib/gallery-3d/avatars";
+import { ZOOMED_ABOVE, fovForZoom, pinchZoom, wheelZoom } from "@/lib/gallery-3d/zoom";
 
 /** A pointer that moved more than this many pixels between press and release was a drag, not a click. */
 const CLICK_TOLERANCE_PX = 6;
+
+/**
+ * Until when a pinch counts as going on (performance.now()). While two fingers are down, and briefly after, a finger
+ * that barely moved must not count as a tap on a painting, a doorway or the floor.
+ */
+const pinch = { until: 0 };
+const PINCH_SETTLE_MS = 350;
+
+/** A real tap or click: the pointer stayed put, and it was not one finger of a pinch. */
+function isTap(e: ThreeEvent<MouseEvent>): boolean {
+  return e.delta <= CLICK_TOLERANCE_PX && performance.now() > pinch.until;
+}
 
 /** Picture frames and wall labels look the same in every room. */
 const COLORS = {
@@ -172,6 +185,8 @@ export function GalleryScene({
   onProcessDone,
   poseRef,
   live,
+  zoomReset,
+  onZoomedChange,
 }: {
   room: RoomLayout;
   /** Images of the room behind the end door, fetched in the background while this one is visited. */
@@ -195,6 +210,10 @@ export function GalleryScene({
   /** Filled every frame with where the visitor stands and looks, for others to see. */
   poseRef?: RefObject<Pose | null>;
   live?: LiveVisitors;
+  /** Changing this number zooms the view back out to normal. */
+  zoomReset: number;
+  /** Called when the view starts or stops being zoomed in (pinch or mouse wheel). */
+  onZoomedChange: (zoomed: boolean) => void;
 }) {
   const palette = paletteOf(room.section);
   useEffect(() => {
@@ -256,6 +275,8 @@ export function GalleryScene({
         onManualMove={onManualMove}
         onDoor={onDoor}
         poseRef={poseRef}
+        zoomReset={zoomReset}
+        onZoomedChange={onZoomedChange}
       />
     </>
   );
@@ -355,7 +376,7 @@ function Room({
   const letteringY = isLobby ? H - 2.2 : H - 0.95;
 
   const onFloorClick = (e: ThreeEvent<MouseEvent>) => {
-    if (e.delta > CLICK_TOLERANCE_PX) return;
+    if (!isTap(e)) return;
     onWalk(e.point.x, e.point.z);
   };
 
@@ -782,7 +803,7 @@ function Doorway({
   const vista = useMemo(() => vistaTexture(to, toLobby), [to, toLobby]);
   const handlers = {
     onClick: (e: ThreeEvent<MouseEvent>) => {
-      if (e.delta > CLICK_TOLERANCE_PX) return;
+      if (!isTap(e)) return;
       e.stopPropagation();
       onEnter(door);
     },
@@ -947,7 +968,7 @@ function Painting({
   const { width: w, height: h } = item;
   const handlers = {
     onClick: (e: ThreeEvent<MouseEvent>) => {
-      if (e.delta > CLICK_TOLERANCE_PX) return;
+      if (!isTap(e)) return;
       e.stopPropagation();
       onSelect(item.index);
     },
@@ -1396,6 +1417,8 @@ const DOOR_ZONE_M = 0.3;
 /**
  * First-person camera.
  * - Drag (mouse or finger) to look around.
+ * - Pinch with two fingers, or turn the mouse wheel, to zoom in on what is in front (src/lib/gallery-3d/zoom.ts).
+ *   Walking somewhere, going through a door or `zoomReset` brings the view back to normal.
  * - W/S or ↑/↓ to walk, A/D to step sideways, ←/→ to turn.
  * - A walk request (clicking the floor or a painting) glides the visitor there.
  * - A spawn request (after going through a door) puts the visitor there at once.
@@ -1409,6 +1432,8 @@ function CameraRig({
   onManualMove,
   onDoor,
   poseRef,
+  zoomReset,
+  onZoomedChange,
 }: {
   room: RoomLayout;
   walkTo: WalkRequest | null;
@@ -1417,6 +1442,8 @@ function CameraRig({
   onManualMove: () => void;
   onDoor: (door: Door) => void;
   poseRef?: RefObject<Pose | null>;
+  zoomReset: number;
+  onZoomedChange: (zoomed: boolean) => void;
 }) {
   const { camera, gl } = useThree();
   const look = useRef({ yaw: room.start.yaw, pitch: 0 });
@@ -1424,10 +1451,12 @@ function CameraRig({
   const goal = useRef<{ x: number; z: number; yaw?: number; pitch: number; id: number } | null>(null);
   /** Off once a doorway has been used, until the visitor is placed in the next room. */
   const doorsArmed = useRef(true);
-  const callbacks = useRef({ onArrive, onManualMove, onDoor });
+  const callbacks = useRef({ onArrive, onManualMove, onDoor, onZoomedChange });
   useEffect(() => {
-    callbacks.current = { onArrive, onManualMove, onDoor };
-  }, [onArrive, onManualMove, onDoor]);
+    callbacks.current = { onArrive, onManualMove, onDoor, onZoomedChange };
+  }, [onArrive, onManualMove, onDoor, onZoomedChange]);
+  /** Magnification: `target` follows the fingers or the wheel, `current` eases toward it every frame. */
+  const zoom = useRef({ target: 1, current: 1, reported: false });
   const keys = useRef(new Set<string>());
   const drag = useRef({ active: false, x: 0, y: 0 });
 
@@ -1438,33 +1467,89 @@ function CameraRig({
     look.current = { yaw: spawn.yaw, pitch: 0 };
     goal.current = null;
     doorsArmed.current = true;
+    zoom.current.target = 1;
   }, [spawn]);
 
   useEffect(() => {
-    if (walkTo) goal.current = { x: walkTo.x, z: walkTo.z, yaw: walkTo.yaw, pitch: walkTo.pitch ?? 0, id: walkTo.id };
+    if (!walkTo) return;
+    goal.current = { x: walkTo.x, z: walkTo.z, yaw: walkTo.yaw, pitch: walkTo.pitch ?? 0, id: walkTo.id };
+    zoom.current.target = 1;
   }, [walkTo]);
+
+  useEffect(() => {
+    zoom.current.target = 1;
+  }, [zoomReset]);
 
   useEffect(() => {
     const el = gl.domElement;
     const d = drag.current;
+    const z = zoom.current;
+    /** Fingers (or the mouse) currently pressed on the room, by pointer id. */
+    const down = new Map<number, { x: number; y: number }>();
+    let pinchFrom = 0;
+    const spread = () => {
+      const [a, b] = [...down.values()];
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    };
 
     const onDown = (e: PointerEvent) => {
+      if (e.target !== el) return;
+      down.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (down.size === 2) {
+        // A second finger: stop looking around and pinch instead.
+        d.active = false;
+        pinchFrom = spread();
+        pinch.until = Infinity;
+        return;
+      }
+      if (down.size > 2) return;
       d.active = true;
       d.x = e.clientX;
       d.y = e.clientY;
     };
     const onMove = (e: PointerEvent) => {
+      const p = down.get(e.pointerId);
+      if (p) {
+        p.x = e.clientX;
+        p.y = e.clientY;
+      }
+      if (down.size >= 2 && pinchFrom > 0) {
+        if (!p) return;
+        const now = spread();
+        z.target = pinchZoom(z.target, pinchFrom, now);
+        pinchFrom = now;
+        return;
+      }
       if (!d.active) return;
       const dx = e.clientX - d.x;
       const dy = e.clientY - d.y;
       d.x = e.clientX;
       d.y = e.clientY;
-      look.current.yaw += dx * 0.005;
-      look.current.pitch = THREE.MathUtils.clamp(look.current.pitch + dy * 0.004, -0.6, 0.6);
+      // Zoomed in, the same drag turns the view less, so what is under the finger stays under it.
+      const turn = 1 / z.current;
+      look.current.yaw += dx * 0.005 * turn;
+      look.current.pitch = THREE.MathUtils.clamp(look.current.pitch + dy * 0.004 * turn, -0.6, 0.6);
       if (goal.current && Math.abs(dx) + Math.abs(dy) > 1) goal.current.yaw = undefined;
     };
-    const onUp = () => {
-      d.active = false;
+    const onUp = (e: PointerEvent) => {
+      down.delete(e.pointerId);
+      if (pinchFrom > 0 && down.size < 2) {
+        pinchFrom = 0;
+        pinch.until = performance.now() + PINCH_SETTLE_MS;
+        // One finger left on the screen carries on looking around from where it is, without a jump.
+        const [rest] = [...down.values()];
+        if (rest) {
+          d.active = true;
+          d.x = rest.x;
+          d.y = rest.y;
+        }
+        return;
+      }
+      if (down.size === 0) d.active = false;
+    };
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      z.target = wheelZoom(z.target, e.deltaY);
     };
     const movementKeys = new Set(["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"]);
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1481,23 +1566,29 @@ function CameraRig({
     const onBlur = () => keys.current.clear();
 
     el.addEventListener("pointerdown", onDown);
+    el.addEventListener("wheel", onWheel, { passive: false });
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
     window.addEventListener("blur", onBlur);
     return () => {
       el.removeEventListener("pointerdown", onDown);
+      el.removeEventListener("wheel", onWheel);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
     };
   }, [gl]);
 
-  useFrame((_, rawDelta) => {
-    const dt = Math.min(rawDelta, 0.05);
+  useFrame((state, rawDelta) => {
+    // Real time down to 10 frames a second, so a slow phone walks and tours at the same pace as a fast one; the cap
+    // only stops a jump after the tab was hidden. (At 0.05 every phone under 20 fps walked in slow motion.)
+    const dt = Math.min(rawDelta, 0.1);
     const k = keys.current;
     const l = look.current;
     const p = pos.current;
@@ -1565,6 +1656,21 @@ function CameraRig({
 
     camera.position.set(p.x, EYE_HEIGHT, p.y);
     camera.rotation.set(l.pitch, l.yaw, 0, "YXZ");
+
+    // Ease the zoom toward where the fingers or the wheel left it; touch the projection only while it changes.
+    const zm = zoom.current;
+    if (zm.current !== zm.target) {
+      zm.current += (zm.target - zm.current) * (1 - Math.exp(-12 * dt));
+      if (Math.abs(zm.target - zm.current) < 0.002) zm.current = zm.target;
+      const cam = state.camera as THREE.PerspectiveCamera;
+      cam.fov = fovForZoom(zm.current);
+      cam.updateProjectionMatrix();
+      const zoomed = zm.current > ZOOMED_ABOVE;
+      if (zoomed !== zm.reported) {
+        zm.reported = zoomed;
+        callbacks.current.onZoomedChange(zoomed);
+      }
+    }
     if (poseRef) {
       const pose = (poseRef.current ??= { x: 0, z: 0, yaw: 0 });
       pose.x = p.x;

@@ -1,7 +1,9 @@
-import { expect, test } from "@playwright/test";
+import { devices, expect, test, type Page } from "@playwright/test";
 import { openRoom } from "./support";
 
 test.describe.configure({ timeout: 120_000 });
+// Smaller than a laptop screen: CI draws the room without a GPU, and fewer pixels mean more frames a second.
+test.use({ viewport: { width: 960, height: 540 } });
 
 test("a QR link opens the 3D room in front of that work", async ({ page }) => {
   const errors = await openRoom(page, "?tranh=n6c2go");
@@ -25,5 +27,47 @@ test("the exhibition map shows where you are and takes you to another section", 
   await expect(map).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(map).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+/** Two fingers moving apart (or together) from the middle of the screen, as raw touches. */
+async function pinch(page: Page, from: number, to: number) {
+  const cdp = await page.context().newCDPSession(page);
+  const { width, height } = page.viewportSize()!;
+  const at = (d: number) => [
+    { x: width / 2 - d, y: height / 2, id: 1 },
+    { x: width / 2 + d, y: height / 2, id: 2 },
+  ];
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(from) });
+  for (let i = 1; i <= 12; i++) {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(from + ((to - from) * i) / 12) });
+  }
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+}
+
+test("zooms in with two fingers on a phone and the wheel on a computer, and back out", async ({ browser, page }) => {
+  // Pixel 7 at 1× pixel density: the same screen and touch, a third of the pixels to draw.
+  const phone = await browser.newPage({ ...devices["Pixel 7"], deviceScaleFactor: 1 });
+  const errors = await openRoom(phone);
+  const zoomOut = phone.getByRole("button", { name: "Thu nhỏ lại" });
+
+  await pinch(phone, 30, 120);
+  // The zoom eases in over a few frames: allow for a slow machine.
+  await expect(zoomOut).toBeVisible({ timeout: 15_000 });
+  // The fingers of a pinch are not a tap: no painting's panel opens.
+  await expect(phone.locator("aside h2")).toHaveCount(0);
+  await zoomOut.click();
+  await expect(zoomOut).toHaveCount(0, { timeout: 15_000 });
+  await pinch(phone, 30, 120);
+  await pinch(phone, 120, 30);
+  await expect(zoomOut).toHaveCount(0, { timeout: 15_000 });
+  await phone.close();
+
+  errors.push(...(await openRoom(page)));
+  await page.mouse.move(480, 270);
+  await page.mouse.wheel(0, -400);
+  await expect(page.getByRole("button", { name: "Thu nhỏ lại" })).toBeVisible({ timeout: 15_000 });
+  await page.mouse.wheel(0, 600);
+  await expect(page.getByRole("button", { name: "Thu nhỏ lại" })).toHaveCount(0, { timeout: 15_000 });
   expect(errors).toEqual([]);
 });

@@ -389,6 +389,14 @@ Phòng tranh 3D để người xem dạo quanh như đi triển lãm thật. Th�
     [Melton, nhiều tranh thì mỗi tranh được xem ít đi](https://archive.informalscience.org/sites/default/files/VSA-a0a2m4-a_5730.pdf),
     [sơ đồ Louvre](https://api-www.louvre.fr/sites/default/files/2026-05/2026-05_Plan_Louvre_EN.pdf),
     [Supabase Smart CDN](https://supabase.com/docs/guides/storage/cdn/smart-cdn).
+- [x] **3D.17. Điều khiển trên điện thoại mượt hơn.**
+  - Chụm hoặc mở hai ngón để phóng to, thu nhỏ (máy tính: lăn chuột), như Street View: đứng yên tại chỗ, góc nhìn
+    hẹp lại để xem gần nét vẽ, tối đa 3 lần. Đi sang tranh khác, qua cửa hoặc bấm "Thu nhỏ lại" thì về bình thường.
+    Khi đang phóng to, kéo một ngón xoay chậm lại cho đúng ngón tay. Hai ngón của một lần chụm không bị tính là bấm
+    vào tranh, cửa hay sàn. Phần tính toán ở `src/lib/gallery-3d/zoom.ts` (có unit test); e2e giả lập hai ngón trên
+    Pixel 7.
+  - Máy dưới 20 khung hình/giây trước đây đi và tour chậm như quay chậm (mỗi khung hình chỉ tính tối đa 0,05 giây);
+    nay tính đúng thời gian thật tới 10 khung hình/giây. Lỗi này lộ ra khi test tour 3D chạy trên CI không có GPU.
 
 ---
 
