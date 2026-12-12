@@ -104,6 +104,24 @@ export async function listPublicCodes(): Promise<string[]> {
   return ARTWORKS.filter((a) => a.status !== "pending" && a.status !== "rejected").map((a) => a.code);
 }
 
+/**
+ * Whether a work's page or a tour step exists, for src/proxy.ts. With Cache Components a page's own notFound() runs
+ * after the page has started streaming with a 200, so a mistyped code on a printed label would answer 200; the proxy
+ * asks here first and answers 404 before anything is sent. Uncached and cheap on purpose: with Supabase (DB.5) each is
+ * one lookup by code, never a full read.
+ */
+export async function artworkPageExists(code: string): Promise<boolean> {
+  return ARTWORKS.some((a) => a.code === code && a.status !== "pending" && a.status !== "rejected");
+}
+
+export async function tourStepExists(step: string): Promise<boolean> {
+  const n = Number(step);
+  if (!/^[1-9]\d*$/.test(step) || n > TOUR.stops.length) return false;
+  // Same rule as getTour: stops whose work is no longer approved are skipped.
+  const shown = new Set(approved().map((a) => a.code));
+  return TOUR.stops.filter((s) => shown.has(s.code)).length >= n;
+}
+
 export type ExhibitEntry = { number: number; note?: string; artwork: PublicArtwork };
 
 /**

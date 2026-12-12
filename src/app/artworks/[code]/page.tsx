@@ -11,9 +11,10 @@ import { summarizeArtwork, themeLabel } from "@/lib/artworks/schema";
 import { artworkPath } from "@/lib/site";
 
 /**
- * The whole page is the one work named in the URL, and a wrong or unpublished code must return a real 404
- * (a Suspense boundary would stream it as 200). So the page reads `params` at the top and may block on
- * navigation; known works are still prerendered by generateStaticParams, so QR scans load instantly.
+ * The whole page is the one work named in the URL, so the page reads `params` at the top and may block on
+ * navigation; known works are still prerendered by generateStaticParams, so QR scans load instantly. A wrong or
+ * unpublished code gets its 404 status from src/proxy.ts: notFound() below still renders the page, but by then
+ * Cache Components has already sent a 200.
  */
 export const instant = false;
 

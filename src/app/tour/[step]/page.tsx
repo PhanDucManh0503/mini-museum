@@ -7,7 +7,7 @@ import { TourKeys } from "@/components/tour-keys";
 import { getTour } from "@/lib/artworks/repository";
 import { artworkPath } from "@/lib/site";
 
-/** Same reasoning as /artworks/[code]: the page is the one stop in the URL, and a bad step must be a real 404. */
+/** Same reasoning as /artworks/[code]: the page is the one stop in the URL; src/proxy.ts answers 404 for a bad step. */
 export const instant = false;
 
 export async function generateStaticParams() {
