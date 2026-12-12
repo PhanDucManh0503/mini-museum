@@ -11,7 +11,8 @@ test("the audio tour narrates with subtitles, pauses, and stops when the visitor
   const tourButton = page.getByRole("button", { name: "Tour có thuyết minh", exact: true });
   await tourButton.click();
   await expect(card).toContainText("· 1/");
-  await expect(subtitle).not.toBeEmpty();
+  // The tour walks to the first work before it speaks: slow without a GPU, as on CI.
+  await expect(subtitle).not.toBeEmpty({ timeout: 30_000 });
 
   await page.getByRole("button", { name: "Tạm dừng" }).click();
   await expect(card).toContainText("Đang tạm dừng");
