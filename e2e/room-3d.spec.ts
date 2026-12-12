@@ -87,7 +87,9 @@ test("goes full screen and back, or covers the whole page where the browser cann
   await page.keyboard.press("f");
   await expect(page.getByRole("button", { name: "Thoát toàn màn hình" })).toBeVisible();
   expect(await isFullscreen()).toBe(false);
-  expect(await page.locator("canvas").boundingBox()).toEqual({ x: 0, y: 0, width: 960, height: 540 });
+  // The canvas follows its box a moment later.
+  const canvasBox = () => page.locator("canvas").boundingBox();
+  await expect.poll(canvasBox).toEqual({ x: 0, y: 0, width: 960, height: 540 });
   const headerCovered = await banner.evaluate((header) => {
     const { left, top, width, height } = header.getBoundingClientRect();
     return !header.contains(document.elementFromPoint(left + width / 2, top + height / 2));
@@ -95,6 +97,6 @@ test("goes full screen and back, or covers the whole page where the browser cann
   expect(headerCovered).toBe(true);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Xem toàn màn hình" })).toBeVisible();
-  expect((await page.locator("canvas").boundingBox())!.y).toBeGreaterThan(50);
+  await expect.poll(async () => (await canvasBox())!.y).toBeGreaterThan(50);
   expect(errors).toEqual([]);
 });
