@@ -118,8 +118,11 @@ export type PublicArtwork = z.infer<typeof PublicArtworkSchema>;
 export const TourSchema = z.object({
   title: z.string().min(1),
   intro: z.string().optional(),
+  /** English versions, shown when the interface is in English. */
+  titleEn: z.string().min(1).optional(),
+  introEn: z.string().optional(),
   stops: z
-    .array(z.object({ code: ArtworkCodeSchema, note: z.string().optional() }))
+    .array(z.object({ code: ArtworkCodeSchema, note: z.string().optional(), noteEn: z.string().optional() }))
     .min(1),
 });
 export type Tour = z.infer<typeof TourSchema>;

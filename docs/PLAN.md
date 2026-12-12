@@ -92,7 +92,9 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     lại (3 tranh mở đầu tour); `import:drive` tự chạy nó. Trang tác phẩm và từng bước tour dùng ảnh của tranh đó.
     Sửa lỗi: trên Vercel chưa đặt `NEXT_PUBLIC_SITE_URL` nên `og:image` trỏ về `localhost`; nay `siteUrl()` lấy tên
     miền production của Vercel khi biến đó chưa có.
-  - Còn: thử dán link vào Zalo sau khi Mạnh deploy.
+  - 13/12/2026: bản trên Vercel trả đúng thẻ `og:image` (JPG 1200×630 của từng tranh, tên miền thật) và ảnh tải về
+    được (kiểm bằng curl giả trình thu thập của Facebook).
+  - Còn: thử dán link vào Zalo và Facebook thật (phải làm bằng tay).
 - [x] **P1.5. Trang in nhãn** `/labels` (không có trong menu, không cho Google lập chỉ mục): 4 nhãn A6 một tờ A4
   ngang, mỗi nhãn có khu, số thứ tự treo, tên tranh, người vẽ, chất liệu, mã QR và địa chỉ gõ tay. Theo hướng dẫn nhãn
   của MGNSW và Smithsonian: chữ in tối thiểu 16–18 pt, không in nghiêng, QR nằm cạnh chữ và không lấn chữ. Trang báo
@@ -157,9 +159,12 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     bằng giọng tiếng Anh; lời của học sinh đọc bằng tiếng Anh khi tranh có bản dịch (`descriptionEn`, `narrationEn`
     trong `catalog.json`, sửa tay được như `description`). Hiện mới dịch mô tả của Go Beyond (n6c2go). Tranh mới đăng
     (P2.4) chưa có bản dịch: có thể cho AI ở P4 dịch lúc kiểm tra tranh.
-  - Không dịch: tên tranh, mô tả và lời thuyết minh chưa có bản dịch, ghi âm của học sinh, ghi chú tour; tiêu đề tab
-    trình duyệt; trang dành cho ban tổ chức (`/labels`, `/lab/process`); phần tài khoản P2 (`/login`, `/account`,
-    `/welcome`, `/rules`, `/artists`, nút đăng nhập): khi làm thì bọc chữ bằng `<T>` như trên.
+  - Thêm (13/12/2026): tên, lời giới thiệu và ghi chú của tour có bản tiếng Anh (`titleEn`, `introEn`, `noteEn` trong
+    `catalog.ts`); tiêu đề tab trình duyệt đổi theo ngôn ngữ (`src/lib/i18n/titles.ts`, thêm trang mới thì thêm tên
+    vào đó).
+  - Không dịch: tên tranh, mô tả và lời thuyết minh chưa có bản dịch, ghi âm của học sinh; nội dung trang dành cho ban
+    tổ chức (`/labels`, `/lab/process`); phần tài khoản P2 (`/login`, `/account`, `/welcome`, `/rules`, `/artists`,
+    nút đăng nhập): khi làm thì bọc chữ bằng `<T>` như trên.
 
 ---
 
@@ -349,6 +354,9 @@ Phòng tranh 3D để người xem dạo quanh như đi triển lãm thật. Th�
 
 - [ ] **3D.1. Giảm dung lượng mô hình:** đã thay 3 nhân vật Polyfork (4,5 MB) bằng nhân vật KayKit nén meshopt (70–165 KB
   mỗi con, xem 3D.14); cả thư mục `public/models` còn 1,5 MB, và nhân vật của khách khác chỉ tải khi có người dùng nó.
+  - 13/12/2026: 4 đồ vật Polyfork (ghế, cây, bệ, tượng bàn tay) nén meshopt, từ 253 KB còn 46 KB, giữ nguyên số đỉnh
+    (không giản lược hình); ảnh chụp sảnh trước và sau giống nhau. Mô hình sảnh tải lần đầu từ 0,28 MB còn khoảng
+    0,07 MB.
   - Xong khi: trang 3D mở xong dưới 5 giây trên 4G (còn đo trên máy thật, cùng 3D.2).
   - Đo giả lập (12/12/2026, bản build, Pixel 7, CPU chậm 4 lần, lần đầu vào, chưa có cache): 4G thường (9 Mbps) mở
     xong sau 3,1 giây, 4G yếu (1,6 Mbps) sau 8,6 giây; tải 1,5 MB (JS 0,56, ảnh tranh thấy qua cửa sảnh 0,43, mô hình
@@ -420,6 +428,14 @@ Phòng tranh 3D để người xem dạo quanh như đi triển lãm thật. Th�
   phần dẫn đi phải làm lại). Giáo
   viên tạm dừng hay chuyển tranh thì cả lớp theo; học sinh rời tour thì tự dạo tiếp. Cần: 3D.12, tài khoản giáo viên
   (P2.1).
+  - **Bản đầu (13/12/2026):** trong nút "N người ở khu này" có mục "Tham quan theo nhóm". "Dẫn nhóm" cho một mã 5
+    chữ số để đọc cho cả lớp; ai nhập mã đó thì phòng, tranh (bảng thông tin) và thuyết minh đổi theo người dẫn;
+    "Rời nhóm" để tự dạo tiếp; người dẫn tắt hay mất mạng thì sau khoảng 12 giây người theo thấy "Nhóm đã kết thúc".
+    Mỗi nhóm một kênh Supabase Realtime (`museum:group:<mã>`); chỉ gửi mã phòng, số thứ tự tranh và cờ đang thuyết
+    minh, người theo kiểm lại với bố cục triển lãm (`src/lib/gallery-3d/group.ts`, có unit test); ô nhập mã chỉ nhận
+    chữ số và không hiện cho ai khác. Đã thử 2 trình duyệt: vào nhóm, sang phòng, mở tranh, nghe thuyết minh, kết thúc.
+  - **Còn:** chỉ tài khoản giáo viên được dẫn (cần vai trò tài khoản, phần P2/P3; hiện ai cũng dẫn được); tạm dừng
+    thuyết minh cho cả nhóm; e2e (CI chưa có Supabase Realtime); thử với cả lớp trên điện thoại thật.
 - [x] **3D.16. Phòng con theo bộ sưu tập, khi có nhiều tranh.** Bây giờ mỗi khu lớn là một phòng; khi học sinh tự
   đăng tranh (P2.4) sẽ có hàng trăm tranh, một phòng không chứa nổi. Đã làm (12/12/2026); với 37 tranh thật chưa khu
   nào đủ lớn nên phòng 3D trông như cũ. Xem thử trên máy dev: `/gallery/3d?demo=300` (hoặc `?demo=1000`), dữ liệu giả

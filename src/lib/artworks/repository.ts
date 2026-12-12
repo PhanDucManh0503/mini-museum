@@ -27,7 +27,7 @@ export type ArtworkLookup =
   | { kind: "unavailable"; reason: "hidden" | "removed" }
   | { kind: "not_found" };
 
-export type TourStop = { step: number; note?: string; artwork: PublicArtwork };
+export type TourStop = { step: number; note?: string; noteEn?: string; artwork: PublicArtwork };
 
 /** Drops moderation fields (and anything else not in the public schema) before data leaves the server. */
 function toPublic(artwork: Artwork): PublicArtwork {
@@ -134,7 +134,7 @@ export async function tourStepExists(step: string): Promise<boolean> {
   return TOUR.stops.filter((s) => shown.has(s.code)).length >= n;
 }
 
-export type ExhibitEntry = { number: number; note?: string; artwork: PublicArtwork };
+export type ExhibitEntry = { number: number; note?: string; noteEn?: string; artwork: PublicArtwork };
 
 /**
  * Every approved work in hanging order: the tour first, then the rest, newest first. `number` is the work's
@@ -149,13 +149,19 @@ export async function getExhibitionOrder(): Promise<ExhibitEntry[]> {
   const [tour, all] = await Promise.all([getTour(), listArtworks()]);
   const inTour = new Set(tour.stops.map((s) => s.artwork.code));
   return [
-    ...tour.stops.map((s) => ({ note: s.note, artwork: s.artwork })),
+    ...tour.stops.map((s) => ({ note: s.note, noteEn: s.noteEn, artwork: s.artwork })),
     ...all.filter((a) => !inTour.has(a.code)).map((artwork) => ({ artwork })),
   ].map((entry, i) => ({ number: i + 1, ...entry }));
 }
 
 /** The guided tour with its stops resolved to approved works. Stops whose work is no longer shown are skipped. */
-export async function getTour(): Promise<{ title: string; intro?: string; stops: TourStop[] }> {
+export async function getTour(): Promise<{
+  title: string;
+  intro?: string;
+  titleEn?: string;
+  introEn?: string;
+  stops: TourStop[];
+}> {
   "use cache";
   cacheTag(ARTWORKS_CACHE_TAG);
   cacheLife("hours");
@@ -164,7 +170,7 @@ export async function getTour(): Promise<{ title: string; intro?: string; stops:
   const stops: TourStop[] = [];
   for (const stop of TOUR.stops) {
     const artwork = byCode.get(stop.code);
-    if (artwork) stops.push({ step: stops.length + 1, note: stop.note, artwork: toPublic(artwork) });
+    if (artwork) stops.push({ step: stops.length + 1, note: stop.note, noteEn: stop.noteEn, artwork: toPublic(artwork) });
   }
-  return { title: TOUR.title, intro: TOUR.intro, stops };
+  return { title: TOUR.title, intro: TOUR.intro, titleEn: TOUR.titleEn, introEn: TOUR.introEn, stops };
 }

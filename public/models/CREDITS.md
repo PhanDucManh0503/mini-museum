@@ -10,7 +10,8 @@ Furniture and decoration in this folder are from **Polyfork** (https://polyfork.
 | `plinth.glb` | Display Plinth: https://polyfork.dev/asset/display-plinth-7360f7 |
 | `hand-sculpture.glb` | Open-Hand Sculpture: https://polyfork.dev/asset/open-hand-sculpture-6cea11 |
 
-Files are unmodified GLB downloads from `https://polyfork.dev/cdn/<id>.glb`.
+Files are GLB downloads from `https://polyfork.dev/cdn/<id>.glb`. Changes made: meshes compressed with meshopt
+(`gltf-transform optimize --compress meshopt --simplify false`); geometry and vertex counts are unchanged.
 
 ## Characters (`visitors/`)
 

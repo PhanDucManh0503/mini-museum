@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default async function Gallery3DPage() {
   // Hung in the same order as the numbered labels of the real exhibition: the tour first, then the rest.
-  const entries = (await getExhibitionOrder()).map(({ artwork, note }) => ({ artwork, note }));
+  const entries = (await getExhibitionOrder()).map(({ artwork, note, noteEn }) => ({ artwork, note, noteEn }));
   // The 3D view fills the screen below the header: 57px = header (56px) + its 1px border.
   // data-fullscreen hides the site footer (globals.css), so the page never scrolls under the canvas.
   return (

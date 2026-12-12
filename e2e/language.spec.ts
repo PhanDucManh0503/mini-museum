@@ -16,7 +16,8 @@ test("switches the interface to English and back, and the device remembers the c
     useInnerText: true,
   });
   const nav = page.getByRole("navigation", { name: "Main navigation" });
-  await expect(nav.getByRole("link", { name: "Exhibition" })).toBeVisible();
+  await nav.getByRole("link", { name: "Exhibition" }).click();
+  await expect(page).toHaveTitle("Exhibition · Mini Museum");
 
   // On the next visit the page is English from its first paint. Works keep their titles; a description is in
   // English where it has been translated (this one has).

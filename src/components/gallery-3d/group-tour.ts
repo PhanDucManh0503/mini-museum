@@ -1,0 +1,132 @@
+"use client";
+
+/**
+ * Visiting as a group (docs/PLAN.md, 3D.13) over Supabase Realtime, on its own channel per group code:
+ * - the leader tracks presence as leader and broadcasts its GroupState when it changes, when someone joins, and
+ *   every few seconds (a follower whose message was lost catches up);
+ * - followers track presence (so the leader sees how many follow) and hand each new state to `onState`.
+ * Nothing but the state's room id, painting index and a flag travels; followers check it against the layout.
+ */
+import { useEffect, useRef, useState } from "react";
+import type { RealtimeChannel } from "@supabase/supabase-js";
+import { browserSupabase } from "@/lib/supabase/browser";
+import { parseGroupState, pickLeader, sameGroupState, type GroupState } from "@/lib/gallery-3d/group";
+
+export type GroupRole = { kind: "lead" | "follow"; code: string };
+
+const RESEND_MS = 3000;
+/** A follower that has not heard its leader for this long says the group has ended. */
+const LEADER_GONE_MS = 12000;
+
+export type GroupStatus = "connecting" | "on" | "no-leader";
+
+export function useGroupTour({
+  role,
+  state,
+  onState,
+  rooms,
+  paintings,
+}: {
+  role: GroupRole | null;
+  /** The leader's own state, sent to the group (ignored when following). */
+  state: GroupState;
+  /** A follower's copy of a new state from the leader. */
+  onState: (state: GroupState) => void;
+  rooms: ReadonlySet<string>;
+  paintings: number;
+}) {
+  const [selfId] = useState(() => crypto.randomUUID());
+  const [status, setStatus] = useState<GroupStatus>("connecting");
+  const [followers, setFollowers] = useState(0);
+  const channelRef = useRef<RealtimeChannel | null>(null);
+  const stateRef = useRef(state);
+  const onStateRef = useRef(onState);
+  const checkRef = useRef({ rooms, paintings });
+  useEffect(() => {
+    onStateRef.current = onState;
+    checkRef.current = { rooms, paintings };
+  });
+
+  const kind = role?.kind;
+  const code = role?.code;
+
+  useEffect(() => {
+    const supabase = browserSupabase();
+    if (!supabase || !kind || !code) return;
+    const leading = kind === "lead";
+    let leader: string | null = null;
+    let lastApplied: GroupState | null = null;
+    let heardAt = performance.now();
+    const channel = supabase.channel(`museum:group:${code}`, {
+      config: { presence: { key: selfId }, broadcast: { self: false } },
+    });
+    const send = () => {
+      if (channelRef.current !== channel) return;
+      void channel.send({ type: "broadcast", event: "state", payload: { id: selfId, ...stateRef.current } });
+    };
+
+    channel
+      .on("presence", { event: "sync" }, () => {
+        const present = channel.presenceState<{ leader?: unknown }>();
+        const ids = Object.keys(present).filter((id) => id !== selfId);
+        if (leading) {
+          setFollowers(ids.filter((id) => present[id]?.at(-1)?.leader !== true).length);
+          return;
+        }
+        leader = pickLeader(ids.filter((id) => present[id]?.at(-1)?.leader === true));
+      })
+      .on("presence", { event: "join" }, ({ key }) => {
+        if (leading && key !== selfId) send();
+      })
+      .on("broadcast", { event: "state" }, ({ payload }) => {
+        if (leading) return;
+        const from = (payload as { id?: unknown } | undefined)?.id;
+        if (typeof from !== "string" || from !== leader) return;
+        const { rooms: known, paintings: count } = checkRef.current;
+        const next = parseGroupState(payload, known, count);
+        if (!next) return;
+        heardAt = performance.now();
+        setStatus("on");
+        if (sameGroupState(next, lastApplied)) return;
+        lastApplied = next;
+        onStateRef.current(next);
+      })
+      .subscribe((s) => {
+        if (s === "SUBSCRIBED") {
+          channelRef.current = channel;
+          void channel.track({ leader: leading });
+          if (leading) {
+            setStatus("on");
+            send();
+          }
+        } else if (s === "CHANNEL_ERROR" || s === "TIMED_OUT" || s === "CLOSED") {
+          channelRef.current = null;
+          setStatus("connecting");
+        }
+      });
+
+    const timer = setInterval(() => {
+      if (leading) send();
+      else if (performance.now() - heardAt > LEADER_GONE_MS) setStatus("no-leader");
+    }, RESEND_MS);
+    return () => {
+      clearInterval(timer);
+      channelRef.current = null;
+      setStatus("connecting");
+      setFollowers(0);
+      void supabase.removeChannel(channel);
+    };
+  }, [kind, code, selfId]);
+
+  // The leader sends each change at once.
+  const stateKey = `${state.room}|${state.painting}|${state.narrating}`;
+  useEffect(() => {
+    stateRef.current = state;
+    const channel = channelRef.current;
+    if (kind !== "lead" || !channel) return;
+    void channel.send({ type: "broadcast", event: "state", payload: { id: selfId, ...state } });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sent when its content changes, not its identity
+  }, [stateKey, kind, selfId]);
+
+  return { status, followers };
+}

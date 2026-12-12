@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Be_Vietnam_Pro, Playfair_Display } from "next/font/google";
+import { TitleSync } from "@/components/i18n/title-sync";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { LANG_SCRIPT } from "@/lib/i18n/lang";
 import { SITE_NAME, SITE_TAGLINE, siteUrl } from "@/lib/site";
@@ -38,6 +39,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: LANG_SCRIPT }} />
       </head>
       <body className="flex min-h-full flex-col font-sans">
+        <TitleSync />
         <SiteHeader />
         <main className="flex-1">{children}</main>
         <SiteFooter />

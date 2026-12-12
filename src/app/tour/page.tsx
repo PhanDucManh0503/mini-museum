@@ -18,8 +18,14 @@ export default async function TourPage() {
       <p className="text-xs font-semibold uppercase tracking-[0.15em] text-accent sm:text-sm sm:tracking-[0.2em]">
         <T vi="Tham quan theo tour" en="Guided tour" />
       </p>
-      <h1 className="mt-2 font-display text-[1.75rem] font-bold leading-tight sm:text-4xl">{tour.title}</h1>
-      {tour.intro && <p className="mt-3 text-base text-ink-soft sm:mt-4 sm:text-lg">{tour.intro}</p>}
+      <h1 className="mt-2 font-display text-[1.75rem] font-bold leading-tight sm:text-4xl">
+        <T vi={tour.title} en={tour.titleEn ?? tour.title} />
+      </h1>
+      {tour.intro && (
+        <p className="mt-3 text-base text-ink-soft sm:mt-4 sm:text-lg">
+          <T vi={tour.intro} en={tour.introEn ?? tour.intro} />
+        </p>
+      )}
 
       {tour.stops.length > 0 ? (
         <>

@@ -69,7 +69,9 @@ export default async function TourStepPage({ params }: PageProps<"/tour/[step]">
       </div>
 
       {stop.note && (
-        <p className="mb-6 border-l-4 border-frame pl-4 font-display text-base italic text-ink-soft sm:mb-8 sm:text-lg">{stop.note}</p>
+        <p className="mb-6 border-l-4 border-frame pl-4 font-display text-base italic text-ink-soft sm:mb-8 sm:text-lg">
+          <T vi={stop.note} en={stop.noteEn ?? stop.note} />
+        </p>
       )}
 
       <ArtworkView

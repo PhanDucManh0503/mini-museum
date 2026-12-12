@@ -90,6 +90,7 @@ export type PlacedArtwork = {
   room: RoomId;
   artwork: PublicArtwork;
   note?: string;
+  noteEn?: string;
   wall: WallId;
   /** The main work of its room, alone on the end wall. */
   feature: boolean;
@@ -186,7 +187,7 @@ export type GalleryLayout = {
   items: PlacedArtwork[];
 };
 
-type Entry = { artwork: PublicArtwork; note?: string };
+type Entry = { artwork: PublicArtwork; note?: string; noteEn?: string };
 
 export function paintingSize(
   imageWidth: number,

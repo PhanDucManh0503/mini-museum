@@ -27,6 +27,8 @@ import { useNarrator, type Segment } from "@/components/gallery-3d/narrator";
 import { useFullscreen } from "@/components/gallery-3d/fullscreen";
 import { ExhibitionMap, Minimap } from "@/components/gallery-3d/exhibition-map";
 import { EMOTES, useLiveVisitors, type Emote, type Pose } from "@/components/gallery-3d/live-visitors";
+import { useGroupTour, type GroupRole, type GroupStatus } from "@/components/gallery-3d/group-tour";
+import { cleanGroupCode, isGroupCode, newGroupCode, type GroupState } from "@/lib/gallery-3d/group";
 import {
   GalleryScene,
   useHoverCursorReset,
@@ -59,7 +61,7 @@ import { paintingInFront } from "@/lib/gallery-3d/facing";
 import { totalMs } from "@/lib/process/timeline";
 import { artworkPath } from "@/lib/site";
 
-export type Gallery3DEntry = { artwork: PublicArtwork; note?: string };
+export type Gallery3DEntry = { artwork: PublicArtwork; note?: string; noteEn?: string };
 
 /** Set when the visitor turned off visiting together. */
 const LIVE_OFF_KEY = "mm-live-off";
@@ -318,6 +320,33 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
     [layout, stopListening, listenTo, walkToPainting],
   );
 
+  // Visiting as a group (3D.13): the leader's room, painting and narration, copied by everyone who typed its code.
+  const [group, setGroup] = useState<GroupRole | null>(null);
+  const roomIds = useMemo(() => new Set<string>([layout.lobby.id, ...layout.rooms.map((r) => r.id)]), [layout]);
+  const followGroup = useCallback(
+    (s: GroupState) => {
+      setShowHelp(false);
+      if (s.painting === null) {
+        stopListening();
+        setSelected(null);
+        enterRoom(s.room as RoomId);
+        return;
+      }
+      if (!s.narrating) stopListening();
+      else if (listenRef.current?.index !== s.painting) listenTo(s.painting);
+      setSelected(s.narrating ? null : s.painting);
+      walkToPainting(s.painting);
+    },
+    [stopListening, enterRoom, listenTo, walkToPainting],
+  );
+  const groupTour = useGroupTour({
+    role: group,
+    state: { room: roomId, painting: listening ?? selected, narrating: listening !== null },
+    onState: followGroup,
+    rooms: roomIds,
+    paintings: total,
+  });
+
   // /gallery/3d?tranh=<code> (from an artwork page) opens in front of that painting. Read once, in the browser:
   // this component never renders on the server, and the page stays static.
   useEffect(() => {
@@ -523,6 +552,10 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
           onPick={live.setAvatar}
           onToggle={toggleLive}
           onEmote={live.sendEmote}
+          group={group}
+          groupStatus={groupTour.status}
+          followers={groupTour.followers}
+          onGroup={setGroup}
         />
       )}
 
@@ -674,7 +707,9 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
             <T vi="Người vẽ:" en="Artist:" /> <span className="font-semibold text-ink">{current.artwork.artistName}</span>
           </p>
           {current.note && (
-            <p className="mt-3 border-l-4 border-frame pl-3 text-sm italic text-ink-soft">{current.note}</p>
+            <p className="mt-3 border-l-4 border-frame pl-3 text-sm italic text-ink-soft">
+              {t(current.note, current.noteEn ?? current.note)}
+            </p>
           )}
           {current.artwork.description && (
             <p className="mt-3 text-sm leading-relaxed">
@@ -784,6 +819,10 @@ function LivePanel({
   onPick,
   onToggle,
   onEmote,
+  group,
+  groupStatus,
+  followers,
+  onGroup,
 }: {
   on: boolean;
   connected: boolean;
@@ -796,6 +835,10 @@ function LivePanel({
   onPick: (id: AvatarId | null) => void;
   onToggle: () => void;
   onEmote: (emoji: Emote) => boolean;
+  group: GroupRole | null;
+  groupStatus: GroupStatus;
+  followers: number;
+  onGroup: (group: GroupRole | null) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -805,7 +848,9 @@ function LivePanel({
 
   const t = useT();
   const lang = useLang();
-  const label = !on
+  const label = group
+    ? groupLabel(group, groupStatus, followers, t)
+    : !on
     ? t("Đang xem một mình", "Visiting alone")
     : !connected
       ? t("Đang kết nối…", "Connecting…")
@@ -820,7 +865,8 @@ function LivePanel({
   };
 
   return (
-    <div className="absolute left-2.5 top-12 sm:left-4 sm:top-16 [@media(max-height:500px)]:top-12">
+    // Above the minimap, which its list can reach down to on short screens.
+    <div className="absolute left-2.5 top-12 z-10 sm:left-4 sm:top-16 [@media(max-height:500px)]:top-12">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -912,10 +958,140 @@ function LivePanel({
             <input type="checkbox" checked={on} onChange={onToggle} className="size-4 accent-accent" />
             <T vi="Tham quan cùng mọi người" en="Visit together with others" />
           </label>
+          <GroupSection group={group} status={groupStatus} followers={followers} onGroup={onGroup} />
         </div>
       )}
     </div>
   );
+}
+
+function groupLabel(group: GroupRole, status: GroupStatus, followers: number, t: (vi: string, en: string) => string) {
+  if (group.kind === "lead") {
+    return t(`Nhóm ${group.code} · ${followers} người theo`, `Group ${group.code} · ${followers} following`);
+  }
+  if (status === "no-leader") return t("Nhóm đã kết thúc", "The group has ended");
+  if (status === "connecting") return t(`Đang vào nhóm ${group.code}…`, `Joining group ${group.code}…`);
+  return t(`Đang theo nhóm ${group.code}`, `Following group ${group.code}`);
+}
+
+/**
+ * Visiting as a group (3D.13): lead one (and read its code out to the class), or type a code to follow. The code box
+ * takes digits only and is never shown to anyone else.
+ */
+function GroupSection({
+  group,
+  status,
+  followers,
+  onGroup,
+}: {
+  group: GroupRole | null;
+  status: GroupStatus;
+  followers: number;
+  onGroup: (group: GroupRole | null) => void;
+}) {
+  const t = useT();
+  const [typed, setTyped] = useState("");
+  const button = "rounded-full px-3 py-1 text-xs font-semibold";
+
+  return (
+    <div className="mt-3 border-t border-ink/10 pt-2.5">
+      <p className="font-semibold">
+        <T vi="Tham quan theo nhóm" en="Visit as a group" />
+      </p>
+      {!group && (
+        <>
+          <p className="mt-0.5 text-xs text-ink-soft">
+            <T
+              vi="Một người dẫn (thường là thầy cô), cả nhóm cùng sang phòng, tới tranh và nghe thuyết minh."
+              en="One person leads (usually the teacher); the whole group moves to the same rooms and works and hears the same narration."
+            />
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => onGroup({ kind: "lead", code: newGroupCode(secureRandom) })}
+              className={`${button} bg-accent text-white hover:bg-accent/90`}
+            >
+              <T vi="Dẫn nhóm" en="Lead a group" />
+            </button>
+            <form
+              className="flex items-center gap-1"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (isGroupCode(typed)) onGroup({ kind: "follow", code: typed });
+              }}
+            >
+              <input
+                value={typed}
+                onChange={(e) => setTyped(cleanGroupCode(e.target.value))}
+                inputMode="numeric"
+                autoComplete="off"
+                aria-label={t("Mã nhóm", "Group code")}
+                placeholder={t("Mã nhóm", "Code")}
+                className="w-20 rounded-full border border-ink/15 bg-white px-2.5 py-1 text-[16px] tabular-nums sm:text-xs"
+              />
+              <button
+                type="submit"
+                disabled={!isGroupCode(typed)}
+                className={`${button} bg-ink text-white hover:bg-ink/85 disabled:opacity-40`}
+              >
+                <T vi="Vào nhóm" en="Join" />
+              </button>
+            </form>
+          </div>
+        </>
+      )}
+      {group?.kind === "lead" && (
+        <>
+          <p className="mt-1 text-xs text-ink-soft">
+            <T vi="Đọc mã này cho cả nhóm:" en="Read this code out to the group:" />
+          </p>
+          <p className="font-display text-3xl font-bold tracking-[0.2em] tabular-nums">{group.code}</p>
+          <p className="text-xs text-ink-soft">
+            <T
+              vi={`${followers} người đang theo. Bạn sang phòng, tới tranh hay bật thuyết minh thì cả nhóm làm theo.`}
+              en={`${followers} following. When you change rooms, go to a work or play its narration, the group does too.`}
+            />
+          </p>
+          <button
+            type="button"
+            onClick={() => onGroup(null)}
+            className={`${button} mt-2 border border-ink/15 hover:bg-wall-deep`}
+          >
+            <T vi="Kết thúc nhóm" en="End the group" />
+          </button>
+        </>
+      )}
+      {group?.kind === "follow" && (
+        <>
+          <p className="mt-0.5 text-xs text-ink-soft">
+            {status === "no-leader" ? (
+              <T
+                vi="Không còn nghe thấy người dẫn. Bạn có thể rời nhóm và tự tham quan tiếp."
+                en="The leader can no longer be heard. Leave the group to carry on by yourself."
+              />
+            ) : (
+              <T
+                vi={`Bạn đang theo nhóm ${group.code}: phòng, tranh và thuyết minh đổi theo người dẫn.`}
+                en={`You are following group ${group.code}: rooms, works and narration follow the leader.`}
+              />
+            )}
+          </p>
+          <button
+            type="button"
+            onClick={() => onGroup(null)}
+            className={`${button} mt-2 border border-ink/15 hover:bg-wall-deep`}
+          >
+            <T vi="Rời nhóm, tự tham quan" en="Leave, visit by myself" />
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
+function secureRandom(): number {
+  return crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
 }
 
 /** Starts or stops a painting's narration. */

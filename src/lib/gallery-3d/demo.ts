@@ -34,7 +34,7 @@ const COLLECTIONS: Record<ThemeId, [string | undefined, number][]> = {
 };
 const SHARE: Record<ThemeId, number> = { anime: 0.4, game: 0.3, manga: 0.1, "chan-dung": 0.2 };
 
-export function demoEntries<T extends { artwork: PublicArtwork; note?: string }>(real: T[], count: number): T[] {
+export function demoEntries<T extends { artwork: PublicArtwork; note?: string; noteEn?: string }>(real: T[], count: number): T[] {
   const n = Math.min(Math.max(Math.round(count), 1), 2000);
   const out: T[] = [];
   for (const theme of Object.keys(SHARE) as ThemeId[]) {
@@ -52,6 +52,7 @@ export function demoEntries<T extends { artwork: PublicArtwork; note?: string }>
         out.push({
           ...base,
           note: undefined,
+          noteEn: undefined,
           artwork: { ...base.artwork, code, title: `${base.artwork.title} ${i + 1}`, fandom },
         });
       }
