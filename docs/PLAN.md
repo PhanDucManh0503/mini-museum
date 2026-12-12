@@ -126,7 +126,7 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     tour trước khi trang chạy, mã sai trả 404 ngay. Test dùng một mã mới mỗi lần chạy để lỗi này không quay lại;
   - tour đi hết 1 → cuối;
   - ảnh xem trước là JPG; `robots.txt`, `sitemap.xml`;
-  - phòng 3D: link `?tranh=` mở đúng tranh; sơ đồ triển lãm có "Bạn ở đây" và đưa sang khu khác; tour 3D (3D.11).
+  - phòng 3D: link `?tranh=` mở đúng tranh; sơ đồ triển lãm có "Bạn ở đây" và đưa sang khu khác; nghe thuyết minh một tranh (3D.5, 3D.11).
   - Quản lý bộ test: [TESTING.md](TESTING.md). Mỗi luồng một file, khai báo trong `e2e/flows.json` (mã việc, số test
     tối đa); `npm run test:check` chạy trong CI, báo test lỗi thời (việc đã bỏ, trang đã xóa, skip quá hạn, unit test
     mồ côi) và sau mỗi lần chạy ghi bảng theo luồng kèm test chập chờn, test chậm. Unit test bằng Vitest (`npm test`).
@@ -327,6 +327,8 @@ Phòng tranh 3D để người xem dạo quanh như đi triển lãm thật. Th�
 - [x] **3D.0f.** Chỉnh cho điện thoại: thanh menu một dòng, đứng lùi xa hơn để thấy trọn tranh phía trên bảng thông tin.
 - [x] **3D.4. Ánh sáng:** phòng tối ấm, mỗi bức tranh có đèn rọi (đèn trên trần, chùm sáng, quầng sáng trên tường và sàn); tranh đang xem sáng hơn. Làm bằng ánh sáng giả (không đổ bóng thật) để điện thoại vẫn mượt.
 - [x] **3D.6. Tour tự động có thuyết minh:** bấm một nút là đi lần lượt từng bức, đọc lời dẫn, tên tranh, người vẽ và thuyết minh (hoặc mô tả của học sinh); nghe xong thì đứng chờ, người xem bấm "Đi tiếp" (hoặc "Nghe lại") như dùng máy thuyết minh thật, không tự bị kéo sang bức sau (12/12/2026); tạm dừng/tiếp tục, tắt giọng (vẫn có phụ đề), dừng tour; tự đi bằng phím hoặc bấm sàn thì tour dừng; hết tour có màn hình cảm ơn.
+  - **Đã bỏ (13/12/2026):** người dùng thấy không giống đi bảo tàng thật. Thay bằng nút loa "Nghe" dưới mỗi bức tranh
+    (3D.5): ai muốn nghe bức nào thì bấm bức đó. Tour trên web (`/tour`, P1.7) vẫn giữ.
   - Giọng đọc: file âm thanh của tác phẩm nếu có (`audioUrl`), không thì giọng tiếng Việt của trình duyệt; máy không có giọng tiếng Việt thì chỉ hiện phụ đề.
 - [x] **3D.0g.** Responsive cho phòng 3D: điện thoại dọc/ngang (màn thấp thì nút chỉ còn biểu tượng), tablet, desktop; không còn footer làm trang cuộn dưới phòng 3D.
 
@@ -343,7 +345,7 @@ Phòng tranh 3D để người xem dạo quanh như đi triển lãm thật. Th�
     sang phòng mới thì tranh hiện dần khi ảnh về. e2e `room-3d` kiểm màn hình chờ chỉ hiện một lần.
 - [ ] **3D.2. Thử trên điện thoại thật** (Android tầm trung + iPhone): có mượt không, nóng máy không, thời gian tải. Ghi kết quả vào đây.
 - [x] **3D.3. Ảnh tranh riêng cho 3D:** `textureUrl`, bản 1024 px (WebP, 3,9 MB cho 37 tranh) do script nhập ảnh tạo; phòng 3D không tải ảnh 2000 px nữa. Khi có kho ảnh (DB.4) thì thành `texture.webp`.
-- [x] **3D.5. Thuyết minh khi tự dạo (ngoài tour):** đứng trước một bức tranh (đúng phòng, nhìn về phía tranh, không xa quá chỗ đứng xem 2 m) thì hiện thẻ "Trước mặt bạn" có nút "Nghe thuyết minh"; khung thông tin tranh cũng có nút này. Người xem tự chọn nghe, không tự phát. Lời đọc như trong tour nhưng bỏ lời dẫn viết riêng cho tour; quay đi hay đi chỗ khác thì dừng. (`src/lib/gallery-3d/facing.ts`)
+- [x] **3D.5. Thuyết minh khi tự dạo (ngoài tour):** đứng trước một bức tranh (đúng phòng, nhìn về phía tranh, không xa quá chỗ đứng xem 2 m) thì hiện thẻ "Trước mặt bạn" có nút "Nghe thuyết minh"; khung thông tin tranh cũng có nút này. Dưới khung mỗi bức tranh trong phòng có nút loa "Nghe" (bấm lại thành "Dừng"); bấm từ xa thì đi tới tranh rồi nghe. Người xem tự chọn nghe, không tự phát. Lời đọc như trong tour nhưng bỏ lời dẫn viết riêng cho tour; quay đi hay đi chỗ khác thì dừng. (`src/lib/gallery-3d/facing.ts`)
 - [ ] **3D.7. Học sinh tự thu âm giới thiệu tranh của mình** ngay trong form đăng tranh (P2.4): ghi âm trên trình duyệt, nghe lại, gửi kèm tranh, admin duyệt cùng tranh.
 - [ ] **3D.8. Giọng đọc AI tiếng Việt cho tranh không có bản thu âm:** tạo file âm thanh một lần khi tác phẩm được duyệt, lưu lại để phát; giáo viên/admin nghe thử trước khi bật.
 - [x] **3D.9. Không đi xuyên đồ vật:** chặn va chạm với ghế, bục tượng, nhân vật.
@@ -364,8 +366,8 @@ Phòng tranh 3D để người xem dạo quanh như đi triển lãm thật. Th�
   - Mỗi khu khác nhau ở màu tường, sàn và ánh sáng (Game là phòng tối tím). Cửa sang khu tiếp ở tường bên, gần lối
     vào; tour đi từ tranh chính ở cuối phòng quay về phía cửa ra. Tác phẩm kết thúc tour luôn ở cuối khu cuối.
 - [x] **3D.11. Đưa test Playwright của trang 3D vào repo** (đã chạy thử ngoài repo: tour tự chuyển tranh, phụ đề, tạm dừng, tắt giọng, phím W dừng tour, màn hình kết thúc, điện thoại; không lỗi console). Làm cùng P1.7.
-  - Đã có (12/12/2026): `e2e/tour-3d.spec.ts` (phụ đề, tạm dừng giữ nguyên phụ đề, tắt giọng vẫn có phụ đề, phím W và
-    nút Dừng thoát tour, tranh cuối xong thì hiện màn hình cảm ơn), `e2e/room-3d.spec.ts` (link `?tranh=`, sơ đồ triển
+  - Đã có (12/12/2026): `e2e/narration-3d.spec.ts` (tên cũ `tour-3d.spec.ts`; từ 13/12/2026 kiểm tra nghe thuyết minh
+    một tranh: phụ đề, tắt giọng vẫn có phụ đề, quay đi thì dừng), `e2e/room-3d.spec.ts` (link `?tranh=`, sơ đồ triển
     lãm); đều kiểm tra không có lỗi trên trang. Bố trí phòng có unit test `src/lib/gallery-3d/layout.test.ts` với 37,
     300 và 1.000 tranh. Điện thoại vẫn thử bằng tay (3D.2): Playwright chỉ chạy 3D trên máy tính.
 - [ ] **3D.12. Tham quan nhiều người cùng lúc (realtime):** ai đang mở phòng 3D thì người khác thấy họ là một nhân vật
@@ -401,7 +403,8 @@ Phòng tranh 3D để người xem dạo quanh như đi triển lãm thật. Th�
   sĩ đội mũ nồi cầm bảng màu) bằng Blender, có thể dùng skill Blender qua Blender MCP; gắn vào bộ xương KayKit
   Rig_Medium để dùng chung hoạt ảnh. Bộ KayKit hiện chủ yếu da sáng: thêm màu da đa dạng. Đọc kỹ skill trước khi cài.
 - [ ] **3D.13. "Đi theo cô giáo" (tour nhóm):** giáo viên bật tour và chia sẻ một mã phòng; học sinh vào mã đó được
-  dẫn đi cùng lúc, cùng tranh, cùng lời thuyết minh (tour tự động ở 3D.6, đồng bộ qua kênh realtime của 3D.12). Giáo
+  dẫn đi cùng lúc, cùng tranh, cùng lời thuyết minh (đồng bộ qua kênh realtime của 3D.12; tour tự động 3D.6 đã bỏ, nên
+  phần dẫn đi phải làm lại). Giáo
   viên tạm dừng hay chuyển tranh thì cả lớp theo; học sinh rời tour thì tự dạo tiếp. Cần: 3D.12, tài khoản giáo viên
   (P2.1).
 - [x] **3D.16. Phòng con theo bộ sưu tập, khi có nhiều tranh.** Bây giờ mỗi khu lớn là một phòng; khi học sinh tự

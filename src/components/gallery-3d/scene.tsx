@@ -181,9 +181,9 @@ export function GalleryScene({
   spawn,
   onHover,
   onSelect,
+  listening,
+  onListen,
   onWalk,
-  onArrive,
-  onManualMove,
   onDoor,
   processPlay,
   onProcessDone,
@@ -205,11 +205,11 @@ export function GalleryScene({
   spawn: SpawnRequest | null;
   onHover: (index: number | null) => void;
   onSelect: (index: number) => void;
+  /** The painting whose narration is playing outside the tour: its speaker button shows "Dừng". */
+  listening: number | null;
+  /** The speaker button under a painting's label: listen to it (or stop). */
+  onListen: (index: number) => void;
   onWalk: (x: number, z: number) => void;
-  /** Called with the request id when a walk request has been reached. */
-  onArrive: (id: number) => void;
-  /** Called when the visitor starts walking with the keyboard. */
-  onManualMove: () => void;
   /** Called when the visitor walks into, or clicks, a doorway. */
   onDoor: (door: Door) => void;
   processPlay: ProcessPlay | null;
@@ -264,6 +264,8 @@ export function GalleryScene({
             ceilingHeight={room.height}
             onHover={onHover}
             onSelect={onSelect}
+            listening={listening === item.index}
+            onListen={onListen}
             process={processPlay?.index === item.index ? processPlay : null}
             onProcessDone={onProcessDone}
           />
@@ -280,8 +282,6 @@ export function GalleryScene({
         room={room}
         walkTo={walkTo}
         spawn={spawn}
-        onArrive={onArrive}
-        onManualMove={onManualMove}
         onDoor={onDoor}
         poseRef={poseRef}
         zoomReset={zoomReset}
@@ -925,6 +925,59 @@ function PeekArt({
 
 /* ------------------------------------------------------------------------------------------- paintings */
 
+const ACCENT = "#9a3b2e";
+const listenTextures: Partial<Record<"idle" | "playing", THREE.CanvasTexture>> = {};
+
+/** The speaker button's face: "🔈 Nghe", or "■ Dừng" while playing. Two textures shared by every painting. */
+function listenTexture(playing: boolean): THREE.CanvasTexture {
+  const key = playing ? "playing" : "idle";
+  const cached = listenTextures[key];
+  if (cached) return cached;
+  const canvas = document.createElement("canvas");
+  canvas.width = 340;
+  canvas.height = 130;
+  const ctx = canvas.getContext("2d")!;
+  const fg = playing ? "#ffffff" : ACCENT;
+  ctx.fillStyle = playing ? ACCENT : COLORS.plaque;
+  ctx.strokeStyle = ACCENT;
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.roundRect(4, 4, 332, 122, 61);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = fg;
+  ctx.strokeStyle = fg;
+  if (playing) {
+    ctx.fillRect(58, 43, 44, 44);
+  } else {
+    // Speaker: box and cone, then two sound waves.
+    ctx.beginPath();
+    ctx.moveTo(44, 50);
+    ctx.lineTo(62, 50);
+    ctx.lineTo(86, 30);
+    ctx.lineTo(86, 100);
+    ctx.lineTo(62, 80);
+    ctx.lineTo(44, 80);
+    ctx.closePath();
+    ctx.fill();
+    ctx.lineWidth = 7;
+    ctx.lineCap = "round";
+    for (const r of [18, 34]) {
+      ctx.beginPath();
+      ctx.arc(88, 65, r, -Math.PI / 4, Math.PI / 4);
+      ctx.stroke();
+    }
+  }
+  ctx.font = "700 50px system-ui, sans-serif";
+  ctx.textBaseline = "middle";
+  ctx.fillText(playing ? "Dừng" : "Nghe", 146, 68);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  listenTextures[key] = texture;
+  return texture;
+}
+
 function Painting({
   item,
   hovered,
@@ -932,6 +985,8 @@ function Painting({
   ceilingHeight,
   onHover,
   onSelect,
+  listening,
+  onListen,
   process,
   onProcessDone,
 }: {
@@ -941,6 +996,8 @@ function Painting({
   ceilingHeight: number;
   onHover: (index: number | null) => void;
   onSelect: (index: number) => void;
+  listening: boolean;
+  onListen: (index: number) => void;
   process: ProcessPlay | null;
   onProcessDone: (id: number) => void;
 }) {
@@ -1028,6 +1085,26 @@ function Painting({
       <mesh position={[w / 2 + 0.55, -0.35, 0.01]} {...handlers}>
         <planeGeometry args={[0.6, 0.28]} />
         <meshBasicMaterial map={plaque} toneMapped={false} fog={false} />
+      </mesh>
+      {/* Speaker button centred under the frame (the label beside it is off screen on a portrait phone): tap to
+          hear this painting, as with an audio-guide stand. */}
+      <mesh
+        position={[0, -h / 2 - 0.3, 0.012]}
+        onClick={(e) => {
+          if (!isTap(e)) return;
+          e.stopPropagation();
+          onListen(item.index);
+        }}
+        onPointerOver={(e) => {
+          e.stopPropagation();
+          document.body.style.cursor = "pointer";
+        }}
+        onPointerOut={() => {
+          document.body.style.cursor = "";
+        }}
+      >
+        <planeGeometry args={[0.4, 0.153]} />
+        <meshBasicMaterial map={listenTexture(listening)} transparent toneMapped={false} fog={false} />
       </mesh>
       <SpotFixture target={[0, 0, 0.05]} from={[0, ceilingHeight - item.position[1] - 0.12, 1.1]} />
       {/* Pool of light on the floor in front of the painting. */}
@@ -1448,8 +1525,6 @@ function CameraRig({
   room,
   walkTo,
   spawn,
-  onArrive,
-  onManualMove,
   onDoor,
   poseRef,
   zoomReset,
@@ -1458,8 +1533,6 @@ function CameraRig({
   room: RoomLayout;
   walkTo: WalkRequest | null;
   spawn: SpawnRequest | null;
-  onArrive: (id: number) => void;
-  onManualMove: () => void;
   onDoor: (door: Door) => void;
   poseRef?: RefObject<Pose | null>;
   zoomReset: number;
@@ -1471,10 +1544,10 @@ function CameraRig({
   const goal = useRef<Goal | null>(null);
   /** Off once a doorway has been used, until the visitor is placed in the next room. */
   const doorsArmed = useRef(true);
-  const callbacks = useRef({ onArrive, onManualMove, onDoor, onZoomedChange });
+  const callbacks = useRef({ onDoor, onZoomedChange });
   useEffect(() => {
-    callbacks.current = { onArrive, onManualMove, onDoor, onZoomedChange };
-  }, [onArrive, onManualMove, onDoor, onZoomedChange]);
+    callbacks.current = { onDoor, onZoomedChange };
+  }, [onDoor, onZoomedChange]);
   /** Magnification: `target` follows the fingers or the wheel, `current` eases toward it every frame. */
   const zoom = useRef({ target: 1, current: 1, reported: false });
   const keys = useRef(new Set<string>());
@@ -1588,8 +1661,6 @@ function CameraRig({
       const key = e.key.toLowerCase();
       if (!movementKeys.has(key)) return;
       e.preventDefault();
-      // Turning (←/→) is fine while listening; walking means the visitor took over.
-      if (!keys.current.has(key) && key !== "arrowleft" && key !== "arrowright") callbacks.current.onManualMove();
       keys.current.add(key);
     };
     const onKeyUp = (e: KeyboardEvent) => keys.current.delete(e.key.toLowerCase());
@@ -1666,7 +1737,6 @@ function CameraRig({
       }
       if (dist < 0.01 && yawDone) {
         goal.current = null;
-        callbacks.current.onArrive(g.id);
       }
     }
 

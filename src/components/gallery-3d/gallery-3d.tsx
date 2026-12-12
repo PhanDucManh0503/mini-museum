@@ -14,9 +14,6 @@ import {
   MapPin,
   Maximize,
   Minimize,
-  Pause,
-  Play,
-  RotateCcw,
   Shuffle,
   Square,
   Users,
@@ -59,28 +56,19 @@ import { artworkPath } from "@/lib/site";
 
 export type Gallery3DEntry = { artwork: PublicArtwork; note?: string };
 
-/**
- * Audio tour state.
- * walking: gliding to the painting · ready: arrived while paused · speaking: narrating · heard: narration over,
- * waiting for the visitor to go on (as with a real audio guide, nobody is moved along before they are done looking).
- */
-type Tour = { index: number; phase: "walking" | "ready" | "speaking" | "heard"; paused: boolean };
-
 /** Set when the visitor turned off visiting together. */
 const LIVE_OFF_KEY = "mm-live-off";
 
-/** How often to check which painting the visitor is standing at, outside the tour. */
+/** How often to check which painting the visitor is standing at. */
 const FACING_CHECK_MS = 300;
 
 /**
- * What the guide says at a painting: the tour note (only in the tour: notes are written as tour stops), an
- * introduction, the drawing process if there is one (played on the wall, `playProcess`), then the commentary or the
- * student's words.
+ * What the speaker button under a painting plays: an introduction, the drawing process if there is one (played on
+ * the wall, `playProcess`), then the commentary or the student's words. Tour notes are left out: they are written
+ * as stops of the web tour (/tour).
  */
-function tourScript({ artwork, note: tourNote }: PlacedArtwork, playProcess: () => void, inTour: boolean): Segment[] {
-  const note = inTour ? tourNote : undefined;
+function narrationScript({ artwork, note }: PlacedArtwork, playProcess: () => void): Segment[] {
   const sentences: string[] = [];
-  if (note) sentences.push(...splitSentences(note));
   sentences.push(
     artwork.artistName === ANONYMOUS_ARTIST
       ? `Đây là bức tranh ${artwork.title}.`
@@ -145,7 +133,6 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
   const [loaded, setLoaded] = useState(false);
   const onLoaded = useCallback(() => setLoaded(true), []);
   const [zoomReset, setZoomReset] = useState(0);
-  const [finished, setFinished] = useState(false);
   const [voiceOn, setVoiceOn] = useState(true);
   const [processPlay, setProcessPlay] = useState<ProcessPlay | null>(null);
   const requestId = useRef(0);
@@ -176,22 +163,7 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
 
   const vietnamese = useVietnameseVoice();
   const noVietnameseVoice = vietnamese === "no";
-  const {
-    caption,
-    speak,
-    stop: stopNarration,
-    pause: pauseNarration,
-    resume: resumeNarration,
-  } = useNarrator(voiceOn && !noVietnameseVoice ? "voice" : "subtitles");
-
-  // Tour state is read by callbacks that fire later (arrival, end of narration), so a ref mirrors it.
-  const [tour, setTourState] = useState<Tour | null>(null);
-  const tourRef = useRef<Tour | null>(null);
-  const pendingArrival = useRef<number | null>(null);
-  const setTour = useCallback((next: Tour | null) => {
-    tourRef.current = next;
-    setTourState(next);
-  }, []);
+  const { caption, speak, stop: stopNarration } = useNarrator(voiceOn && !noVietnameseVoice ? "voice" : "subtitles");
 
   /** Plays a painting's drawing process on the wall (restarts it if already playing). */
   const playProcess = useCallback((index: number) => {
@@ -232,7 +204,7 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
   );
 
   /**
-   * Outside the tour: the painting whose narration is playing, chosen by the visitor. `seen` turns true once they
+   * The painting whose narration is playing, chosen by the visitor. `seen` turns true once they
    * stand at it, so walking away afterwards stops it (but walking up to it after pressing the button does not).
    */
   const [listening, setListeningState] = useState<number | null>(null);
@@ -244,56 +216,12 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
     stopNarration();
   }, [stopNarration]);
 
-  const stopTour = useCallback(() => {
-    pendingArrival.current = null;
-    stopNarration();
-    setTour(null);
-  }, [stopNarration, setTour]);
-
-  const startTourAt = useCallback(
-    (index: number) => {
-      if (!layout.items[index]) return;
-      listenRef.current = null;
-      setListeningState(null);
-      stopNarration();
-      setShowHelp(false);
-      setFinished(false);
-      setSelected(index);
-      pendingArrival.current = walkToPainting(index);
-      setTour({ index, phase: "walking", paused: false });
-    },
-    [layout, stopNarration, setTour, walkToPainting],
-  );
-
-  const narrate = useCallback(
-    (index: number) => {
-      setTour({ index, phase: "speaking", paused: false });
-      speak(tourScript(layout.items[index], () => playProcess(index), true), () => {
-        const t = tourRef.current;
-        if (t?.index === index) setTour({ ...t, phase: "heard" });
-      });
-    },
-    [layout, speak, setTour, playProcess],
-  );
-
-  /** After a painting's narration: on to the next one, or the thank-you screen after the last. */
-  const goOn = useCallback(() => {
-    const t = tourRef.current;
-    if (!t) return;
-    if (t.index + 1 < total) {
-      startTourAt(t.index + 1);
-    } else {
-      stopTour();
-      setFinished(true);
-    }
-  }, [startTourAt, stopTour, total]);
-
-  /** Outside the tour: plays the narration of one painting, the same as the tour says there. */
+  /** Plays the narration of one painting. */
   const listenTo = useCallback(
     (index: number) => {
       listenRef.current = { index, seen: false };
       setListeningState(index);
-      speak(tourScript(layout.items[index], () => playProcess(index), false), () => {
+      speak(narrationScript(layout.items[index], () => playProcess(index)), () => {
         if (listenRef.current?.index !== index) return;
         listenRef.current = null;
         setListeningState(null);
@@ -302,7 +230,7 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
     [layout, speak, playProcess],
   );
 
-  // Outside the tour, which painting the visitor stands at (polled from the per-frame pose, so React only
+  // Which painting the visitor stands at (polled from the per-frame pose, so React only
   // re-renders when it changes), and the end of a narration they walked away from.
   const [facing, setFacing] = useState<number | null>(null);
   useEffect(() => {
@@ -318,51 +246,36 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
     return () => clearInterval(id);
   }, [room, stopListening]);
 
-  const onArrive = useCallback(
-    (id: number) => {
-      const t = tourRef.current;
-      if (!t || t.phase !== "walking" || id !== pendingArrival.current) return;
-      pendingArrival.current = null;
-      if (t.paused) setTour({ ...t, phase: "ready" });
-      else narrate(t.index);
-    },
-    [narrate, setTour],
-  );
-
-  const pauseTour = useCallback(() => {
-    const t = tourRef.current;
-    if (!t || t.paused) return;
-    pauseNarration();
-    setTour({ ...t, paused: true });
-  }, [pauseNarration, setTour]);
-
-  const resumeTour = useCallback(() => {
-    const t = tourRef.current;
-    if (!t || !t.paused) return;
-    if (t.phase === "speaking") {
-      setTour({ ...t, paused: false });
-      resumeNarration();
-    } else if (t.phase === "ready") {
-      narrate(t.index);
-    } else {
-      setTour({ ...t, paused: false });
-    }
-  }, [narrate, resumeNarration, setTour]);
-
-  /** Clicking a painting: during the tour, continue the tour from there; otherwise walk up and show its panel. */
+  /** Clicking a painting: walk up to it and show its panel. */
   const selectPainting = useCallback(
     (index: number) => {
-      if (tourRef.current) {
-        startTourAt(index);
-        return;
-      }
       if (listenRef.current?.index !== index) stopListening();
       setSelected(index);
       setShowHelp(false);
-      setFinished(false);
       walkToPainting(index);
     },
-    [startTourAt, walkToPainting, stopListening],
+    [walkToPainting, stopListening],
+  );
+
+  /**
+   * The speaker button under a painting: plays that painting's narration (or stops it), walking up to it first if
+   * the visitor is not standing there.
+   */
+  const toggleListen = useCallback(
+    (index: number) => {
+      if (listenRef.current?.index === index) {
+        stopListening();
+        return;
+      }
+      setSelected((s) => (s === index ? s : null));
+      setShowHelp(false);
+      listenTo(index);
+      const pose = poseRef.current;
+      if (!pose || paintingInFront(layout.items.filter((i) => i.room === roomRef.current), pose)?.index !== index) {
+        walkToPainting(index);
+      }
+    },
+    [layout, stopListening, listenTo, walkToPainting],
   );
 
   // /gallery/3d?tranh=<code> (from an artwork page) opens in front of that painting. Read once, in the browser:
@@ -370,35 +283,31 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
   useEffect(() => {
     const code = new URLSearchParams(window.location.search).get("tranh");
     const index = code ? layout.items.findIndex((item) => item.artwork.code === code) : -1;
-    if (index >= 0) selectPainting(index);
+    if (index < 0) return;
+    // On the next frame: the walk starts from the room as first drawn, and no state is set during the effect.
+    const frame = requestAnimationFrame(() => selectPainting(index));
+    return () => cancelAnimationFrame(frame);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only on arrival
   }, []);
 
   const walkFloor = useCallback(
     (x: number, z: number) => {
-      if (tourRef.current) stopTour();
       stopListening();
       setSelected(null);
       setWalkTo({ x, z, id: ++requestId.current });
     },
-    [stopTour, stopListening],
+    [stopListening],
   );
 
-  const onManualMove = useCallback(() => {
-    if (tourRef.current) stopTour();
-  }, [stopTour]);
-
-  /** Going through a door yourself ends the tour, which would otherwise pull you back. */
+  /** Going to another room stops the narration of a painting left behind. */
   const goToRoom = useCallback(
     (to: RoomId) => {
-      if (tourRef.current) stopTour();
       stopListening();
       setSelected(null);
       setShowHelp(false);
-      setFinished(false);
       enterRoom(to);
     },
-    [stopTour, stopListening, enterRoom],
+    [stopListening, enterRoom],
   );
   const onDoor = useCallback((door: Door) => goToRoom(door.to), [goToRoom]);
   const goFromMap = useCallback(
@@ -427,8 +336,7 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
     return () => window.removeEventListener("keydown", onKey);
   }, [toggleFullscreen]);
 
-  // While visiting a room, fetch the next one's images in visiting order (from the hall: the first room, where
-  // the tour starts).
+  // While visiting a room, fetch the next one's images in visiting order (from the hall: the first room).
   const nextRoomTextures = useMemo(() => {
     const next = layout.rooms[layout.rooms.indexOf(room) + 1];
     if (!next) return [];
@@ -436,20 +344,15 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
   }, [layout, room]);
 
   const step = (delta: number) => {
-    const from = tour?.index ?? selected;
-    const next = from === null ? (delta > 0 ? 0 : total - 1) : (from + delta + total) % total;
-    if (tour) startTourAt(next);
-    else selectPainting(next);
+    const next = selected === null ? (delta > 0 ? 0 : total - 1) : (selected + delta + total) % total;
+    selectPainting(next);
   };
 
-  const activeIndex = tour?.index ?? selected;
-  const current = !tour && selected !== null ? layout.items[selected] : null;
-  const touring = tour ? layout.items[tour.index] : null;
-  // Standing at a painting on your own: a card to listen to it, unless something else already fills that spot.
+  const activeIndex = selected ?? listening;
+  const current = selected !== null ? layout.items[selected] : null;
+  // Standing at a painting: a card to listen to it, unless something else already fills that spot.
   const atPainting =
-    !tour && !current && !showHelp && !finished && facing !== null && layout.items[facing]?.room === room.id
-      ? layout.items[facing]
-      : null;
+    !current && !showHelp && facing !== null && layout.items[facing]?.room === room.id ? layout.items[facing] : null;
 
   return (
     <div
@@ -475,9 +378,9 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
             spawn={spawn}
             onHover={setHovered}
             onSelect={selectPainting}
+            listening={listening}
+            onListen={toggleListen}
             onWalk={walkFloor}
-            onArrive={onArrive}
-            onManualMove={onManualMove}
             onDoor={onDoor}
             processPlay={processPlay}
             onProcessDone={onProcessDone}
@@ -585,12 +488,8 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
               {layout.rooms.some((r) => r.kind === "sub") &&
                 " Khu nhiều tranh có thêm các phòng nhỏ theo bộ sưu tập, vào qua lối vòm hai bên phòng."}
             </li>
-            <li>
-              • Bấm “Tour có thuyết minh” để được dẫn đi xem từng bức tranh qua các phòng và nghe giới thiệu. Nghe xong,
-              bấm “Đi tiếp” khi bạn muốn sang bức sau.
-            </li>
-            <li>• Tự đi xem: đứng trước một bức tranh rồi bấm “Nghe thuyết minh” để nghe riêng bức đó.</li>
-            <li>• Hoặc tự do: kéo chuột/vuốt để nhìn, bấm xuống sàn để đi tới, bấm vào tranh để xem.</li>
+            <li>• Kéo chuột/vuốt để nhìn, bấm xuống sàn để đi tới, bấm vào tranh để xem.</li>
+            <li>• Bấm nút loa “Nghe” dưới mỗi bức tranh để nghe giới thiệu bức đó, bấm lại để dừng.</li>
             <li>
               • Muốn nhìn gần nét vẽ: <span className="pointer-fine:hidden">mở rộng hai ngón trên màn hình</span>
               <span className="pointer-coarse:hidden">lăn chuột</span> để phóng to, đứng yên tại chỗ.
@@ -604,34 +503,17 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
           </ul>
           <button
             type="button"
-            onClick={() => startTourAt(0)}
+            onClick={() => setShowHelp(false)}
             className="mt-3 inline-flex items-center gap-2 rounded-full bg-accent px-3.5 py-1.5 font-semibold text-white hover:bg-accent/90 sm:px-4 sm:py-2"
           >
-            <Headphones aria-hidden className="size-4" /> Bắt đầu tour có thuyết minh
+            Bắt đầu tham quan
           </button>
           {/* Below lg the corner credit would sit under the control bar, so it lives here. */}
           <p className="mt-3 text-[11px] text-ink-soft/80 lg:hidden">Mô hình 3D: Polyfork (polyfork.dev), CC BY 4.0</p>
         </div>
       )}
 
-      {/* During the tour: which painting we are at. */}
-      {touring && tour && (
-        <div className="absolute left-1/2 top-[5.25rem] w-[min(88vw,22rem)] -translate-x-1/2 rounded-xl bg-white/90 px-3 py-1.5 text-center sm:w-[min(92vw,24rem)] sm:rounded-2xl sm:px-4 sm:py-2.5 shadow-lg backdrop-blur sm:top-16 [@media(max-height:500px)]:top-12 [@media(max-height:500px)]:w-[min(60vw,24rem)] [@media(max-height:500px)]:py-1.5">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-accent sm:text-xs">
-            Tour có thuyết minh · {tour.index + 1}/{total}
-            {tour.paused ? " · Đang tạm dừng" : tour.phase === "heard" ? " · Đã nghe xong" : ""}
-          </p>
-          <p className="font-display text-base font-bold leading-snug sm:text-lg [@media(max-height:500px)]:text-base">{touring.artwork.title}</p>
-          <p className="text-xs text-ink-soft sm:text-sm">
-            {touring.artwork.artistName} ·{" "}
-            <Link href={artworkPath(touring.artwork.code)} className="font-semibold text-accent hover:underline">
-              Xem chi tiết
-            </Link>
-          </p>
-        </div>
-      )}
-
-      {/* Free visit, standing at a painting: listen to it, or open its panel. */}
+      {/* Standing at a painting: listen to it, or open its panel. */}
       {atPainting && (
         <div className="absolute left-1/2 top-[5.25rem] w-[min(88vw,22rem)] -translate-x-1/2 rounded-xl bg-white/90 px-3 py-2 text-center shadow-lg backdrop-blur sm:top-16 sm:w-[min(92vw,24rem)] sm:rounded-2xl sm:px-4 sm:py-2.5 [@media(max-height:500px)]:top-12 [@media(max-height:500px)]:w-[min(60vw,24rem)] [@media(max-height:500px)]:py-1.5">
           <p className="text-[10px] font-semibold uppercase tracking-wider text-accent sm:text-xs">Trước mặt bạn</p>
@@ -653,7 +535,7 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
       )}
 
       {/* Subtitles */}
-      {(tour || listening !== null) && (caption || noVietnameseVoice) && (
+      {listening !== null && (caption || noVietnameseVoice) && (
         <div className="pointer-events-none absolute inset-x-0 bottom-16 flex flex-col items-center gap-1 px-3 sm:bottom-20">
           {caption && (
             <p
@@ -726,31 +608,8 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
         </aside>
       )}
 
-      {finished && (
-        <div className="absolute left-1/2 top-1/2 w-[min(88vw,24rem)] -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-white/95 p-4 text-center sm:p-5 shadow-xl backdrop-blur">
-          <p className="font-display text-lg font-bold sm:text-xl">Cảm ơn bạn đã tham quan!</p>
-          <p className="mt-1 text-sm text-ink-soft">Bạn đã xem hết {total} bức tranh trong tour.</p>
-          <div className="mt-4 flex flex-wrap justify-center gap-2">
-            <button
-              type="button"
-              onClick={() => startTourAt(0)}
-              className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent/90"
-            >
-              Nghe lại từ đầu
-            </button>
-            <button
-              type="button"
-              onClick={() => setFinished(false)}
-              className="rounded-full border border-ink/15 px-4 py-2 text-sm font-semibold hover:bg-wall-deep"
-            >
-              Tự do dạo quanh
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* Where am I: the current room's plan. Bottom left on computers; on phones top right, only while nothing
-          else (help, tour card, painting panel) is open there. */}
+          else (help, painting card or panel) is open there. */}
       <Minimap
         room={room}
         poseRef={poseRef}
@@ -758,7 +617,7 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
         title={roomLabel(room)}
         onOpen={() => setShowMap(true)}
         className={`absolute right-2.5 top-12 w-36 sm:bottom-3 sm:left-4 sm:right-auto sm:top-auto sm:w-52 [@media(max-height:500px)]:hidden ${
-          tour || current || showHelp || atPainting ? "max-sm:hidden" : ""
+          current || showHelp || atPainting ? "max-sm:hidden" : ""
         }`}
       />
 
@@ -776,59 +635,19 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
       {/* Bottom controls */}
       {total > 0 && (
         <nav
-          aria-label="Điều hướng tour"
+          aria-label="Điều hướng tranh"
           className="absolute inset-x-0 bottom-[max(0.5rem,env(safe-area-inset-bottom))] mx-auto flex w-fit max-w-[calc(100%-1rem)] items-center gap-0.5 rounded-full bg-white/90 p-1 shadow-lg sm:bottom-3 sm:gap-1 sm:p-1.5 backdrop-blur"
         >
           <ControlButton label="Tranh trước" onClick={() => step(-1)}>
             <ArrowLeft aria-hidden className="size-4" />
           </ControlButton>
 
-          {tour ? (
-            <>
-              {tour.phase === "heard" ? (
-                <>
-                  <ControlButton label="Nghe lại" onClick={() => narrate(tour.index)} iconOnly>
-                    <RotateCcw aria-hidden className="size-4" />
-                  </ControlButton>
-                  <button
-                    type="button"
-                    onClick={goOn}
-                    className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-accent px-3.5 py-1.5 text-[13px] font-semibold text-white hover:bg-accent/90 sm:px-4 sm:py-2 sm:text-sm"
-                  >
-                    {tour.index + 1 < total ? "Đi tiếp" : "Kết thúc tour"} <ArrowRight aria-hidden className="size-4" />
-                  </button>
-                </>
-              ) : (
-                <button
-                  type="button"
-                  onClick={tour.paused ? resumeTour : pauseTour}
-                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-accent px-3.5 py-1.5 text-[13px] font-semibold text-white hover:bg-accent/90 sm:px-4 sm:py-2 sm:text-sm"
-                >
-                  {tour.paused ? <Play aria-hidden className="size-4" /> : <Pause aria-hidden className="size-4" />}
-                  {tour.paused ? "Tiếp tục" : "Tạm dừng"}
-                </button>
-              )}
-              <ControlButton label={voiceOn ? "Tắt giọng đọc" : "Bật giọng đọc"} onClick={() => setVoiceOn((v) => !v)} iconOnly>
-                {voiceOn ? <Volume2 aria-hidden className="size-4" /> : <VolumeX aria-hidden className="size-4" />}
-              </ControlButton>
-              <ControlButton label="Dừng tour" onClick={stopTour} iconOnly>
-                <Square aria-hidden className="size-4" />
-              </ControlButton>
-            </>
-          ) : (
-            <>
-              <span className="hidden min-w-14 text-center text-sm font-semibold tabular-nums sm:inline">
-                {selected === null ? `${total} tranh` : `${selected + 1}/${total}`}
-              </span>
-              <button
-                type="button"
-                onClick={() => startTourAt(selected ?? 0)}
-                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-accent px-3.5 py-1.5 text-[13px] font-semibold text-white hover:bg-accent/90 sm:px-4 sm:py-2 sm:text-sm"
-              >
-                <Headphones aria-hidden className="size-4" /> Tour có thuyết minh
-              </button>
-            </>
-          )}
+          <span className="hidden min-w-14 text-center text-sm font-semibold tabular-nums sm:inline">
+            {selected === null ? `${total} tranh` : `${selected + 1}/${total}`}
+          </span>
+          <ControlButton label={voiceOn ? "Tắt giọng đọc" : "Bật giọng đọc"} onClick={() => setVoiceOn((v) => !v)} iconOnly>
+            {voiceOn ? <Volume2 aria-hidden className="size-4" /> : <VolumeX aria-hidden className="size-4" />}
+          </ControlButton>
 
           <ControlButton label="Tranh tiếp" onClick={() => step(1)}>
             <ArrowRight aria-hidden className="size-4" />
@@ -982,7 +801,7 @@ function LivePanel({
   );
 }
 
-/** Starts or stops a painting's narration outside the tour. */
+/** Starts or stops a painting's narration. */
 function ListenButton({ playing, onClick }: { playing: boolean; onClick: () => void }) {
   return (
     <button
