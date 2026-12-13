@@ -204,7 +204,10 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     project thật.
   - Còn lại: thêm `CRON_SECRET` trên Vercel, deploy, xem lịch chạy trong Settings → Cron Jobs
     ([hướng dẫn](DEPLOY-VERCEL.md)).
-- [ ] **DB.9. Dọn tranh bỏ dở:** tranh `pending` mà sau 24 giờ vẫn chưa có ảnh (`original_path` trống: học sinh tắt máy giữa lúc tải lên) thì xoá, bằng `pg_cron` của Supabase (phải bật trong Dashboard) hoặc Vercel Cron. Chưa gấp: tranh bỏ dở không hiện ở đâu và không có file trong kho. Cần: P2.4.
+- [x] **DB.9** · _nhantrnh_ · **Dọn tranh bỏ dở:** tranh `pending` mà sau 24 giờ vẫn chưa có ảnh (`original_path` trống: học sinh tắt máy giữa lúc tải lên) thì xoá, bằng `pg_cron` của Supabase (phải bật trong Dashboard) hoặc Vercel Cron. Chưa gấp: tranh bỏ dở không hiện ở đâu và không có file trong kho. Cần: P2.4.
+  - Đã làm (13/12/2026) bằng Vercel Cron: `/api/clean-drafts` chạy mỗi ngày (`vercel.json`), xoá file còn sót trong
+    `originals/<chủ>/<mã tranh>` rồi xoá dòng; mỗi lần tối đa 200 tranh. Lúc xoá kiểm tra lại điều kiện, nên tranh vừa
+    tải xong ảnh thì giữ. Cần `SUPABASE_SECRET_KEY` và `CRON_SECRET` trên Vercel; chỉ chạy trên bản Production.
 
 ---
 
@@ -276,7 +279,20 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     như cũ khi thiếu các hàm này (log ghi "list_public_artworks() is missing").
   - Chưa thử với tài khoản admin thật (cần bước trên). Khi thử: xem ảnh trong phòng 3D có hiện không (ảnh nằm ở
     tên miền Supabase, cần CORS; kho công khai của Supabase cho phép mặc định).
-- [ ] **P3.4. Quản lý tác phẩm:** tìm, sửa, ẩn, hiện lại, gỡ, xử lý yêu cầu xóa; mọi thao tác ghi `audit_log`. Cần: P3.1.
+- [x] **P3.4** · _nhantrnh_ · **Quản lý tác phẩm:** tìm, sửa, ẩn, hiện lại, gỡ, xử lý yêu cầu xóa; mọi thao tác ghi `audit_log`. Cần: P3.1.
+  - Đã làm (13/12/2026): `/admin/artworks`, các mục Đang trưng bày, Đã ẩn, Chờ duyệt, Cần sửa, Từ chối, Đã gỡ (kèm số
+    tranh); tìm theo mã 6 ký tự hoặc tên tranh. Mỗi tranh có Sửa thông tin (tên, khu, chất liệu, nhân vật từ, mô tả;
+    kiểm tra như form đăng tranh), Ẩn khỏi triển lãm (lý do không bắt buộc), Hiện lại, Gỡ hẳn (phải đánh dấu ô xác
+    nhận; gỡ rồi không hiện lại được).
+  - Mỗi việc là một hàm trong `supabase/schema.sql` kiểm tra người gọi và ghi `audit_log` cùng lúc:
+    `admin_set_artwork_status` (ẩn, hiện lại, gỡ) và `admin_edit_artwork`. Ẩn và gỡ xoá ảnh công khai trong kho
+    `artworks` (link và mã QR hiện "không còn trưng bày" / "đã gỡ"); hiện lại tạo ảnh mới từ ảnh gốc với số phiên bản
+    mới, nên không có ảnh cũ nào còn trong bộ nhớ đệm. Mã tranh giữ nguyên.
+  - Chưa làm: xử lý yêu cầu xoá chờ P2.7 (học sinh gửi yêu cầu); tới lúc đó admin gỡ tay. 37 tranh nhập từ Google
+    Drive vẫn sửa trong `catalog.json` tới DB.6.
+  - Đã thử trên Postgres 16 chạy tạm: học sinh bị từ chối; ẩn hai lần, hiện lại tranh không có ảnh gốc, sửa hay hiện
+    lại tranh đã gỡ đều bị từ chối; người xem chỉ thấy mã và trạng thái của tranh đã gỡ. Unit test trong
+    `src/lib/admin/`; e2e: `e2e/admin.spec.ts`. Chưa thử với tài khoản thật: cần chạy lại `supabase/schema.sql`.
 - [x] **P3.5** · _nhantrnh_ · **Quản lý tài khoản:** xem danh sách, xác nhận tài khoản chờ, đổi tên hiển thị, khóa/mở khóa kèm lý do, cấp/thu quyền admin. Xóa tài khoản phải xác nhận 2 bước. Cần: P3.1.
   - Chỉ `super_admin` cấp/thu quyền `admin` và đụng được tới tài khoản admin; kiểm tra trong một hàm của cơ sở dữ liệu (vd. `set_role`), không chỉ ẩn nút. Mọi lần đổi quyền ghi `audit_log`.
   - Đã làm (13/12/2026): `/admin/accounts`, các mục Chờ xác nhận (cũ nhất trước), Đổi tên, giới thiệu, Đang khoá,

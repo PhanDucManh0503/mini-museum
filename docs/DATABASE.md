@@ -67,12 +67,24 @@ một lần nữa: trang hay Server Action có quên kiểm tra thì học sinh 
   `approved_by`); `request_changes` → `changes_requested`; `reject` → `rejected`; hai cái sau bắt buộc có lời nhắn,
   lưu vào `review_note`. Ghi một dòng `audit_log` trong cùng bước. Tranh không còn `pending` thì báo lỗi, nên bấm hai
   lần chỉ có hiệu lực một lần.
-- `audit_log`: `actor_id` (→ `profiles`, `on delete set null`), `action` (`approve` `request_changes` `reject`; ẩn và
-  gỡ thêm ở P3.4), `artwork_id`, `note`, `at`. Không ai sửa hay xoá được từ web.
+- `audit_log`: `actor_id` (→ `profiles`, `on delete set null`), `action` (`approve` `request_changes` `reject`; ẩn,
+  hiện lại, gỡ, sửa ở P3.4), `artwork_id`, `note`, `at`. Không ai sửa hay xoá được từ web.
 - `list_public_artworks()`: thứ người xem thấy của bảng `artworks` (DB.5, phần đầu), gọi bằng khoá công khai. Tranh
   `approved` có đủ cột trang cần, tên người vẽ là tên hiển thị hiện tại của chủ và mã hồ sơ công khai; tranh `hidden`,
   `removed` chỉ có mã và trạng thái. Tranh của tài khoản không `active` không hiện, giống trang hồ sơ.
 - Kho `artworks` (công khai): `<mã>/v<n>/display.webp`, `texture.webp`, `share.jpg`; chỉ admin ghi được.
+
+## Quản lý tranh (P3.4)
+
+- `audit_log` có thêm các việc `hide`, `show`, `remove`, `edit_artwork`.
+- `admin_set_artwork_status(artwork_id, new_status, note, version, display_path, texture_path, share_path)`:
+  `approved` → `hidden` (ẩn), `approved` hoặc `hidden` → `removed` (gỡ, không quay lại được), `hidden` → `approved`
+  (hiện lại, kèm đường dẫn ảnh công khai mới; tranh phải còn ảnh gốc). Ẩn và gỡ xoá đường dẫn ảnh công khai và lưu lý
+  do vào `review_note`. Trạng thái đã đổi thì báo lỗi, nên bấm hai lần chỉ có hiệu lực một lần.
+- `admin_edit_artwork(artwork_id, title, theme, medium, fandom, description)`: sửa thông tin tranh chưa gỡ.
+- Kho `artworks`: admin xoá được file (ẩn và gỡ xoá ảnh công khai, trong `src/lib/admin/manage-work.ts`).
+- Tranh bỏ dở (DB.9): `/api/clean-drafts` dùng khoá bí mật xoá tranh chưa có ảnh gốc sau 24 giờ, xem
+  `src/lib/artworks/drafts.ts`.
 
 ## Tài khoản (P3.5)
 

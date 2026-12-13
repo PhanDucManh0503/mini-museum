@@ -9,7 +9,9 @@ test("the admin area asks a visitor to sign in first, and comes back after", asy
   await expect(page.getByRole("heading", { level: 1, name: "Đăng nhập" })).toBeVisible();
 });
 
-test("the accounts page is behind the same sign-in", async ({ page }) => {
+test("the works and accounts pages are behind the same sign-in", async ({ page }) => {
+  await page.goto("/admin/artworks?trang_thai=hidden");
+  await expect(page).toHaveURL(/\/login\?next=%2Fadmin%2Fartworks$/);
   await page.goto("/admin/accounts?xem=tat-ca");
   await expect(page).toHaveURL(/\/login\?next=%2Fadmin%2Faccounts$/);
 });

@@ -1,6 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { PUBLIC_BUCKET } from "@/lib/artworks/published";
-import { makePublicImages, publicImagePaths } from "./images";
+import { publishPictures, type Pictures } from "./pictures";
 import type { Decision } from "./review";
 
 /**
@@ -23,7 +22,7 @@ export async function decide(
   supabase: Admin,
   { artworkId, decision, note }: { artworkId: string; decision: Decision; note?: string },
 ): Promise<DecideResult> {
-  let pictures: { version: number; display_path: string; texture_path: string; share_path: string } | null = null;
+  let pictures: Pictures | null = null;
 
   if (decision === "approve") {
     const { data: work, error } = await supabase
@@ -34,31 +33,9 @@ export async function decide(
     if (error) return failed("find work", error);
     if (!work || work.status !== "pending" || !work.original_path) return { ok: false, reason: "not_waiting" };
 
-    const { data: file, error: downloadError } = await supabase.storage.from("originals").download(work.original_path);
-    if (downloadError || !file) return failed("download original", downloadError);
-    let images;
-    try {
-      images = await makePublicImages(new Uint8Array(await file.arrayBuffer()));
-    } catch (e) {
-      return failed("make pictures", { message: e instanceof Error ? e.message : String(e) });
-    }
-
-    const version = work.image_version + 1;
-    const paths = publicImagePaths(work.code, version);
-    const files = [
-      { path: paths.display, body: images.display, contentType: "image/webp" },
-      { path: paths.texture, body: images.texture, contentType: "image/webp" },
-      { path: paths.share, body: images.share, contentType: "image/jpeg" },
-    ];
-    for (const f of files) {
-      // A version's files never change, so browsers and CDNs may keep them for a year. upsert: a retry after a
-      // failure half-way writes the same version again.
-      const { error: uploadError } = await supabase.storage
-        .from(PUBLIC_BUCKET)
-        .upload(f.path, f.body, { contentType: f.contentType, cacheControl: "31536000", upsert: true });
-      if (uploadError) return failed("upload public picture", uploadError);
-    }
-    pictures = { version, display_path: paths.display, texture_path: paths.texture, share_path: paths.share };
+    const published = await publishPictures(supabase, { ...work, original_path: work.original_path });
+    if (!published.ok) return failed(published.step, published.error);
+    pictures = published.pictures;
   }
 
   const { data: code, error } = await supabase.rpc("review_artwork", {

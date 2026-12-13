@@ -1,0 +1,164 @@
+"use client";
+
+import { useActionState, type ReactNode } from "react";
+import { REVIEW_NOTE_MAX } from "@/lib/admin/review";
+import { changeWork, type WorkState } from "@/lib/admin/work-actions";
+import { MEDIUMS, THEMES } from "@/lib/artworks/schema";
+import { DESCRIPTION_MAX, FANDOM_MAX, TITLE_MAX } from "@/lib/artworks/submission";
+import type { AdminWork } from "@/lib/admin/works";
+
+const SECONDARY =
+  "rounded-full border border-ink/15 px-4 py-1.5 text-sm font-semibold transition hover:bg-wall-deep disabled:opacity-60";
+const FIELD = "mt-1 w-full rounded-lg border border-ink/20 bg-white px-3 py-2 text-sm";
+
+/**
+ * What an admin can do to one posted work (P3.4). Everything opens first, so a stray click changes nothing; removing
+ * also asks to tick a box, because it cannot be undone.
+ */
+export function WorkControls({ work }: { work: AdminWork }) {
+  const [state, action, pending] = useActionState<WorkState, FormData>(changeWork, {});
+  const op = (name: string) => ({ name, action, artworkId: work.id });
+
+  return (
+    <div className="mt-3 space-y-2 text-sm">
+      {state.done && (
+        <p role="status" className="rounded-lg bg-wall-deep px-3 py-2">
+          {state.done.message}
+        </p>
+      )}
+      {state.error && (
+        <p role="alert" className="rounded-lg bg-accent-soft px-3 py-2 text-accent">
+          {state.error}
+        </p>
+      )}
+
+      {work.status === "hidden" && (
+        <Op {...op("show")}>
+          <button type="submit" disabled={pending} className={SECONDARY}>
+            {pending ? "Đang tạo lại ảnh…" : "Hiện lại"}
+          </button>
+        </Op>
+      )}
+
+      {work.status !== "removed" && (
+        <More summary="Sửa thông tin">
+          <Op {...op("edit")}>
+            <label className="block">
+              Tên tranh
+              <input name="title" required maxLength={TITLE_MAX} defaultValue={work.title} className={FIELD} />
+            </label>
+            <label className="mt-2 block">
+              Khu
+              <select name="theme" defaultValue={work.theme} className={FIELD}>
+                {THEMES.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="mt-2 block">
+              Chất liệu
+              <select name="medium" defaultValue={work.medium ?? ""} className={FIELD}>
+                <option value="">Không rõ</option>
+                {MEDIUMS.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="mt-2 block">
+              Nhân vật từ
+              <input name="fandom" maxLength={FANDOM_MAX} defaultValue={work.fandom ?? ""} className={FIELD} />
+            </label>
+            <label className="mt-2 block">
+              Giới thiệu của học sinh
+              <textarea
+                name="description"
+                rows={3}
+                maxLength={DESCRIPTION_MAX}
+                defaultValue={work.description ?? ""}
+                className={FIELD}
+              />
+            </label>
+            <button type="submit" disabled={pending} className={`${SECONDARY} mt-2`}>
+              Lưu
+            </button>
+          </Op>
+        </More>
+      )}
+
+      {work.status === "approved" && (
+        <More summary="Ẩn khỏi triển lãm">
+          <Op {...op("hide")}>
+            <p className="text-ink-soft">
+              Tranh rời triển lãm, link và mã QR hiện “không còn trưng bày”. Hiện lại được bất cứ lúc nào.
+            </p>
+            <label className="mt-2 block">
+              Lý do <span className="text-ink-soft">(không bắt buộc, học sinh có thể thấy)</span>
+              <textarea name="note" rows={2} maxLength={REVIEW_NOTE_MAX} className={FIELD} />
+            </label>
+            <button type="submit" disabled={pending} className={`${SECONDARY} mt-2`}>
+              Ẩn
+            </button>
+          </Op>
+        </More>
+      )}
+
+      {(work.status === "approved" || work.status === "hidden") && (
+        <More summary="Gỡ hẳn">
+          <Op {...op("remove")}>
+            <p className="text-ink-soft">
+              Dùng khi học sinh xin gỡ hoặc tranh vi phạm quy định. Ảnh công khai bị xoá; link và mã QR hiện “đã gỡ”.
+            </p>
+            <label className="mt-2 block">
+              Lý do <span className="text-ink-soft">(không bắt buộc, học sinh có thể thấy)</span>
+              <textarea name="note" rows={2} maxLength={REVIEW_NOTE_MAX} className={FIELD} />
+            </label>
+            <label className="mt-2 flex items-center gap-2">
+              <input type="checkbox" name="sure" required />
+              Gỡ rồi thì không hiện lại được.
+            </label>
+            <button
+              type="submit"
+              disabled={pending}
+              className="mt-2 rounded-full bg-red-700 px-4 py-1.5 text-sm font-semibold text-white transition hover:bg-red-800 disabled:opacity-60"
+            >
+              Gỡ
+            </button>
+          </Op>
+        </More>
+      )}
+    </div>
+  );
+}
+
+function Op({
+  name,
+  action,
+  artworkId,
+  children,
+}: {
+  name: string;
+  action: (form: FormData) => void;
+  artworkId: string;
+  children: ReactNode;
+}) {
+  return (
+    <form action={action}>
+      <input type="hidden" name="op" value={name} />
+      <input type="hidden" name="artworkId" value={artworkId} />
+      {children}
+    </form>
+  );
+}
+
+function More({ summary, children }: { summary: string; children: ReactNode }) {
+  return (
+    <details className="group rounded-lg border border-ink/10 bg-white/50 px-3 py-2">
+      <summary className="cursor-pointer font-semibold text-ink-soft group-open:text-ink">{summary}</summary>
+      <div className="mt-2">{children}</div>
+    </details>
+  );
+}

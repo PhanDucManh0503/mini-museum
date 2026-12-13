@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { listFiles, manageAccount } from "./manage-account";
+import { manageAccount } from "./manage-account";
 
 const accountId = "10000000-0000-4000-8000-00000000000b";
 const adminId = "10000000-0000-4000-8000-00000000000a";
@@ -107,14 +107,5 @@ describe("deleting an account", () => {
       adminId,
     );
     expect(result).toEqual({ ok: false, reason: "no_secret_key" });
-  });
-});
-
-describe("listFiles", () => {
-  it("walks every level of a folder", async () => {
-    const { client } = secretKey({
-      b: { a: [{ name: "x", id: null }, { name: "f1", id: "1" }], "a/x": [{ name: "y", id: null }], "a/x/y": [{ name: "f2", id: "2" }] },
-    });
-    expect(await listFiles(client, "b", "a")).toEqual({ files: ["a/f1", "a/x/y/f2"] });
   });
 });

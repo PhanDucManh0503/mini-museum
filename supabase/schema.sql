@@ -2,7 +2,7 @@
 -- Run in the Supabase dashboard: SQL Editor → New query → paste → Run. Safe to run again.
 --
 -- So far: profiles (P2.1–P2.3), artworks with its private storage bucket (P2.4), and the admin side (P3.1–P3.5):
--- review, audit_log, public pictures, accounts. The other tables of DB.2
+-- review, audit_log, public pictures, works, accounts. The other tables of DB.2
 -- (tours, reports, …) come later.
 
 -- ─── profiles ────────────────────────────────────────────────────────────────────────────────────────────
@@ -186,8 +186,8 @@ drop policy if exists "artworks: admins read" on public.artworks;
 create policy "artworks: admins read" on public.artworks
   for select to authenticated using ((select public.is_admin()));
 
--- Who approved, refused or asked for changes, and when (P3.3; hide and remove come with P3.4). Written only by
--- review_artwork(); admins read it, nobody edits or deletes it from the site.
+-- Who approved, refused or asked for changes, and when (P3.3), and every later change to a work or an account
+-- (P3.4, P3.5). Written only by the functions below; admins read it, nobody edits or deletes it from the site.
 create table if not exists public.audit_log (
   id bigint generated always as identity primary key,
   actor_id uuid references public.profiles (id) on delete set null,
@@ -324,7 +324,8 @@ alter table public.audit_log drop constraint if exists audit_log_action_check;
 alter table public.audit_log add constraint audit_log_action_check check (action in (
   'approve', 'request_changes', 'reject',
   'confirm_account', 'lock_account', 'unlock_account', 'rename_account', 'approve_profile', 'reject_profile',
-  'set_role', 'delete_account'
+  'set_role', 'delete_account',
+  'hide', 'show', 'remove', 'edit_artwork'
 ));
 
 -- Whether the caller may change this account: an active admin, never on their own account (nobody locks or demotes
@@ -496,3 +497,108 @@ end
 $$;
 revoke all on function public.admin_account_for_deletion(uuid) from public;
 grant execute on function public.admin_account_for_deletion(uuid) to authenticated;
+
+-- ─── works (P3.4) ────────────────────────────────────────────────────────────────────────────────────────
+-- Hide, show again and remove posted works, and correct their details. The works imported from Drive stay in
+-- catalog.json until DB.6 and are changed there.
+
+-- Hide (approved → hidden), remove (approved or hidden → removed) or show again (hidden → approved). Hiding and
+-- removing take the public pictures' paths away here, and the server then deletes the files, so their links stop
+-- working; the work's page and QR code show a notice. Showing again records the pictures the server has just made
+-- anew from the original. `note` is kept in audit_log and, as review_note, for the student (P2.5); showing again
+-- clears it. Removing is final.
+create or replace function public.admin_set_artwork_status(
+  artwork_id uuid,
+  new_status text,
+  note text default null,
+  version int default null,
+  display_path text default null,
+  texture_path text default null,
+  share_path text default null
+) returns text
+language plpgsql security definer set search_path = '' as $$
+declare
+  work_code text;
+  allowed text[];
+begin
+  if not public.is_admin() then
+    raise exception 'only an admin can change works' using errcode = '42501';
+  end if;
+  allowed := case new_status
+    when 'hidden' then array['approved']
+    when 'removed' then array['approved', 'hidden']
+    when 'approved' then array['hidden']
+  end;
+  if allowed is null then
+    raise exception 'unknown status %', new_status using errcode = '22023';
+  end if;
+  if new_status = 'approved' and (version is null or display_path is null or texture_path is null) then
+    raise exception 'showing again needs the public pictures' using errcode = '22023';
+  end if;
+
+  update public.artworks a set
+    status = new_status,
+    review_note = case when new_status = 'approved' then null else nullif(left(btrim(note), 300), '') end,
+    image_version = coalesce(version, a.image_version),
+    display_path = case when new_status = 'approved' then admin_set_artwork_status.display_path end,
+    texture_path = case when new_status = 'approved' then admin_set_artwork_status.texture_path end,
+    share_path = case when new_status = 'approved' then admin_set_artwork_status.share_path end
+  where a.id = admin_set_artwork_status.artwork_id and a.status = any (allowed)
+  returning a.code into work_code;
+  if work_code is null then
+    raise exception 'this work cannot become %', new_status using errcode = 'P0002';
+  end if;
+
+  insert into public.audit_log (actor_id, action, artwork_id, note)
+  values (
+    (select auth.uid()),
+    case new_status when 'hidden' then 'hide' when 'removed' then 'remove' else 'show' end,
+    admin_set_artwork_status.artwork_id,
+    nullif(left(btrim(note), 300), '')
+  );
+  return work_code;
+end
+$$;
+revoke all on function public.admin_set_artwork_status(uuid, text, text, int, text, text, text) from public;
+grant execute on function public.admin_set_artwork_status(uuid, text, text, int, text, text, text) to authenticated;
+
+-- Correct a work's details (a typo in the title, the wrong section). Never its code, owner or pictures. The table's
+-- checks still apply; the server checks the form the same way as the posting form.
+create or replace function public.admin_edit_artwork(
+  artwork_id uuid,
+  title text,
+  theme text,
+  medium text,
+  fandom text,
+  description text
+) returns text
+language plpgsql security definer set search_path = '' as $$
+declare
+  work_code text;
+begin
+  if not public.is_admin() then
+    raise exception 'only an admin can change works' using errcode = '42501';
+  end if;
+  update public.artworks a set
+    title = btrim(admin_edit_artwork.title),
+    theme = admin_edit_artwork.theme,
+    medium = nullif(admin_edit_artwork.medium, ''),
+    fandom = nullif(btrim(admin_edit_artwork.fandom), ''),
+    description = nullif(btrim(admin_edit_artwork.description), '')
+  where a.id = admin_edit_artwork.artwork_id and a.status <> 'removed' and a.original_path is not null
+  returning a.code into work_code;
+  if work_code is null then
+    raise exception 'this work cannot be edited' using errcode = 'P0002';
+  end if;
+  insert into public.audit_log (actor_id, action, artwork_id)
+  values ((select auth.uid()), 'edit_artwork', admin_edit_artwork.artwork_id);
+  return work_code;
+end
+$$;
+revoke all on function public.admin_edit_artwork(uuid, text, text, text, text, text) from public;
+grant execute on function public.admin_edit_artwork(uuid, text, text, text, text, text) to authenticated;
+
+-- Hiding and removing delete the public pictures, as the admin.
+drop policy if exists "artworks bucket: admins delete" on storage.objects;
+create policy "artworks bucket: admins delete" on storage.objects
+  for delete to authenticated using (bucket_id = 'artworks' and (select public.is_admin()));

@@ -2,6 +2,7 @@ import Link from "next/link";
 
 const LINKS = [
   { href: "/admin", label: "Duyệt tranh" },
+  { href: "/admin/artworks", label: "Tranh" },
   { href: "/admin/accounts", label: "Tài khoản" },
 ] as const;
 

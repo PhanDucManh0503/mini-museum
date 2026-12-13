@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { PUBLIC_BUCKET } from "@/lib/artworks/published";
+import { listFiles } from "@/lib/supabase/storage";
 import type { AccountOp } from "./account-ops";
 
 /**
@@ -82,27 +83,6 @@ async function deleteAccount(
     .insert({ actor_id: adminId, action: "delete_account", note: `hồ sơ ${data.public_code}` });
   if (logError) console.error("[accounts] audit line for a deletion failed", logError.message);
   return { ok: true };
-}
-
-/** Every file under a folder of a bucket, however deep (storage lists one level at a time). */
-export async function listFiles(
-  client: Pick<SupabaseClient, "storage">,
-  bucket: string,
-  prefix: string,
-): Promise<{ files: string[] } | { error: { message: string } }> {
-  const files: string[] = [];
-  const folders = [prefix];
-  while (folders.length > 0) {
-    const folder = folders.pop()!;
-    const { data, error } = await client.storage.from(bucket).list(folder, { limit: 1000 });
-    if (error) return { error };
-    for (const entry of data ?? []) {
-      // Folders have no id; files do.
-      if (entry.id === null) folders.push(`${folder}/${entry.name}`);
-      else files.push(`${folder}/${entry.name}`);
-    }
-  }
-  return { files };
 }
 
 function refusal(fn: string, error: { code?: string; message: string }): ManageResult {

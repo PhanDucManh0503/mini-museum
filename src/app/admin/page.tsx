@@ -13,8 +13,8 @@ export const metadata: Metadata = { title: "Quản trị", robots: { index: fals
 export const instant = false;
 
 /**
- * The admin area (P3): the overview (P3.2) and the review queue (P3.3); accounts are on /admin/accounts (P3.5). Only for active admin accounts: anyone else
- * gets a 404 (src/lib/admin/access.ts), and the database refuses them again on every read and write. Organisers'
+ * The admin area (P3): the overview (P3.2) and the review queue (P3.3); posted works are managed on /admin/artworks
+ * (P3.4), accounts on /admin/accounts (P3.5). Only for active admin accounts: anyone else gets a 404 (src/lib/admin/access.ts), and the database refuses them again on every read and write. Organisers'
  * page, so Vietnamese only, like /labels.
  */
 export default async function AdminPage() {
