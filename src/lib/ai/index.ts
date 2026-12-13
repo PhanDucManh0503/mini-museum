@@ -5,17 +5,17 @@ import type { ArtworkCheck, CheckInput } from "./artwork-check";
 import { checkWithClaude } from "./claude";
 import { checkWithGemini } from "./gemini";
 import { CallLimiter } from "./limits";
+import type { AiProvider } from "./providers";
 import { answerWithClaude, answerWithGemini, type AssistantRequest, type AssistantResult } from "./admin-assistant";
 import { summarizeWithClaude, summarizeWithGemini, type SummaryRequest, type SummaryResult } from "./stats-summary";
 
 export type { ArtworkCheck, ArtworkSuggestion, CheckInput, ReviewFlag } from "./artwork-check";
 export type { SummaryRequest } from "./stats-summary";
 export type { AssistantRequest } from "./admin-assistant";
+export type { AiProvider } from "./providers";
 
 /** Uploads are a few a day per student; 20 leaves room for retries and still stops a runaway loop. */
 const checksPerUser = new CallLimiter(20, 24 * 60 * 60 * 1000);
-
-export type AiProvider = "gemini" | "claude";
 
 /**
  * Which service the server calls, from the key it has (never sent to the browser): GEMINI_API_KEY first, for trying

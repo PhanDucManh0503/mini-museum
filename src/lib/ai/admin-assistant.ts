@@ -4,13 +4,10 @@
  * an answer, nothing else. Only counts, percentages, section names, public titles and the admin pages' instructions
  * are sent, never a picture or a student's name, so the free Gemini tier is fine here (D6 is about students' drawings).
  */
-import type Anthropic from "@anthropic-ai/sdk";
-import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
-import { ThinkingLevel } from "@google/genai";
 import { z } from "zod";
-import { CLAUDE_MODEL } from "./claude.ts";
-import { geminiEnding, geminiUsage, GEMINI_MODEL, type ModelsClient } from "./gemini.ts";
-import { costUsd } from "./pricing.ts";
+import { claudeJson, type MessagesClient } from "./claude.ts";
+import { geminiJson, type ModelsClient } from "./gemini.ts";
+import { jsonTask, type AiFailure, type JsonResult } from "./task.ts";
 
 /** What is sent: the question, today's date, and the data in sections of sentences. */
 export type AssistantRequest = {
@@ -21,7 +18,7 @@ export type AssistantRequest = {
 
 export type AssistantResult =
   | { ok: true; text: string; sources: string[]; costUsd: number }
-  | { ok: false; error: "refused" | "unusable"; costUsd: number };
+  | AiFailure;
 
 export const ASSISTANT_PROMPT = `You answer questions from the teachers who run a school's online exhibition of \
 drawings by lower-secondary students. You answer from the data you are given, and only from it.
@@ -47,61 +44,24 @@ only read data, then give the steps on the right page from the "guide" section.
 Return a JSON object {"answer": "...", "sources": [...]}, where "sources" lists the id of every section your answer \
 used (an empty list when none did).`;
 
-const AnswerSchema = z.object({
-  answer: z.string().trim().min(1).max(1500),
-  sources: z.array(z.string()).max(10),
+const ASSISTANT_TASK = jsonTask({
+  prompt: ASSISTANT_PROMPT,
+  shape: z.object({ answer: z.string().trim().min(1).max(1500), sources: z.array(z.string()).max(10) }),
+  maxTokens: 2048,
+  timeoutMs: 30_000,
 });
-const ANSWER_JSON_SCHEMA = z.toJSONSchema(AnswerSchema);
-delete ANSWER_JSON_SCHEMA.$schema;
 
 /** One call to Gemini. API errors (network, quota, bad key) are thrown for the caller to handle. */
 export async function answerWithGemini(client: ModelsClient, request: AssistantRequest): Promise<AssistantResult> {
-  const response = await client.models.generateContent({
-    model: GEMINI_MODEL,
-    contents: [{ role: "user", parts: [{ text: JSON.stringify(request) }] }],
-    config: {
-      systemInstruction: ASSISTANT_PROMPT,
-      responseMimeType: "application/json",
-      responseJsonSchema: ANSWER_JSON_SCHEMA,
-      thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-      maxOutputTokens: 2048,
-      httpOptions: { timeout: 30_000 },
-    },
-  });
-  return readAnswer(response.text ?? "", geminiEnding(response), costUsd(GEMINI_MODEL, geminiUsage(response)));
+  return asAnswer(await geminiJson(client, ASSISTANT_TASK, JSON.stringify(request)));
 }
-
-type MessagesClient = { messages: Pick<Anthropic["messages"], "create"> };
-
-/** `create`, not `parse`: `parse` throws on a cut-off or refused answer, and those must come back as results here. */
-const OUTPUT_FORMAT = zodOutputFormat(AnswerSchema);
 
 /** One call to Claude Haiku 5.5. API errors are thrown for the caller to handle. */
 export async function answerWithClaude(client: MessagesClient, request: AssistantRequest): Promise<AssistantResult> {
-  const response = await client.messages.create({
-    model: CLAUDE_MODEL,
-    max_tokens: 2048,
-    output_config: { effort: "low", format: OUTPUT_FORMAT },
-    system: ASSISTANT_PROMPT,
-    messages: [{ role: "user", content: [{ type: "text", text: JSON.stringify(request) }] }],
-  });
-  const text = response.content.find((block) => block.type === "text")?.text ?? "";
-  const ending = response.stop_reason === "refusal" ? "refused" : response.stop_reason === "end_turn" ? "done" : "cut";
-  return readAnswer(text, ending, costUsd(CLAUDE_MODEL, response.usage));
+  return asAnswer(await claudeJson(client, ASSISTANT_TASK, JSON.stringify(request)));
 }
 
-/** The answer from a finished reply; a refused, cut-off or malformed one gives none. */
-export function readAnswer(text: string, ending: "done" | "cut" | "refused", cost: number): AssistantResult {
-  if (ending === "refused") return { ok: false, error: "refused", costUsd: cost };
-  const answer = ending === "done" ? AnswerSchema.safeParse(parseJson(text)) : undefined;
-  if (!answer?.success) return { ok: false, error: "unusable", costUsd: cost };
-  return { ok: true, text: answer.data.answer, sources: answer.data.sources, costUsd: cost };
-}
-
-function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
+function asAnswer(result: JsonResult<{ answer: string; sources: string[] }>): AssistantResult {
+  if (!result.ok) return result;
+  return { ok: true, text: result.data.answer, sources: result.data.sources, costUsd: result.costUsd };
 }

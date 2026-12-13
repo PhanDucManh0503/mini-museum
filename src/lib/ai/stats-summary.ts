@@ -4,20 +4,17 @@
  * public titles, never a picture or a student's name, so the free Gemini tier is fine here (D6 is about students'
  * drawings).
  */
-import type Anthropic from "@anthropic-ai/sdk";
-import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
-import { ThinkingLevel } from "@google/genai";
 import { z } from "zod";
-import { CLAUDE_MODEL } from "./claude.ts";
-import { geminiEnding, geminiUsage, GEMINI_MODEL, type ModelsClient } from "./gemini.ts";
-import { costUsd } from "./pricing.ts";
+import { claudeJson, type MessagesClient } from "./claude.ts";
+import { geminiJson, type ModelsClient } from "./gemini.ts";
+import { jsonTask, type AiFailure, type JsonResult } from "./task.ts";
 
 /** What is sent: the period, and the facts as sentences. Same shape as SummaryInput in src/lib/admin/stats. */
 export type SummaryRequest = { period: string; facts: string[] };
 
 export type SummaryResult =
   | { ok: true; text: string; costUsd: number }
-  | { ok: false; error: "refused" | "unusable"; costUsd: number };
+  | AiFailure;
 
 export const SUMMARY_PROMPT = `You write a short summary, in Vietnamese, of the statistics of a school's online \
 exhibition of drawings by lower-secondary students. The readers are the teachers who run it.
@@ -35,58 +32,23 @@ units, add numbers up, or write a number in words.
 
 Return a JSON object {"summary": "..."}.`;
 
-const AnswerSchema = z.object({ summary: z.string().trim().min(1).max(900) });
-const ANSWER_JSON_SCHEMA = z.toJSONSchema(AnswerSchema);
-delete ANSWER_JSON_SCHEMA.$schema;
+const SUMMARY_TASK = jsonTask({
+  prompt: SUMMARY_PROMPT,
+  shape: z.object({ summary: z.string().trim().min(1).max(900) }),
+  maxTokens: 1024,
+  timeoutMs: 20_000,
+});
 
 /** One call to Gemini. API errors (network, quota, bad key) are thrown for the caller to handle. */
 export async function summarizeWithGemini(client: ModelsClient, request: SummaryRequest): Promise<SummaryResult> {
-  const response = await client.models.generateContent({
-    model: GEMINI_MODEL,
-    contents: [{ role: "user", parts: [{ text: JSON.stringify(request) }] }],
-    config: {
-      systemInstruction: SUMMARY_PROMPT,
-      responseMimeType: "application/json",
-      responseJsonSchema: ANSWER_JSON_SCHEMA,
-      thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-      maxOutputTokens: 1024,
-      httpOptions: { timeout: 20_000 },
-    },
-  });
-  return readSummary(response.text ?? "", geminiEnding(response), costUsd(GEMINI_MODEL, geminiUsage(response)));
+  return asSummary(await geminiJson(client, SUMMARY_TASK, JSON.stringify(request)));
 }
-
-type MessagesClient = { messages: Pick<Anthropic["messages"], "create"> };
-
-/** `create`, not `parse`: `parse` throws on a cut-off or refused answer, and those must come back as results here. */
-const OUTPUT_FORMAT = zodOutputFormat(AnswerSchema);
 
 /** One call to Claude Haiku 5.5. API errors are thrown for the caller to handle. */
 export async function summarizeWithClaude(client: MessagesClient, request: SummaryRequest): Promise<SummaryResult> {
-  const response = await client.messages.create({
-    model: CLAUDE_MODEL,
-    max_tokens: 1024,
-    output_config: { effort: "low", format: OUTPUT_FORMAT },
-    system: SUMMARY_PROMPT,
-    messages: [{ role: "user", content: [{ type: "text", text: JSON.stringify(request) }] }],
-  });
-  const text = response.content.find((block) => block.type === "text")?.text ?? "";
-  const ending = response.stop_reason === "refusal" ? "refused" : response.stop_reason === "end_turn" ? "done" : "cut";
-  return readSummary(text, ending, costUsd(CLAUDE_MODEL, response.usage));
+  return asSummary(await claudeJson(client, SUMMARY_TASK, JSON.stringify(request)));
 }
 
-/** The paragraph from a finished answer; a refused, cut-off or malformed one gives none. */
-export function readSummary(text: string, ending: "done" | "cut" | "refused", cost: number): SummaryResult {
-  if (ending === "refused") return { ok: false, error: "refused", costUsd: cost };
-  const answer = ending === "done" ? AnswerSchema.safeParse(parseJson(text)) : undefined;
-  if (!answer?.success) return { ok: false, error: "unusable", costUsd: cost };
-  return { ok: true, text: answer.data.summary, costUsd: cost };
-}
-
-function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
+function asSummary(result: JsonResult<{ summary: string }>): SummaryResult {
+  return result.ok ? { ok: true, text: result.data.summary, costUsd: result.costUsd } : result;
 }

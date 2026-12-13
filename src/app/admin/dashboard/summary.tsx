@@ -2,8 +2,7 @@ import { Suspense } from "react";
 import { Sparkles } from "lucide-react";
 import type { Fact, SummaryInput } from "@/lib/admin/stats/summary";
 import { writtenSummary } from "@/lib/admin/stats/written";
-
-const PROVIDER = { gemini: "Gemini", claude: "Claude" } as const;
+import { PROVIDER_NAMES } from "@/lib/ai/providers";
 
 /**
  * The statistics in words (P4.6): the facts, worked out by the server, always; above them a short paragraph the AI
@@ -50,7 +49,7 @@ async function Written({ input }: { input: SummaryInput }) {
         <span>{written.text}</span>
       </p>
       <p className="mt-1 pl-6 text-[11px] text-ink-soft">
-        AI ({PROVIDER[written.provider]}) viết lại từ các ý bên dưới; mọi con số đã được đối chiếu với số liệu.
+        AI ({PROVIDER_NAMES[written.provider]}) viết lại từ các ý bên dưới; mọi con số đã được đối chiếu với số liệu.
       </p>
     </div>
   );

@@ -1,8 +1,9 @@
 import { dayTime, int, pct, signedPct, usd, waited } from "@/lib/admin/format";
 import { aiSpentThisMonth, monthRows, periodViews, PERIODS, type DbStats, type Period } from "@/lib/admin/stats/read";
 import { countShown, DECISIONS, reviewTime, themeRows, worksWithViews } from "@/lib/admin/stats/report";
-import { numbersIn } from "@/lib/admin/stats/summary";
+import { onlyNumbersFrom } from "@/lib/admin/grounded";
 import { AI_BUDGET_USD, MIN_BASE, WAIT_HOURS } from "@/lib/admin/stats/thresholds";
+import { ACCOUNT_STATUSES } from "@/lib/admin/accounts/read";
 import { WORK_STATUSES } from "@/lib/admin/works/read";
 import { themeLabel, type PublicArtwork } from "@/lib/artworks/schema";
 
@@ -21,12 +22,6 @@ export type AssistantData = { today: string; sections: DataSection[] };
 
 /** How many of the most viewed works each period lists. */
 const TOP_WORKS = 5;
-
-const ACCOUNT_STATUSES = [
-  { id: "active", label: "Đang hoạt động" },
-  { id: "pending", label: "Chờ xác nhận" },
-  { id: "locked", label: "Đang khoá" },
-] as const;
 
 /** `byPeriod` is admin_stats() for each period of the statistics page; works are those on show. */
 export function assistantData(byPeriod: Record<Period, DbStats>, works: PublicArtwork[]): AssistantData {
@@ -187,14 +182,9 @@ export function assistantRequest(question: string, data: AssistantData) {
   };
 }
 
-/**
- * Whether every number in the answer is in the data or the question: the AI quoted, it did not add up or guess.
- * Digits in a title or a date count too, which is fine: they are in the data as well.
- */
+/** Whether every number in the answer is in the data or the question: the AI quoted, it did not add up or guess. */
 export function groundedAnswer(answer: string, question: string, data: AssistantData): boolean {
-  const texts = [question, data.today, ...data.sections.flatMap((s) => [s.title, ...s.lines])];
-  const known = new Set(numbersIn(texts.join(" ")));
-  return numbersIn(answer).every((n) => known.has(n));
+  return onlyNumbersFrom(answer, [question, data.today, ...data.sections.flatMap((s) => [s.title, ...s.lines])]);
 }
 
 /** The sections an answer says it used, as links; unknown ids are dropped, each section listed once. */

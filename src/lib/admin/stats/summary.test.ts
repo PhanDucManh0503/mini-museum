@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { STATS, waiting, work } from "./fixture";
-import { groundedIn, numbersIn, summaryFacts, summaryInput } from "./summary";
+import { groundedIn, summaryFacts, summaryInput } from "./summary";
 
 const works = [work("aaaaa1"), work("aaaaa2"), work("bbbbb1", { theme: "game" })];
 
@@ -48,17 +48,6 @@ describe("the statistics in words", () => {
   it("leaves out what did not happen: no decisions, no views, no AI spending", () => {
     const quiet = { ...STATS, review_hours: [], views_by_day: [], views_by_code: [], ai_by_month: [] };
     expect(summaryFacts(quiet, works).map((f) => f.id)).toEqual(["views", "works", "waiting", "unseen"]);
-  });
-
-  it("reads numbers as they are written", () => {
-    expect(numbersIn("Lượt xem 1,234, tăng +40.6% (chờ 20 giờ), từ 2026-11-14.")).toEqual([
-      "1234",
-      "40.6",
-      "20",
-      "2026",
-      "11",
-      "14",
-    ]);
   });
 
   it("trusts a paragraph only when every number in it comes from the facts", () => {

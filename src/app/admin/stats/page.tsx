@@ -17,6 +17,7 @@ import {
   WAIT_LEGEND,
   waitTone,
 } from "@/lib/admin/stats/thresholds";
+import { ACCOUNT_STATUSES } from "@/lib/admin/accounts/read";
 import { WORK_STATUSES } from "@/lib/admin/works/read";
 import { themeLabel } from "@/lib/artworks/schema";
 import { listArtworks } from "@/lib/artworks/repository";
@@ -33,12 +34,6 @@ export const metadata: Metadata = { title: "Thống kê · Quản trị", robots
 
 /** Reads the session and may redirect or answer 404 before anything renders, so the page blocks rather than streams. */
 export const instant = false;
-
-const ACCOUNT_STATUSES = [
-  { id: "active", label: "Đang hoạt động" },
-  { id: "pending", label: "Chờ xác nhận" },
-  { id: "locked", label: "Đang khoá" },
-] as const;
 
 /**
  * P3.9: how the exhibition is doing, for the organisers. Laid out as the chart-selection playbook orders a report:

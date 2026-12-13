@@ -5,8 +5,7 @@ import { useRef, useState, useTransition } from "react";
 import { Sparkles } from "lucide-react";
 import { askAssistantAction, type AssistantReply } from "@/lib/admin/assistant/actions";
 import { QUESTION_MAX } from "@/lib/admin/assistant/form";
-
-const PROVIDER = { gemini: "Gemini", claude: "Claude" } as const;
+import { PROVIDER_NAMES } from "@/lib/ai/providers";
 
 type Turn = { id: number; question: string; reply: AssistantReply | null };
 
@@ -133,7 +132,7 @@ function Answer({ reply }: { reply: AssistantReply | null }) {
             .{" "}
           </>
         )}
-        AI ({PROVIDER[reply.provider]}) trả lời; mọi con số đã được đối chiếu với số liệu.
+        AI ({PROVIDER_NAMES[reply.provider]}) trả lời; mọi con số đã được đối chiếu với số liệu.
       </p>
     </div>
   );

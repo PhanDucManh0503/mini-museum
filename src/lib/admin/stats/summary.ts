@@ -1,4 +1,5 @@
 import { int, pct, signedPct, usd, waited } from "@/lib/admin/format";
+import { onlyNumbersFrom } from "@/lib/admin/grounded";
 import type { PublicArtwork } from "@/lib/artworks/schema";
 import { aiSpentThisMonth, periodViews, type DbStats } from "./read";
 import { reviewTime, themeRows, worksWithViews } from "./report";
@@ -108,16 +109,7 @@ export function summaryInput(stats: DbStats, facts: Fact[]): SummaryInput {
   return { period: `${stats.days} ngày, từ ${stats.since} đến ${stats.today}`, facts: facts.map((f) => f.text) };
 }
 
-/**
- * The numbers written in a text, as they read: "1,234" and "1234" are the same, "40.6%" is 40.6. Digits inside a
- * title such as "Go Beyond 2" count too, which is fine: they are in the facts as well.
- */
-export function numbersIn(text: string): string[] {
-  return (text.match(/\d[\d,.]*/g) ?? []).map((n) => n.replace(/[.,]+$/, "").replace(/,(?=\d{3}\b)/g, ""));
-}
-
 /** Whether every number in `text` is one of the input's: the AI reworded the facts, it did not make a number up. */
 export function groundedIn(text: string, input: SummaryInput): boolean {
-  const known = new Set(numbersIn([input.period, ...input.facts].join(" ")));
-  return numbersIn(text).every((n) => known.has(n));
+  return onlyNumbersFrom(text, [input.period, ...input.facts]);
 }

@@ -1,7 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { FinishReason, type GenerateContentParameters } from "@google/genai";
 import { describe, expect, it, vi } from "vitest";
-import { answerWithClaude, answerWithGemini, readAnswer, type AssistantRequest } from "./admin-assistant";
+import { answerWithClaude, answerWithGemini, type AssistantRequest } from "./admin-assistant";
 
 const request: AssistantRequest = {
   question: "Có bao nhiêu tranh chờ duyệt?",
@@ -89,13 +89,14 @@ describe("answerWithClaude", () => {
   });
 });
 
-describe("readAnswer", () => {
+describe("the answer's checks", () => {
   it.each([
     ["text that is not JSON", "Xin chào"],
     ["an empty answer", JSON.stringify({ answer: "  ", sources: [] })],
     ["no list of sources", JSON.stringify({ answer: "Có 2 tranh." })],
     ["an answer far too long", JSON.stringify({ answer: "a".repeat(1501), sources: [] })],
-  ])("gives no answer for %s", (_, text) => {
-    expect(readAnswer(text, "done", 0)).toEqual({ ok: false, error: "unusable", costUsd: 0 });
+  ])("gives no answer for %s", async (_, text) => {
+    const { client } = claudeAnswering(text);
+    expect(await answerWithClaude(client, request)).toMatchObject({ ok: false, error: "unusable" });
   });
 });

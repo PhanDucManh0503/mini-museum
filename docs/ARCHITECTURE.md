@@ -67,6 +67,16 @@ giữ mọi ngưỡng tô màu cùng chú giải; `summary.ts` rút các ý chí
 `written.ts` nhờ AI viết các ý chính thành một đoạn và bỏ đoạn nào có con số không nằm trong các ý. Phần vẽ nằm ở
 `src/app/admin/dashboard/`.
 
+## Gọi AI
+
+`src/lib/ai/`: mọi lần gọi AI đều chỉ ở máy chủ và trả JSON. Mỗi tính năng là một task (`jsonTask` trong `task.ts`):
+prompt, hình dạng câu trả lời, giới hạn token và thời gian. `geminiJson` (`gemini.ts`) và `claudeJson` (`claude.ts`)
+chạy task trên từng dịch vụ và đọc câu trả lời giống nhau: bị từ chối, bị cắt hay sai hình dạng thì không dùng, chi
+phí vẫn ghi. `index.ts` (`server-only`) chọn dịch vụ theo khoá có trên máy chủ, giới hạn số lần gọi và ghi log chi
+phí. Thêm tính năng AI mới: viết prompt và task, gọi qua `geminiJson`/`claudeJson`, thêm một hàm trong `index.ts`.
+Chữ AI viết ra cho admin có con số thì kiểm tra bằng `onlyNumbersFrom` (`src/lib/admin/grounded.ts`): số nào không có
+trong dữ liệu đã gửi thì không hiện.
+
 ## Trợ lý của admin (P4.7)
 
 `src/lib/admin/assistant/`: trợ lý không có công cụ hay quyền gì trên cơ sở dữ liệu. `read.ts` đọc số liệu bằng vài

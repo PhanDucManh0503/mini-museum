@@ -23,6 +23,13 @@ export type Account = {
   canSetRole: boolean;
 };
 
+/** Every status an account can have, as the dashboards name it. */
+export const ACCOUNT_STATUSES = [
+  { id: "active", label: "Đang hoạt động" },
+  { id: "pending", label: "Chờ xác nhận" },
+  { id: "locked", label: "Đang khoá" },
+] as const satisfies readonly { id: Account["status"]; label: string }[];
+
 export const ACCOUNT_VIEWS = [
   { id: "cho-xac-nhan", label: "Chờ xác nhận" },
   { id: "cho-duyet-ho-so", label: "Đổi tên, giới thiệu" },

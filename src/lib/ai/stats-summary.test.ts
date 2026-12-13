@@ -1,7 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { FinishReason, type GenerateContentParameters } from "@google/genai";
 import { describe, expect, it, vi } from "vitest";
-import { readSummary, summarizeWithClaude, summarizeWithGemini, type SummaryRequest } from "./stats-summary";
+import { summarizeWithClaude, summarizeWithGemini, type SummaryRequest } from "./stats-summary";
 
 const request: SummaryRequest = {
   period: "30 ngày, từ 2026-11-13 đến 2026-12-12",
@@ -85,13 +85,14 @@ describe("summarizeWithClaude", () => {
   });
 });
 
-describe("readSummary", () => {
+describe("the paragraph's checks", () => {
   it.each([
     ["text that is not JSON", "Xin chào"],
     ["an empty summary", JSON.stringify({ summary: "   " })],
     ["a missing summary", JSON.stringify({ text: "Có 2 tranh." })],
     ["a summary far too long", JSON.stringify({ summary: "a".repeat(901) })],
-  ])("gives no paragraph for %s", (_, text) => {
-    expect(readSummary(text, "done", 0)).toEqual({ ok: false, error: "unusable", costUsd: 0 });
+  ])("gives no paragraph for %s", async (_, text) => {
+    const { client } = geminiReturning(text);
+    expect(await summarizeWithGemini(client, request)).toMatchObject({ ok: false, error: "unusable" });
   });
 });
