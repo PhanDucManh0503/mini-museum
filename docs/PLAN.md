@@ -40,10 +40,13 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
 
 Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây khi đã chốt.
 
-- [ ] **D1. Ai làm chủ tài khoản Supabase, Vercel, Google Cloud (Gemini)?** Nên dùng tài khoản chung của nhóm/trường,
+- [x] **D1. Ai làm chủ tài khoản Supabase, Vercel, Google Cloud (Gemini)?** Nên dùng tài khoản chung của nhóm/trường,
   không dùng tài khoản cá nhân. Chặn: DB, P1.9.
-- [ ] **D2. Tên miền:** dùng `*.vercel.app` miễn phí hay mua `.com`/`.vn`? Chốt trước khi in mã QR (QR chứa địa chỉ
+  - Đã chốt (13/12/2026): PhanDucManh0503 giữ Supabase, Vercel và khóa Gemini.
+- [x] **D2. Tên miền:** dùng `*.vercel.app` miễn phí hay mua `.com`/`.vn`? Chốt trước khi in mã QR (QR chứa địa chỉ
   này). Chặn: P1.5, P1.9.
+  - Đã chốt (13/12/2026): giữ `https://trien-lam-tranh-thcs.vercel.app`. Đặt `NEXT_PUBLIC_SITE_URL` bằng địa chỉ này
+    trên Vercel; không đổi tên project Vercel, vì mã QR đã in chứa địa chỉ đó.
 - [ ] **D3. Nguồn tác phẩm đầu tiên:** tranh của ai, ai chụp/scan, học sinh và phụ huynh đã đồng ý cho đăng chưa. Chặn:
   deploy công khai (P1.9).
   - Đã có: 37 tranh trong thư mục Drive "Tranh vẽ nhân vật - Khoa học Kỹ thuật", đã nhập vào web (P1.1).
@@ -71,7 +74,7 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Tài khoản `super_admin` đầu tiên: người đó đăng nhập, qua `/welcome` một lần, rồi người giữ project chạy trong SQL
     Editor: `update public.profiles set role = 'super_admin', status = 'active' where id = (select id from auth.users where email = '<gmail>');`.
     Sau đó `super_admin` cấp/thu `admin` ở `/admin/accounts` (P3.5); đổi chính `super_admin` thì vẫn dùng SQL Editor.
-- [ ] **D6. Dịch vụ AI dùng gói trả phí** (dữ liệu không bị dùng để huấn luyện) **hay miễn phí?** Đề xuất trả phí vì
+- [x] **D6. Dịch vụ AI dùng gói trả phí** (dữ liệu không bị dùng để huấn luyện) **hay miễn phí?** Đề xuất trả phí vì
   là ảnh của học sinh: gói miễn phí của Gemini cho Google dùng dữ liệu gửi lên để cải thiện sản phẩm. Chi phí ước tính
   2–5 USD/tháng ([chọn model](#chọn-model-tra-ngày-10122026)). Chặn: P4.1.
   - 12/12/2026: thử trước bằng gói miễn phí của Gemini (`gemini-3.5-flash-lite`), chỉ trên tranh đã công khai
@@ -84,6 +87,14 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
       (Pro, Max…) không kèm khóa API.
     - Đề xuất: thử bằng Gemini miễn phí với tranh đã công khai; trước khi học sinh đăng tranh thật thì nạp $5 cho Gemini
       hoặc dùng khóa Claude, và đặt giới hạn chi tiêu hằng tháng.
+  - 13/12/2026, khóa thật: khóa đầu bị từ chối (403 "free tier is not available for this project": Google xét theo
+    project, tạo khóa khác cùng project không đổi được; gói Gemini Pro của app không mở API). Khóa thứ hai (project
+    khác) chạy được, đang ở `.env.local` của nhantrnh; chưa biết project đó miễn phí hay trả phí. **Phải chốt trước khi
+    đưa khóa lên Vercel:** từ P4.2 ảnh học sinh chọn khi đăng tranh được gửi cho AI. Trả phí thì thêm vào trang quy
+    định câu "Google không dùng tranh để huấn luyện AI".
+  - Đã chốt (13/12/2026): dùng gói miễn phí của Gemini. Hết hạn mức thì tạo khóa ở **project mới** (hạn mức tính theo
+    project: khóa mới cùng project không thêm lượt; hạn mức ngày đặt lại khoảng 15:00 giờ Việt Nam). Vì gói miễn phí
+    cho Google dùng dữ liệu gửi lên, trang quy định (mục "duyet") nói rõ điều này với học sinh và phụ huynh.
 
 ---
 
@@ -131,7 +142,7 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
 - [x] **P1.5. Trang in nhãn** `/labels` (không có trong menu, không cho Google lập chỉ mục): 4 nhãn A6 một tờ A4
   ngang; mỗi nhãn có khu, số thứ tự treo, tên tranh, người vẽ, chất liệu, mã QR và địa chỉ gõ tay. Theo hướng dẫn nhãn
   của MGNSW và Smithsonian: chữ in tối thiểu 16–18 pt, không nghiêng, QR cạnh chữ và không lấn chữ. Trang báo khi
-  `NEXT_PUBLIC_SITE_URL` chưa đặt. Cần: D2 trước khi in thật.
+  `NEXT_PUBLIC_SITE_URL` chưa đặt. Cần: D2 trước khi in thật (đã chốt: đặt biến này rồi mới in).
   - 13/12/2026: chuyển sang `/admin/labels` (mục "In nhãn", chỉ admin); `/labels` cũ chuyển sang đó. QR từng tranh vẫn
     tải ở trang tranh và `/api/artworks/<mã>/qr`.
   - Còn: in thử trên A4, quét bằng 2 loại điện thoại khác nhau.
@@ -436,7 +447,17 @@ unit test trong `src/lib/admin/`, e2e `e2e/admin.spec.ts`. **Chưa thử với t
   - Bảng `narrations` (mỗi tranh một dòng) thay thuyết minh gốc ở trang tranh, tour và phòng 3D
     (`src/lib/artworks/narrations.ts`, gộp trong `repository.ts`). Giọng đọc AI: 3D.8. Unit test
     `src/lib/admin/narration/`, `src/lib/artworks/narrations.test.ts`. Chưa thử tải file thật lên Supabase.
-- [ ] **P3.8. Xử lý báo cáo nội dung:** xem, ẩn tác phẩm bị báo cáo, đánh dấu đã xử lý. Cần: P2.8, P3.4.
+- [x] **P3.8** · _nhantrnh_ · **Xử lý báo cáo nội dung:** xem, ẩn tác phẩm bị báo cáo, đánh dấu đã xử lý. Cần: P2.8,
+  P3.4.
+  - Đã làm (13/12/2026): `/admin/reports` (mục "Báo cáo"), mỗi tranh một thẻ: ảnh, lý do kèm số lần, lần đầu và mới
+    nhất. Lý do nặng (thông tin cá nhân, bắt nạt, không phù hợp) đứng trước, gắn "Cần xem ngay"; sau đó tranh bị báo
+    nhiều nhất. "Đánh dấu đã xử lý" gọi `admin_resolve_reports()` (mới trong `schema.sql`, ghi `audit_log`
+    `resolve_reports`); với tranh học sinh đăng đang trưng bày có thể chọn ẩn luôn (kèm lý do), dùng lại cách ẩn của
+    P3.4. Tranh nhập từ Drive: trang hướng dẫn ẩn trong `catalog.json` (tới DB.6). "Việc cần làm" ở `/admin` và
+    `/admin/stats` báo số tranh bị báo cáo, đỏ khi có lý do nặng.
+  - Đã thử hàm trên Postgres chạy tạm: học sinh bị từ chối, đóng hai lần thì lần sau báo lỗi, báo lại sau khi đóng mở
+    dòng mới, `audit_log` đủ cho cả tranh học sinh và tranh nhập. Chưa thử trên trang thật (cần tài khoản admin và
+    chạy lại `schema.sql`).
 - [x] **P3.9** · _nhantrnh_ · **Thống kê:** đếm lượt xem, số liệu theo tác phẩm và chủ đề, tác phẩm mới theo tháng;
   xuất Excel nếu cần. Cần: P3.1.
   - Đã làm (13/12/2026): `/admin/stats` (số liệu cộng trong `admin_stats()`): lượt xem 30 ngày, 10 tranh xem nhiều
@@ -509,8 +530,7 @@ mỗi việc đều thử trên tranh thật trước khi chốt.
   giới hạn số lần gọi và theo dõi chi phí hằng tháng. Cần: D6.
   - Đã có code (12/12/2026): `checkUpload()` (xem P4.2). Có `GEMINI_API_KEY` thì dùng Gemini 3.5 Flash-Lite (gói miễn
     phí), không thì Claude Haiku 5.5 (`ANTHROPIC_API_KEY`); mỗi lần gọi ghi chi phí vào log.
-  - Còn: tạo khóa Gemini và chạy `npm run ai:eval`; chốt D6 và D1 (ai giữ tài khoản AI) trước khi thêm khóa vào
-    Vercel; nếu trả phí thì đặt giới hạn chi tiêu hằng tháng trong trang quản lý. Lưu chi phí vào database (lần xem
+  - Còn: chốt D6 và D1 (ai giữ tài khoản AI) trước khi thêm khóa vào Vercel (đã có khóa Gemini chạy được, xem D6); nếu trả phí thì đặt giới hạn chi tiêu hằng tháng trong trang quản lý. Lưu chi phí vào database (lần xem
     trong hàng chờ duyệt đã lưu ở `artwork_checks.cost_usd`, P4.3).
 - [x] **P4.2** · _nhantrnh_ · **Đề xuất chủ đề khi đăng tranh.** Cần: P4.1, P2.4.
   - AI xem ảnh và gợi ý chủ đề ngay trong form đăng tranh; học sinh/admin sửa được trước khi lưu. Kết quả kiểm bằng
@@ -520,7 +540,8 @@ mỗi việc đều thử trên tranh thật trước khi chốt.
     nó trong `src/lib/artworks/actions.ts` sau khi kiểm tra ảnh, hiện gợi ý trong form. Nên lưu kết quả vào
     `artwork_checks` để hàng chờ duyệt không gọi AI lần nữa (`admin_save_artwork_check` chỉ cho admin: lưu bằng khoá bí
     mật ở máy chủ hoặc thêm hàm riêng).
-  - Đã làm (13/12/2026): chọn ảnh trong form đăng tranh hay sửa tranh thì trình duyệt thu ảnh về 1024 px, gửi cho
+  - Đã làm (13/12/2026): chọn ảnh trong form đăng tranh hay sửa tranh thì hiện nút "Nhờ AI gợi ý tên, khu, chất liệu"
+    (không tự gửi: gói miễn phí của Gemini, D6); bấm thì trình duyệt thu ảnh về 1024 px, gửi cho
     `suggestFromPicture` (`src/lib/artworks/ai-actions.ts`: kiểm tài khoản như khi đăng, mã hoá lại ảnh để bỏ EXIF, gọi
     `checkUpload`). Hộp "AI gợi ý" hiện tên, khu, chất liệu, nhân vật, mỗi dòng một nút "Dùng" và nút "Dùng tất cả";
     không bấm thì form không đổi. Cờ "cần xem kỹ" không cho học sinh thấy và không lưu: hàng chờ duyệt vẫn hỏi AI trên
@@ -538,7 +559,7 @@ mỗi việc đều thử trên tranh thật trước khi chốt.
     admin, thu về 1024 px, gọi `checkForReview()` (`src/lib/ai/`), lưu vào `artwork_checks` (chỉ admin đọc). Mỗi ảnh gọi
     một lần, ảnh mới thì xem lại; tối đa 2 lần/tranh, 300 lần/ngày mỗi máy chủ. Không có `GEMINI_API_KEY` hay
     `ANTHROPIC_API_KEY` thì hàng chờ như trước. Unit test `src/lib/admin/review/ai.test.ts`; chưa thử với khoá AI thật.
-- [ ] **P4.4. Bộ ảnh kiểm thử cho AI** (khoảng 30–50 ảnh đã biết đáp án) để đo AI đoán chủ đề và gắn cờ đúng bao nhiêu
+- [x] **P4.4** · _nhantrnh_ · **Bộ ảnh kiểm thử cho AI** (khoảng 30–50 ảnh đã biết đáp án) để đo AI đoán chủ đề và gắn cờ đúng bao nhiêu
   phần trăm trước khi bật cho người dùng thật. Cần: P4.2, P4.3.
   - Có sẵn: 37 tranh đã nhập từ Drive, đáp án thể loại và chất liệu lấy từ thư mục (`catalog.json`).
   - Xong khi: có con số độ chính xác ghi lại trong file này.
@@ -549,6 +570,9 @@ mỗi việc đều thử trên tranh thật trước khi chốt.
     anime/game), đúng chất liệu 21/25 (84%; bút bi màu hay bị đoán là chì màu), gắn cờ nhầm 0/37, khoảng 0,02 USD theo
     giá trả phí. Tên gợi ý đôi khi thiếu dấu ("Chan dung thieu nu") hoặc còn mã HTML (`&#226;`): đã sửa ở P4.2.
     Script tự thử lại khi mạng chậm hay model quá tải (503).
+  - Chạy lại sau khi sửa tên (13/12/2026): khu 31/37 (84%), chất liệu 22/25 (88%), gắn cờ nhầm 0/37, mọi tên gợi ý đủ
+    dấu. Lệch 1–2 tranh giữa hai lần là do model trả lời không cố định. Còn: chưa có ảnh "cần xem kỹ" thật để đo phần
+    bắt đúng; khi có thì thêm vào bộ ảnh.
 - [x] **P4.5** · _nhantrnh_ · **Hỗ trợ viết giới thiệu:** gợi ý câu, sửa chính tả trong form đăng tranh; học sinh
   xem, sửa, bấm xác nhận mới lưu. Cần: P4.1.
   - Đã làm (13/12/2026): dưới ô giới thiệu (form đăng và sửa tranh) có "AI sửa chính tả" và "AI gợi ý câu mở đầu"

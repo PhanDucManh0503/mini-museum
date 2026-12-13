@@ -67,7 +67,8 @@ src/app/                  Trang (App Router)
   artworks/[code]/        Trang một bức tranh (trang mã QR mở ra)
   tour/                   Tour có thuyết minh, từng bước
   lab/process/            Công cụ căn ảnh chụp từng bước vẽ (thử nghiệm)
-  admin/                  Quản trị (chỉ admin): duyệt tranh; admin/artworks tranh đã đăng, admin/accounts tài khoản,
+  admin/                  Quản trị (chỉ admin): duyệt tranh; admin/artworks tranh đã đăng, admin/reports báo cáo
+                          của người xem, admin/accounts tài khoản,
                           admin/tour sửa tour, admin/narration thuyết minh, admin/labels in nhãn có mã QR,
                           admin/stats thống kê, admin/assistant trợ lý hỏi đáp; admin/dashboard phần dùng chung
                           của hai dashboard (thẻ số, biểu đồ, bảng sắp xếp được, chú thích khi rê chuột)

@@ -55,7 +55,7 @@ export function ArtworkFields({
   function pick(file: File | undefined) {
     const accepted = file && isAcceptedImage(file) ? file : undefined;
     setPreview(accepted ? URL.createObjectURL(accepted) : null);
-    if (aiOn) void suggestion.look(accepted);
+    if (aiOn) suggestion.pick(accepted);
   }
 
   return (
@@ -100,7 +100,7 @@ export function ArtworkFields({
           // eslint-disable-next-line @next/next/no-img-element -- a local file the student just picked, not yet uploaded
           <img src={preview} alt="Ảnh em vừa chọn" className="mt-3 max-h-72 rounded-lg border border-ink/10" />
         )}
-        {aiOn && <PictureSuggestionBox state={suggestion.state} />}
+        {aiOn && <PictureSuggestionBox state={suggestion.state} look={suggestion.look} />}
       </div>
 
       <div>

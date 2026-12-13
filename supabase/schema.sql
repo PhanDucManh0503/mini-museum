@@ -3,7 +3,7 @@
 --
 -- So far: profiles (P2.1–P2.3), artworks with its private storage bucket (P2.4), and the admin side: review,
 -- audit_log, public pictures, works, accounts (P3.1–P3.5), AI review help (P4.3), statistics (P3.9), tours (P3.6)
--- narrations (P3.7), removal requests (P2.7) and reports from visitors (P2.8).
+-- narrations (P3.7), removal requests (P2.7) and reports from visitors (P2.8), resolved by admins (P3.8).
 
 -- ─── profiles ────────────────────────────────────────────────────────────────────────────────────────────
 -- One row per signed-in person, created at the welcome step once they have picked a display name and
@@ -329,7 +329,8 @@ alter table public.audit_log add constraint audit_log_action_check check (action
   'set_role', 'delete_account',
   'hide', 'show', 'remove', 'edit_artwork',
   'save_tour', 'save_narration',
-  'request_removal', 'cancel_removal', 'delete_own_work'
+  'request_removal', 'cancel_removal', 'delete_own_work',
+  'resolve_reports'
 ));
 
 -- Whether the caller may change this account: an active admin, never on their own account (nobody locks or demotes
@@ -1115,3 +1116,33 @@ language sql security definer set search_path = '' as $$
 $$;
 revoke all on function public.report_artwork(text, text) from public, anon, authenticated;
 grant execute on function public.report_artwork(text, text) to service_role;
+
+-- An admin closes the open reports of one work (P3.8), after hiding it or after deciding it is fine
+-- (src/lib/admin/reports/). Returns how many rows it closed; none open (another admin was first) is P0002. One line in
+-- audit_log, with the code in note: the 37 imported works have no row in artworks to point to.
+create or replace function public.admin_resolve_reports(work_code text) returns int
+language plpgsql security definer set search_path = '' as $$
+declare
+  closed int;
+begin
+  if not public.is_admin() then
+    raise exception 'only an admin can resolve reports' using errcode = '42501';
+  end if;
+  update public.reports set status = 'resolved', resolved_at = now(), resolved_by = (select auth.uid())
+  where code = work_code and status = 'open';
+  get diagnostics closed = row_count;
+  if closed = 0 then
+    raise exception 'no open reports for this work' using errcode = 'P0002';
+  end if;
+  insert into public.audit_log (actor_id, action, artwork_id, note)
+  values (
+    (select auth.uid()),
+    'resolve_reports',
+    (select a.id from public.artworks a where a.code = work_code),
+    work_code
+  );
+  return closed;
+end
+$$;
+revoke all on function public.admin_resolve_reports(text) from public;
+grant execute on function public.admin_resolve_reports(text) to authenticated;

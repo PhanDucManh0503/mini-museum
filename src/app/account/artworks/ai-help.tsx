@@ -31,19 +31,28 @@ function field(form: HTMLFormElement, name: string): HTMLInputElement | HTMLSele
   return el instanceof HTMLInputElement || el instanceof HTMLSelectElement ? el : null;
 }
 
-type PictureState = { status: "idle" } | { status: "looking" } | { status: "done"; result: PictureSuggestionResult };
+type PictureState =
+  | { status: "idle" }
+  | { status: "ready"; file: File }
+  | { status: "looking" }
+  | { status: "done"; result: PictureSuggestionResult };
 
 /**
- * Asks for a suggestion when the student picks a picture: a 1024 px copy goes to the server, which asks the AI.
- * `look` is called from the file field's change handler; a newer pick replaces an older answer still on its way.
+ * The picture suggestion (P4.2). Picking a picture only offers it: nothing is sent until the student presses the
+ * button (the free Gemini tier lets Google use what it receives, and the rules page leaves that choice to them). Then
+ * a 1024 px copy goes to the server, which asks the AI. A newer pick replaces an older answer still on its way.
  */
 export function usePictureSuggestion() {
   const [state, setState] = useState<PictureState>({ status: "idle" });
   const latest = useRef(0);
 
-  async function look(file: File | undefined) {
+  function pick(file: File | undefined) {
+    latest.current++;
+    setState(file ? { status: "ready", file } : { status: "idle" });
+  }
+
+  async function look(file: File) {
     const id = ++latest.current;
-    if (!file) return setState({ status: "idle" });
     setState({ status: "looking" });
     let result: PictureSuggestionResult;
     try {
@@ -62,15 +71,32 @@ export function usePictureSuggestion() {
     if (id === latest.current) setState({ status: "done", result });
   }
 
-  return { state, look };
+  return { state, pick, look };
 }
 
 /** What the AI suggests for the picked picture, each with its own "Dùng" button, and one for all. */
-export function PictureSuggestionBox({ state }: { state: PictureState }) {
+export function PictureSuggestionBox({
+  state,
+  look,
+}: {
+  state: PictureState;
+  look: (file: File) => Promise<void>;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const [used, setUsed] = useState<Set<string>>(new Set());
 
   if (state.status === "idle") return null;
+  if (state.status === "ready") {
+    const { file } = state;
+    return (
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <button type="button" onClick={() => void look(file)} className={SMALL}>
+          Nhờ AI gợi ý tên, khu, chất liệu
+        </button>
+        <span className="text-xs text-ink-soft">Không bắt buộc. Bấm thì ảnh thu nhỏ được gửi cho AI.</span>
+      </div>
+    );
+  }
   if (state.status === "looking") {
     return (
       <p role="status" className="mt-3 rounded-lg bg-wall-deep px-4 py-3 text-sm text-ink-soft">

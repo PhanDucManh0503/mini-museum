@@ -4,6 +4,7 @@ import { requireAdmin } from "@/lib/admin/access";
 import { dayTime, int, pct, usd, waited } from "@/lib/admin/format";
 import { aiSpentThisMonth, everyDay, monthRows, parsePeriod, PERIODS, periodViews, readDbStats } from "@/lib/admin/stats/read";
 import { alerts, type RemovalRequests } from "@/lib/admin/stats/alerts";
+import type { OpenReports } from "@/lib/admin/reports/group";
 import { countShown, DECISIONS, reviewBands, reviewTime, themeRows, worksWithViews } from "@/lib/admin/stats/report";
 import { summaryFacts, summaryInput } from "@/lib/admin/stats/summary";
 import {
@@ -18,6 +19,7 @@ import {
   waitTone,
 } from "@/lib/admin/stats/thresholds";
 import { ACCOUNT_STATUSES } from "@/lib/admin/accounts/read";
+import { readOpenReports } from "@/lib/admin/reports/read";
 import { readRemovalRequests, WORK_STATUSES } from "@/lib/admin/works/read";
 import { themeLabel } from "@/lib/artworks/schema";
 import { listArtworks } from "@/lib/artworks/repository";
@@ -44,9 +46,10 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
   await requireAdmin("/admin/stats");
   const period = parsePeriod((await searchParams).ky);
   const supabase = await serverSupabase();
-  const [stats, removals, works] = await Promise.all([
+  const [stats, removals, reports, works] = await Promise.all([
     readDbStats(supabase, period),
     readRemovalRequests(supabase),
+    readOpenReports(supabase),
     listArtworks(),
   ]);
   const shown = countShown(works);
@@ -78,7 +81,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
         </p>
       )}
 
-      {stats && <Dashboard stats={stats} removals={removals} works={works} />}
+      {stats && <Dashboard stats={stats} removals={removals} reports={reports} works={works} />}
 
       <Section
         id="shown"
@@ -119,10 +122,12 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
 function Dashboard({
   stats,
   removals,
+  reports,
   works,
 }: {
   stats: NonNullable<Awaited<ReturnType<typeof readDbStats>>>;
   removals: RemovalRequests;
+  reports: OpenReports | null;
   works: Awaited<ReturnType<typeof listArtworks>>;
 }) {
   const days = everyDay(stats.since, stats.today, stats.views_by_day);
@@ -159,7 +164,7 @@ function Dashboard({
       </Section>
 
       <Section id="todo" title="Việc cần làm" lead="Những gì đang chờ admin, việc trễ nhất trước">
-        <AlertList alerts={alerts(stats, removals)} />
+        <AlertList alerts={alerts(stats, { removals, reports })} />
       </Section>
 
       <Section

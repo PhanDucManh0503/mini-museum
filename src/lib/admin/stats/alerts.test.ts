@@ -26,13 +26,24 @@ describe("what needs doing", () => {
   });
 
   it("lists the works students asked to take down, coloured by the oldest request", () => {
-    const list = alerts(STATS, { count: 2, oldest: "2026-12-10T07:00:00Z" });
+    const list = alerts(STATS, { removals: { count: 2, oldest: "2026-12-10T07:00:00Z" } });
     expect(list).toEqual([expect.objectContaining({ id: "removals", tone: "bad", title: "2 tranh học sinh xin gỡ" })]);
     expect(list[0].href).toBe("/admin/artworks?trang_thai=xin_go");
     expect(list[0].detail).toContain("3 ngày");
     // None waiting, or not readable yet (schema.sql not run again): nothing to do.
-    expect(alerts(STATS, { count: 0, oldest: null })).toEqual([]);
-    expect(alerts(STATS, null)).toEqual([]);
+    expect(alerts(STATS, { removals: { count: 0, oldest: null } })).toEqual([]);
+    expect(alerts(STATS, { removals: null })).toEqual([]);
+  });
+
+  it("lists reported works: red as soon as one is serious, otherwise by how long the oldest waited", () => {
+    const serious = alerts(STATS, { reports: { works: 3, serious: 1, oldest: "2026-12-13T06:00:00Z" } });
+    expect(serious).toEqual([
+      expect.objectContaining({ id: "reports", tone: "bad", title: "3 tranh bị báo cáo, 1 cần xem ngay" }),
+    ]);
+    expect(serious[0].href).toBe("/admin/reports");
+    const calm = alerts(STATS, { reports: { works: 1, serious: 0, oldest: "2026-12-13T05:00:00Z" } });
+    expect(calm[0]).toMatchObject({ tone: "good", title: "1 tranh bị báo cáo" });
+    expect(alerts(STATS, { reports: { works: 0, serious: 0, oldest: null } })).toEqual([]);
   });
 
   it("warns about the AI budget from 80% of it", () => {

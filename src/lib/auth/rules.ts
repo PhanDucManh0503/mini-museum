@@ -98,8 +98,9 @@ export const RULE_SECTIONS: readonly RuleSection[] = [
     title: "Tranh được duyệt thế nào",
     blocks: [
       "Mọi bức tranh đều được giáo viên xem trước khi hiện công khai. Giáo viên có thể duyệt, nhờ em sửa lại, hoặc từ chối kèm lý do.",
-      "Mini Museum dùng trí tuệ nhân tạo (AI) Gemini của Google để gợi ý, không để quyết định. Khi em chọn ảnh trong form đăng tranh, một bản thu nhỏ của ảnh được gửi cho AI để gợi ý tên tranh, khu và chất liệu. Khi em bấm nút AI dưới ô giới thiệu, phần chữ em đã điền được gửi cho AI để sửa chính tả hoặc gợi ý câu mở đầu. Gợi ý chỉ vào form khi em bấm \"Dùng\", và em vẫn sửa được trước khi gửi.",
+      "Mini Museum dùng trí tuệ nhân tạo (AI) Gemini của Google để gợi ý, không để quyết định. Khi em bấm \"Nhờ AI gợi ý\" dưới ảnh trong form đăng tranh, một bản thu nhỏ của ảnh được gửi cho AI để gợi ý tên tranh, khu và chất liệu. Khi em bấm nút AI dưới ô giới thiệu, phần chữ em đã điền được gửi cho AI để sửa chính tả hoặc gợi ý câu mở đầu. Gợi ý chỉ vào form khi em bấm \"Dùng\", và em vẫn sửa được trước khi gửi.",
       "Giáo viên cũng có thể nhờ AI xem trước tranh đang chờ duyệt để biết chỗ nào cần xem kỹ. AI không tự duyệt hay từ chối tranh nào. Tên, email và tài khoản của em không được gửi cho AI.",
+      "Mini Museum đang dùng gói miễn phí của Gemini: theo điều khoản của gói này, Google có thể dùng ảnh và chữ gửi lên để cải thiện sản phẩm của Google. Các nút AI trong form không bắt buộc: không bấm thì ảnh và chữ của em không được gửi cho AI lúc đăng tranh. Khi duyệt, giáo viên vẫn có thể nhờ AI xem tranh như ở trên.",
     ],
   },
   {

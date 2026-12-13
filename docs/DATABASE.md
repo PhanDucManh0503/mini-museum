@@ -4,8 +4,8 @@ Bảng trong Supabase (Postgres). File chạy thật: [`supabase/schema.sql`](..
 bảng như vậy. Liên quan: DB.2–DB.5 trong [PLAN.md](PLAN.md), luồng ảnh trong [IMAGE-STORAGE.md](IMAGE-STORAGE.md).
 
 - Đã có, xem mục dưới: `artworks` (P2.4), `audit_log` (P3.3), `artwork_checks` (P4.3), `artwork_views` (P3.9),
-  `tours` (P3.6), `narrations` (P3.7). `profiles` (P2.1–P2.3): chú thích trong `schema.sql`.
-- Chưa làm: `reports` (P2.8), `artwork_process_frames` (QV.4).
+  `tours` (P3.6), `narrations` (P3.7), `reports` (P2.8, P3.8). `profiles` (P2.1–P2.3): chú thích trong `schema.sql`.
+- Chưa làm: `artwork_process_frames` (QV.4).
 
 ## Bảng `artworks` (P2.4)
 
@@ -95,6 +95,16 @@ Action quên kiểm tra thì học sinh vẫn bị chặn.
 - Kho `artworks`: admin xoá được file (ẩn, gỡ xoá ảnh công khai, trong `src/lib/admin/works/apply.ts`).
 - Tranh bỏ dở (DB.9): `/api/clean-drafts` dùng khoá bí mật xoá tranh chưa có ảnh gốc sau 24 giờ
   (`src/lib/artworks/drafts.ts`).
+
+## Báo cáo (P2.8, P3.8)
+
+- `reports`: một dòng cho mỗi cặp (mã tranh, lý do) đang mở, có `count`; không lưu gì về người gửi. Cột và lý do: chú
+  thích trong `schema.sql`. Ghi bằng `report_artwork()` (chỉ khoá bí mật, P2.8); admin đọc thẳng.
+- `admin_resolve_reports(work_code)`: admin đóng mọi báo cáo đang mở của một tranh (`resolved`, `resolved_at`,
+  `resolved_by`), trả số dòng đã đóng; không còn dòng mở thì lỗi P0002. Ghi một dòng `audit_log` `resolve_reports`,
+  mã tranh ở `note` (37 tranh nhập từ Drive chưa có dòng trong `artworks`). Báo lại sau đó thì mở dòng mới.
+- Trang `/admin/reports` (`src/lib/admin/reports/`): ẩn tranh (nếu chọn) bằng `admin_set_artwork_status` như P3.4,
+  rồi mới đóng báo cáo.
 
 ## AI hỗ trợ duyệt (P4.3)
 

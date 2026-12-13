@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/admin/access";
 import { dayTime, int, waited } from "@/lib/admin/format";
 import { loadQueue, type QueueItem } from "@/lib/admin/review/read";
+import { readOpenReports } from "@/lib/admin/reports/read";
 import { readRemovalRequests } from "@/lib/admin/works/read";
 import { periodViews, readDbStats } from "@/lib/admin/stats/read";
 import { alerts } from "@/lib/admin/stats/alerts";
@@ -25,16 +26,17 @@ export const instant = false;
 /**
  * The admin area's daily page (P3): what needs doing first, four numbers against their targets, then the review
  * queue (P3.3) with the AI's notes (P4.3) and how long each work has waited. Statistics are on /admin/stats (P3.9),
- * posted works on /admin/artworks (P3.4), accounts on /admin/accounts (P3.5). Only for active admin accounts: anyone
+ * posted works on /admin/artworks (P3.4), reports on /admin/reports (P3.8), accounts on /admin/accounts (P3.5). Only for active admin accounts: anyone
  * else gets a 404 (src/lib/admin/access.ts), and the database refuses them again on every read and write. Organisers'
  * page, so Vietnamese only.
  */
 export default async function AdminPage() {
   await requireAdmin("/admin");
   const supabase = await serverSupabase();
-  const [stats, removals, queue, shown] = await Promise.all([
+  const [stats, removals, reports, queue, shown] = await Promise.all([
     readDbStats(supabase),
     readRemovalRequests(supabase),
+    readOpenReports(supabase),
     loadQueue(),
     listArtworks(),
   ]);
@@ -49,7 +51,7 @@ export default async function AdminPage() {
       {stats ? (
         <>
           <Section id="todo" title="Việc cần làm" lead={`Việc trễ nhất trước · số liệu lúc ${dayTime(stats.now)}`}>
-            <AlertList alerts={alerts(stats, removals)} />
+            <AlertList alerts={alerts(stats, { removals, reports })} />
           </Section>
           <Overview stats={stats} shown={shown.length} />
         </>
@@ -62,7 +64,7 @@ export default async function AdminPage() {
       <Section
         id="queue"
         title={`Chờ duyệt${queue.length > 0 ? ` (${queue.length})` : ""}`}
-        lead="Tranh gửi trước đứng trước. Báo cáo nội dung: chưa có (P2.8)."
+        lead="Tranh gửi trước đứng trước. Báo cáo của người xem ở trang Báo cáo."
       >
         {queue.length === 0 ? (
           <p className="text-ink-soft">Không có tranh nào đang chờ duyệt.</p>

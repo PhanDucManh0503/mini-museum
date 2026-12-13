@@ -1,0 +1,132 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requireAdmin } from "@/lib/admin/access";
+import { dayTime, int } from "@/lib/admin/format";
+import { loadReportedWorks, type ReportedWorkEntry } from "@/lib/admin/reports/read";
+import { AdminNav } from "../admin-nav";
+import { ResolveForm } from "./resolve-form";
+
+export const metadata: Metadata = { title: "Báo cáo · Quản trị", robots: { index: false } };
+
+/** Reads the session and may redirect or answer 404 before anything renders, so the page blocks rather than streams. */
+export const instant = false;
+
+/**
+ * P3.8: what visitors reported (P2.8), one card per work: serious reasons first (a child's details, bullying,
+ * unsuitable content), then the most reported. The admin looks at the work, hides it if needed, and marks the reports
+ * handled. Reports say nothing about who sent them.
+ */
+export default async function ReportsPage() {
+  await requireAdmin("/admin/reports");
+  const { works, readable } = await loadReportedWorks();
+
+  return (
+    <div className="mx-auto max-w-4xl px-4 py-12 sm:py-16">
+      <h1 className="font-display text-3xl font-bold">Báo cáo</h1>
+      <AdminNav current="/admin/reports" />
+
+      <p className="mt-6 text-sm text-ink-soft">
+        Người xem bấm &quot;Báo cáo&quot; dưới tranh và chọn một lý do có sẵn; không ghi ai gửi. Báo cáo về thông tin
+        cá nhân, bắt nạt hay nội dung không phù hợp đứng trước. Xem tranh, ẩn nếu cần, rồi đánh dấu đã xử lý; người xem
+        báo lại thì báo cáo mở lại.
+      </p>
+
+      {!readable ? (
+        <p role="alert" className="mt-6 rounded-lg bg-amber-50 p-4 text-sm text-amber-900">
+          Chưa đọc được báo cáo (cần chạy lại <code>supabase/schema.sql</code>).
+        </p>
+      ) : works.length === 0 ? (
+        <p className="mt-6 text-ink-soft">Không có báo cáo nào đang chờ.</p>
+      ) : (
+        <ol className="mt-6 space-y-4">
+          {works.map((w) => (
+            <ReportCard key={w.code} entry={w} />
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+const STATUS_TEXT: Record<ReportedWorkEntry["work"]["status"], string> = {
+  approved: "Đang triển lãm",
+  hidden: "Đang ẩn",
+  removed: "Đã gỡ",
+  other: "Không trưng bày",
+  unknown: "Không tìm thấy tranh",
+};
+
+function ReportCard({ entry: w }: { entry: ReportedWorkEntry }) {
+  const imported = w.work.artworkId === null;
+  return (
+    <li className="grid gap-4 rounded-2xl border border-ink/10 bg-white/70 p-4 sm:grid-cols-[10rem_minmax(0,1fr)]">
+      <div>
+        {w.work.thumbUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element -- a small admin thumbnail of a public picture
+          <img
+            src={w.work.thumbUrl}
+            alt={w.work.title ?? w.code}
+            className="max-h-48 w-full rounded-lg border border-ink/10 bg-wall-deep object-contain"
+          />
+        ) : (
+          <p className="rounded-lg bg-wall-deep p-4 text-xs text-ink-soft">Không có ảnh xem trước.</p>
+        )}
+      </div>
+      <div className="min-w-0">
+        <h2 className="font-display text-lg font-semibold">{w.work.title ?? "Tranh không còn trưng bày"}</h2>
+        <p className="mt-1 text-xs">
+          {w.serious && (
+            <span className="mr-1 rounded-full bg-red-100 px-2 py-0.5 font-semibold text-red-800">Cần xem ngay</span>
+          )}
+          <span className="rounded-full bg-wall-deep px-2 py-0.5 font-semibold">{STATUS_TEXT[w.work.status]}</span>{" "}
+          <span className="font-mono text-ink-soft">{w.code}</span>
+        </p>
+        <ul className="mt-2 space-y-0.5 text-sm">
+          {w.reasons.map((r) => (
+            <li key={r.reason}>
+              {r.label} <span className="tabular-nums text-ink-soft">× {int(r.count)}</span>
+            </li>
+          ))}
+        </ul>
+        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-sm">
+          {w.work.artist && (
+            <>
+              <dt className="text-ink-soft">Người vẽ</dt>
+              <dd>{w.work.artist}</dd>
+            </>
+          )}
+          <dt className="text-ink-soft">Báo cáo đầu</dt>
+          <dd>{dayTime(w.firstAt)}</dd>
+          {w.lastAt !== w.firstAt && (
+            <>
+              <dt className="text-ink-soft">Mới nhất</dt>
+              <dd>{dayTime(w.lastAt)}</dd>
+            </>
+          )}
+        </dl>
+        <p className="mt-2 text-sm">
+          {w.work.status === "approved" && (
+            <Link href={`/artworks/${w.code}`} target="_blank" className="underline underline-offset-2">
+              Xem trang tranh
+            </Link>
+          )}
+          {!imported && (
+            <>
+              {w.work.status === "approved" && " · "}
+              <Link href={`/admin/artworks?q=${w.code}`} className="underline underline-offset-2">
+                Mở ở trang Tranh
+              </Link>
+            </>
+          )}
+        </p>
+        {imported && w.work.status === "approved" && (
+          <p className="mt-2 text-xs text-ink-soft">
+            Tranh nhập từ Google Drive: muốn ẩn thì đổi <code>status</code> thành <code>hidden</code> trong{" "}
+            <code>catalog.json</code> (cho tới DB.6), rồi đánh dấu đã xử lý ở đây.
+          </p>
+        )}
+        <ResolveForm code={w.code} artworkId={w.work.artworkId} canHide={!imported && w.work.status === "approved"} />
+      </div>
+    </li>
+  );
+}
