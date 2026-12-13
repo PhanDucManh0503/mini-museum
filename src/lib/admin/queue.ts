@@ -1,21 +1,12 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { serverSupabase } from "@/lib/supabase/server";
 import { loadNotes, type AiNote } from "./ai-review";
 import type { MediumId, ThemeId } from "@/lib/artworks/schema";
 
 /**
- * What /admin shows (P3.2, P3.3), read as the signed-in admin: the database lets admins read every profile and work
- * ("admins read" policies in supabase/schema.sql) and anyone else only their own, so these answer nothing useful to
- * a student even if called by mistake. Call after requireAdmin().
+ * The review queue on /admin (P3.3), read as the signed-in admin: the database lets admins read every profile and
+ * work ("admins read" policies in supabase/schema.sql) and anyone else only their own, so this answers nothing useful
+ * to a student even if called by mistake. Call after requireAdmin(). The counts above it come from admin_stats().
  */
-
-export type Overview = {
-  accounts: number;
-  accountsWaiting: number;
-  worksWaiting: number;
-  worksChangesRequested: number;
-  worksApproved: number;
-};
 
 export type QueueItem = {
   id: string;
@@ -39,33 +30,6 @@ export type QueueItem = {
 const LINK_SECONDS = 600;
 /** The oldest first; more than this at once is unlikely for one school, and the next ones show after a decision. */
 const QUEUE_SIZE = 30;
-
-export async function loadOverview(): Promise<Overview | null> {
-  const supabase = await serverSupabase();
-  if (!supabase) return null;
-  const [accounts, accountsWaiting, worksWaiting, worksChangesRequested, worksApproved] = await Promise.all([
-    count(supabase, "profiles"),
-    count(supabase, "profiles", { status: "pending" }),
-    count(supabase, "artworks", { status: "pending" }, true),
-    count(supabase, "artworks", { status: "changes_requested" }),
-    count(supabase, "artworks", { status: "approved" }),
-  ]);
-  return { accounts, accountsWaiting, worksWaiting, worksChangesRequested, worksApproved };
-}
-
-async function count(
-  supabase: SupabaseClient,
-  table: "profiles" | "artworks",
-  match: Record<string, string> = {},
-  uploaded = false,
-): Promise<number> {
-  let query = supabase.from(table).select("*", { count: "exact", head: true }).match(match);
-  // A work counts as sent only once its picture is in (the others are abandoned drafts, DB.9).
-  if (uploaded) query = query.not("original_path", "is", null);
-  const { count: n, error } = await query;
-  if (error) throw new Error(`Could not count ${table}: ${error.message}`);
-  return n ?? 0;
-}
 
 type QueueRow = {
   id: string;

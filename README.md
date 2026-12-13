@@ -57,7 +57,8 @@ src/app/                  Trang (App Router)
   labels/                 Trang in nhãn tranh có mã QR (không có trong menu)
   lab/process/            Công cụ căn ảnh chụp từng bước vẽ (thử nghiệm)
   admin/                  Khu quản trị (chỉ tài khoản admin): duyệt tranh; admin/artworks quản lý tranh đã đăng,
-                          admin/accounts quản lý tài khoản, admin/stats thống kê
+                          admin/accounts quản lý tài khoản, admin/stats thống kê; admin/dashboard là các
+                          phần dùng chung của hai dashboard (thẻ số, biểu đồ, bảng sắp xếp được, chú thích khi rê chuột)
   api/artworks/[code]/qr  Ảnh mã QR của một bức tranh
   api/keep-alive          Lịch gọi hằng ngày (vercel.json) để Supabase không tự tạm dừng
   api/clean-drafts        Lịch gọi hằng ngày: xoá tranh bỏ dở (chưa tải xong ảnh sau 24 giờ)
@@ -71,7 +72,8 @@ src/lib/artworks/         Dữ liệu tranh
   repository.ts           Mọi trang đọc dữ liệu qua đây
   published.ts            Tranh học sinh đăng đã được duyệt, đọc từ Supabase
   collections.ts          Chia khu lớn thành phòng nhỏ theo bộ sưu tập
-src/lib/admin/            Kiểm tra quyền admin, duyệt tranh (tạo ảnh công khai, AI gắn cờ), quản lý tranh, tài khoản
+src/lib/admin/            Kiểm tra quyền admin, duyệt tranh (tạo ảnh công khai, AI gắn cờ), quản lý tranh, tài khoản,
+                          số liệu dashboard (stats.ts), ngưỡng tô màu (thresholds.ts), cách viết số và ngày (format.ts)
 src/lib/ai/                Gọi AI ở máy chủ: gợi ý khu, chất liệu, tên tranh và gắn cờ cần xem kỹ (Gemini hoặc Claude)
 src/lib/gallery-3d/       Bố trí phòng 3D (sảnh, khu, phòng nhỏ, lối vòm)
 src/lib/i18n/             Giao diện tiếng Việt / tiếng Anh; <T>, useT() và nút đổi ngôn ngữ ở src/components/i18n/

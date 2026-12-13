@@ -325,6 +325,16 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Số liệu cộng trong `admin_stats()` (chỉ admin gọi được). Đã thử trên Postgres chạy tạm; unit test trong
     `src/lib/admin/stats.test.ts` (cả file Excel, mở lại bằng openpyxl); xem giao diện bằng dữ liệu giả. Cần chạy lại
     `supabase/schema.sql`.
+  - Bố cục dashboard (13/12/2026), theo thứ tự đọc của báo cáo: **Việc cần làm** (tranh chờ duyệt, tranh AI gắn cờ,
+    tài khoản và hồ sơ chờ, ngân sách AI; việc trễ nhất trước, mỗi việc một nút đi tới chỗ xử lý) › **Tổng quan** (thẻ
+    số kèm so với kỳ trước) › **Xu hướng** (lượt xem theo ngày, từng khu kèm đường nhỏ) › **Quy trình duyệt** (mất bao
+    lâu từ lúc gửi tới lúc có quyết định, kết quả, theo tháng) › **Từng bức tranh**. Chọn kỳ 7 / 30 / 90 ngày
+    (`?ky=`), so với kỳ dài bằng nó ngay trước đó. Trang `/admin` dùng lại phần "Việc cần làm" và bốn thẻ số.
+  - Ngưỡng tô màu nằm ở `src/lib/admin/thresholds.ts` (chú giải đọc từ cùng chỗ): chờ duyệt dưới 24 giờ là kịp, 24–48
+    giờ sắp trễ, từ 48 giờ trễ (mục tiêu trả lời trong 2 ngày); chi phí AI dưới 80% ngân sách 5 USD/tháng là ổn;
+    so kỳ trước tăng từ +25% / +10% đến +25% / −10% đến +10% / giảm từ −10%, kỳ trước dưới 10 thì không so. Đỏ, vàng,
+    xanh, tím chỉ dùng cho mức đánh giá; số lượng vẽ màu chàm. Biểu đồ có chú thích khi rê chuột, chạm hoặc dùng bàn
+    phím, có nút xem dạng bảng; bảng nào cũng sắp xếp được.
 - [ ] **P3.10. Test Playwright:** admin duyệt → tác phẩm xuất hiện ở `/gallery`; admin ẩn → link cũ hiện thông báo. Cần: P3.3, P3.4.
 
 ---

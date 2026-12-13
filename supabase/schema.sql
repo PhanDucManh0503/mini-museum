@@ -701,13 +701,18 @@ $$;
 revoke all on function public.count_artwork_view(text) from public, anon, authenticated;
 grant execute on function public.count_artwork_view(text) to service_role;
 
--- Everything the statistics page counts (P3.9), in one call, for admins only. Months and days are Vietnam time;
--- `days` is the window for daily views. Works the catalog holds (until DB.6) are counted by the page itself.
+-- Everything the admin dashboards count (P3.9), in one call, for admins only. `days` is the period (7 to 366 days,
+-- ending today, Vietnam time); "prev" numbers are for the same length just before it, to compare. Works the catalog
+-- holds (until DB.6) are counted by the page itself.
 create or replace function public.admin_stats(days int default 30) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare
+  span int := greatest(least(coalesce(days, 30), 366), 1);
   today date := (now() at time zone 'Asia/Ho_Chi_Minh')::date;
-  since date := today - (greatest(least(coalesce(days, 30), 366), 1) - 1);
+  since date := today - (span - 1);
+  prev_since date := since - span;
+  since_at timestamptz := since::timestamp at time zone 'Asia/Ho_Chi_Minh';
+  prev_at timestamptz := prev_since::timestamp at time zone 'Asia/Ho_Chi_Minh';
   first_month text := to_char(today - interval '11 months', 'YYYY-MM');
 begin
   if not public.is_admin() then
@@ -715,14 +720,67 @@ begin
   end if;
 
   return jsonb_build_object(
+    'now', now(),
     'today', today,
     'since', since,
+    'days', span,
     -- Works sent (drafts without a picture are not counted, DB.9), by where they are now.
     'works_by_status', (
       select coalesce(jsonb_object_agg(s.status, s.n), '{}'::jsonb)
       from (
         select a.status, count(*) as n from public.artworks a where a.original_path is not null group by a.status
       ) s
+    ),
+    -- Sent and approved in the period and the one before it.
+    'period', (
+      select jsonb_build_object(
+        'sent', count(*) filter (where a.submitted_at >= since_at),
+        'sent_prev', count(*) filter (where a.submitted_at >= prev_at and a.submitted_at < since_at),
+        'approved', count(*) filter (where a.approved_at >= since_at),
+        'approved_prev', count(*) filter (where a.approved_at >= prev_at and a.approved_at < since_at)
+      )
+      from public.artworks a where a.original_path is not null
+    ),
+    -- What is waiting for an admin now: works to review (how long, how many the AI flagged), accounts to confirm,
+    -- new names and bios to check.
+    'waiting', jsonb_build_object(
+      'works', (
+        select jsonb_build_object(
+          'count', count(*),
+          'oldest', min(a.submitted_at),
+          'over_24h', count(*) filter (where a.submitted_at < now() - interval '24 hours'),
+          'over_48h', count(*) filter (where a.submitted_at < now() - interval '48 hours'),
+          'flagged', count(*) filter (where exists (
+            select 1 from public.artwork_checks c
+            where c.artwork_id = a.id and c.original_path = a.original_path
+              and (c.outcome = 'refused' or c.needs_review)
+          ))
+        )
+        from public.artworks a where a.status = 'pending' and a.original_path is not null
+      ),
+      'accounts', (
+        select jsonb_build_object('count', count(*), 'oldest', min(p.created_at))
+        from public.profiles p where p.status = 'pending'
+      ),
+      'profiles', (
+        select count(*) from public.profiles p
+        where p.pending_display_name is not null or p.pending_bio is not null
+      )
+    ),
+    -- Decisions in the period, and how long each work waited from being sent to its decision (hours).
+    'decisions', (
+      select coalesce(jsonb_object_agg(d.action, d.n), '{}'::jsonb)
+      from (
+        select l.action, count(*) as n from public.audit_log l
+        where l.action in ('approve', 'request_changes', 'reject') and l.at >= since_at group by l.action
+      ) d
+    ),
+    'review_hours', (
+      select coalesce(jsonb_agg(round((extract(epoch from l.at - a.submitted_at) / 3600)::numeric, 1)
+        order by l.at), '[]'::jsonb)
+      from public.audit_log l join public.artworks a on a.id = l.artwork_id
+      where l.action in ('approve', 'request_changes', 'reject') and l.at >= since_at
+        and a.submitted_at is not null and l.at >= a.submitted_at
     ),
     -- Sent and approved per month, the last 12 months.
     'works_by_month', (
@@ -747,14 +805,24 @@ begin
         select w.day, sum(w.views)::int as n from public.artwork_views w where w.day >= since group by w.day
       ) v
     ),
+    'views_prev', (
+      select coalesce(sum(w.views), 0)::int from public.artwork_views w where w.day >= prev_since and w.day < since
+    ),
     'views_by_code', (
-      select coalesce(jsonb_agg(jsonb_build_object('code', v.code, 'recent', v.recent, 'total', v.total)),
-        '[]'::jsonb)
+      select coalesce(jsonb_agg(jsonb_build_object('code', v.code, 'recent', v.recent, 'prev', v.prev,
+        'total', v.total)), '[]'::jsonb)
       from (
-        select w.code, (coalesce(sum(w.views) filter (where w.day >= since), 0))::int as recent,
+        select w.code,
+          (coalesce(sum(w.views) filter (where w.day >= since), 0))::int as recent,
+          (coalesce(sum(w.views) filter (where w.day >= prev_since and w.day < since), 0))::int as prev,
           sum(w.views)::int as total
         from public.artwork_views w group by w.code
       ) v
+    ),
+    -- Per work and day in the period, for each section's own trend.
+    'views_by_code_day', (
+      select coalesce(jsonb_agg(jsonb_build_object('code', w.code, 'day', w.day, 'views', w.views)), '[]'::jsonb)
+      from public.artwork_views w where w.day >= since and w.views > 0
     ),
     -- What the AI's looks at the review queue cost (P4.3), per month.
     'ai_by_month', (

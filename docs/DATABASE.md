@@ -100,8 +100,12 @@ một lần nữa: trang hay Server Action có quên kiểm tra thì học sinh 
   xem. Theo mã chứ không nối với `artworks`, vì 37 tranh nhập từ Drive còn ở `catalog.json` tới DB.6. Chỉ admin đọc.
 - `count_artwork_view(code)`: cộng một lượt; chỉ khoá bí mật gọi được (route `/api/views`), vì với khoá công khai ai
   cũng có thể thêm mã bịa.
-- `admin_stats(days)`: mọi con số của trang thống kê trong một lần gọi (tranh theo trạng thái và theo tháng, lượt xem
-  theo ngày và theo tranh, chi phí AI theo tháng, tài khoản theo trạng thái); chỉ admin gọi được.
+- `admin_stats(days)`: mọi con số của hai dashboard admin trong một lần gọi; chỉ admin gọi được. `days` từ 1 đến 366,
+  ngày tính theo giờ Việt Nam; "kỳ trước" là `days` ngày ngay trước đó. Trả về: tranh theo trạng thái và theo tháng;
+  tranh gửi và được duyệt trong kỳ và kỳ trước (`period`); việc đang chờ (`waiting`: tranh chờ duyệt, cái cũ nhất, số
+  tranh chờ quá 24 / 48 giờ, số tranh AI gắn cờ; tài khoản chờ xác nhận; hồ sơ chờ duyệt); quyết định trong kỳ theo
+  loại (`decisions`) và số giờ từ lúc gửi tới quyết định (`review_hours`); lượt xem theo ngày, kỳ trước, theo tranh,
+  theo tranh từng ngày; chi phí AI theo tháng; tài khoản theo trạng thái.
 
 ## Tài khoản (P3.5)
 
