@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { canEdit } from "@/lib/artworks/editing";
 import { OWNER_STATUS } from "@/lib/artworks/owner-status";
 import { listMyArtworks } from "@/lib/artworks/repository";
 import { themeLabel } from "@/lib/artworks/schema";
@@ -89,6 +90,18 @@ export default async function MyArtworksPage() {
                       <span className="font-semibold">Giáo viên nhắn: </span>
                       {w.reviewNote}
                     </p>
+                  )}
+                  {canPost && canEdit(w.status) && (
+                    <Link
+                      href={`/account/artworks/${w.code}/edit`}
+                      className={
+                        w.status === "changes_requested"
+                          ? "mt-3 inline-block rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white transition hover:bg-accent/90"
+                          : "mt-2 inline-block text-sm font-semibold text-accent underline underline-offset-2"
+                      }
+                    >
+                      {w.status === "changes_requested" ? "Sửa và gửi lại" : "Sửa"}
+                    </Link>
                   )}
                   {w.status === "approved" && (
                     <Link

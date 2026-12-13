@@ -30,12 +30,17 @@ export const config = {
 };
 
 const NOT_FOUND = "/khong-tim-thay";
+const ARTWORK_CODE = /^[a-z0-9]{6}$/;
 
 /**
  * False only for a work page, tour step or public profile whose code does not exist (a profile that is not confirmed
- * or is locked has no page either). Every other path is left to the routes.
+ * or is locked has no page either), and for a work edit page whose code is not a code. Every other path is left to
+ * the routes.
  */
 async function pageExists(pathname: string): Promise<boolean> {
+  // A student's edit page (P2.6): only the code's shape is checked here; whose work it is, the page checks.
+  const edit = /^\/account\/artworks\/([^/]+)\/edit$/.exec(pathname);
+  if (edit) return ARTWORK_CODE.test(edit[1]);
   // No "." in the id: the works' image files (public/artworks/<code>.webp) are not pages.
   const match = /^\/(artworks|tour|artists)\/([^/.]+)$/.exec(pathname);
   if (!match) return true;

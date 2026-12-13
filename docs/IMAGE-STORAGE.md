@@ -55,6 +55,7 @@ flowchart TB
 originals/                     riêng tư: chỉ chủ tranh (qua máy chủ) và admin
   {owner_id}/{artwork_id}/
     original.jpg               ảnh học sinh tải lên (đã nén trên máy, cạnh dài ≤ 3000 px)
+    original-<ngẫu nhiên>.jpg  ảnh học sinh thay khi sửa tranh (P2.6); ảnh cũ bị xoá
     thumb.webp                 ảnh nhỏ (cạnh dài 480 px) cho trang "Tác phẩm của tôi" (P2.5), tạo lúc gửi
     process-1.jpg … -N.jpg     ảnh quá trình vẽ đã nắn trên trình duyệt (nếu có)
 
@@ -151,7 +152,8 @@ stateDiagram-v2
 
 - **Ảnh công khai chỉ tồn tại khi tranh đang `approved`.** Duyệt thì tạo ảnh trong `artworks`, `process`; ẩn hoặc gỡ thì xoá chúng (link ảnh cũ trả 404), còn trang tác phẩm và mã QR vẫn hiện thông báo như bây giờ. Hiện lại thì tạo lại ảnh từ bản gốc.
 - Gỡ (`removed`) gồm cả khi admin xử lý yêu cầu xoá của học sinh (P2.7, P3.4).
-- **Học sinh sửa tranh đã duyệt (P2.6):** nếu chỉ sửa chữ thì bản đang hiện giữ nguyên tới khi admin duyệt lại; nếu thay ảnh thì ảnh mới nằm ở `originals`, bản cũ vẫn hiện, duyệt xong mới đổi sang `v{n+1}`. (Cần chốt khi làm P2.6.)
+- **Học sinh sửa tranh (P2.6):** chỉ sửa được tranh `pending` và `changes_requested` (gửi lại thì thành `pending`). Ảnh mới tải lên tên mới `original-<ngẫu nhiên>.<đuôi>`, kiểm tra xong mới thay `original_path` và xoá ảnh cũ; AI (P4.3) và link xem tạm của admin gắn với đường dẫn nên biết đó là ảnh mới. Duyệt xong mới tạo `v{n+1}` như mọi lần duyệt.
+- **Sửa tranh đã duyệt (P2.11, chưa làm):** bản đang hiện giữ nguyên (QR đã in vẫn mở được) tới khi admin duyệt phần sửa; cần chỗ lưu phần sửa đang chờ và sửa hàng chờ duyệt. Trong lúc chưa có, giáo viên sửa giúp ở `/admin/artworks`.
 
 ## Luồng: học sinh đăng tranh
 
