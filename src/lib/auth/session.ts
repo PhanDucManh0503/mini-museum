@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { io } from "next/cache";
 import { redirect } from "next/navigation";
 import { serverSupabase } from "@/lib/supabase/server";
 
@@ -29,6 +30,10 @@ export type Profile = {
 export const getCurrentUserId = cache(async (): Promise<string | null> => {
   const supabase = await serverSupabase();
   if (!supabase) return null;
+  // getClaims reads the clock (Date.now) to check the token has not expired. io() tells Next this belongs to the
+  // request, not the prerendered shell; without it, dev shows "unstable value Date.now()" on public pages for anyone
+  // signed in (the header reads the session on every page).
+  await io();
   const { data } = await supabase.auth.getClaims();
   return data?.claims.sub ?? null;
 });
