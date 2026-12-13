@@ -410,7 +410,17 @@ Giá và tên model đổi nhanh: xem lại trang giá trước khi làm. Chất
     đúng chất liệu, số tranh bị gắn cờ nhầm (tranh đã duyệt đều ổn) và chi phí (37 tranh: 0 USD trên gói miễn phí của
     Gemini, khoảng 0,01 USD trên Claude). Chưa chạy: chờ khóa API. Chưa có ảnh "cần xem kỹ" thật để đo phần bắt đúng.
 - [ ] **P4.5. Hỗ trợ viết giới thiệu:** gợi ý câu, sửa chính tả trong form đăng tranh; học sinh xem, sửa, bấm xác nhận mới lưu. Cần: P4.1.
-- [ ] **P4.6. Tóm tắt thống kê** cho admin bằng lời (vd. "Tháng này có 34 tác phẩm mới, chủ đề Động vật tăng mạnh"). Cần: P4.1, P3.9.
+- [x] **P4.6** · _nhantrnh_ · **Tóm tắt thống kê** cho admin bằng lời (vd. "Tháng này có 34 tác phẩm mới, chủ đề Động vật tăng mạnh"). Cần: P4.1, P3.9.
+  - Đã làm (13/12/2026): phần "Tóm tắt" đầu trang `/admin/stats`. Máy chủ tự rút các ý chính từ đúng số liệu của
+    dashboard (`src/lib/admin/stats/summary.ts`: lượt xem so kỳ trước, tranh gửi và duyệt, thời gian chờ duyệt, việc
+    đang chờ, khu xem nhiều nhất, khu tăng hoặc giảm mạnh, tranh xem nhiều nhất, tranh chưa ai xem, chi phí AI); các ý
+    này luôn hiện, kể cả khi không có AI. Có AI thì AI viết lại thành một đoạn 2–4 câu (`src/lib/ai/stats-summary.ts`),
+    hiện sau khi trang đã tải.
+  - AI chỉ được chép số: đoạn văn có con số nào không nằm trong các ý thì bỏ, chỉ hiện các ý. Chỉ gửi số đếm, tỉ lệ,
+    tên khu và tên tranh đã công khai, không gửi ảnh hay tên học sinh, nên dùng gói miễn phí của Gemini được.
+  - Cùng các ý thì dùng lại đoạn đã viết (cache vài giờ); tối đa 60 lần gọi/ngày mỗi máy chủ. Chi phí mỗi lần gọi ghi
+    vào log, chưa cộng vào thẻ chi phí AI (thẻ đó đọc `artwork_checks`). Unit test cạnh từng file; chưa thử với khoá
+    AI thật.
 - [ ] **P4.7. Trợ lý hỏi đáp cho admin.** Cần: P4.1.
   - Chỉ đọc dữ liệu qua vài truy vấn cố định (đếm tác phẩm chờ duyệt, thống kê theo chủ đề, báo cáo theo tháng).
   - Không tự xóa, sửa hay đổi quyền; nếu được yêu cầu thì chỉ hướng dẫn admin tự làm.

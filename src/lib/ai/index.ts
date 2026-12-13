@@ -5,8 +5,10 @@ import type { ArtworkCheck, CheckInput } from "./artwork-check";
 import { checkWithClaude } from "./claude";
 import { checkWithGemini } from "./gemini";
 import { CallLimiter } from "./limits";
+import { summarizeWithClaude, summarizeWithGemini, type SummaryRequest, type SummaryResult } from "./stats-summary";
 
 export type { ArtworkCheck, ArtworkSuggestion, CheckInput, ReviewFlag } from "./artwork-check";
+export type { SummaryRequest } from "./stats-summary";
 
 /** Uploads are a few a day per student; 20 leaves room for retries and still stops a runaway loop. */
 const checksPerUser = new CallLimiter(20, 24 * 60 * 60 * 1000);
@@ -68,6 +70,32 @@ async function runCheck(
   } catch (error) {
     const status = error instanceof Anthropic.APIError ? error.status : undefined;
     console.error(JSON.stringify({ ai: label, provider, error: String(error), status }));
+    return null;
+  }
+}
+
+/**
+ * The statistics page is cached per set of numbers (src/lib/admin/stats/written.ts), so this is a few calls a day;
+ * the cap only stops a runaway.
+ */
+const summariesPerDay = new CallLimiter(60, 24 * 60 * 60 * 1000);
+
+/** The statistics in a short paragraph (P4.6), or null when AI is off, over its cap, or the call failed. */
+export async function summarizeStats(
+  request: SummaryRequest,
+): Promise<{ provider: AiProvider; result: SummaryResult } | null> {
+  const provider = aiProvider();
+  if (!provider || !summariesPerDay.take("all")) return null;
+  try {
+    const result =
+      provider === "gemini"
+        ? await summarizeWithGemini((gemini ??= new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })), request)
+        : await summarizeWithClaude((claude ??= new Anthropic({ timeout: 30_000, maxRetries: 1 })), request);
+    console.info(JSON.stringify({ ai: "stats-summary", provider, ok: result.ok, costUsd: result.costUsd }));
+    return { provider, result };
+  } catch (error) {
+    const status = error instanceof Anthropic.APIError ? error.status : undefined;
+    console.error(JSON.stringify({ ai: "stats-summary", provider, error: String(error), status }));
     return null;
   }
 }

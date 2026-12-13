@@ -62,8 +62,10 @@ Admin duyệt, ẩn, sửa tranh bằng phiên của chính họ: cơ sở dữ 
 
 `src/lib/admin/stats/`: `read.ts` đọc số liệu của `admin_stats()` và xếp theo ngày, tháng; `alerts.ts` nói việc gì đang
 chờ; `report.ts` dựng từng phần của trang thống kê; `sheets.ts` dựng file Excel (`xlsx.ts` ghi file); `thresholds.ts`
-giữ mọi ngưỡng tô màu cùng chú giải. Mọi hàm là hàm thuần của hai nguồn (số liệu từ cơ sở dữ liệu, tranh đang triển
-lãm), nên thẻ số, bảng và file Excel luôn khớp nhau. Phần vẽ nằm ở `src/app/admin/dashboard/`.
+giữ mọi ngưỡng tô màu cùng chú giải; `summary.ts` rút các ý chính thành câu. Các hàm này là hàm thuần của hai nguồn
+(số liệu từ cơ sở dữ liệu, tranh đang triển lãm), nên thẻ số, bảng, file Excel và phần tóm tắt luôn khớp nhau.
+`written.ts` nhờ AI viết các ý chính thành một đoạn và bỏ đoạn nào có con số không nằm trong các ý. Phần vẽ nằm ở
+`src/app/admin/dashboard/`.
 
 ## Phòng tranh 3D
 

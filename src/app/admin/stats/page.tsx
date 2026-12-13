@@ -5,6 +5,7 @@ import { dayTime, int, pct, usd, waited } from "@/lib/admin/format";
 import { aiSpentThisMonth, everyDay, monthRows, parsePeriod, PERIODS, periodViews, readDbStats } from "@/lib/admin/stats/read";
 import { alerts } from "@/lib/admin/stats/alerts";
 import { countShown, DECISIONS, reviewBands, reviewTime, themeRows, worksWithViews } from "@/lib/admin/stats/report";
+import { summaryFacts, summaryInput } from "@/lib/admin/stats/summary";
 import {
   AI_BUDGET_USD,
   BUDGET_LEGEND,
@@ -20,11 +21,13 @@ import { WORK_STATUSES } from "@/lib/admin/works/read";
 import { themeLabel } from "@/lib/artworks/schema";
 import { listArtworks } from "@/lib/artworks/repository";
 import { artworkPath } from "@/lib/site";
+import { aiProvider } from "@/lib/ai";
 import { serverSupabase } from "@/lib/supabase/server";
 import { AdminNav } from "../admin-nav";
 import { ChartOrTable } from "../dashboard/chart-or-table";
 import { DataTable } from "../dashboard/data-table";
 import { AlertList, Bullet, DailyColumns, HBars, Kpi, Legend, PeriodPicker, Section } from "../dashboard/parts";
+import { StatsSummary } from "../dashboard/summary";
 
 export const metadata: Metadata = { title: "Thống kê · Quản trị", robots: { index: false } };
 
@@ -129,9 +132,30 @@ function Dashboard({
   const unseen = viewed.filter((w) => w.recent === 0).length;
   const decided = DECISIONS.reduce((s, d) => s + (stats.decisions[d.id] ?? 0), 0);
   const kyText = `${stats.days} ngày`;
+  const facts = summaryFacts(stats, works);
 
   return (
     <>
+      <Section
+        id="summary"
+        title="Tóm tắt"
+        lead={`${kyText} qua, so với ${kyText} trước đó · những ý chính của trang này`}
+        how={
+          <>
+            <p>
+              Các ý chính do máy chủ tính từ đúng số liệu của các phần bên dưới. Khi có khoá AI, AI viết lại chúng thành
+              một đoạn ngắn; đoạn nào có con số không nằm trong các ý thì bị bỏ, chỉ hiện các ý.
+            </p>
+            <p>
+              Gửi cho AI chỉ có số liệu tổng, tên khu và tên tranh (đã công khai): không có ảnh, không có tên học sinh.
+              Cùng một bộ số liệu thì dùng lại đoạn đã viết trong vài giờ, không gọi AI lại.
+            </p>
+          </>
+        }
+      >
+        <StatsSummary facts={facts} input={summaryInput(stats, facts)} aiOn={aiProvider() !== null} />
+      </Section>
+
       <Section id="todo" title="Việc cần làm" lead="Những gì đang chờ admin, việc trễ nhất trước">
         <AlertList alerts={alerts(stats)} />
       </Section>
