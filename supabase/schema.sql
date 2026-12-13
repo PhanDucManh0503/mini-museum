@@ -328,7 +328,8 @@ alter table public.audit_log add constraint audit_log_action_check check (action
   'confirm_account', 'lock_account', 'unlock_account', 'rename_account', 'approve_profile', 'reject_profile',
   'set_role', 'delete_account',
   'hide', 'show', 'remove', 'edit_artwork',
-  'save_tour', 'save_narration'
+  'save_tour', 'save_narration',
+  'request_removal', 'cancel_removal', 'delete_own_work'
 ));
 
 -- Whether the caller may change this account: an active admin, never on their own account (nobody locks or demotes
