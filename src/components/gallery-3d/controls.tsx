@@ -50,11 +50,17 @@ export function ControlButton({
   label,
   onClick,
   iconOnly = false,
+  pressed,
+  title,
   children,
 }: {
   label: string;
   onClick: () => void;
   iconOnly?: boolean;
+  /** For an on/off button: whether it is on. */
+  pressed?: boolean;
+  /** The tooltip, when it should say more than the label (a keyboard shortcut). */
+  title?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -62,8 +68,11 @@ export function ControlButton({
       type="button"
       onClick={onClick}
       aria-label={label}
-      title={label}
-      className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-sm font-semibold hover:bg-wall-deep sm:px-3 sm:py-2"
+      aria-pressed={pressed}
+      title={title ?? label}
+      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-sm font-semibold hover:bg-wall-deep sm:px-3 sm:py-2 ${
+        pressed ? "bg-accent-soft text-accent" : ""
+      }`}
     >
       {children}
       {!iconOnly && <span className="hidden lg:inline">{label}</span>}

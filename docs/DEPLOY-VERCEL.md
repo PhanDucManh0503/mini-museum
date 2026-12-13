@@ -71,8 +71,8 @@ Mở trên điện thoại, nên thử bằng 4G:
 - [ ] Dán link một tranh, vd. `https://trien-lam-tranh-thcs.vercel.app/artworks/n6c2go`, vào Zalo hoặc Messenger:
       thấy ảnh tranh và tên tranh. Nếu Zalo còn nhớ bản cũ không có ảnh, thử link của một tranh khác.
 - [ ] Tab trình duyệt có biểu tượng tòa bảo tàng màu đỏ nâu, không còn biểu tượng tam giác của Vercel/Next.js.
-- [ ] `/gallery/3d`: góc trên bên trái có nút **"Chỉ có bạn ở khu này"** (chỉ có khi đã thêm 2 biến Supabase). Mở
-      thêm một tab nữa thì nút đổi thành "2 người ở khu này".
+- [ ] `/gallery/3d`: góc trên bên trái có nút **"Chưa có ai khác đang xem khu này"** (chỉ có khi đã thêm 2 biến
+      Supabase). Mở thêm một tab nữa thì nút đổi thành "2 người đang xem khu này".
 - [ ] Project → **Settings** → **Cron Jobs** có `/api/keep-alive` và `/api/clean-drafts` (chỉ chạy trên bản
       Production). Bấm **Run** từng cái một lần: log trả `{"ok":true}` (`/api/clean-drafts` kèm số tranh đã xoá). Gói Hobby chạy mỗi ngày một lần, vào một lúc nào đó trong khung giờ 3:00 UTC.
 - [ ] Trên GitHub, commit mới nhất của `main` có dấu ✓ của **CI**.

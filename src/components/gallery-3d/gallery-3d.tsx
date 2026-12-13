@@ -11,6 +11,7 @@ import {
   MapPin,
   Maximize,
   Minimize,
+  PersonStanding,
   Volume2,
   VolumeX,
   X,
@@ -24,6 +25,7 @@ import { useLiveVisitors, type Pose } from "@/components/gallery-3d/live-visitor
 import { useGroupTour, type GroupRole } from "@/components/gallery-3d/group-tour";
 import type { GroupState } from "@/lib/gallery-3d/group";
 import { GalleryScene, useHoverCursorReset } from "@/components/gallery-3d/scene";
+import type { CameraView } from "@/components/gallery-3d/camera-rig";
 import type { ProcessPlay, SpawnRequest, WalkRequest } from "@/components/gallery-3d/scene-types";
 import type { PublicArtwork } from "@/lib/artworks/schema";
 import { themeText } from "@/lib/artworks/schema";
@@ -53,6 +55,8 @@ export type Gallery3DEntry = { artwork: PublicArtwork; note?: string; noteEn?: s
 
 /** Set when the visitor turned off visiting together. */
 const LIVE_OFF_KEY = "mm-live-off";
+/** Set when the visitor looks from behind their character (3D.19). */
+const VIEW_KEY = "mm-view-behind";
 
 /** How often to check which painting the visitor is standing at. */
 const FACING_CHECK_MS = 300;
@@ -114,6 +118,26 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
     }
   });
   const live = useLiveVisitors({ roomId, enabled: liveOn, poseRef });
+  // Through the eyes, or from behind the visitor's own character (3D.19); remembered on this device.
+  const [view, setView] = useState<CameraView>(() => {
+    try {
+      return localStorage.getItem(VIEW_KEY) === "1" ? "behind" : "eyes";
+    } catch {
+      return "eyes";
+    }
+  });
+  const toggleView = useCallback(() => {
+    setView((v) => {
+      const next = v === "eyes" ? "behind" : "eyes";
+      try {
+        if (next === "behind") localStorage.setItem(VIEW_KEY, "1");
+        else localStorage.removeItem(VIEW_KEY);
+      } catch {
+        // Private mode: the choice lasts for this visit only.
+      }
+      return next;
+    });
+  }, []);
   const toggleLive = useCallback(() => {
     setLiveOn((on) => {
       try {
@@ -341,18 +365,19 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
   const fullscreen = useFullscreen(rootRef);
   const toggleFullscreen = fullscreen.toggle;
 
-  // M opens and closes the plan of the exhibition, F toggles full screen (not while typing in a field).
+  // M opens and closes the plan of the exhibition, F toggles full screen, V the view from behind (not while typing).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const key = e.key.toLowerCase();
-      if ((key !== "m" && key !== "f") || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!["m", "f", "v"].includes(key) || e.altKey || e.ctrlKey || e.metaKey) return;
       if ((e.target as HTMLElement | null)?.closest("input, textarea, select, [contenteditable=true]")) return;
       if (key === "m") setShowMap((v) => !v);
+      else if (key === "v") toggleView();
       else toggleFullscreen();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [toggleFullscreen]);
+  }, [toggleFullscreen, toggleView]);
 
   // While visiting a room, fetch the next one's images in visiting order (from the hall: the first room).
   const nextRoomTextures = useMemo(() => {
@@ -406,6 +431,8 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
             live={{ ids: live.others, poses: live.poses, avatars: live.avatars, emotes: live.emotes }}
             zoomReset={zoomReset}
             onZoomedChange={setZoomed}
+            view={view}
+            selfAvatar={live.self.avatar}
           />
         </Suspense>
       </Canvas>
@@ -564,11 +591,18 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
                 en="The button in the top right corner goes full screen; click again to leave."
               />
             </li>
+            <li>
+              •{" "}
+              <T
+                vi="Nút hình người ở thanh dưới: nhìn từ sau lưng để thấy nhân vật của mình đi lại; bấm lại để nhìn bằng mắt."
+                en="The person button at the bottom: view from behind to see your own character walk; click again to see through its eyes."
+              />
+            </li>
             <li className="pointer-coarse:hidden">
               •{" "}
               <T
-                vi="Máy tính: W/S hoặc ↑/↓ để đi, A/D bước ngang, ←/→ để xoay, M để mở sơ đồ, F để xem toàn màn hình."
-                en="Keyboard: W/S or ↑/↓ to walk, A/D to step sideways, ←/→ to turn, M for the map, F for full screen."
+                vi="Máy tính: W/S hoặc ↑/↓ để đi, A/D bước ngang, ←/→ để xoay, M để mở sơ đồ, F để xem toàn màn hình, V để nhìn từ sau lưng."
+                en="Keyboard: W/S or ↑/↓ to walk, A/D to step sideways, ←/→ to turn, M for the map, F for full screen, V to view from behind."
               />
             </li>
           </ul>
@@ -741,6 +775,15 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
             iconOnly
           >
             {voiceOn ? <Volume2 aria-hidden className="size-4" /> : <VolumeX aria-hidden className="size-4" />}
+          </ControlButton>
+          <ControlButton
+            label={t("Nhìn từ sau lưng", "View from behind")}
+            title={t("Nhìn từ sau lưng, thấy nhân vật của mình (V)", "View from behind, see your character (V)")}
+            onClick={toggleView}
+            pressed={view === "behind"}
+            iconOnly
+          >
+            <PersonStanding aria-hidden className="size-4" />
           </ControlButton>
 
           <ControlButton label={t("Tranh tiếp", "Next work")} onClick={() => step(1)}>

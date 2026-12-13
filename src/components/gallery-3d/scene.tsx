@@ -5,8 +5,9 @@ import { useGLTF, useTexture } from "@react-three/drei";
 import type { Door, RoomLayout } from "@/lib/gallery-3d/layout";
 import { visitorLook, type Pose } from "@/components/gallery-3d/live-visitors";
 import { avatarModel } from "@/lib/gallery-3d/avatars";
-import { CameraRig } from "@/components/gallery-3d/camera-rig";
-import { RemoteVisitor, ROOM_EXTRAS } from "@/components/gallery-3d/figures";
+import { CameraRig, type CameraView } from "@/components/gallery-3d/camera-rig";
+import { RemoteVisitor, ROOM_EXTRAS, SelfFigure } from "@/components/gallery-3d/figures";
+import type { AvatarId } from "@/lib/gallery-3d/avatars";
 import { Painting } from "@/components/gallery-3d/painting";
 import { paletteOf } from "@/components/gallery-3d/palettes";
 import { Doorway, Furnishings, Room } from "@/components/gallery-3d/room";
@@ -36,6 +37,8 @@ export function GalleryScene({
   live,
   zoomReset,
   onZoomedChange,
+  view,
+  selfAvatar,
 }: {
   room: RoomLayout;
   /**
@@ -66,6 +69,10 @@ export function GalleryScene({
   zoomReset: number;
   /** Called when the view starts or stops being zoomed in (pinch or mouse wheel). */
   onZoomedChange: (zoomed: boolean) => void;
+  /** Through the visitor's eyes, or from behind their character (3D.19). */
+  view: CameraView;
+  /** The visitor's own character, shown in the view from behind. */
+  selfAvatar: AvatarId;
 }) {
   const palette = paletteOf(room.section);
   useEffect(() => {
@@ -131,7 +138,13 @@ export function GalleryScene({
         poseRef={poseRef}
         zoomReset={zoomReset}
         onZoomedChange={onZoomedChange}
+        view={view}
       />
+      {view === "behind" && poseRef && (
+        <Suspense fallback={null}>
+          <SelfFigure avatar={selfAvatar} poseRef={poseRef} />
+        </Suspense>
+      )}
     </>
   );
 }

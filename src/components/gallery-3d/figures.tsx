@@ -4,7 +4,7 @@ import { Html, useAnimations, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { useLang } from "@/components/i18n/use-lang";
-import { visitorLook, type RemotePose, type ShownEmote } from "@/components/gallery-3d/live-visitors";
+import { visitorLook, type Pose, type RemotePose, type ShownEmote } from "@/components/gallery-3d/live-visitors";
 import { AVATAR_ANIMATIONS, AVATAR_CLIPS, AVATAR_HEIGHT, avatarModel, type AvatarId } from "@/lib/gallery-3d/avatars";
 import { shortestAngle } from "@/components/gallery-3d/camera-rig";
 
@@ -231,6 +231,44 @@ export function RemoteVisitor({
           </span>
         </div>
       </Html>
+    </group>
+  );
+}
+
+/**
+ * The visitor's own character, in the view from behind (3D.19): stands where the camera rig puts the visitor each
+ * frame, walks while they move. Mounted after the rig, so it reads this frame's position, not the last one's.
+ */
+export function SelfFigure({ avatar, poseRef }: { avatar: AvatarId; poseRef: RefObject<Pose | null> }) {
+  const ref = useRef<THREE.Group>(null);
+  const last = useRef<{ x: number; z: number; speed: number } | null>(null);
+  const movingRef = useRef(false);
+  const [moving, setMoving] = useState(false);
+
+  useFrame((_, rawDelta) => {
+    const group = ref.current;
+    const pose = poseRef.current;
+    if (!group || !pose) return;
+    const dt = Math.max(Math.min(rawDelta, 0.1), 1e-3);
+    const l = last.current;
+    // A jump (through a door) is not walking.
+    const step = l ? Math.hypot(pose.x - l.x, pose.z - l.z) : 0;
+    const speed = l && step < 2 ? l.speed + (step / dt - l.speed) * Math.min(1, 8 * dt) : 0;
+    last.current = { x: pose.x, z: pose.z, speed };
+    group.position.set(pose.x, 0, pose.z);
+    // Characters face +z; the camera looks toward -z at yaw 0, so they turn half a turn more.
+    group.rotation.y = pose.yaw + Math.PI;
+    group.visible = true;
+    const nowMoving = movingRef.current ? speed > 0.15 : speed > 0.4;
+    if (nowMoving !== movingRef.current) {
+      movingRef.current = nowMoving;
+      setMoving(nowMoving);
+    }
+  });
+
+  return (
+    <group ref={ref} visible={false}>
+      <Character avatar={avatar} walking={moving} />
     </group>
   );
 }
