@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/admin/access";
-import { loadWorks, parseWorkSearch, parseWorkStatus, WORK_STATUSES, type AdminWork } from "@/lib/admin/works/read";
+import { loadWorks, parseWorkSearch, parseWorkView, REMOVAL_VIEW, WORK_VIEWS, type AdminWork } from "@/lib/admin/works/read";
 import { mediumLabel, themeLabel } from "@/lib/artworks/schema";
 import { day } from "@/lib/admin/format";
 import { AdminNav } from "../admin-nav";
@@ -14,7 +14,8 @@ export const instant = false;
 
 /**
  * P3.4: the works students posted. Find one by title or code, correct its details, hide it, show it again or remove
- * it. The 37 works imported from Drive are still in catalog.json (until DB.6) and are changed there.
+ * it; the works whose student asked to take them down (P2.7) have their own list. The 37 works imported from Drive are
+ * still in catalog.json (until DB.6) and are changed there.
  */
 export default async function WorksPage({
   searchParams,
@@ -23,9 +24,10 @@ export default async function WorksPage({
 }) {
   await requireAdmin("/admin/artworks");
   const params = await searchParams;
-  const status = parseWorkStatus(params.trang_thai);
+  const view = parseWorkView(params.trang_thai);
   const search = parseWorkSearch(params.q);
-  const { works, counts } = await loadWorks(status, search);
+  const { works, counts } = await loadWorks(view, search);
+  const removals = counts[REMOVAL_VIEW.id];
   const typed = typeof params.q === "string" ? params.q : "";
 
   return (
@@ -42,8 +44,17 @@ export default async function WorksPage({
         .
       </p>
 
+      {removals > 0 && view !== REMOVAL_VIEW.id && (
+        <p role="status" className="mt-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          {removals} tranh học sinh xin gỡ.{" "}
+          <Link href={`/admin/artworks?trang_thai=${REMOVAL_VIEW.id}`} className="font-semibold underline underline-offset-2">
+            Xem và gỡ
+          </Link>
+        </p>
+      )}
+
       <form action="/admin/artworks" className="mt-6 flex gap-2" role="search">
-        <input type="hidden" name="trang_thai" value={status} />
+        <input type="hidden" name="trang_thai" value={view} />
         <label htmlFor="q" className="sr-only">
           Tìm theo tên tranh hoặc mã 6 ký tự
         </label>
@@ -62,11 +73,11 @@ export default async function WorksPage({
 
       {!(search && "code" in search) && (
         <nav aria-label="Lọc theo trạng thái" className="mt-4 flex flex-wrap gap-2 text-sm">
-          {WORK_STATUSES.map((s) => (
+          {WORK_VIEWS.map((s) => (
             <Link
               key={s.id}
               href={`/admin/artworks?trang_thai=${s.id}${typed ? `&q=${encodeURIComponent(typed)}` : ""}`}
-              aria-current={s.id === status ? "page" : undefined}
+              aria-current={s.id === view ? "page" : undefined}
               className="rounded-full border border-ink/15 px-3 py-1 transition hover:bg-wall-deep aria-[current=page]:border-accent aria-[current=page]:font-semibold aria-[current=page]:text-accent"
             >
               {s.label} <span className="tabular-nums">({counts[s.id]})</span>
@@ -75,8 +86,22 @@ export default async function WorksPage({
         </nav>
       )}
 
+      {view === REMOVAL_VIEW.id && !(search && "code" in search) && (
+        <p className="mt-4 text-sm text-ink-soft">
+          Học sinh xin gỡ tranh đang trưng bày hoặc đang ẩn; xin sớm nhất đứng trước. Không cần lý do: quy định hứa gỡ
+          bất cứ lúc nào. Tranh chưa từng trưng bày thì học sinh tự xoá, không vào đây. Học sinh huỷ yêu cầu thì tranh
+          rời danh sách.
+        </p>
+      )}
+
       {works.length === 0 ? (
-        <p className="mt-6 text-ink-soft">{search ? "Không tìm thấy tranh nào." : "Không có tranh nào ở đây."}</p>
+        <p className="mt-6 text-ink-soft">
+          {search
+            ? "Không tìm thấy tranh nào."
+            : view === REMOVAL_VIEW.id
+              ? "Không có yêu cầu gỡ nào."
+              : "Không có tranh nào ở đây."}
+        </p>
       ) : (
         <ul className="mt-6 space-y-4">
           {works.map((w) => (
@@ -88,7 +113,7 @@ export default async function WorksPage({
   );
 }
 
-const STATUS_LABEL = Object.fromEntries(WORK_STATUSES.map((s) => [s.id, s.label]));
+const STATUS_LABEL = Object.fromEntries(WORK_VIEWS.map((s) => [s.id, s.label]));
 
 function WorkCard({ work: w }: { work: AdminWork }) {
   return (
@@ -111,6 +136,11 @@ function WorkCard({ work: w }: { work: AdminWork }) {
           <span className="rounded-full bg-wall-deep px-2 py-0.5 font-semibold">{STATUS_LABEL[w.status]}</span>{" "}
           <span className="font-mono text-ink-soft">{w.code}</span>
         </p>
+        {w.removalRequestedAt && (
+          <p className="mt-2 rounded-lg bg-amber-50 px-3 py-1.5 text-sm text-amber-900">
+            Học sinh xin gỡ ngày {day(w.removalRequestedAt)}.
+          </p>
+        )}
         <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-sm">
           <dt className="text-ink-soft">Người vẽ</dt>
           <dd>{w.artist ? w.artist.displayName : "Không rõ"}</dd>

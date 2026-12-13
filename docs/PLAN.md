@@ -389,8 +389,9 @@ unit test trong `src/lib/admin/`, e2e `e2e/admin.spec.ts`. **Chưa thử với t
     / "đã gỡ"); hiện lại tạo ảnh từ ảnh gốc với số phiên bản mới, nên không còn ảnh cũ trong bộ nhớ đệm. Mã giữ nguyên.
   - Đã thử: học sinh bị từ chối; ẩn hai lần, hiện lại tranh không có ảnh gốc, sửa hay hiện lại tranh đã gỡ đều bị từ
     chối; người xem chỉ thấy mã và trạng thái của tranh đã gỡ.
-  - Còn: xử lý yêu cầu xoá chờ P2.7; tới lúc đó admin gỡ tay. 37 tranh nhập từ Google Drive vẫn sửa trong
-    `catalog.json` tới DB.6.
+  - Yêu cầu xoá (P2.7): mục "Học sinh xin gỡ" ở `/admin/artworks?trang_thai=xin_go`, xin sớm nhất trước, "Gỡ hẳn" mở
+    sẵn kèm lời nhắn sửa được; báo ở "Việc cần làm" của `/admin` và `/admin/stats`. Chưa thử với yêu cầu thật.
+  - Còn: 37 tranh nhập từ Google Drive vẫn sửa trong `catalog.json` tới DB.6.
 - [x] **P3.5** · _nhantrnh_ · **Quản lý tài khoản:** xem danh sách, xác nhận tài khoản chờ, đổi tên hiển thị, khóa/mở
   khóa kèm lý do, cấp/thu quyền admin. Xóa tài khoản phải xác nhận 2 bước. Cần: P3.1.
   - Chỉ `super_admin` cấp/thu quyền `admin` và đụng được tới tài khoản admin; kiểm tra trong một hàm của cơ sở dữ liệu

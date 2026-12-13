@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/admin/access";
 import { dayTime, int, waited } from "@/lib/admin/format";
 import { loadQueue, type QueueItem } from "@/lib/admin/review/read";
+import { readRemovalRequests } from "@/lib/admin/works/read";
 import { periodViews, readDbStats } from "@/lib/admin/stats/read";
 import { alerts } from "@/lib/admin/stats/alerts";
 import { reviewTime } from "@/lib/admin/stats/report";
@@ -30,7 +31,13 @@ export const instant = false;
  */
 export default async function AdminPage() {
   await requireAdmin("/admin");
-  const [stats, queue, shown] = await Promise.all([serverSupabase().then(readDbStats), loadQueue(), listArtworks()]);
+  const supabase = await serverSupabase();
+  const [stats, removals, queue, shown] = await Promise.all([
+    readDbStats(supabase),
+    readRemovalRequests(supabase),
+    loadQueue(),
+    listArtworks(),
+  ]);
   const aiOn = aiProvider() !== null;
   const now = stats?.now ?? new Date().toISOString();
 
@@ -42,7 +49,7 @@ export default async function AdminPage() {
       {stats ? (
         <>
           <Section id="todo" title="Việc cần làm" lead={`Việc trễ nhất trước · số liệu lúc ${dayTime(stats.now)}`}>
-            <AlertList alerts={alerts(stats)} />
+            <AlertList alerts={alerts(stats, removals)} />
           </Section>
           <Overview stats={stats} shown={shown.length} />
         </>

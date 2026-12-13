@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { likePattern, parseWorkSearch, parseWorkStatus } from "./read";
+import { likePattern, parseWorkSearch, parseWorkView } from "./read";
 import { readWorkOp } from "./form";
 
 const artworkId = "10000000-0000-4000-8000-000000000001";
@@ -63,7 +63,8 @@ describe("searching works", () => {
   });
 
   it("opens on the works on show", () => {
-    expect(parseWorkStatus("hidden")).toBe("hidden");
-    expect(parseWorkStatus("nope")).toBe("approved");
+    expect(parseWorkView("hidden")).toBe("hidden");
+    expect(parseWorkView("xin_go")).toBe("xin_go");
+    expect(parseWorkView("nope")).toBe("approved");
   });
 });

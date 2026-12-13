@@ -10,10 +10,13 @@ import type { AdminWork } from "@/lib/admin/works/read";
 const SECONDARY =
   "rounded-full border border-ink/15 px-4 py-1.5 text-sm font-semibold transition hover:bg-wall-deep disabled:opacity-60";
 const FIELD = "mt-1 w-full rounded-lg border border-ink/20 bg-white px-3 py-2 text-sm";
+/** The note a removal asked for by the student starts with; the admin may change it. */
+const REMOVED_ON_REQUEST = "Gỡ theo yêu cầu của em.";
 
 /**
  * What an admin can do to one posted work (P3.4). Everything opens first, so a stray click changes nothing; removing
- * also asks to tick a box, because it cannot be undone.
+ * also asks to tick a box, because it cannot be undone. A work its student asked to take down (P2.7) has "Gỡ hẳn"
+ * already open.
  */
 export function WorkControls({ work }: { work: AdminWork }) {
   const [state, action, pending] = useActionState<WorkState, FormData>(changeWork, {});
@@ -107,14 +110,20 @@ export function WorkControls({ work }: { work: AdminWork }) {
       )}
 
       {(work.status === "approved" || work.status === "hidden") && (
-        <More summary="Gỡ hẳn">
+        <More summary="Gỡ hẳn" open={work.removalRequestedAt !== null}>
           <Op {...op("remove")}>
             <p className="text-ink-soft">
               Dùng khi học sinh xin gỡ hoặc tranh vi phạm quy định. Ảnh công khai bị xoá; link và mã QR hiện “đã gỡ”.
             </p>
             <label className="mt-2 block">
               Lý do <span className="text-ink-soft">(không bắt buộc, học sinh có thể thấy)</span>
-              <textarea name="note" rows={2} maxLength={REVIEW_NOTE_MAX} className={FIELD} />
+              <textarea
+                name="note"
+                rows={2}
+                maxLength={REVIEW_NOTE_MAX}
+                defaultValue={work.removalRequestedAt ? REMOVED_ON_REQUEST : undefined}
+                className={FIELD}
+              />
             </label>
             <label className="mt-2 flex items-center gap-2">
               <input type="checkbox" name="sure" required />
@@ -154,9 +163,9 @@ function Op({
   );
 }
 
-function More({ summary, children }: { summary: string; children: ReactNode }) {
+function More({ summary, open, children }: { summary: string; open?: boolean; children: ReactNode }) {
   return (
-    <details className="group rounded-lg border border-ink/10 bg-white/50 px-3 py-2">
+    <details open={open} className="group rounded-lg border border-ink/10 bg-white/50 px-3 py-2">
       <summary className="cursor-pointer font-semibold text-ink-soft group-open:text-ink">{summary}</summary>
       <div className="mt-2">{children}</div>
     </details>

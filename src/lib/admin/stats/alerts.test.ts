@@ -25,6 +25,16 @@ describe("what needs doing", () => {
     expect(list[3].detail).toContain("2 giờ");
   });
 
+  it("lists the works students asked to take down, coloured by the oldest request", () => {
+    const list = alerts(STATS, { count: 2, oldest: "2026-12-10T07:00:00Z" });
+    expect(list).toEqual([expect.objectContaining({ id: "removals", tone: "bad", title: "2 tranh học sinh xin gỡ" })]);
+    expect(list[0].href).toBe("/admin/artworks?trang_thai=xin_go");
+    expect(list[0].detail).toContain("3 ngày");
+    // None waiting, or not readable yet (schema.sql not run again): nothing to do.
+    expect(alerts(STATS, { count: 0, oldest: null })).toEqual([]);
+    expect(alerts(STATS, null)).toEqual([]);
+  });
+
   it("warns about the AI budget from 80% of it", () => {
     const spent = (cost_usd: number) => alerts({ ...STATS, ai_by_month: [{ month: "2026-12", checks: 1, cost_usd }] });
     expect(spent(3.9)).toEqual([]);

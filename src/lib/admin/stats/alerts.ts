@@ -16,8 +16,11 @@ export type Alert = {
   action: string;
 };
 
+/** Removal requests still waiting (P2.7), read apart from the statistics: see readRemovalRequests. */
+export type RemovalRequests = { count: number; oldest: string | null } | null;
+
 /** What an admin should deal with, worst first. Empty when nothing is waiting. */
-export function alerts(stats: DbStats): Alert[] {
+export function alerts(stats: DbStats, removals: RemovalRequests = null): Alert[] {
   const list: Alert[] = [];
   const { works, accounts, profiles } = stats.waiting;
 
@@ -42,6 +45,17 @@ export function alerts(stats: DbStats): Alert[] {
       detail: "Trong số tranh đang chờ duyệt; lý do ghi ở từng tranh.",
       href: "/admin#queue",
       action: "Xem tranh",
+    });
+  }
+  if (removals && removals.count > 0) {
+    const oldest = hoursSince(removals.oldest, stats.now);
+    list.push({
+      id: "removals",
+      tone: waitTone(oldest),
+      title: `${removals.count} tranh học sinh xin gỡ`,
+      detail: `Xin lâu nhất: ${waited(oldest ?? 0)}. Tranh vẫn trưng bày tới khi admin gỡ.`,
+      href: "/admin/artworks?trang_thai=xin_go",
+      action: "Gỡ tranh",
     });
   }
   if (accounts.count > 0) {

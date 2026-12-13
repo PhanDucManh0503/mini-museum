@@ -1,6 +1,7 @@
 import { publicImageUrl } from "@/lib/artworks/published";
 import type { MediumId, ThemeId } from "@/lib/artworks/schema";
 import { serverSupabase, supabaseConfig } from "@/lib/supabase/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 /** Posted works for /admin/artworks (P3.4), read as the signed-in admin. Call after requireAdmin(). */
 
@@ -14,8 +15,19 @@ export const WORK_STATUSES = [
 ] as const;
 export type WorkStatus = (typeof WORK_STATUSES)[number]["id"];
 
-export function parseWorkStatus(value: unknown): WorkStatus {
-  return WORK_STATUSES.find((s) => s.id === value)?.id ?? "approved";
+/**
+ * Works whose student asked to take them down (P2.7) and that are still on show or hidden: the admin removes them with
+ * "Gỡ hẳn". Works never shown the student deletes alone, so they never wait here.
+ */
+export const REMOVAL_VIEW = { id: "xin_go", label: "Học sinh xin gỡ" } as const;
+const REMOVABLE: readonly WorkStatus[] = ["approved", "hidden"];
+
+/** The list the page shows: the removal requests first, then one per status. */
+export const WORK_VIEWS = [REMOVAL_VIEW, ...WORK_STATUSES] as const;
+export type WorkView = (typeof WORK_VIEWS)[number]["id"];
+
+export function parseWorkView(value: unknown): WorkView {
+  return WORK_VIEWS.find((s) => s.id === value)?.id ?? "approved";
 }
 
 /** A search typed by the admin: a work's 6-character code finds that work, anything else searches titles. */
@@ -42,6 +54,8 @@ export type AdminWork = {
   status: WorkStatus;
   reviewNote: string | null;
   submittedAt: string | null;
+  /** When the student asked to take it down; only while it is on show or hidden. */
+  removalRequestedAt: string | null;
   artist: { displayName: string; publicCode: string } | null;
   /** A small picture: the public texture while shown, otherwise a 10-minute link to the original. */
   thumbUrl: string | null;
@@ -58,6 +72,7 @@ type Row = {
   status: WorkStatus;
   review_note: string | null;
   submitted_at: string | null;
+  removal_requested_at: string | null;
   original_path: string;
   texture_path: string | null;
   owner: { display_name: string; public_code: string } | null;
@@ -65,31 +80,62 @@ type Row = {
 
 const PAGE_SIZE = 60;
 
-/** Works of one status (or found by code in any status), newest first; and how many each status has. */
+/** The removal requests still waiting for an admin, for "Việc cần làm". Null when they cannot be read. */
+export async function readRemovalRequests(
+  supabase: SupabaseClient | null,
+): Promise<{ count: number; oldest: string | null } | null> {
+  if (!supabase) return null;
+  const { data, count, error } = await supabase
+    .from("artworks")
+    .select("removal_requested_at", { count: "exact" })
+    .not("removal_requested_at", "is", null)
+    .in("status", [...REMOVABLE])
+    .order("removal_requested_at", { ascending: true })
+    .limit(1);
+  // Before schema.sql is run again the column is missing: show nothing rather than break the page.
+  if (error) {
+    console.error("[works] removal requests unreadable", error.message);
+    return null;
+  }
+  return { count: count ?? 0, oldest: data?.[0]?.removal_requested_at ?? null };
+}
+
+/**
+ * Works of one view (or found by code in any status), and how many each view has. Statuses newest first; removal
+ * requests oldest request first, so the student who waited longest is answered first.
+ */
 export async function loadWorks(
-  status: WorkStatus,
+  view: WorkView,
   search: ReturnType<typeof parseWorkSearch>,
-): Promise<{ works: AdminWork[]; counts: Record<WorkStatus, number> }> {
+): Promise<{ works: AdminWork[]; counts: Record<WorkView, number> }> {
   const supabase = await serverSupabase();
   const config = supabaseConfig();
-  const counts = Object.fromEntries(WORK_STATUSES.map((s) => [s.id, 0])) as Record<WorkStatus, number>;
+  const counts = Object.fromEntries(WORK_VIEWS.map((s) => [s.id, 0])) as Record<WorkView, number>;
   if (!supabase || !config) return { works: [], counts };
 
   // Abandoned drafts (no picture yet) are not works; DB.9 cleans them up.
   let query = supabase
     .from("artworks")
     .select(
-      "id, code, title, theme, medium, fandom, description, status, review_note, submitted_at, original_path, " +
-        "texture_path, owner:profiles!owner_id(display_name, public_code)",
+      "id, code, title, theme, medium, fandom, description, status, review_note, submitted_at, removal_requested_at, " +
+        "original_path, texture_path, owner:profiles!owner_id(display_name, public_code)",
     )
     .not("original_path", "is", null);
+  const removals = view === REMOVAL_VIEW.id && !(search && "code" in search);
   if (search && "code" in search) query = query.eq("code", search.code);
   else {
-    query = query.eq("status", status);
+    if (removals) {
+      query = query.filter("removal_requested_at", "not.is", null);
+      query = query.filter("status", "in", `(${REMOVABLE.join(",")})`);
+    } else query = query.eq("status", view);
     if (search) query = query.ilike("title", likePattern(search.title));
   }
-  const [{ data, error }, ...countResults] = await Promise.all([
-    query.order("submitted_at", { ascending: false }).limit(PAGE_SIZE).overrideTypes<Row[], { merge: false }>(),
+  const ordered = removals
+    ? query.order("removal_requested_at", { ascending: true })
+    : query.order("submitted_at", { ascending: false });
+  const [{ data, error }, removalCount, ...countResults] = await Promise.all([
+    ordered.limit(PAGE_SIZE).overrideTypes<Row[], { merge: false }>(),
+    readRemovalRequests(supabase),
     ...WORK_STATUSES.map((s) =>
       supabase
         .from("artworks")
@@ -100,6 +146,7 @@ export async function loadWorks(
   ]);
   if (error) throw new Error(`Could not read works: ${error.message}`);
   WORK_STATUSES.forEach((s, i) => (counts[s.id] = countResults[i].count ?? 0));
+  counts[REMOVAL_VIEW.id] = removalCount?.count ?? 0;
   const rows = data ?? [];
 
   // Originals of the works not on show, for their thumbnails.
@@ -124,6 +171,7 @@ export async function loadWorks(
     status: r.status,
     reviewNote: r.review_note,
     submittedAt: r.submitted_at,
+    removalRequestedAt: REMOVABLE.includes(r.status) ? r.removal_requested_at : null,
     artist: r.owner ? { displayName: r.owner.display_name, publicCode: r.owner.public_code } : null,
     thumbUrl: r.texture_path ? publicImageUrl(config.url, r.texture_path) : (links.get(r.original_path) ?? null),
   }));
