@@ -1,0 +1,148 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import sharp from "sharp";
+import { z } from "zod";
+import type { AiProvider, ArtworkCheck, ArtworkSuggestion, CheckInput } from "@/lib/ai";
+import { MEDIUMS, THEMES, type MediumId, type ThemeId } from "@/lib/artworks/schema";
+
+/**
+ * AI help for the review queue (P4.3): a look at each waiting work saying whether an admin should check it closely,
+ * and why. It only suggests: the admin still decides, and nothing is approved or refused by it. Results are kept in
+ * artwork_checks (supabase/schema.sql), one per work and picture, so each picture costs one call.
+ */
+
+/** What the queue shows from one look. */
+export type AiNote =
+  | { state: "flagged"; reason?: string; suggestion?: ArtworkSuggestion }
+  | { state: "fine"; suggestion?: ArtworkSuggestion }
+  /** The model's safety check would not look at it: as worth a close look as a flag. */
+  | { state: "refused" }
+  /** The answer could not be used. */
+  | { state: "unusable" };
+
+/** The same size the upload check and `npm run ai:eval` send: enough to judge, and cheap. */
+export const REVIEW_IMAGE_SIDE = 1024;
+
+export type ReviewChecker = (
+  artworkId: string,
+  input: CheckInput,
+) => Promise<{ provider: AiProvider; result: ArtworkCheck } | null>;
+
+export type ReviewCheckResult =
+  | { ok: true; note: AiNote }
+  /** stale: no longer waiting with that picture; no_picture: the original could not be read; unavailable: AI off,
+   * over its limits, or the call failed (nothing saved, so the next visit tries again). */
+  | { ok: false; reason: "stale" | "no_picture" | "unavailable" };
+
+const SuggestionSchema = z.object({
+  theme: z.enum(THEMES.map((t) => t.id) as [ThemeId, ...ThemeId[]]),
+  medium: z.enum(MEDIUMS.map((m) => m.id) as [MediumId, ...MediumId[]]).optional(),
+  title: z.string(),
+  fandom: z.string().optional(),
+});
+
+type CheckRow = {
+  artwork_id: string;
+  original_path: string;
+  outcome: "ok" | "refused" | "unusable";
+  needs_review: boolean | null;
+  reason: string | null;
+  suggestion: unknown;
+};
+
+/** A stored look, as the queue shows it. */
+export function noteOf(row: Omit<CheckRow, "artwork_id" | "original_path">): AiNote {
+  if (row.outcome !== "ok") return { state: row.outcome };
+  const parsed = SuggestionSchema.safeParse(row.suggestion);
+  const suggestion = parsed.success ? parsed.data : undefined;
+  if (!row.needs_review) return { state: "fine", suggestion };
+  return { state: "flagged", reason: row.reason ?? undefined, suggestion };
+}
+
+/** The stored looks at these works, for the pictures they are waiting with now. Read as the signed-in admin. */
+export async function loadNotes(
+  supabase: SupabaseClient,
+  works: { id: string; originalPath: string }[],
+): Promise<Map<string, AiNote>> {
+  if (works.length === 0) return new Map();
+  const { data, error } = await supabase
+    .from("artwork_checks")
+    .select("artwork_id, original_path, outcome, needs_review, reason, suggestion")
+    .in(
+      "artwork_id",
+      works.map((w) => w.id),
+    )
+    .overrideTypes<CheckRow[], { merge: false }>();
+  // Missing table (schema.sql not run again yet) or a failed read: the queue works without AI notes.
+  if (error) {
+    console.error("[ai-review] could not read checks", error.message);
+    return new Map();
+  }
+  const pathOf = new Map(works.map((w) => [w.id, w.originalPath]));
+  return new Map(
+    (data ?? []).filter((r) => pathOf.get(r.artwork_id) === r.original_path).map((r) => [r.artwork_id, noteOf(r)]),
+  );
+}
+
+type WorkRow = { status: string; title: string; description: string | null; original_path: string | null };
+
+/** Looks at one waiting work with the AI and keeps the result. `supabase` is the admin's own session. */
+export async function runReviewCheck(
+  supabase: SupabaseClient,
+  artworkId: string,
+  check: ReviewChecker,
+): Promise<ReviewCheckResult> {
+  const { data: work, error } = await supabase
+    .from("artworks")
+    .select("status, title, description, original_path")
+    .eq("id", artworkId)
+    .maybeSingle<WorkRow>();
+  if (error) console.error("[ai-review] could not read the work", error.message);
+  if (!work || work.status !== "pending" || !work.original_path) return { ok: false, reason: "stale" };
+  const originalPath = work.original_path;
+
+  const { data: file, error: downloadError } = await supabase.storage.from("originals").download(originalPath);
+  if (downloadError || !file) {
+    console.error("[ai-review] could not read the original", downloadError?.message);
+    return { ok: false, reason: "no_picture" };
+  }
+  let image: string;
+  try {
+    const small = await sharp(new Uint8Array(await file.arrayBuffer()))
+      .rotate()
+      .resize({ width: REVIEW_IMAGE_SIDE, height: REVIEW_IMAGE_SIDE, fit: "inside", withoutEnlargement: true })
+      .webp({ quality: 82 })
+      .toBuffer();
+    image = small.toString("base64");
+  } catch (e) {
+    console.error("[ai-review] could not open the original", String(e));
+    return { ok: false, reason: "no_picture" };
+  }
+
+  const looked = await check(artworkId, {
+    image: { data: image, mediaType: "image/webp" },
+    title: work.title,
+    description: work.description ?? undefined,
+  });
+  if (!looked) return { ok: false, reason: "unavailable" };
+  const { provider, result } = looked;
+
+  const row = result.ok
+    ? {
+        outcome: "ok" as const,
+        needs_review: result.flag.needsReview,
+        reason: result.flag.reason ?? null,
+        suggestion: result.suggestion,
+      }
+    : { outcome: result.error, needs_review: null, reason: null, suggestion: null };
+  const { error: saveError } = await supabase.rpc("admin_save_artwork_check", {
+    artwork_id: artworkId,
+    original_path: originalPath,
+    ...row,
+    provider,
+    cost_usd: result.costUsd,
+  });
+  if (saveError?.code === "P0002") return { ok: false, reason: "stale" };
+  // Not kept (e.g. schema.sql not run again yet): still show it; the next visit asks again, within the AI limits.
+  if (saveError) console.error("[ai-review] could not save the check", saveError.message);
+  return { ok: true, note: noteOf(row) };
+}

@@ -1,0 +1,131 @@
+import { publicImageUrl } from "@/lib/artworks/published";
+import type { MediumId, ThemeId } from "@/lib/artworks/schema";
+import { serverSupabase, supabaseConfig } from "@/lib/supabase/server";
+
+/** Posted works for /admin/artworks (P3.4), read as the signed-in admin. Call after requireAdmin(). */
+
+export const WORK_STATUSES = [
+  { id: "approved", label: "Đang triển lãm" },
+  { id: "hidden", label: "Đang ẩn" },
+  { id: "pending", label: "Chờ duyệt" },
+  { id: "changes_requested", label: "Chờ học sinh sửa" },
+  { id: "rejected", label: "Bị từ chối" },
+  { id: "removed", label: "Đã gỡ" },
+] as const;
+export type WorkStatus = (typeof WORK_STATUSES)[number]["id"];
+
+export function parseWorkStatus(value: unknown): WorkStatus {
+  return WORK_STATUSES.find((s) => s.id === value)?.id ?? "approved";
+}
+
+/** A search typed by the admin: a work's 6-character code finds that work, anything else searches titles. */
+export function parseWorkSearch(value: unknown): { code: string } | { title: string } | null {
+  if (typeof value !== "string") return null;
+  const q = value.normalize("NFC").replace(/\s+/g, " ").trim().slice(0, 120);
+  if (!q) return null;
+  return /^[a-z0-9]{6}$/i.test(q) ? { code: q.toLowerCase() } : { title: q };
+}
+
+/** `%`, `_` and `\` mean something in a LIKE pattern: typed by the admin they mean themselves. */
+export function likePattern(text: string): string {
+  return `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+}
+
+export type AdminWork = {
+  id: string;
+  code: string;
+  title: string;
+  theme: ThemeId;
+  medium: MediumId | null;
+  fandom: string | null;
+  description: string | null;
+  status: WorkStatus;
+  reviewNote: string | null;
+  submittedAt: string | null;
+  artist: { displayName: string; publicCode: string } | null;
+  /** A small picture: the public texture while shown, otherwise a 10-minute link to the original. */
+  thumbUrl: string | null;
+};
+
+type Row = {
+  id: string;
+  code: string;
+  title: string;
+  theme: ThemeId;
+  medium: MediumId | null;
+  fandom: string | null;
+  description: string | null;
+  status: WorkStatus;
+  review_note: string | null;
+  submitted_at: string | null;
+  original_path: string;
+  texture_path: string | null;
+  owner: { display_name: string; public_code: string } | null;
+};
+
+const PAGE_SIZE = 60;
+
+/** Works of one status (or found by code in any status), newest first; and how many each status has. */
+export async function loadWorks(
+  status: WorkStatus,
+  search: ReturnType<typeof parseWorkSearch>,
+): Promise<{ works: AdminWork[]; counts: Record<WorkStatus, number> }> {
+  const supabase = await serverSupabase();
+  const config = supabaseConfig();
+  const counts = Object.fromEntries(WORK_STATUSES.map((s) => [s.id, 0])) as Record<WorkStatus, number>;
+  if (!supabase || !config) return { works: [], counts };
+
+  // Abandoned drafts (no picture yet) are not works; DB.9 cleans them up.
+  let query = supabase
+    .from("artworks")
+    .select(
+      "id, code, title, theme, medium, fandom, description, status, review_note, submitted_at, original_path, " +
+        "texture_path, owner:profiles!owner_id(display_name, public_code)",
+    )
+    .not("original_path", "is", null);
+  if (search && "code" in search) query = query.eq("code", search.code);
+  else {
+    query = query.eq("status", status);
+    if (search) query = query.ilike("title", likePattern(search.title));
+  }
+  const [{ data, error }, ...countResults] = await Promise.all([
+    query.order("submitted_at", { ascending: false }).limit(PAGE_SIZE).overrideTypes<Row[], { merge: false }>(),
+    ...WORK_STATUSES.map((s) =>
+      supabase
+        .from("artworks")
+        .select("*", { count: "exact", head: true })
+        .eq("status", s.id)
+        .not("original_path", "is", null),
+    ),
+  ]);
+  if (error) throw new Error(`Could not read works: ${error.message}`);
+  WORK_STATUSES.forEach((s, i) => (counts[s.id] = countResults[i].count ?? 0));
+  const rows = data ?? [];
+
+  // Originals of the works not on show, for their thumbnails.
+  const privatePaths = rows.filter((r) => !r.texture_path).map((r) => r.original_path);
+  const links = new Map<string, string>();
+  if (privatePaths.length > 0) {
+    const { data: signed, error: linkError } = await supabase.storage
+      .from("originals")
+      .createSignedUrls(privatePaths, 600);
+    if (linkError) console.error("[works] picture links failed", linkError.message);
+    for (const l of signed ?? []) if (!l.error && l.path && l.signedUrl) links.set(l.path, l.signedUrl);
+  }
+
+  const works = rows.map((r) => ({
+    id: r.id,
+    code: r.code,
+    title: r.title,
+    theme: r.theme,
+    medium: r.medium,
+    fandom: r.fandom,
+    description: r.description,
+    status: r.status,
+    reviewNote: r.review_note,
+    submittedAt: r.submitted_at,
+    artist: r.owner ? { displayName: r.owner.display_name, publicCode: r.owner.public_code } : null,
+    thumbUrl: r.texture_path ? publicImageUrl(config.url, r.texture_path) : (links.get(r.original_path) ?? null),
+  }));
+  return { works, counts };
+}

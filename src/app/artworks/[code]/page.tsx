@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, EyeOff } from "lucide-react";
 import { ArtworkActions } from "@/components/artwork-actions";
 import { ArtworkCard } from "@/components/artwork-card";
 import { ArtworkView } from "@/components/artwork-view";
+import { CountView } from "@/components/count-view";
 import { SrName } from "@/components/i18n/sr-name";
 import { T } from "@/components/i18n/t";
 import { TourKeys } from "@/components/tour-keys";
@@ -66,6 +67,7 @@ export default async function ArtworkPage({ params }: PageProps<"/artworks/[code
   return (
     <div className="mx-auto max-w-6xl px-4 pt-5 sm:px-6 sm:py-10">
       <TourKeys prev={prev ? artworkPath(prev.artwork.code) : null} next={next ? artworkPath(next.artwork.code) : null} />
+      <CountView code={artwork.code} />
 
       <ArtworkView
         artwork={artwork}

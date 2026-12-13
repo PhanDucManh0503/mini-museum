@@ -20,9 +20,10 @@ Không có `.env.local` thì web vẫn chạy đủ, chỉ mất nút "Tham quan
 repo hay nhóm chat). Đăng tranh (`/account/artworks/new`) cần thêm `SUPABASE_SECRET_KEY`: khóa này chỉ dùng ở máy
 chủ, trong `src/lib/supabase/admin.ts`.
 
-Phần AI (gợi ý chủ đề, gắn cờ "cần xem kỹ") chỉ bật khi có `GEMINI_API_KEY` (dùng trước, có gói miễn phí) hoặc
-`ANTHROPIC_API_KEY`. Khóa chỉ nằm ở máy chủ, không có tiền tố `NEXT_PUBLIC_`; không có khóa thì web chạy như cũ, chỉ
-không có gợi ý.
+Phần AI (gợi ý chủ đề, gắn cờ "cần xem kỹ", đoạn tóm tắt trên trang thống kê, trợ lý của admin) chỉ bật khi có
+`GEMINI_API_KEY` (dùng trước, có gói miễn phí) hoặc `ANTHROPIC_API_KEY`. Khóa chỉ nằm ở máy chủ, không có tiền tố
+`NEXT_PUBLIC_`; không có khóa thì web chạy như cũ, chỉ không có gợi ý, đoạn tóm tắt và trợ lý. Giọng đọc AI ở
+`/admin/narration` (3D.8) chỉ chạy với `GEMINI_API_KEY`: Claude không đọc thành tiếng.
 
 Mở bằng điện thoại cùng Wi-Fi: `http://<IP máy tính>:3000`. Mã QR tạo trên máy dev trỏ về đúng địa chỉ đó.
 
@@ -39,6 +40,7 @@ Mở bằng điện thoại cùng Wi-Fi: `http://<IP máy tính>:3000`. Mã QR t
 | `npm run test:check` | Kiểm tra bộ test còn đúng chỗ: test lỗi thời, skip quá hạn, test mở trang đã xóa ([quy tắc](docs/TESTING.md)) |
 | `npm run import:drive` | Lấy tranh mới từ thư mục Google Drive, tạo ảnh ([chi tiết](docs/IMAGE-STORAGE.md)) |
 | `npm run images` | Tạo ảnh xem trước khi chia sẻ link và favicon từ ảnh đã có |
+| `npm run translate` | Dịch sang tiếng Anh mô tả và lời thuyết minh của tranh đã duyệt chưa có bản dịch, ghi vào `catalog.json` (Gemini, khóa trong `.env.local`). `-- --dry-run` chỉ liệt kê; `-- <mã>` chỉ dịch tranh đó |
 | `npm run ai:eval` | Cho AI đoán khu và chất liệu của các tranh đã duyệt, in tỉ lệ đúng và chi phí (P4.4). Đọc khóa trong `.env.local`; `-- claude` để dùng Claude |
 
 Mỗi lần push lên `main` hay mở PR, GitHub Actions chạy lint, typecheck, unit test, `test:check`, build rồi test
@@ -55,15 +57,37 @@ src/app/                  Trang (App Router)
   tour/                   Tour có thuyết minh, từng bước một
   labels/                 Trang in nhãn tranh có mã QR (không có trong menu)
   lab/process/            Công cụ căn ảnh chụp từng bước vẽ (thử nghiệm)
+  admin/                  Khu quản trị (chỉ tài khoản admin): duyệt tranh; admin/artworks quản lý tranh đã đăng,
+                          admin/accounts quản lý tài khoản, admin/tour sửa tour, admin/narration thuyết minh,
+                          admin/stats thống kê,
+                          admin/assistant trợ lý hỏi đáp;
+                          admin/dashboard là các phần dùng chung của hai dashboard (thẻ số, biểu đồ, bảng sắp xếp
+                          được, chú thích khi rê chuột)
   api/artworks/[code]/qr  Ảnh mã QR của một bức tranh
   api/keep-alive          Lịch gọi hằng ngày (vercel.json) để Supabase không tự tạm dừng
-src/components/           Thành phần giao diện; gallery-3d/ là phòng 3D (three.js qua React Three Fiber)
+  api/clean-drafts        Lịch gọi hằng ngày: xoá tranh bỏ dở (chưa tải xong ảnh sau 24 giờ)
+  api/admin/ai-check      AI xem một tranh trong hàng chờ duyệt (chỉ admin)
+  api/admin/stats-xlsx    Thống kê dạng file Excel (chỉ admin)
+  api/views               Đếm lượt mở trang một bức tranh (chỉ trên bản Production)
+src/components/           Thành phần giao diện; gallery-3d/ là phòng 3D (three.js qua React Three Fiber), mỗi phần
+                          một file: phòng, tranh, nhân vật, camera (docs/ARCHITECTURE.md)
 src/lib/artworks/         Dữ liệu tranh
   catalog.json            Danh sách tranh (sửa tay được: tên, người vẽ, mô tả…)
   schema.ts               Kiểu dữ liệu và kiểm tra (zod)
   repository.ts           Mọi trang đọc dữ liệu qua đây
+  tours.ts                Tour admin đã lưu (bảng tours); chưa có thì dùng tour trong catalog.ts
+  narrations.ts           Thuyết minh admin đặt (bảng narrations), thay thuyết minh gốc của tranh
+  published.ts            Tranh học sinh đăng đã được duyệt, đọc từ Supabase
   collections.ts          Chia khu lớn thành phòng nhỏ theo bộ sưu tập
-src/lib/ai/                Gọi AI ở máy chủ: gợi ý khu, chất liệu, tên tranh và gắn cờ cần xem kỹ (Gemini hoặc Claude)
+src/lib/admin/            Khu quản trị: access.ts kiểm tra quyền, format.ts cách viết số và ngày; mỗi việc một thư mục
+  review/                 Duyệt tranh, AI gắn cờ (actions, form, apply, read: docs/ARCHITECTURE.md)
+  works/ accounts/ tour/  Quản lý tranh đã đăng, tài khoản, tour (cùng bốn file như trên)
+  narration/              Thuyết minh của từng tranh: lời và file ghi âm (cùng bốn file như trên)
+  pictures/               Tạo ảnh công khai từ ảnh gốc khi duyệt hoặc hiện lại tranh
+  stats/                  Số liệu dashboard, việc cần làm, ngưỡng tô màu, file Excel, tóm tắt bằng lời
+  assistant/              Số liệu trợ lý hỏi đáp được đọc, và kiểm tra câu trả lời của AI
+src/lib/ai/                Gọi AI ở máy chủ: gợi ý khu, chất liệu, tên tranh, gắn cờ cần xem kỹ, tóm tắt thống kê, trả
+                          lời câu hỏi của admin (Gemini hoặc Claude); đọc thuyết minh thành giọng nói (Gemini)
 src/lib/gallery-3d/       Bố trí phòng 3D (sảnh, khu, phòng nhỏ, lối vòm)
 src/lib/i18n/             Giao diện tiếng Việt / tiếng Anh; <T>, useT() và nút đổi ngôn ngữ ở src/components/i18n/
 public/artworks/          Ảnh tranh: <mã>.webp (hiển thị), tex/ (phòng 3D), share/ (xem trước khi chia sẻ link)

@@ -12,6 +12,7 @@
     { "id": "rules", "name": "Footer → quy định sử dụng: báo cáo, xin xoá", "plan": ["P2.2"], "maxTests": 2 },
     { "id": "profile", "name": "Hồ sơ: mã sai → 404; sửa hồ sơ cần đăng nhập", "plan": ["P2.3"], "maxTests": 2 },
     { "id": "submit", "name": "Đăng tranh và tranh của tôi: cần đăng nhập", "plan": ["P2.4", "P2.5"], "maxTests": 2 },
+    { "id": "admin", "name": "Khu quản trị: cần đăng nhập bằng tài khoản admin", "plan": ["P3.1", "P3.4", "P3.5", "P3.6", "P3.7", "P3.9", "P4.3", "P4.7"], "maxTests": 2 },
     { "id": "room-3d", "name": "Phòng 3D: link tới tranh, sơ đồ triển lãm, phóng to, toàn màn hình", "plan": ["3D.11", "3D.16", "3D.17", "3D.18"], "maxTests": 4, "desktopOnly": true },
     { "id": "narration-3d", "name": "Nghe thuyết minh trong phòng 3D", "plan": ["3D.5", "3D.11"], "maxTests": 1, "desktopOnly": true }
   ]

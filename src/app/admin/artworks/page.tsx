@@ -1,0 +1,147 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requireAdmin } from "@/lib/admin/access";
+import { loadWorks, parseWorkSearch, parseWorkStatus, WORK_STATUSES, type AdminWork } from "@/lib/admin/works/read";
+import { mediumLabel, themeLabel } from "@/lib/artworks/schema";
+import { day } from "@/lib/admin/format";
+import { AdminNav } from "../admin-nav";
+import { WorkControls } from "./work-controls";
+
+export const metadata: Metadata = { title: "Tranh · Quản trị", robots: { index: false } };
+
+/** Reads the session and may redirect or answer 404 before anything renders, so the page blocks rather than streams. */
+export const instant = false;
+
+/**
+ * P3.4: the works students posted. Find one by title or code, correct its details, hide it, show it again or remove
+ * it. The 37 works imported from Drive are still in catalog.json (until DB.6) and are changed there.
+ */
+export default async function WorksPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ trang_thai?: string | string[]; q?: string | string[] }>;
+}) {
+  await requireAdmin("/admin/artworks");
+  const params = await searchParams;
+  const status = parseWorkStatus(params.trang_thai);
+  const search = parseWorkSearch(params.q);
+  const { works, counts } = await loadWorks(status, search);
+  const typed = typeof params.q === "string" ? params.q : "";
+
+  return (
+    <div className="mx-auto max-w-4xl px-4 py-12 sm:py-16">
+      <h1 className="font-display text-3xl font-bold">Tranh</h1>
+      <AdminNav current="/admin/artworks" />
+
+      <p className="mt-6 text-sm text-ink-soft">
+        Tranh học sinh đăng. 37 tranh nhập từ Google Drive chưa có ở đây: sửa trong <code>catalog.json</code> cho tới khi
+        chuyển vào cơ sở dữ liệu (DB.6). Tranh chờ duyệt thì duyệt ở trang{" "}
+        <Link href="/admin" className="underline underline-offset-2">
+          Duyệt tranh
+        </Link>
+        .
+      </p>
+
+      <form action="/admin/artworks" className="mt-6 flex gap-2" role="search">
+        <input type="hidden" name="trang_thai" value={status} />
+        <label htmlFor="q" className="sr-only">
+          Tìm theo tên tranh hoặc mã 6 ký tự
+        </label>
+        <input
+          id="q"
+          name="q"
+          type="search"
+          defaultValue={typed}
+          placeholder="Tên tranh hoặc mã 6 ký tự"
+          className="min-w-0 flex-1 rounded-full border border-ink/20 bg-white px-4 py-2 text-sm"
+        />
+        <button type="submit" className="rounded-full bg-ink px-5 py-2 text-sm font-semibold text-white">
+          Tìm
+        </button>
+      </form>
+
+      {!(search && "code" in search) && (
+        <nav aria-label="Lọc theo trạng thái" className="mt-4 flex flex-wrap gap-2 text-sm">
+          {WORK_STATUSES.map((s) => (
+            <Link
+              key={s.id}
+              href={`/admin/artworks?trang_thai=${s.id}${typed ? `&q=${encodeURIComponent(typed)}` : ""}`}
+              aria-current={s.id === status ? "page" : undefined}
+              className="rounded-full border border-ink/15 px-3 py-1 transition hover:bg-wall-deep aria-[current=page]:border-accent aria-[current=page]:font-semibold aria-[current=page]:text-accent"
+            >
+              {s.label} <span className="tabular-nums">({counts[s.id]})</span>
+            </Link>
+          ))}
+        </nav>
+      )}
+
+      {works.length === 0 ? (
+        <p className="mt-6 text-ink-soft">{search ? "Không tìm thấy tranh nào." : "Không có tranh nào ở đây."}</p>
+      ) : (
+        <ul className="mt-6 space-y-4">
+          {works.map((w) => (
+            <WorkCard key={w.id} work={w} />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+const STATUS_LABEL = Object.fromEntries(WORK_STATUSES.map((s) => [s.id, s.label]));
+
+function WorkCard({ work: w }: { work: AdminWork }) {
+  return (
+    <li className="grid gap-4 rounded-2xl border border-ink/10 bg-white/70 p-4 sm:grid-cols-[10rem_minmax(0,1fr)]">
+      <div>
+        {w.thumbUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element -- a small admin thumbnail, often a 10-minute private link
+          <img
+            src={w.thumbUrl}
+            alt={w.title}
+            className="max-h-48 w-full rounded-lg border border-ink/10 bg-wall-deep object-contain"
+          />
+        ) : (
+          <p className="rounded-lg bg-wall-deep p-4 text-xs text-ink-soft">Không có ảnh xem trước.</p>
+        )}
+      </div>
+      <div className="min-w-0">
+        <h2 className="font-display text-lg font-semibold">{w.title}</h2>
+        <p className="mt-1 text-xs">
+          <span className="rounded-full bg-wall-deep px-2 py-0.5 font-semibold">{STATUS_LABEL[w.status]}</span>{" "}
+          <span className="font-mono text-ink-soft">{w.code}</span>
+        </p>
+        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-sm">
+          <dt className="text-ink-soft">Người vẽ</dt>
+          <dd>{w.artist ? w.artist.displayName : "Không rõ"}</dd>
+          <dt className="text-ink-soft">Khu</dt>
+          <dd>
+            {themeLabel(w.theme)}
+            {w.medium && ` · ${mediumLabel(w.medium)}`}
+            {w.fandom && ` · ${w.fandom}`}
+          </dd>
+          {w.submittedAt && (
+            <>
+              <dt className="text-ink-soft">Gửi</dt>
+              <dd>{day(w.submittedAt)}</dd>
+            </>
+          )}
+          {w.reviewNote && (
+            <>
+              <dt className="text-ink-soft">Lời nhắn</dt>
+              <dd>{w.reviewNote}</dd>
+            </>
+          )}
+        </dl>
+        {w.status === "approved" && (
+          <p className="mt-2 text-sm">
+            <Link href={`/artworks/${w.code}`} className="underline underline-offset-2">
+              Xem trang tranh
+            </Link>
+          </p>
+        )}
+        <WorkControls work={w} />
+      </div>
+    </li>
+  );
+}

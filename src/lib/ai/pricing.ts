@@ -6,6 +6,8 @@
 export const PRICES = {
   "claude-haiku-5-5": { input: 0.1, output: 0.5 },
   "gemini-3.5-flash-lite": { input: 0.3, output: 2.5 },
+  /** Text in, audio out (25 tokens a second of audio). Introductory price until 31/12/2026, then twice this. */
+  "gemini-3.8-flash-tts": { input: 0.5, output: 9 },
 } as const;
 
 export type AiModel = keyof typeof PRICES;

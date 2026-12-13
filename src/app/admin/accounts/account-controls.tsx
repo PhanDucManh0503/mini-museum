@@ -1,0 +1,168 @@
+"use client";
+
+import { useActionState, type ReactNode } from "react";
+import { changeAccount, type AccountState } from "@/lib/admin/accounts/actions";
+import { LOCK_NOTE_MAX } from "@/lib/admin/accounts/form";
+import { DISPLAY_NAME_MAX } from "@/lib/profile/fields";
+
+type Props = {
+  accountId: string;
+  displayName: string;
+  status: "pending" | "active" | "locked";
+  role: "student" | "admin" | "super_admin";
+  hasChanges: boolean;
+  canSetRole: boolean;
+};
+
+const PRIMARY =
+  "rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-white transition hover:bg-accent/90 disabled:opacity-60";
+const SECONDARY =
+  "rounded-full border border-ink/15 px-4 py-1.5 text-sm font-semibold transition hover:bg-wall-deep disabled:opacity-60";
+const FIELD = "mt-1 w-full rounded-lg border border-ink/20 bg-white px-3 py-2 text-sm";
+
+/**
+ * The changes an admin can make to one account (P3.5). Each button is its own small form; anything that needs words
+ * (a lock reason, a new name) or care (roles, deleting) opens first, so one stray click changes nothing.
+ */
+export function AccountControls({ accountId, displayName, status, role, hasChanges, canSetRole }: Props) {
+  const [state, action, pending] = useActionState<AccountState, FormData>(changeAccount, {});
+
+  return (
+    <div className="mt-4">
+      {state.done && (
+        <p role="status" className="mb-3 rounded-lg bg-wall-deep px-3 py-2 text-sm">
+          {state.done.message}
+        </p>
+      )}
+      {state.error && (
+        <p role="alert" className="mb-3 rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">
+          {state.error}
+        </p>
+      )}
+
+      <div className="flex flex-wrap items-start gap-2">
+        {status === "pending" && (
+          <Op op="confirm" action={action} accountId={accountId}>
+            <button type="submit" disabled={pending} className={PRIMARY}>
+              Xác nhận
+            </button>
+          </Op>
+        )}
+        {status === "locked" && (
+          <Op op="unlock" action={action} accountId={accountId}>
+            <button type="submit" disabled={pending} className={SECONDARY}>
+              Mở khoá
+            </button>
+          </Op>
+        )}
+        {hasChanges && (
+          <>
+            <Op op="accept_profile" action={action} accountId={accountId}>
+              <button type="submit" disabled={pending} className={PRIMARY}>
+                Duyệt tên, giới thiệu mới
+              </button>
+            </Op>
+            <Op op="reject_profile" action={action} accountId={accountId}>
+              <button type="submit" disabled={pending} className={SECONDARY}>
+                Bỏ, giữ bản cũ
+              </button>
+            </Op>
+          </>
+        )}
+      </div>
+
+      <div className="mt-3 space-y-2 text-sm">
+        <More summary="Đổi tên hiển thị">
+          <Op op="rename" action={action} accountId={accountId}>
+            <label className="block">
+              Tên hiển thị mới
+              <input name="name" required maxLength={DISPLAY_NAME_MAX} defaultValue={displayName} className={FIELD} />
+            </label>
+            <button type="submit" disabled={pending} className={`${SECONDARY} mt-2`}>
+              Lưu tên
+            </button>
+          </Op>
+        </More>
+
+        {status !== "locked" && (
+          <More summary="Khoá tài khoản">
+            <Op op="lock" action={action} accountId={accountId}>
+              <label className="block">
+                Lý do <span className="text-ink-soft">(em ấy sẽ thấy ở trang tài khoản)</span>
+                <textarea name="note" required rows={2} maxLength={LOCK_NOTE_MAX} className={FIELD} />
+              </label>
+              <button type="submit" disabled={pending} className={`${SECONDARY} mt-2`}>
+                Khoá
+              </button>
+            </Op>
+          </More>
+        )}
+
+        {canSetRole && (role === "admin" || status === "active") && (
+          <More summary={role === "admin" ? "Thu quyền admin" : "Cấp quyền admin"}>
+            <Op op={role === "admin" ? "make_student" : "make_admin"} action={action} accountId={accountId}>
+              <p className="text-ink-soft">
+                {role === "admin"
+                  ? "Tài khoản này sẽ thành tài khoản học sinh, không vào được khu quản trị nữa."
+                  : "Admin duyệt tranh, xác nhận và khoá tài khoản học sinh. Chỉ cấp cho giáo viên."}
+              </p>
+              <button type="submit" disabled={pending} className={`${SECONDARY} mt-2`}>
+                {role === "admin" ? "Thu quyền admin" : "Cấp quyền admin"}
+              </button>
+            </Op>
+          </More>
+        )}
+
+        <More summary="Xoá tài khoản">
+          <Op op="delete" action={action} accountId={accountId}>
+            <p>
+              Xoá hẳn tài khoản, mọi tranh em ấy đã gửi (cả tranh đang triển lãm) và mọi ảnh. Không lấy lại được. Mã QR
+              của các tranh đó sẽ báo không tìm thấy.
+            </p>
+            <label className="mt-2 block">
+              Gõ tên hiển thị <strong>{displayName}</strong> để xác nhận
+              <input name="confirmName" required autoComplete="off" className={FIELD} />
+            </label>
+            <button
+              type="submit"
+              disabled={pending}
+              className="mt-2 rounded-full bg-red-700 px-4 py-1.5 text-sm font-semibold text-white transition hover:bg-red-800 disabled:opacity-60"
+            >
+              Xoá vĩnh viễn
+            </button>
+          </Op>
+        </More>
+      </div>
+    </div>
+  );
+}
+
+/** A form for one operation on the account. */
+function Op({
+  op,
+  action,
+  accountId,
+  children,
+}: {
+  op: string;
+  action: (form: FormData) => void;
+  accountId: string;
+  children: ReactNode;
+}) {
+  return (
+    <form action={action}>
+      <input type="hidden" name="op" value={op} />
+      <input type="hidden" name="accountId" value={accountId} />
+      {children}
+    </form>
+  );
+}
+
+function More({ summary, children }: { summary: string; children: ReactNode }) {
+  return (
+    <details className="group rounded-lg border border-ink/10 bg-white/50 px-3 py-2">
+      <summary className="cursor-pointer font-semibold text-ink-soft group-open:text-ink">{summary}</summary>
+      <div className="mt-2">{children}</div>
+    </details>
+  );
+}

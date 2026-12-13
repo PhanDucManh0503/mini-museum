@@ -1,8 +1,9 @@
 -- Mini Museum database schema.
 -- Run in the Supabase dashboard: SQL Editor → New query → paste → Run. Safe to run again.
 --
--- So far: profiles (P2.1–P2.3) and artworks with its private storage bucket (P2.4). The other tables of DB.2
--- (tours, reports, …) come later.
+-- So far: profiles (P2.1–P2.3), artworks with its private storage bucket (P2.4), and the admin side: review,
+-- audit_log, public pictures, works, accounts (P3.1–P3.5), AI review help (P4.3), statistics (P3.9), tours (P3.6)
+-- and narrations (P3.7). Reports (P2.8) come later.
 
 -- ─── profiles ────────────────────────────────────────────────────────────────────────────────────────────
 -- One row per signed-in person, created at the welcome step once they have picked a display name and
@@ -23,7 +24,7 @@ create table if not exists public.profiles (
 
 -- Added after the first version (P2.2). `alter` so that running this file again updates a table that already exists.
 -- super_admin: one separate account held by the head of department or the school; the only one that grants or
--- removes `admin` (D5, P3.5). Changed only from the SQL Editor until P3.5 adds a checked function for it.
+-- removes `admin` (D5), through set_role() below (P3.5).
 alter table public.profiles drop constraint if exists profiles_role_check;
 alter table public.profiles add constraint profiles_role_check check (role in ('student', 'admin', 'super_admin'));
 -- Why an account is locked, shown to its owner on /account. Written by a teacher, never by the student.
@@ -49,7 +50,7 @@ alter table public.profiles add column if not exists avatar text check (
 alter table public.profiles add column if not exists bio text check (char_length(bio) <= 160);
 -- A student's changes to their name or bio wait here until a teacher approves them; the public page keeps
 -- showing display_name and bio meanwhile. pending_bio '' means "remove my bio". Approving or refusing is an
--- admin's job: docs/PLAN.md P2.3 has the SQL until P3.5 adds buttons for it.
+-- admin's job, on /admin/accounts (admin_review_profile() below, P3.5).
 alter table public.profiles add column if not exists pending_display_name text
   check (char_length(pending_display_name) between 2 and 40);
 alter table public.profiles add column if not exists pending_bio text check (char_length(pending_bio) <= 160);
@@ -105,7 +106,7 @@ create table if not exists public.artworks (
   -- In the link and the printed QR code: never changes. Made by the server, which also avoids catalog.json's codes.
   code text not null unique check (code ~ '^[a-z0-9]{6}$'),
   -- Null for works imported from Drive (DB.6). Deleting an account deletes its drawings, as the rules page says;
-  -- the files in storage are removed by P3.5.
+  -- the files in storage are removed with the account (P3.5, src/lib/admin/delete-account.ts).
   owner_id uuid references public.profiles (id) on delete cascade,
   -- Only for works without an owner. Works with one show the owner's current display name.
   artist_name text check (char_length(artist_name) between 1 and 60),
@@ -160,3 +161,883 @@ on conflict (id) do update set
   public = excluded.public,
   file_size_limit = excluded.file_size_limit,
   allowed_mime_types = excluded.allowed_mime_types;
+
+-- ─── admin (P3.1–P3.3) ───────────────────────────────────────────────────────────────────────────────────
+-- Who is an admin is decided here, from the caller's own session, not by the web page: a student who calls the
+-- database or the admin's Server Actions directly is refused by these checks even if the page check were missing.
+-- A locked or unconfirmed admin account counts as no admin.
+create or replace function public.is_admin() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.profiles p
+    where p.id = (select auth.uid()) and p.role in ('admin', 'super_admin') and p.status = 'active'
+  )
+$$;
+revoke all on function public.is_admin() from public;
+grant execute on function public.is_admin() to authenticated;
+
+-- Admins read every profile and every work (the overview counts, the review queue). Writes still go through the
+-- functions below, never straight into the tables.
+drop policy if exists "profiles: admins read" on public.profiles;
+create policy "profiles: admins read" on public.profiles
+  for select to authenticated using ((select public.is_admin()));
+
+drop policy if exists "artworks: admins read" on public.artworks;
+create policy "artworks: admins read" on public.artworks
+  for select to authenticated using ((select public.is_admin()));
+
+-- Who approved, refused or asked for changes, and when (P3.3), and every later change to a work or an account
+-- (P3.4, P3.5). Written only by the functions below; admins read it, nobody edits or deletes it from the site.
+create table if not exists public.audit_log (
+  id bigint generated always as identity primary key,
+  actor_id uuid references public.profiles (id) on delete set null,
+  action text not null check (action in ('approve', 'request_changes', 'reject')),
+  artwork_id uuid references public.artworks (id) on delete set null,
+  note text check (char_length(note) <= 300),
+  at timestamptz not null default now()
+);
+alter table public.audit_log enable row level security;
+revoke all on public.audit_log from anon, authenticated;
+grant select on public.audit_log to authenticated;
+drop policy if exists "audit_log: admins read" on public.audit_log;
+create policy "audit_log: admins read" on public.audit_log
+  for select to authenticated using ((select public.is_admin()));
+
+-- The decision on a work waiting for review, with its log line, in one step. Only a work that is pending and has
+-- its picture can be reviewed, so a double click or two admins at once decide it only once. Approving also records
+-- the public pictures the server has just made from the original (docs/IMAGE-STORAGE.md, "Luồng: admin duyệt tranh").
+-- Returns the work's code.
+create or replace function public.review_artwork(
+  artwork_id uuid,
+  decision text,
+  note text default null,
+  version int default null,
+  display_path text default null,
+  texture_path text default null,
+  share_path text default null
+) returns text
+language plpgsql security definer set search_path = '' as $$
+declare
+  work_code text;
+begin
+  if not public.is_admin() then
+    raise exception 'only an admin can review works' using errcode = '42501';
+  end if;
+  if decision not in ('approve', 'request_changes', 'reject') then
+    raise exception 'unknown decision %', decision using errcode = '22023';
+  end if;
+  if decision <> 'approve' and coalesce(btrim(note), '') = '' then
+    raise exception 'refusing or asking for changes needs a note for the student' using errcode = '22023';
+  end if;
+  if decision = 'approve' and (version is null or display_path is null or texture_path is null) then
+    raise exception 'approving needs the public pictures' using errcode = '22023';
+  end if;
+
+  update public.artworks a set
+    status = case decision when 'approve' then 'approved' when 'reject' then 'rejected' else 'changes_requested' end,
+    review_note = case when decision = 'approve' then null else btrim(note) end,
+    image_version = coalesce(version, a.image_version),
+    display_path = coalesce(review_artwork.display_path, a.display_path),
+    texture_path = coalesce(review_artwork.texture_path, a.texture_path),
+    share_path = coalesce(review_artwork.share_path, a.share_path),
+    approved_at = case when decision = 'approve' then now() else a.approved_at end,
+    approved_by = case when decision = 'approve' then (select auth.uid()) else a.approved_by end
+  where a.id = review_artwork.artwork_id and a.status = 'pending' and a.original_path is not null
+  returning a.code into work_code;
+  if work_code is null then
+    raise exception 'this work is not waiting for review' using errcode = 'P0002';
+  end if;
+
+  insert into public.audit_log (actor_id, action, artwork_id, note)
+  values ((select auth.uid()), decision, review_artwork.artwork_id, nullif(btrim(note), ''));
+  return work_code;
+end
+$$;
+revoke all on function public.review_artwork(uuid, text, text, int, text, text, text) from public;
+grant execute on function public.review_artwork(uuid, text, text, int, text, text, text) to authenticated;
+
+-- What visitors see of the works in this table (DB.5, first part: catalog.json still holds the 37 imported works
+-- until DB.6), through this function only. Approved works with what the page shows; hidden and removed ones with
+-- their code and status only, so their old link shows a notice without giving anything away. Works of an account
+-- that is not active (locked, or never confirmed) are left out, like its public profile. The artist is the
+-- owner's current display name, and their public code links to /artists/<code>.
+create or replace function public.list_public_artworks()
+returns table (
+  code text, status text, title text, theme text, medium text, fandom text, description text, narration text,
+  artist_name text, artist_code text, image_width int, image_height int, display_path text, texture_path text,
+  share_path text, approved_at timestamptz
+)
+language sql stable security definer set search_path = '' as $$
+  select a.code, a.status,
+    case when shown then a.title end, case when shown then a.theme end, case when shown then a.medium end,
+    case when shown then a.fandom end, case when shown then a.description end, case when shown then a.narration end,
+    case when shown then coalesce(p.display_name, a.artist_name, 'Ẩn danh') end,
+    case when shown then p.public_code end,
+    case when shown then a.image_width end, case when shown then a.image_height end,
+    case when shown then a.display_path end, case when shown then a.texture_path end,
+    case when shown then a.share_path end, case when shown then a.approved_at end
+  from public.artworks a
+  left join public.profiles p on p.id = a.owner_id
+  cross join lateral (select a.status = 'approved' and a.display_path is not null as shown) s
+  where a.status in ('approved', 'hidden', 'removed') and (a.owner_id is null or p.status = 'active')
+$$;
+revoke all on function public.list_public_artworks() from public;
+grant execute on function public.list_public_artworks() to anon, authenticated;
+
+-- ─── storage: public pictures ────────────────────────────────────────────────────────────────────────────
+-- Public bucket for approved works only: artworks/{code}/v{n}/display.webp (2000 px), texture.webp (1024 px, 3D room)
+-- and share.jpg (link previews). Made by the server when an admin approves, acting as that admin: the policies below
+-- let admins (and nobody else) write here and read the originals they review. A new version never overwrites an
+-- old one, so the files can be cached for a year.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('artworks', 'artworks', true, 5242880, array['image/webp', 'image/jpeg'])
+on conflict (id) do update set
+  public = excluded.public,
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "originals: admins read" on storage.objects;
+create policy "originals: admins read" on storage.objects
+  for select to authenticated using (bucket_id = 'originals' and (select public.is_admin()));
+
+-- Select and update too: uploading again to the same path (a retry after a failed approval) is an upsert.
+drop policy if exists "artworks bucket: admins read" on storage.objects;
+create policy "artworks bucket: admins read" on storage.objects
+  for select to authenticated using (bucket_id = 'artworks' and (select public.is_admin()));
+drop policy if exists "artworks bucket: admins add" on storage.objects;
+create policy "artworks bucket: admins add" on storage.objects
+  for insert to authenticated with check (bucket_id = 'artworks' and (select public.is_admin()));
+drop policy if exists "artworks bucket: admins replace" on storage.objects;
+create policy "artworks bucket: admins replace" on storage.objects
+  for update to authenticated
+  using (bucket_id = 'artworks' and (select public.is_admin()))
+  with check (bucket_id = 'artworks' and (select public.is_admin()));
+
+-- ─── accounts (P3.5) ─────────────────────────────────────────────────────────────────────────────────────
+-- Admins confirm, lock and rename accounts and approve name and bio changes (P2.3); only the super_admin makes or
+-- unmakes admins (D5). Every change goes through these functions, which check who is calling, change one account and
+-- write its audit_log line in one step. Deleting an account is done by the server with the secret key (removing a
+-- sign-in and its files needs it), after admin_account_for_deletion() has checked the caller may.
+
+alter table public.audit_log add column if not exists account_id uuid references public.profiles (id) on delete set null;
+-- Every action audit_log records, for this part and the later ones (works P3.4, tours P3.6, narrations P3.7): one
+-- list, so running this file again never checks old rows against a shorter one.
+alter table public.audit_log drop constraint if exists audit_log_action_check;
+alter table public.audit_log add constraint audit_log_action_check check (action in (
+  'approve', 'request_changes', 'reject',
+  'confirm_account', 'lock_account', 'unlock_account', 'rename_account', 'approve_profile', 'reject_profile',
+  'set_role', 'delete_account',
+  'hide', 'show', 'remove', 'edit_artwork',
+  'save_tour', 'save_narration'
+));
+
+-- Whether the caller may change this account: an active admin, never on their own account (nobody locks or demotes
+-- themselves by mistake), on a student; an admin's account only by the super_admin; the super_admin's own only from
+-- the SQL Editor, by whoever holds the Supabase project (D1).
+create or replace function public.can_manage_account(target uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select public.is_admin() and target <> (select auth.uid()) and exists (
+    select 1 from public.profiles t
+    where t.id = target and (
+      t.role = 'student'
+      or (t.role = 'admin' and exists (
+        select 1 from public.profiles me where me.id = (select auth.uid()) and me.role = 'super_admin'
+      ))
+    )
+  )
+$$;
+revoke all on function public.can_manage_account(uuid) from public;
+grant execute on function public.can_manage_account(uuid) to authenticated;
+
+-- Every account for the admin's list, with what only admins may see: the Google sign-in's email and name, to match
+-- against the class list and the parents' consent forms (D5). Never shown anywhere else.
+create or replace function public.admin_list_accounts()
+returns table (
+  id uuid, public_code text, display_name text, role text, status text, status_note text, avatar text, bio text,
+  pending_display_name text, pending_bio text, created_at timestamptz, email text, google_name text,
+  works int, can_manage boolean, can_set_role boolean
+)
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  super boolean;
+begin
+  if not public.is_admin() then
+    raise exception 'only an admin can list accounts' using errcode = '42501';
+  end if;
+  select p.role = 'super_admin' into super from public.profiles p where p.id = (select auth.uid());
+  return query
+    select p.id, p.public_code, p.display_name, p.role, p.status, p.status_note, p.avatar, p.bio,
+      p.pending_display_name, p.pending_bio, p.created_at, u.email::text,
+      coalesce(u.raw_user_meta_data ->> 'full_name', u.raw_user_meta_data ->> 'name'),
+      (select count(*)::int from public.artworks a where a.owner_id = p.id and a.original_path is not null),
+      public.can_manage_account(p.id),
+      super and p.id <> (select auth.uid()) and p.role <> 'super_admin'
+    from public.profiles p
+    left join auth.users u on u.id = p.id
+    order by p.created_at desc;
+end
+$$;
+revoke all on function public.admin_list_accounts() from public;
+grant execute on function public.admin_list_accounts() to authenticated;
+
+-- Confirm (pending → active), lock (with a reason the student sees on /account) or unlock an account.
+create or replace function public.admin_set_account_status(account_id uuid, new_status text, note text default null)
+returns text
+language plpgsql security definer set search_path = '' as $$
+declare
+  old_status text;
+begin
+  if not public.can_manage_account(account_id) then
+    raise exception 'you cannot change this account' using errcode = '42501';
+  end if;
+  if new_status not in ('active', 'locked') then
+    raise exception 'unknown status %', new_status using errcode = '22023';
+  end if;
+  if new_status = 'locked' and coalesce(btrim(note), '') = '' then
+    raise exception 'locking needs a reason for the student' using errcode = '22023';
+  end if;
+  select p.status into old_status from public.profiles p where p.id = account_id for update;
+  if old_status = new_status then
+    raise exception 'the account is already %', new_status using errcode = 'P0002';
+  end if;
+  update public.profiles p set
+    status = new_status,
+    status_note = case when new_status = 'locked' then left(btrim(note), 200) end
+  where p.id = account_id;
+  insert into public.audit_log (actor_id, action, account_id, note)
+  values (
+    (select auth.uid()),
+    case when new_status = 'locked' then 'lock_account' when old_status = 'pending' then 'confirm_account'
+      else 'unlock_account' end,
+    account_id,
+    case when new_status = 'locked' then left(btrim(note), 200) end
+  );
+  return new_status;
+end
+$$;
+revoke all on function public.admin_set_account_status(uuid, text, text) from public;
+grant execute on function public.admin_set_account_status(uuid, text, text) to authenticated;
+
+-- A teacher picks the name shown for a student (D5: "đổi tên hiển thị rồi xác nhận"). A change the student asked for
+-- is dropped: the teacher's choice replaces it. The server checks the name the same way as the student's form.
+create or replace function public.admin_rename_account(account_id uuid, new_name text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.can_manage_account(account_id) then
+    raise exception 'you cannot change this account' using errcode = '42501';
+  end if;
+  update public.profiles p set display_name = btrim(new_name), pending_display_name = null where p.id = account_id;
+  insert into public.audit_log (actor_id, action, account_id) values ((select auth.uid()), 'rename_account', account_id);
+end
+$$;
+revoke all on function public.admin_rename_account(uuid, text) from public;
+grant execute on function public.admin_rename_account(uuid, text) to authenticated;
+
+-- Approve or refuse the name and bio a student asked for (P2.3); the public page keeps the old ones until approved.
+create or replace function public.admin_review_profile(account_id uuid, accept boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.can_manage_account(account_id) then
+    raise exception 'you cannot change this account' using errcode = '42501';
+  end if;
+  update public.profiles p set
+    display_name = case when accept then coalesce(p.pending_display_name, p.display_name) else p.display_name end,
+    bio = case when accept and p.pending_bio is not null then nullif(p.pending_bio, '') else p.bio end,
+    pending_display_name = null,
+    pending_bio = null
+  where p.id = account_id and (p.pending_display_name is not null or p.pending_bio is not null);
+  if not found then
+    raise exception 'nothing is waiting for review on this account' using errcode = 'P0002';
+  end if;
+  insert into public.audit_log (actor_id, action, account_id)
+  values ((select auth.uid()), case when accept then 'approve_profile' else 'reject_profile' end, account_id);
+end
+$$;
+revoke all on function public.admin_review_profile(uuid, boolean) from public;
+grant execute on function public.admin_review_profile(uuid, boolean) to authenticated;
+
+-- Make an account admin or student again. Only the super_admin, never on themselves or another super_admin; only a
+-- confirmed account becomes admin (D5), while any admin can be made a student again, locked or not.
+create or replace function public.set_role(account_id uuid, new_role text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not exists (
+    select 1 from public.profiles me
+    where me.id = (select auth.uid()) and me.role = 'super_admin' and me.status = 'active'
+  ) then
+    raise exception 'only the super admin can change roles' using errcode = '42501';
+  end if;
+  if new_role not in ('student', 'admin') then
+    raise exception 'unknown role %', new_role using errcode = '22023';
+  end if;
+  update public.profiles p set role = new_role
+  where p.id = account_id and p.id <> (select auth.uid()) and p.role <> 'super_admin' and p.role <> new_role
+    and (new_role = 'student' or p.status = 'active');
+  if not found then
+    raise exception 'this account cannot get that role' using errcode = 'P0002';
+  end if;
+  insert into public.audit_log (actor_id, action, account_id, note)
+  values ((select auth.uid()), 'set_role', account_id, new_role);
+end
+$$;
+revoke all on function public.set_role(uuid, text) from public;
+grant execute on function public.set_role(uuid, text) to authenticated;
+
+-- Before the server deletes an account: checks the caller may, and says what to clean up (the works' codes, for their
+-- public pictures). The delete itself (sign-in, profile, works through `on delete cascade`, files) uses the secret key.
+create or replace function public.admin_account_for_deletion(account_id uuid)
+returns table (public_code text, display_name text, codes text[])
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.can_manage_account(account_id) then
+    raise exception 'you cannot delete this account' using errcode = '42501';
+  end if;
+  return query
+    select p.public_code, p.display_name,
+      coalesce((select array_agg(a.code order by a.code) from public.artworks a where a.owner_id = p.id), '{}')
+    from public.profiles p where p.id = account_id;
+end
+$$;
+revoke all on function public.admin_account_for_deletion(uuid) from public;
+grant execute on function public.admin_account_for_deletion(uuid) to authenticated;
+
+-- ─── works (P3.4) ────────────────────────────────────────────────────────────────────────────────────────
+-- Hide, show again and remove posted works, and correct their details. The works imported from Drive stay in
+-- catalog.json until DB.6 and are changed there.
+
+-- Hide (approved → hidden), remove (approved or hidden → removed) or show again (hidden → approved). Hiding and
+-- removing take the public pictures' paths away here, and the server then deletes the files, so their links stop
+-- working; the work's page and QR code show a notice. Showing again records the pictures the server has just made
+-- anew from the original. `note` is kept in audit_log and, as review_note, for the student (P2.5); showing again
+-- clears it. Removing is final.
+create or replace function public.admin_set_artwork_status(
+  artwork_id uuid,
+  new_status text,
+  note text default null,
+  version int default null,
+  display_path text default null,
+  texture_path text default null,
+  share_path text default null
+) returns text
+language plpgsql security definer set search_path = '' as $$
+declare
+  work_code text;
+  allowed text[];
+begin
+  if not public.is_admin() then
+    raise exception 'only an admin can change works' using errcode = '42501';
+  end if;
+  allowed := case new_status
+    when 'hidden' then array['approved']
+    when 'removed' then array['approved', 'hidden']
+    when 'approved' then array['hidden']
+  end;
+  if allowed is null then
+    raise exception 'unknown status %', new_status using errcode = '22023';
+  end if;
+  if new_status = 'approved' and (version is null or display_path is null or texture_path is null) then
+    raise exception 'showing again needs the public pictures' using errcode = '22023';
+  end if;
+
+  update public.artworks a set
+    status = new_status,
+    review_note = case when new_status = 'approved' then null else nullif(left(btrim(note), 300), '') end,
+    image_version = coalesce(version, a.image_version),
+    display_path = case when new_status = 'approved' then admin_set_artwork_status.display_path end,
+    texture_path = case when new_status = 'approved' then admin_set_artwork_status.texture_path end,
+    share_path = case when new_status = 'approved' then admin_set_artwork_status.share_path end
+  where a.id = admin_set_artwork_status.artwork_id and a.status = any (allowed)
+  returning a.code into work_code;
+  if work_code is null then
+    raise exception 'this work cannot become %', new_status using errcode = 'P0002';
+  end if;
+
+  insert into public.audit_log (actor_id, action, artwork_id, note)
+  values (
+    (select auth.uid()),
+    case new_status when 'hidden' then 'hide' when 'removed' then 'remove' else 'show' end,
+    admin_set_artwork_status.artwork_id,
+    nullif(left(btrim(note), 300), '')
+  );
+  return work_code;
+end
+$$;
+revoke all on function public.admin_set_artwork_status(uuid, text, text, int, text, text, text) from public;
+grant execute on function public.admin_set_artwork_status(uuid, text, text, int, text, text, text) to authenticated;
+
+-- Correct a work's details (a typo in the title, the wrong section). Never its code, owner or pictures. The table's
+-- checks still apply; the server checks the form the same way as the posting form.
+create or replace function public.admin_edit_artwork(
+  artwork_id uuid,
+  title text,
+  theme text,
+  medium text,
+  fandom text,
+  description text
+) returns text
+language plpgsql security definer set search_path = '' as $$
+declare
+  work_code text;
+begin
+  if not public.is_admin() then
+    raise exception 'only an admin can change works' using errcode = '42501';
+  end if;
+  update public.artworks a set
+    title = btrim(admin_edit_artwork.title),
+    theme = admin_edit_artwork.theme,
+    medium = nullif(admin_edit_artwork.medium, ''),
+    fandom = nullif(btrim(admin_edit_artwork.fandom), ''),
+    description = nullif(btrim(admin_edit_artwork.description), '')
+  where a.id = admin_edit_artwork.artwork_id and a.status <> 'removed' and a.original_path is not null
+  returning a.code into work_code;
+  if work_code is null then
+    raise exception 'this work cannot be edited' using errcode = 'P0002';
+  end if;
+  insert into public.audit_log (actor_id, action, artwork_id)
+  values ((select auth.uid()), 'edit_artwork', admin_edit_artwork.artwork_id);
+  return work_code;
+end
+$$;
+revoke all on function public.admin_edit_artwork(uuid, text, text, text, text, text) from public;
+grant execute on function public.admin_edit_artwork(uuid, text, text, text, text, text) to authenticated;
+
+-- Hiding and removing delete the public pictures, as the admin.
+drop policy if exists "artworks bucket: admins delete" on storage.objects;
+create policy "artworks bucket: admins delete" on storage.objects
+  for delete to authenticated using (bucket_id = 'artworks' and (select public.is_admin()));
+
+-- ─── AI review help (P4.3) ───────────────────────────────────────────────────────────────────────────────
+-- What the AI said about a work waiting for review: whether an admin should look closely, and why, plus its guess
+-- at section, medium, title and fandom. It only suggests; admins decide. Its own table so students never read it
+-- (they read their own rows of artworks). One row per work, for the original it looked at: a new original (a
+-- student fixing their work) is looked at again. cost_usd is what the call cost, to add up the monthly bill (P4.1).
+create table if not exists public.artwork_checks (
+  artwork_id uuid primary key references public.artworks (id) on delete cascade,
+  original_path text not null,
+  -- ok: an answer; refused: the model's safety check would not look (needs a close look); unusable: no answer.
+  outcome text not null check (outcome in ('ok', 'refused', 'unusable')),
+  needs_review boolean,
+  reason text check (char_length(reason) <= 300),
+  suggestion jsonb,
+  provider text not null check (provider in ('gemini', 'claude')),
+  cost_usd numeric(10, 6) not null default 0 check (cost_usd >= 0),
+  checked_at timestamptz not null default now()
+);
+
+alter table public.artwork_checks enable row level security;
+revoke all on public.artwork_checks from anon, authenticated;
+grant select on public.artwork_checks to authenticated;
+
+drop policy if exists "artwork_checks: admins read" on public.artwork_checks;
+create policy "artwork_checks: admins read" on public.artwork_checks
+  for select to authenticated using ((select public.is_admin()));
+
+-- Saves one look, by an admin, at a work still waiting for review, for the original it is waiting with.
+create or replace function public.admin_save_artwork_check(
+  artwork_id uuid,
+  original_path text,
+  outcome text,
+  needs_review boolean,
+  reason text,
+  suggestion jsonb,
+  provider text,
+  cost_usd numeric
+) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_admin() then
+    raise exception 'only an admin can save checks' using errcode = '42501';
+  end if;
+  if not exists (
+    select 1 from public.artworks a
+    where a.id = admin_save_artwork_check.artwork_id and a.status = 'pending'
+      and a.original_path = admin_save_artwork_check.original_path
+  ) then
+    raise exception 'this work is not waiting for review with that picture' using errcode = 'P0002';
+  end if;
+
+  insert into public.artwork_checks as c
+    (artwork_id, original_path, outcome, needs_review, reason, suggestion, provider, cost_usd, checked_at)
+  values (
+    admin_save_artwork_check.artwork_id, admin_save_artwork_check.original_path, admin_save_artwork_check.outcome,
+    admin_save_artwork_check.needs_review, nullif(left(btrim(admin_save_artwork_check.reason), 300), ''),
+    admin_save_artwork_check.suggestion, admin_save_artwork_check.provider,
+    greatest(coalesce(admin_save_artwork_check.cost_usd, 0), 0), now()
+  )
+  on conflict on constraint artwork_checks_pkey do update set
+    original_path = excluded.original_path, outcome = excluded.outcome, needs_review = excluded.needs_review,
+    reason = excluded.reason, suggestion = excluded.suggestion, provider = excluded.provider,
+    cost_usd = excluded.cost_usd, checked_at = excluded.checked_at;
+end
+$$;
+revoke all on function public.admin_save_artwork_check(uuid, text, text, boolean, text, jsonb, text, numeric)
+  from public;
+grant execute on function public.admin_save_artwork_check(uuid, text, text, boolean, text, jsonb, text, numeric)
+  to authenticated;
+
+-- ─── statistics (P3.9) ───────────────────────────────────────────────────────────────────────────────────
+-- Page views of each work, one number per work and day (Vietnam time). Nothing about the visitor is kept: no
+-- address, no cookie, no account. Counted by the server (/api/views, secret key) for works on show, on the live site
+-- only. A code, not a link to artworks: the 37 imported works are still in catalog.json (until DB.6).
+create table if not exists public.artwork_views (
+  code text not null check (code ~ '^[a-z0-9]{6}$'),
+  day date not null,
+  views int not null default 0 check (views >= 0),
+  primary key (code, day)
+);
+
+alter table public.artwork_views enable row level security;
+revoke all on public.artwork_views from anon, authenticated;
+grant select on public.artwork_views to authenticated;
+
+drop policy if exists "artwork_views: admins read" on public.artwork_views;
+create policy "artwork_views: admins read" on public.artwork_views
+  for select to authenticated using ((select public.is_admin()));
+
+create or replace function public.count_artwork_view(code text) returns void
+language sql security definer set search_path = '' as $$
+  insert into public.artwork_views as v (code, day, views)
+  values (count_artwork_view.code, (now() at time zone 'Asia/Ho_Chi_Minh')::date, 1)
+  on conflict (code, day) do update set views = v.views + 1
+$$;
+-- Only the server calls it: with the public key anyone could fill the table with made-up codes.
+revoke all on function public.count_artwork_view(text) from public, anon, authenticated;
+grant execute on function public.count_artwork_view(text) to service_role;
+
+-- Everything the admin dashboards count (P3.9), in one call, for admins only. `days` is the period (7 to 366 days,
+-- ending today, Vietnam time); "prev" numbers are for the same length just before it, to compare. Works the catalog
+-- holds (until DB.6) are counted by the page itself.
+create or replace function public.admin_stats(days int default 30) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  span int := greatest(least(coalesce(days, 30), 366), 1);
+  today date := (now() at time zone 'Asia/Ho_Chi_Minh')::date;
+  since date := today - (span - 1);
+  prev_since date := since - span;
+  since_at timestamptz := since::timestamp at time zone 'Asia/Ho_Chi_Minh';
+  prev_at timestamptz := prev_since::timestamp at time zone 'Asia/Ho_Chi_Minh';
+  first_month text := to_char(today - interval '11 months', 'YYYY-MM');
+begin
+  if not public.is_admin() then
+    raise exception 'only an admin can read statistics' using errcode = '42501';
+  end if;
+
+  return jsonb_build_object(
+    'now', now(),
+    'today', today,
+    'since', since,
+    'days', span,
+    -- Works sent (drafts without a picture are not counted, DB.9), by where they are now.
+    'works_by_status', (
+      select coalesce(jsonb_object_agg(s.status, s.n), '{}'::jsonb)
+      from (
+        select a.status, count(*) as n from public.artworks a where a.original_path is not null group by a.status
+      ) s
+    ),
+    -- Sent and approved in the period and the one before it.
+    'period', (
+      select jsonb_build_object(
+        'sent', count(*) filter (where a.submitted_at >= since_at),
+        'sent_prev', count(*) filter (where a.submitted_at >= prev_at and a.submitted_at < since_at),
+        'approved', count(*) filter (where a.approved_at >= since_at),
+        'approved_prev', count(*) filter (where a.approved_at >= prev_at and a.approved_at < since_at)
+      )
+      from public.artworks a where a.original_path is not null
+    ),
+    -- What is waiting for an admin now: works to review (how long, how many the AI flagged), accounts to confirm,
+    -- new names and bios to check.
+    'waiting', jsonb_build_object(
+      'works', (
+        select jsonb_build_object(
+          'count', count(*),
+          'oldest', min(a.submitted_at),
+          'over_24h', count(*) filter (where a.submitted_at < now() - interval '24 hours'),
+          'over_48h', count(*) filter (where a.submitted_at < now() - interval '48 hours'),
+          'flagged', count(*) filter (where exists (
+            select 1 from public.artwork_checks c
+            where c.artwork_id = a.id and c.original_path = a.original_path
+              and (c.outcome = 'refused' or c.needs_review)
+          ))
+        )
+        from public.artworks a where a.status = 'pending' and a.original_path is not null
+      ),
+      'accounts', (
+        select jsonb_build_object('count', count(*), 'oldest', min(p.created_at))
+        from public.profiles p where p.status = 'pending'
+      ),
+      'profiles', (
+        select count(*) from public.profiles p
+        where p.pending_display_name is not null or p.pending_bio is not null
+      )
+    ),
+    -- Decisions in the period, and how long each work waited from being sent to its decision (hours).
+    'decisions', (
+      select coalesce(jsonb_object_agg(d.action, d.n), '{}'::jsonb)
+      from (
+        select l.action, count(*) as n from public.audit_log l
+        where l.action in ('approve', 'request_changes', 'reject') and l.at >= since_at group by l.action
+      ) d
+    ),
+    'review_hours', (
+      select coalesce(jsonb_agg(round((extract(epoch from l.at - a.submitted_at) / 3600)::numeric, 1)
+        order by l.at), '[]'::jsonb)
+      from public.audit_log l join public.artworks a on a.id = l.artwork_id
+      where l.action in ('approve', 'request_changes', 'reject') and l.at >= since_at
+        and a.submitted_at is not null and l.at >= a.submitted_at
+    ),
+    -- Sent and approved per month, the last 12 months.
+    'works_by_month', (
+      select coalesce(jsonb_agg(jsonb_build_object('month', x.m, 'sent', x.sent, 'approved', x.approved)
+        order by x.m), '[]'::jsonb)
+      from (
+        select e.m, sum(e.sent)::int as sent, sum(e.approved)::int as approved
+        from (
+          select to_char(a.submitted_at at time zone 'Asia/Ho_Chi_Minh', 'YYYY-MM') as m, 1 as sent, 0 as approved
+          from public.artworks a where a.submitted_at is not null and a.original_path is not null
+          union all
+          select to_char(a.approved_at at time zone 'Asia/Ho_Chi_Minh', 'YYYY-MM'), 0, 1
+          from public.artworks a where a.approved_at is not null
+        ) e
+        where e.m >= first_month
+        group by e.m
+      ) x
+    ),
+    'views_by_day', (
+      select coalesce(jsonb_agg(jsonb_build_object('day', v.day, 'views', v.n) order by v.day), '[]'::jsonb)
+      from (
+        select w.day, sum(w.views)::int as n from public.artwork_views w where w.day >= since group by w.day
+      ) v
+    ),
+    'views_prev', (
+      select coalesce(sum(w.views), 0)::int from public.artwork_views w where w.day >= prev_since and w.day < since
+    ),
+    'views_by_code', (
+      select coalesce(jsonb_agg(jsonb_build_object('code', v.code, 'recent', v.recent, 'prev', v.prev,
+        'total', v.total)), '[]'::jsonb)
+      from (
+        select w.code,
+          (coalesce(sum(w.views) filter (where w.day >= since), 0))::int as recent,
+          (coalesce(sum(w.views) filter (where w.day >= prev_since and w.day < since), 0))::int as prev,
+          sum(w.views)::int as total
+        from public.artwork_views w group by w.code
+      ) v
+    ),
+    -- Per work and day in the period, for each section's own trend.
+    'views_by_code_day', (
+      select coalesce(jsonb_agg(jsonb_build_object('code', w.code, 'day', w.day, 'views', w.views)), '[]'::jsonb)
+      from public.artwork_views w where w.day >= since and w.views > 0
+    ),
+    -- What the AI's looks at the review queue cost (P4.3), per month.
+    'ai_by_month', (
+      select coalesce(jsonb_agg(jsonb_build_object('month', c.m, 'checks', c.n, 'cost_usd', c.cost)
+        order by c.m), '[]'::jsonb)
+      from (
+        select to_char(k.checked_at at time zone 'Asia/Ho_Chi_Minh', 'YYYY-MM') as m, count(*)::int as n,
+          sum(k.cost_usd)::float8 as cost
+        from public.artwork_checks k group by 1
+      ) c
+      where c.m >= first_month
+    ),
+    'accounts_by_status', (
+      select coalesce(jsonb_object_agg(p.status, p.n), '{}'::jsonb)
+      from (select pr.status, count(*) as n from public.profiles pr group by pr.status) p
+    )
+  );
+end
+$$;
+revoke all on function public.admin_stats(int) from public;
+grant execute on function public.admin_stats(int) to authenticated;
+
+-- ─── tours (P3.6) ───────────────────────────────────────────────────────────────────────────────────────
+-- The guided tour (/tour). Its stops also come first in the exhibition's order, so they set the numbers on the
+-- printed labels and the 3D gallery's hanging order. One row per tour (the site has one, 'main'); the stops are one
+-- JSON array [{code, note, note_en}] because the tour is always read and saved whole: a new order is one write, never
+-- a half-moved list. Codes are not foreign keys: the 37 works of catalog.json are not in this database yet (DB.6). A
+-- stop whose work is not on show is skipped when the site reads the tour. With no row the site uses the tour in
+-- src/lib/artworks/catalog.ts. Everyone may read it (it is what /tour shows), except who saved it.
+create table if not exists public.tours (
+  id text primary key check (id ~ '^[a-z0-9-]{1,40}$'),
+  title text not null check (char_length(btrim(title)) between 1 and 120),
+  intro text check (char_length(intro) <= 600),
+  title_en text check (char_length(title_en) <= 120),
+  intro_en text check (char_length(intro_en) <= 600),
+  stops jsonb not null check (jsonb_typeof(stops) = 'array' and jsonb_array_length(stops) between 1 and 60),
+  updated_at timestamptz not null default now(),
+  updated_by uuid references public.profiles (id) on delete set null
+);
+alter table public.tours enable row level security;
+revoke all on public.tours from anon, authenticated;
+grant select (id, title, intro, title_en, intro_en, stops, updated_at) on public.tours to anon, authenticated;
+drop policy if exists "tours: everyone reads" on public.tours;
+create policy "tours: everyone reads" on public.tours for select to anon, authenticated using (true);
+
+-- Saves a whole tour, by an admin, with its audit_log line (the tour's id in `note`). `base` is the updated_at the
+-- admin's page was opened with (null for a tour never saved): if someone saved in between, nothing is written
+-- (40001), so two admins never silently overwrite each other. Each stop is {code, note?, note_en?}, every code once.
+-- Returns the new updated_at, the next save's `base`.
+create or replace function public.admin_save_tour(
+  tour_id text,
+  title text,
+  intro text,
+  title_en text,
+  intro_en text,
+  stops jsonb,
+  base timestamptz default null
+) returns timestamptz
+language plpgsql security definer set search_path = '' as $$
+declare
+  current_at timestamptz;
+  saved_at timestamptz;
+begin
+  if not public.is_admin() then
+    raise exception 'only an admin can change the tour' using errcode = '42501';
+  end if;
+  if jsonb_typeof(admin_save_tour.stops) is distinct from 'array'
+    or jsonb_array_length(admin_save_tour.stops) not between 1 and 60
+    or exists (
+      select 1 from jsonb_array_elements(admin_save_tour.stops) s(v)
+      where jsonb_typeof(s.v) <> 'object'
+        or coalesce(s.v ->> 'code', '') !~ '^[a-z0-9]{6}$'
+        or char_length(coalesce(s.v ->> 'note', '')) > 500
+        or char_length(coalesce(s.v ->> 'note_en', '')) > 500
+        or exists (select 1 from jsonb_object_keys(s.v) k where k not in ('code', 'note', 'note_en'))
+    )
+    or (select count(distinct s.v ->> 'code') from jsonb_array_elements(admin_save_tour.stops) s(v))
+      <> jsonb_array_length(admin_save_tour.stops)
+  then
+    raise exception 'the stops are not valid' using errcode = '22023';
+  end if;
+
+  select t.updated_at into current_at from public.tours t where t.id = admin_save_tour.tour_id for update;
+  if current_at is distinct from admin_save_tour.base then
+    raise exception 'the tour was changed since it was opened' using errcode = '40001';
+  end if;
+
+  insert into public.tours as t (id, title, intro, title_en, intro_en, stops, updated_at, updated_by)
+  values (
+    admin_save_tour.tour_id, btrim(admin_save_tour.title), nullif(btrim(admin_save_tour.intro), ''),
+    nullif(btrim(admin_save_tour.title_en), ''), nullif(btrim(admin_save_tour.intro_en), ''),
+    admin_save_tour.stops, now(), (select auth.uid())
+  )
+  on conflict (id) do update set
+    title = excluded.title, intro = excluded.intro, title_en = excluded.title_en, intro_en = excluded.intro_en,
+    stops = excluded.stops, updated_at = excluded.updated_at, updated_by = excluded.updated_by
+  returning t.updated_at into saved_at;
+
+  insert into public.audit_log (actor_id, action, note)
+  values ((select auth.uid()), 'save_tour', admin_save_tour.tour_id);
+  return saved_at;
+end
+$$;
+revoke all on function public.admin_save_tour(text, text, text, text, text, jsonb, timestamptz) from public;
+grant execute on function public.admin_save_tour(text, text, text, text, text, jsonb, timestamptz) to authenticated;
+
+-- ─── narrations (P3.7) ──────────────────────────────────────────────────────────────────────────────────
+-- What the guide says at a work, as admins set it on /admin/narration: the commentary in Vietnamese and English, and
+-- a recorded audio file, which plays instead of the browser reading the text aloud. One row per work, by its code: the
+-- 37 works of catalog.json are not in this database yet (DB.6), so it is not a foreign key. A row replaces the work's
+-- own commentary whole (an empty field means none); with no row the site uses the work's own (catalog.json, or what
+-- the student wrote). Everyone may read it, except who saved it.
+create table if not exists public.narrations (
+  code text primary key check (code ~ '^[a-z0-9]{6}$'),
+  narration text check (char_length(narration) between 1 and 3000),
+  narration_en text check (char_length(narration_en) between 1 and 3000),
+  -- narrations/{code}/{random}.{ext}: a new name for every file, so a file is never replaced and can be cached.
+  audio_path text check (audio_path ~ ('^' || code || '/[a-z0-9-]{1,64}\.(mp3|m4a|aac|ogg|webm|wav)$')),
+  updated_at timestamptz not null default now(),
+  updated_by uuid references public.profiles (id) on delete set null
+);
+alter table public.narrations enable row level security;
+revoke all on public.narrations from anon, authenticated;
+grant select (code, narration, narration_en, audio_path, updated_at) on public.narrations to anon, authenticated;
+drop policy if exists "narrations: everyone reads" on public.narrations;
+create policy "narrations: everyone reads" on public.narrations for select to anon, authenticated using (true);
+
+-- Public bucket for the audio files. Admins upload through a signed upload link the server makes, as that admin, for
+-- one new path; the policies let admins (and nobody else) add, read and delete here. 10 MB is a few minutes of MP3
+-- and must match MAX_AUDIO_BYTES in src/lib/admin/narration/form.ts, as must the types (AUDIO_TYPES there).
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('narrations', 'narrations', true, 10485760, array[
+  'audio/mpeg', 'audio/mp3', 'audio/mp4', 'audio/x-m4a', 'audio/aac', 'audio/ogg', 'audio/webm',
+  'audio/wav', 'audio/x-wav', 'audio/wave'
+])
+on conflict (id) do update set
+  public = excluded.public,
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "narrations bucket: admins read" on storage.objects;
+create policy "narrations bucket: admins read" on storage.objects
+  for select to authenticated using (bucket_id = 'narrations' and (select public.is_admin()));
+drop policy if exists "narrations bucket: admins add" on storage.objects;
+create policy "narrations bucket: admins add" on storage.objects
+  for insert to authenticated with check (bucket_id = 'narrations' and (select public.is_admin()));
+drop policy if exists "narrations bucket: admins delete" on storage.objects;
+create policy "narrations bucket: admins delete" on storage.objects
+  for delete to authenticated using (bucket_id = 'narrations' and (select public.is_admin()));
+
+-- Saves a work's commentary, by an admin, with its audit_log line (the code in `note`). `reset` deletes the row
+-- instead, so the work's own commentary is used again. `base` is the updated_at the admin's page was opened with
+-- (null when the work had no row): if someone saved in between, nothing is written (40001). A new audio file must
+-- already be in the bucket (P0002 if not). Returns {saved_at, replaced_audio}: the next save's base (null after a
+-- reset), and the audio file this save took off the work, which the server then deletes.
+create or replace function public.admin_save_narration(
+  work_code text,
+  narration text,
+  narration_en text,
+  audio_path text,
+  base timestamptz default null,
+  reset boolean default false
+) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  current_at timestamptz;
+  old_audio text;
+  new_audio text := nullif(btrim(admin_save_narration.audio_path), '');
+  saved_at timestamptz;
+begin
+  if not public.is_admin() then
+    raise exception 'only an admin can change narrations' using errcode = '42501';
+  end if;
+  if coalesce(work_code, '') !~ '^[a-z0-9]{6}$' then
+    raise exception 'not a work code' using errcode = '22023';
+  end if;
+
+  select n.updated_at, n.audio_path into current_at, old_audio
+  from public.narrations n where n.code = work_code for update;
+  if current_at is distinct from admin_save_narration.base then
+    raise exception 'the narration was changed since it was opened' using errcode = '40001';
+  end if;
+
+  if reset then
+    delete from public.narrations n where n.code = work_code;
+    new_audio := null;
+  else
+    if new_audio is distinct from old_audio and new_audio is not null and not exists (
+      select 1 from storage.objects o where o.bucket_id = 'narrations' and o.name = new_audio
+    ) then
+      raise exception 'the audio file is not uploaded' using errcode = 'P0002';
+    end if;
+    insert into public.narrations as n (code, narration, narration_en, audio_path, updated_at, updated_by)
+    values (
+      work_code,
+      nullif(btrim(admin_save_narration.narration), ''),
+      nullif(btrim(admin_save_narration.narration_en), ''),
+      new_audio, now(), (select auth.uid())
+    )
+    on conflict (code) do update set
+      narration = excluded.narration, narration_en = excluded.narration_en, audio_path = excluded.audio_path,
+      updated_at = excluded.updated_at, updated_by = excluded.updated_by
+    returning n.updated_at into saved_at;
+  end if;
+
+  insert into public.audit_log (actor_id, action, note)
+  values ((select auth.uid()), 'save_narration', work_code);
+  return jsonb_build_object(
+    'saved_at', saved_at,
+    'replaced_audio', case when old_audio is distinct from new_audio then old_audio end
+  );
+end
+$$;
+revoke all on function public.admin_save_narration(text, text, text, text, timestamptz, boolean) from public;
+grant execute on function public.admin_save_narration(text, text, text, text, timestamptz, boolean) to authenticated;

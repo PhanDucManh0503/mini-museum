@@ -1,0 +1,55 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { publishPictures, type Pictures } from "@/lib/admin/pictures/publish";
+import type { Decision } from "./form";
+
+/**
+ * Carries out an admin's decision (P3.3) with a Supabase client acting as that admin: the database checks again that
+ * they are one (is_admin() in supabase/schema.sql) before it lets them read the original, write the public pictures
+ * or change the work.
+ *
+ * Approving makes the public pictures from the original first, then records the decision; if making them fails, the
+ * work stays pending and the admin can press again (docs/IMAGE-STORAGE.md, "Luồng: admin duyệt tranh").
+ */
+export type DecideResult =
+  | { ok: true; code: string }
+  | { ok: false; reason: "not_waiting" }
+  | { ok: false; reason: "not_admin" }
+  | { ok: false; reason: "failed"; step: string; error?: string };
+
+type Admin = Pick<SupabaseClient, "from" | "storage" | "rpc">;
+
+export async function decide(
+  supabase: Admin,
+  { artworkId, decision, note }: { artworkId: string; decision: Decision; note?: string },
+): Promise<DecideResult> {
+  let pictures: Pictures | null = null;
+
+  if (decision === "approve") {
+    const { data: work, error } = await supabase
+      .from("artworks")
+      .select("code, status, original_path, image_version")
+      .eq("id", artworkId)
+      .maybeSingle<{ code: string; status: string; original_path: string | null; image_version: number }>();
+    if (error) return failed("find work", error);
+    if (!work || work.status !== "pending" || !work.original_path) return { ok: false, reason: "not_waiting" };
+
+    const published = await publishPictures(supabase, { ...work, original_path: work.original_path });
+    if (!published.ok) return failed(published.step, published.error);
+    pictures = published.pictures;
+  }
+
+  const { data: code, error } = await supabase.rpc("review_artwork", {
+    artwork_id: artworkId,
+    decision,
+    note: note ?? null,
+    ...pictures,
+  });
+  if (error?.code === "P0002") return { ok: false, reason: "not_waiting" };
+  if (error?.code === "42501") return { ok: false, reason: "not_admin" };
+  if (error || typeof code !== "string") return failed("record decision", error);
+  return { ok: true, code };
+}
+
+function failed(step: string, error?: { message: string; code?: string } | null): DecideResult {
+  return { ok: false, reason: "failed", step, error: error ? `${error.code ?? ""} ${error.message}`.trim() : undefined };
+}

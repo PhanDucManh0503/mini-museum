@@ -49,7 +49,7 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Đồng ý của phụ huynh làm trên giấy, ngoài web: giáo viên phát giấy đồng ý (soạn từ trang quy định P2.2), thu lại, giữ danh sách "đã có giấy"; giấy không đưa lên web. Nên hỏi nhà trường đã có mẫu đồng ý chung đầu năm bao gồm việc đăng tranh lên web chưa. Giấy này cũng là phần "xác nhận đồng ý đăng" còn thiếu của D3. Trang quy định ghi: "Trước khi em đăng tranh, nhà trường cần bố mẹ em ký giấy đồng ý. Giáo viên chỉ xác nhận tài khoản khi đã nhận được giấy này. Nếu tài khoản của em đang "chờ xác nhận", em hãy hỏi giáo viên mỹ thuật."
   - Luồng: nhà trường xin giấy đồng ý của phụ huynh (Luật 91/2025/QH15) → học sinh đăng nhập, qua `/welcome` → `pending` → giáo viên đối chiếu họ tên/email Google (chỉ admin thấy) với danh sách lớp và giấy đồng ý → `active`, hoặc đổi tên hiển thị rồi xác nhận, hoặc `locked` kèm lý do. Chỉ `active` mới đăng tranh được, chặn bằng RLS (DB.3). Trước khi có P3.5, giáo viên đổi `status` bằng tay trong Supabase Table Editor.
   - Vai trò (chốt 12/12/2026): `super_admin` là **một tài khoản riêng** do trưởng bộ môn hoặc nhà trường giữ, có toàn quyền và là người duy nhất cấp/thu quyền `admin`; giáo viên (vd. giáo viên mỹ thuật) dùng Gmail của mình với vai trò `admin`: xác nhận/khoá học sinh, duyệt tranh, xử lý báo cáo, không đổi được vai trò của ai; học sinh là `student`. Người giữ project Supabase (D1) đứng trên `super_admin` và là đường cứu khi mất tài khoản này. Mọi tài khoản `admin`/`super_admin` bật xác minh 2 bước. Gmail mới phải có trong Test users của Google Auth Platform khi app còn ở chế độ Testing.
-  - Cấp quyền trước khi có P3.5: người đó đăng nhập và qua `/welcome` một lần, rồi chạy trong SQL Editor: `update public.profiles set role = 'admin', status = 'active' where id = (select id from auth.users where email = '<gmail>');`
+  - Tài khoản `super_admin` đầu tiên: người đó đăng nhập và qua `/welcome` một lần, rồi người giữ project chạy trong SQL Editor: `update public.profiles set role = 'super_admin', status = 'active' where id = (select id from auth.users where email = '<gmail>');`. Từ đó `super_admin` cấp/thu quyền `admin` ở `/admin/accounts` (P3.5); đổi chính `super_admin` thì vẫn làm trong SQL Editor như trên.
 - [ ] **D6. Dịch vụ AI dùng gói trả phí** (dữ liệu không bị dùng để huấn luyện) **hay miễn phí?** Đề xuất trả phí vì là ảnh của học sinh: gói miễn phí của Gemini cho Google dùng dữ liệu gửi lên để cải thiện sản phẩm. Chi phí ước tính 2–5 USD/tháng ([chọn model](#chọn-model-tra-ngày-10122026)). Chặn: P4.1.
   - 12/12/2026: thử trước bằng gói miễn phí của Gemini (`gemini-3.5-flash-lite`), chỉ trên tranh đã công khai
     (`npm run ai:eval`). Trước khi bật cho học sinh đăng tranh thật thì chốt lại D6.
@@ -80,7 +80,7 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Khu trưng bày theo thư mục Drive: Anime, Manga, Game, Chân dung (thay các chủ đề mẫu); thêm lọc theo chất liệu (bút bi xanh, bút bi màu, chì màu, chì than, màu nước) và "nhân vật từ" (tên game).
   - Sửa tên tranh, tên người vẽ, mô tả trực tiếp trong `src/lib/artworks/catalog.json`; chạy lại script không ghi đè các sửa này.
   - Còn: tên người vẽ và đồng ý đăng (D3).
-- [ ] **P1.2. Duyệt tour thật:** đã có bản nháp 10 điểm dừng trong `src/lib/artworks/catalog.ts` (Thu, Hạ, Đông → chì than → anime → game → manga → Go Beyond); giáo viên xem lại thứ tự và lời dẫn. Cần: P1.1.
+- [ ] **P1.2. Duyệt tour thật:** đã có bản nháp 10 điểm dừng trong `src/lib/artworks/catalog.ts` (Thu, Hạ, Đông → chì than → anime → game → manga → Go Beyond); giáo viên xem lại thứ tự và lời dẫn, rồi tự sửa ở `/admin/tour` (P3.6). Cần: P1.1.
 - [ ] **P1.3. Thuyết minh cho tranh lịch sử.** Cần: D4.
   - Viết nội dung, giáo viên duyệt.
   - Thu âm hoặc tạo file âm thanh một lần, lưu thành file (không phụ thuộc giọng đọc của máy người xem).
@@ -157,8 +157,11 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     `placeholder`) và chữ vẽ trên canvas dùng `useT()`. Test: `e2e/language.spec.ts`.
   - Thuyết minh: phòng 3D ghép câu giới thiệu (tên tranh, người vẽ, chất liệu, quá trình vẽ) bằng tiếng Anh và đọc
     bằng giọng tiếng Anh; lời của học sinh đọc bằng tiếng Anh khi tranh có bản dịch (`descriptionEn`, `narrationEn`
-    trong `catalog.json`, sửa tay được như `description`). Hiện mới dịch mô tả của Go Beyond (n6c2go). Tranh mới đăng
-    (P2.4) chưa có bản dịch: có thể cho AI ở P4 dịch lúc kiểm tra tranh.
+    trong `catalog.json`, sửa tay được như `description`). Hiện mới dịch mô tả của Go Beyond (n6c2go).
+  - Dịch tự động (13/12/2026): `npm run translate` gửi mô tả và lời thuyết minh chưa có bản dịch của tranh đã duyệt
+    cho Gemini và ghi vào `descriptionEn`, `narrationEn`; bản dịch đã có (kể cả sửa tay) không bị ghi đè
+    (`src/lib/ai/translate.ts`, có unit test). Chưa chạy thật: chờ `GEMINI_API_KEY`. Đọc lại bản dịch trước khi push.
+    Tranh học sinh tự đăng (P2.4) sau này có thể dịch ngay lúc AI kiểm tra tranh (P4).
   - Thêm (13/12/2026): tên, lời giới thiệu và ghi chú của tour có bản tiếng Anh (`titleEn`, `introEn`, `noteEn` trong
     `catalog.ts`); tiêu đề tab trình duyệt đổi theo ngôn ngữ (`src/lib/i18n/titles.ts`, thêm trang mới thì thêm tên
     vào đó).
@@ -171,24 +174,38 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
 ## Cơ sở dữ liệu (làm trước giai đoạn 2)
 
 - [ ] **DB.1. Tạo project Supabase**, lưu khóa vào `.env.local` và biến môi trường trên Vercel. Không commit khóa. Cần: D1.
-- [ ] **DB.2. Viết `supabase/schema.sql`** (đang trống). Nên ngồi chốt sơ đồ bảng cùng nhau trước khi viết. Sơ đồ và lý do: [DATABASE.md](DATABASE.md) (bảng `artworks` đang chờ duyệt, cho P2.4). Các bảng:
+  - Đã có (12/2026): project đang dùng để phát triển, khóa trong `.env.local`. Còn: chốt D1 (tài khoản chung của
+    nhóm hay trường) và đặt khóa trên Vercel khi deploy (P1.9).
+- [ ] **DB.2. Viết `supabase/schema.sql`**. Nên ngồi chốt sơ đồ bảng cùng nhau trước khi viết. Sơ đồ và lý do: [DATABASE.md](DATABASE.md) (bảng `artworks` đang chờ duyệt, cho P2.4). Các bảng:
   - `profiles`: id (= tài khoản đăng nhập), tên hiển thị, ảnh đại diện, giới thiệu ngắn, vai trò (`student` / `admin` / `super_admin`, xem D5), trạng thái (chờ xác nhận / hoạt động / bị khóa) và lý do khóa.
   - `artworks`: mã 6 ký tự, chủ nhân, tên tranh, chủ đề, mô tả, thuyết minh, file âm thanh, ảnh, kích thước ảnh, trạng thái, lý do từ chối, thời gian tạo/duyệt.
   - `tours`, `tour_stops`: tour và thứ tự các điểm dừng.
   - `reports`: báo cáo nội dung từ người xem.
   - `artwork_views`: đếm lượt xem (phục vụ thống kê).
   - `audit_log`: ai duyệt/ẩn/xóa gì, lúc nào.
+  - Đã có (13/12/2026) trong `supabase/schema.sql`: `profiles`, `artworks`, `audit_log`, `artwork_checks` (P4.3),
+    `artwork_views` (P3.9), `tours` (P3.6: điểm dừng là một mảng JSON, không tách `tour_stops`, lý do ở DATABASE.md),
+    `narrations` (P3.7). Còn: `reports` (P2.8).
 - [ ] **DB.3. Phân quyền ngay trong cơ sở dữ liệu (Row Level Security).** Cần: DB.2.
   - Người xem chỉ đọc được tác phẩm đã duyệt.
   - Học sinh chỉ thấy và sửa hồ sơ, tác phẩm của chính mình.
   - Chỉ admin duyệt/ẩn/xóa tác phẩm, sửa tour, đổi vai trò, khóa tài khoản, đọc báo cáo và nhật ký.
   - Xong khi: có test chứng minh học sinh A không đọc/sửa được tác phẩm chờ duyệt của học sinh B.
+  - Đã có (13/12/2026): bật RLS cho cả 7 bảng; học sinh chỉ đọc tranh của mình, không ghi thẳng vào bảng nào; mọi thay
+    đổi của admin đi qua hàm kiểm tra lại `is_admin()`. Đã thử từng phần trên Postgres chạy tạm, chưa có test tự động
+    chạy trên CI.
 - [ ] **DB.4. Kho ảnh (Supabase Storage).** Thiết kế và các luồng: [IMAGE-STORAGE.md](IMAGE-STORAGE.md). Cần: DB.1.
   - 3 kho: `originals` riêng tư (ảnh gốc, ảnh chờ duyệt; người ngoài không mở được kể cả khi biết link), `artworks` và `process` công khai (chỉ ảnh đã duyệt).
   - Khi duyệt thì tạo ảnh WebP (2000 px cho trang, 1024 px cho phòng 3D) vào kho công khai; ẩn/gỡ thì xoá ảnh công khai.
   - Cơ sở dữ liệu chỉ lưu đường dẫn trong kho; một hàm `publicImageUrl()` tạo link.
   - Google Drive chỉ dùng để thầy cô gom tranh gốc, nhập sang kho bằng script (DB.6); web không đọc ảnh thẳng từ Drive.
+  - Đã có (13/12/2026): kho `originals` (P2.4), `artworks` (P3.3) và thêm kho `narrations` cho file thuyết minh
+    (P3.7). Còn: kho `process` (QV.4).
 - [ ] **DB.5. Chuyển `repository.ts` sang đọc Supabase**, giữ nguyên tên và tham số các hàm. Trang và API không cần sửa. Cần: DB.2, DB.3.
+  - Phần đầu (13/12/2026, cùng P3.3): `repository.ts` gộp tranh trong `catalog.json` với tranh học sinh đăng đã được
+    duyệt, đọc qua `list_public_artworks()` (khóa công khai, chỉ trả cột người xem được thấy; tranh ẩn hoặc gỡ chỉ có
+    mã và trạng thái) trong `src/lib/artworks/published.ts`. Còn lại: chuyển 37 tranh của catalog vào bảng (DB.6)
+    rồi bỏ `catalog.json`.
 - [ ] **DB.6. Nhập tác phẩm của P1.1 vào cơ sở dữ liệu** ([luồng nhập](IMAGE-STORAGE.md#luồng-nhập-tranh-có-sẵn-từ-google-drive)): đổi `scripts/import-drive.mjs` từ ghi `catalog.json` + `public/artworks/` sang ghi bảng `artworks` + Storage; giữ nguyên mã 6 ký tự đang có để QR đã in vẫn mở được. Cần: P1.1, DB.5.
 - [ ] **DB.7. Sao lưu:** bật sao lưu tự động hoặc lịch xuất dữ liệu định kỳ; thử khôi phục một lần.
 - [ ] **DB.8. Không để project ngủ:** gói miễn phí tự tạm dừng sau 7 ngày không ai truy cập, làm mã QR đã in không mở được. Nâng gói Pro trong thời gian triển lãm hoặc đặt lịch gọi định kỳ.
@@ -197,7 +214,10 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     project thật.
   - Còn lại: thêm `CRON_SECRET` trên Vercel, deploy, xem lịch chạy trong Settings → Cron Jobs
     ([hướng dẫn](DEPLOY-VERCEL.md)).
-- [ ] **DB.9. Dọn tranh bỏ dở:** tranh `pending` mà sau 24 giờ vẫn chưa có ảnh (`original_path` trống: học sinh tắt máy giữa lúc tải lên) thì xoá, bằng `pg_cron` của Supabase (phải bật trong Dashboard) hoặc Vercel Cron. Chưa gấp: tranh bỏ dở không hiện ở đâu và không có file trong kho. Cần: P2.4.
+- [x] **DB.9** · _nhantrnh_ · **Dọn tranh bỏ dở:** tranh `pending` mà sau 24 giờ vẫn chưa có ảnh (`original_path` trống: học sinh tắt máy giữa lúc tải lên) thì xoá, bằng `pg_cron` của Supabase (phải bật trong Dashboard) hoặc Vercel Cron. Chưa gấp: tranh bỏ dở không hiện ở đâu và không có file trong kho. Cần: P2.4.
+  - Đã làm (13/12/2026) bằng Vercel Cron: `/api/clean-drafts` chạy mỗi ngày (`vercel.json`), xoá file còn sót trong
+    `originals/<chủ>/<mã tranh>` rồi xoá dòng; mỗi lần tối đa 200 tranh. Lúc xoá kiểm tra lại điều kiện, nên tranh vừa
+    tải xong ảnh thì giữ. Cần `SUPABASE_SECRET_KEY` và `CRON_SECRET` trên Vercel; chỉ chạy trên bản Production.
 
 ---
 
@@ -221,7 +241,7 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     - **Tên và giới thiệu** sửa xong thì chờ giáo viên duyệt (`pending_display_name`, `pending_bio`), trang công khai giữ bản cũ; bộ lọc tự chặn ngay số điện thoại, email, đường link. Học sinh không còn quyền ghi thẳng `display_name`.
     - **Trang công khai** `/artists/<mã 6 ký tự>`: chỉ đọc qua hàm `get_public_profile()` (tên, hình, giới thiệu; không trả id), chỉ tài khoản `active`; mã sai, tài khoản chờ xác nhận hoặc bị khoá đều 404. Không đưa vào sitemap, `noindex`: trang của trẻ em, người xem tìm tới qua tranh.
     - **Tranh trên hồ sơ:** `listArtworksByArtist(publicCode)` trong `repository.ts`, tạm trả rỗng; P2.4/DB.5 làm cho nó trả tranh thật.
-  - Giáo viên duyệt bản sửa (trước khi có P3.5), trong SQL Editor, thay `<mã>` bằng mã hồ sơ:
+  - Giáo viên duyệt bản sửa ở `/admin/accounts`, mục "Đổi tên, giới thiệu" (P3.5). Cách cũ trong SQL Editor, thay `<mã>` bằng mã hồ sơ:
     - Duyệt: `update public.profiles set display_name = coalesce(pending_display_name, display_name), bio = case when pending_bio is null then bio else nullif(pending_bio, '') end, pending_display_name = null, pending_bio = null where public_code = '<mã>';`
     - Từ chối: `update public.profiles set pending_display_name = null, pending_bio = null where public_code = '<mã>';`
     - Xem các bản đang chờ: `select public_code, display_name, pending_display_name, bio, pending_bio from public.profiles where pending_display_name is not null or pending_bio is not null;`
@@ -234,7 +254,7 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Đã làm: `/account/artworks/new` (chỉ tài khoản `active`; link ở `/account`), hai Server Action trong `src/lib/artworks/actions.ts` (tạo tranh `pending` + link tải lên, rồi mở ảnh bằng `sharp` kiểm tra và ghi nhận), khoá bí mật chỉ ở `src/lib/supabase/admin.ts`, mã mới tránh cả 37 mã trong `catalog.json`. Ảnh: JPG/PNG/WebP, ≤ 10 MB, cạnh dài ≤ 3000 px, cạnh ngắn ≥ 400 px. Chưa gọi AI (`src/lib/ai`) trên tranh học sinh: chờ D6 và trang quy định (P4.2, P4.3). Lỗi phía máy chủ ghi ra log (`[submit] …`), học sinh chỉ thấy "Chưa gửi được".
   - Đã thử (13/12/2026): tài khoản `active` gửi tranh → "Đã gửi tranh, đang chờ giáo viên duyệt" kèm mã; trong bảng là `pending`, có ảnh gốc trong `originals`; `/artworks/<mã>` trả 404, `/gallery` không có tranh; khoá công khai không đọc được bảng `artworks` và kho `originals`.
 - [x] **P2.5. Trang "Tác phẩm của tôi":** xem trạng thái (chờ duyệt / đã duyệt / cần sửa / bị từ chối, kèm lý do). Cần: P2.4.
-  - Đã làm: `/account/artworks` (link ở `/account` và sau khi gửi tranh): ảnh nhỏ, tên, khu, ngày gửi, mã, nhãn trạng thái, lời nhắn của giáo viên (`review_note`), link "Xem trong triển lãm" khi đã duyệt (chạy được sau P3.3 và DB.5). Đọc bằng `listMyArtworks()` trong `repository.ts` qua phiên của học sinh (RLS), không cache. Ảnh nhỏ `thumb.webp` (480 px) tạo lúc gửi tranh, xem bằng link tạm 1 giờ do máy chủ ký; kho `originals` vẫn đóng với học sinh. Không đổi `schema.sql`.
+  - Đã làm: `/account/artworks` (link ở `/account` và sau khi gửi tranh): ảnh nhỏ, tên, khu, ngày gửi, mã, nhãn trạng thái, lời nhắn của giáo viên (`review_note`), link "Xem trong triển lãm" khi đã duyệt. Đọc bằng `listMyArtworks()` trong `repository.ts` qua phiên của học sinh (RLS), không cache. Ảnh nhỏ `thumb.webp` (480 px) tạo lúc gửi tranh, xem bằng link tạm 1 giờ do máy chủ ký; kho `originals` vẫn đóng với học sinh. Không đổi `schema.sql`.
   - Đã thử (13/12/2026): danh sách hiện đủ tranh, mới nhất trên cùng; tranh gửi sau P2.5 có ảnh nhỏ, tranh gửi trước hiện "Chưa có ảnh xem trước".
 - [ ] **P2.6. Sửa thông tin tác phẩm:** mã và QR giữ nguyên; sửa tác phẩm đã duyệt thì quay lại chờ duyệt. Cần: P2.5.
 - [ ] **P2.7. Yêu cầu xóa tác phẩm:** nút gửi yêu cầu và lưu yêu cầu (admin xử lý ở P3.4). Cần: P2.5.
@@ -246,19 +266,106 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
 
 ## Giai đoạn 3: Khu quản trị
 
-- [ ] **P3.1. Bảo vệ khu `/admin`:** chỉ tài khoản có vai trò `admin` hoặc `super_admin` vào được; kiểm tra ở cả máy chủ và cơ sở dữ liệu, không chỉ ẩn nút trên giao diện. Nên làm đầu tiên trong giai đoạn này.
+- [x] **P3.1** · _nhantrnh_ · **Bảo vệ khu `/admin`:** chỉ tài khoản có vai trò `admin` hoặc `super_admin` vào được; kiểm tra ở cả máy chủ và cơ sở dữ liệu, không chỉ ẩn nút trên giao diện. Nên làm đầu tiên trong giai đoạn này.
   - Xong khi: tài khoản học sinh gọi thẳng API quản trị cũng bị từ chối.
-- [ ] **P3.2. Trang tổng quan:** số tài khoản, số tác phẩm, số đang chờ duyệt, báo cáo chưa xử lý. Cần: P3.1.
-- [ ] **P3.3. Hàng chờ duyệt.** Cần: P3.1.
+  - Đã làm (13/12/2026): trang và Server Action kiểm tra bằng `src/lib/admin/access.ts` (admin hoặc super_admin,
+    tài khoản `active`; người khác thấy 404, chưa đăng nhập thì sang trang đăng nhập). Cơ sở dữ liệu kiểm tra lại bằng
+    `is_admin()` trong `supabase/schema.sql`: admin đọc được mọi hồ sơ và tranh, đọc ảnh gốc, ghi kho ảnh công khai,
+    và chỉ admin gọi được `review_artwork()`. Mọi thao tác của admin chạy bằng phiên đăng nhập của chính họ, không
+    dùng khóa bí mật. Đã thử trên Postgres 16 chạy tạm: học sinh và admin bị khóa gọi `review_artwork()` đều bị từ
+    chối, học sinh không đọc được tranh hay ảnh gốc của người khác, người xem không đọc được bảng nào. Test: unit test
+    trong `src/lib/admin/`, `e2e/admin.spec.ts`.
+- [x] **P3.2** · _nhantrnh_ · **Trang tổng quan:** số tài khoản, số tác phẩm, số đang chờ duyệt, báo cáo chưa xử lý. Cần: P3.1.
+  - Đã làm (13/12/2026): đầu trang `/admin` có số tranh chờ duyệt, tranh đang triển lãm, tài khoản, tài khoản chờ xác
+    nhận, và số tranh đang chờ học sinh sửa. Báo cáo chưa xử lý: thêm khi có bảng `reports` (P2.8).
+- [x] **P3.3** · _nhantrnh_ · **Hàng chờ duyệt.** Cần: P3.1.
   - Xem ảnh lớn và thông tin; ba nút Duyệt / Yêu cầu sửa (kèm lời nhắn) / Từ chối (kèm lý do).
   - Duyệt thì tạo ảnh công khai từ bản gốc, ghi `audit_log`, cập nhật trang công khai ngay (`updateTag("artworks")` trong Server Action). Luồng chi tiết: [IMAGE-STORAGE.md](IMAGE-STORAGE.md#luồng-admin-duyệt-tranh).
-- [ ] **P3.4. Quản lý tác phẩm:** tìm, sửa, ẩn, hiện lại, gỡ, xử lý yêu cầu xóa; mọi thao tác ghi `audit_log`. Cần: P3.1.
-- [ ] **P3.5. Quản lý tài khoản:** xem danh sách, xác nhận tài khoản chờ, đổi tên hiển thị, khóa/mở khóa kèm lý do, cấp/thu quyền admin. Xóa tài khoản phải xác nhận 2 bước. Cần: P3.1.
+  - Đã làm (13/12/2026): `/admin` liệt kê tranh đã tải ảnh xong, cũ nhất trước, ảnh gốc mở bằng link 10 phút. Duyệt:
+    máy chủ tạo `display.webp` 2000 px, `texture.webp` 1024 px và `share.jpg` 1200×630 vào kho công khai `artworks`
+    (`<mã>/v<n>/`), rồi `review_artwork()` đổi trạng thái và ghi `audit_log` trong một bước (bấm hai lần hay hai admin
+    cùng bấm thì chỉ một lần có hiệu lực). Yêu cầu sửa và từ chối bắt buộc có lời nhắn (≤ 300 ký tự) cho học sinh.
+    Tranh đã duyệt hiện ngay ở triển lãm, phòng 3D, trang tác phẩm và trang hồ sơ của học sinh (DB.5, phần đầu).
+  - **Cần làm trên Supabase trước khi dùng:** chạy lại `supabase/schema.sql` (thêm `is_admin`, `audit_log`,
+    `review_artwork`, `list_public_artworks`, kho `artworks`); cấp quyền admin như ở D5. Chưa chạy: trang vẫn chạy
+    như cũ khi thiếu các hàm này (log ghi "list_public_artworks() is missing").
+  - Chưa thử với tài khoản admin thật (cần bước trên). Khi thử: xem ảnh trong phòng 3D có hiện không (ảnh nằm ở
+    tên miền Supabase, cần CORS; kho công khai của Supabase cho phép mặc định).
+- [x] **P3.4** · _nhantrnh_ · **Quản lý tác phẩm:** tìm, sửa, ẩn, hiện lại, gỡ, xử lý yêu cầu xóa; mọi thao tác ghi `audit_log`. Cần: P3.1.
+  - Đã làm (13/12/2026): `/admin/artworks`, các mục Đang trưng bày, Đã ẩn, Chờ duyệt, Cần sửa, Từ chối, Đã gỡ (kèm số
+    tranh); tìm theo mã 6 ký tự hoặc tên tranh. Mỗi tranh có Sửa thông tin (tên, khu, chất liệu, nhân vật từ, mô tả;
+    kiểm tra như form đăng tranh), Ẩn khỏi triển lãm (lý do không bắt buộc), Hiện lại, Gỡ hẳn (phải đánh dấu ô xác
+    nhận; gỡ rồi không hiện lại được).
+  - Mỗi việc là một hàm trong `supabase/schema.sql` kiểm tra người gọi và ghi `audit_log` cùng lúc:
+    `admin_set_artwork_status` (ẩn, hiện lại, gỡ) và `admin_edit_artwork`. Ẩn và gỡ xoá ảnh công khai trong kho
+    `artworks` (link và mã QR hiện "không còn trưng bày" / "đã gỡ"); hiện lại tạo ảnh mới từ ảnh gốc với số phiên bản
+    mới, nên không có ảnh cũ nào còn trong bộ nhớ đệm. Mã tranh giữ nguyên.
+  - Chưa làm: xử lý yêu cầu xoá chờ P2.7 (học sinh gửi yêu cầu); tới lúc đó admin gỡ tay. 37 tranh nhập từ Google
+    Drive vẫn sửa trong `catalog.json` tới DB.6.
+  - Đã thử trên Postgres 16 chạy tạm: học sinh bị từ chối; ẩn hai lần, hiện lại tranh không có ảnh gốc, sửa hay hiện
+    lại tranh đã gỡ đều bị từ chối; người xem chỉ thấy mã và trạng thái của tranh đã gỡ. Unit test trong
+    `src/lib/admin/`; e2e: `e2e/admin.spec.ts`. Chưa thử với tài khoản thật: cần chạy lại `supabase/schema.sql`.
+- [x] **P3.5** · _nhantrnh_ · **Quản lý tài khoản:** xem danh sách, xác nhận tài khoản chờ, đổi tên hiển thị, khóa/mở khóa kèm lý do, cấp/thu quyền admin. Xóa tài khoản phải xác nhận 2 bước. Cần: P3.1.
   - Chỉ `super_admin` cấp/thu quyền `admin` và đụng được tới tài khoản admin; kiểm tra trong một hàm của cơ sở dữ liệu (vd. `set_role`), không chỉ ẩn nút. Mọi lần đổi quyền ghi `audit_log`.
-- [ ] **P3.6. Quản lý tour:** thêm/bớt điểm dừng, kéo thả đổi thứ tự, sửa lời dẫn. Cần: P3.1.
-- [ ] **P3.7. Quản lý thuyết minh:** tải file âm thanh lên cho một tác phẩm, hoặc tạo bằng công cụ đọc văn bản rồi nghe thử trước khi lưu. Cần: P3.1.
+  - Đã làm (13/12/2026): `/admin/accounts`, các mục Chờ xác nhận (cũ nhất trước), Đổi tên, giới thiệu, Đang khoá,
+    Admin, Tất cả. Mỗi tài khoản có tên và email Google (chỉ admin thấy, để đối chiếu danh sách lớp và giấy đồng ý,
+    D5), số tranh đã gửi; nút Xác nhận, Mở khoá, Duyệt / Bỏ tên và giới thiệu mới (P2.3); mở ra mới thấy Đổi tên hiển
+    thị (kiểm tra như form của học sinh), Khoá (bắt buộc lý do, học sinh thấy ở `/account`), Cấp / Thu quyền admin
+    (chỉ `super_admin`), Xoá tài khoản.
+  - Mỗi việc là một hàm trong `supabase/schema.sql` kiểm tra người gọi và ghi `audit_log` cùng lúc:
+    `can_manage_account()` (admin đổi được học sinh; tài khoản admin chỉ `super_admin` đổi được; không ai tự đổi
+    tài khoản mình; `super_admin` chỉ đổi trong SQL Editor), `admin_set_account_status`, `admin_rename_account`,
+    `admin_review_profile`, `set_role` (chỉ `super_admin`; chỉ tài khoản đã xác nhận mới thành admin).
+  - Xoá 2 bước: mở mục Xoá rồi gõ đúng tên hiển thị. Máy chủ hỏi `admin_account_for_deletion()` (có được xoá
+    không), rồi dùng khóa bí mật xoá ảnh gốc, ảnh công khai, rồi tài khoản Google đăng nhập; hồ sơ và tranh đi theo
+    (`on delete cascade`). `audit_log` chỉ ghi mã hồ sơ. Cần `SUPABASE_SECRET_KEY` trên Vercel (P2.4 cũng cần).
+  - Đã thử trên Postgres 16 chạy tạm: học sinh bị từ chối mọi việc; admin không đổi được admin khác, chính mình hay
+    `super_admin`; khoá thiếu lý do bị từ chối; duyệt giới thiệu rỗng thì xoá giới thiệu cũ; `super_admin` cấp và thu
+    quyền admin, admin bị khoá mất quyền ngay. Unit test trong `src/lib/admin/`; e2e: `e2e/admin.spec.ts`.
+  - Chưa thử với tài khoản thật: cần chạy lại `supabase/schema.sql` như ở P3.3.
+- [x] **P3.6** · _nhantrnh_ · **Quản lý tour:** thêm/bớt điểm dừng, kéo thả đổi thứ tự, sửa lời dẫn. Cần: P3.1.
+  - Đã làm (13/12/2026): trang `/admin/tour` sửa tên, lời giới thiệu và các điểm dừng (lời dẫn tiếng Việt và tiếng
+    Anh), đổi thứ tự bằng kéo thả hoặc nút lên, xuống (điện thoại, bàn phím), tìm tranh để thêm (cả tranh học sinh đăng,
+    không chỉ 37 tranh của `catalog.json`). Lưu một lần cả tour, qua `admin_save_tour()`; hai admin cùng sửa thì người
+    lưu sau được báo, không ghi đè. Thứ tự tour cũng là số trên nhãn in và thứ tự trong phòng 3D: trang nhắc in lại nhãn.
+    Chưa lưu lần nào (hoặc chưa chạy lại `supabase/schema.sql`) thì trang web dùng tour trong `catalog.ts`. Đã thử SQL
+    trên Postgres chạy tạm; unit test trong `src/lib/admin/tour/` và `src/lib/artworks/tours.test.ts`; xem giao diện
+    bằng tour mặc định. Cần chạy lại `supabase/schema.sql`.
+- [x] **P3.7** · _nhantrnh_ · **Quản lý thuyết minh:** tải file âm thanh lên cho một tác phẩm, hoặc tạo bằng công cụ đọc văn bản rồi nghe thử trước khi lưu. Cần: P3.1.
+  - Đã làm (13/12/2026): trang `/admin/narration` (mục "Thuyết minh" trong menu quản trị) liệt kê mọi tranh đang
+    triển lãm, cả 37 tranh của `catalog.json` lẫn tranh học sinh đăng, tranh chưa có thuyết minh xếp đầu, kèm ô tìm.
+    Mở một tranh (`?ma=<mã>`) để viết lời thuyết minh tiếng Việt và tiếng Anh, nghe thử bằng giọng đọc của trình duyệt
+    (đúng thứ người xem nghe khi tranh không có file), chọn file ghi âm (MP3, M4A, AAC, OGG, WEBM, WAV, tối đa 10 MB)
+    và nghe thử ngay trên máy trước khi lưu. Bấm lưu thì file mới tải thẳng lên kho `narrations` qua link ký sẵn, rồi
+    lưu cả thuyết minh một lần qua `admin_save_narration()`; file cũ bị thay thì xoá. Hai admin cùng sửa thì người lưu
+    sau được báo, không ghi đè. Có nút dùng lại thuyết minh gốc của tranh.
+  - Thuyết minh lưu ở bảng `narrations`, mỗi tranh một dòng theo mã, thay cho thuyết minh gốc ở trang tranh, tour và
+    phòng 3D (`src/lib/artworks/narrations.ts`, gộp trong `repository.ts`). Tạo giọng đọc bằng AI thành file là
+    3D.8. Đã thử SQL trên Postgres chạy tạm; unit test trong `src/lib/admin/narration/` và
+    `src/lib/artworks/narrations.test.ts`; xem giao diện với một file thử. Chưa thử tải file thật lên Supabase: cần
+    chạy lại `supabase/schema.sql`.
 - [ ] **P3.8. Xử lý báo cáo nội dung:** xem, ẩn tác phẩm bị báo cáo, đánh dấu đã xử lý. Cần: P2.8, P3.4.
-- [ ] **P3.9. Thống kê:** đếm lượt xem, số liệu theo tác phẩm và chủ đề, tác phẩm mới theo tháng; xuất Excel nếu cần. Cần: P3.1.
+- [x] **P3.9** · _nhantrnh_ · **Thống kê:** đếm lượt xem, số liệu theo tác phẩm và chủ đề, tác phẩm mới theo tháng; xuất Excel nếu cần. Cần: P3.1.
+  - Đã làm (13/12/2026): `/admin/stats` có lượt xem 30 ngày qua (cột theo ngày) và 10 tranh xem nhiều nhất, tranh đang
+    triển lãm theo khu và chất liệu (kể cả 37 tranh của `catalog.json`), tranh học sinh gửi và được duyệt theo tháng,
+    số lần AI xem tranh và chi phí AI theo tháng (P4.3), tranh và tài khoản theo trạng thái. Nút "Tải file Excel"
+    (`/api/admin/stats-xlsx`, file `.xlsx` thật: Excel tiếng Việt mở CSV bị dồn một cột).
+  - Lượt xem: mở trang một bức tranh là một lượt, mỗi tab một lần mỗi tranh. Máy chủ (`/api/views`) cộng vào bảng
+    `artwork_views` một số cho mỗi tranh mỗi ngày; không lưu gì về người xem. Chỉ đếm trên bản Production
+    (`VERCEL_ENV=production`) và chỉ tranh đang triển lãm; cần `SUPABASE_SECRET_KEY`. Phòng 3D chưa đếm.
+  - Số liệu cộng trong `admin_stats()` (chỉ admin gọi được). Đã thử trên Postgres chạy tạm; unit test trong
+    `src/lib/admin/stats/stats.test.ts` (cả file Excel, mở lại bằng openpyxl); xem giao diện bằng dữ liệu giả. Cần chạy lại
+    `supabase/schema.sql`.
+  - Bố cục dashboard (13/12/2026), theo thứ tự đọc của báo cáo: **Việc cần làm** (tranh chờ duyệt, tranh AI gắn cờ,
+    tài khoản và hồ sơ chờ, ngân sách AI; việc trễ nhất trước, mỗi việc một nút đi tới chỗ xử lý) › **Tổng quan** (thẻ
+    số kèm so với kỳ trước) › **Xu hướng** (lượt xem theo ngày, từng khu kèm đường nhỏ) › **Quy trình duyệt** (mất bao
+    lâu từ lúc gửi tới lúc có quyết định, kết quả, theo tháng) › **Từng bức tranh**. Chọn kỳ 7 / 30 / 90 ngày
+    (`?ky=`), so với kỳ dài bằng nó ngay trước đó. Trang `/admin` dùng lại phần "Việc cần làm" và bốn thẻ số.
+  - Ngưỡng tô màu nằm ở `src/lib/admin/stats/thresholds.ts` (chú giải đọc từ cùng chỗ): chờ duyệt dưới 24 giờ là kịp, 24–48
+    giờ sắp trễ, từ 48 giờ trễ (mục tiêu trả lời trong 2 ngày); chi phí AI dưới 80% ngân sách 5 USD/tháng là ổn;
+    so kỳ trước tăng từ +25% / +10% đến +25% / −10% đến +10% / giảm từ −10%, kỳ trước dưới 10 thì không so. Đỏ, vàng,
+    xanh, tím chỉ dùng cho mức đánh giá; số lượng vẽ màu chàm. Biểu đồ có chú thích khi rê chuột, chạm hoặc dùng bàn
+    phím, có nút xem dạng bảng; bảng nào cũng sắp xếp được.
 - [ ] **P3.10. Test Playwright:** admin duyệt → tác phẩm xuất hiện ở `/gallery`; admin ẩn → link cũ hiện thông báo. Cần: P3.3, P3.4.
 
 ---
@@ -302,13 +409,24 @@ Giá và tên model đổi nhanh: xem lại trang giá trước khi làm. Chất
     việc đăng. Mỗi tài khoản tối đa 20 lần/ngày (đếm trong bộ nhớ từng máy chủ), mỗi lần gọi
     ghi chi phí vào log.
   - Còn lại: tạo khóa Gemini và chạy `npm run ai:eval`; chốt D6 và D1 (ai giữ tài khoản AI) trước khi thêm khóa vào
-    Vercel; nếu trả phí thì đặt giới hạn chi tiêu hằng tháng trong trang quản lý. Lưu chi phí vào database khi có DB.
+    Vercel; nếu trả phí thì đặt giới hạn chi tiêu hằng tháng trong trang quản lý. Lưu chi phí vào database khi có DB
+    (lần xem trong hàng chờ duyệt đã lưu ở `artwork_checks.cost_usd`, P4.3).
 - [ ] **P4.2. Đề xuất chủ đề khi đăng tranh.** Cần: P4.1, P2.4.
   - AI xem ảnh và gợi ý chủ đề ngay trong form đăng tranh; học sinh/admin sửa được trước khi lưu.
   - Kết quả AI được kiểm tra bằng Zod, lỗi thì bỏ qua (không chặn việc đăng).
-- [ ] **P4.3. Hỗ trợ kiểm duyệt.** Cần: P4.1, P3.3.
+- [x] **P4.3** · _nhantrnh_ · **Hỗ trợ kiểm duyệt.** Cần: P4.1, P3.3.
   - AI kiểm tra ảnh và mô tả, gắn cờ "cần xem kỹ" kèm lý do ngắn, hiện trong hàng chờ duyệt.
   - Không tự duyệt hay tự từ chối.
+  - Đã làm (13/12/2026): mỗi tranh trong hàng chờ `/admin` có ô "AI: cần xem kỹ" kèm lý do (vàng), hoặc "AI không
+    thấy gì cần chú ý", cùng khu, chất liệu, nhân vật AI đoán (báo khi khác khu học sinh chọn). Bộ lọc an toàn của AI
+    không chịu xem cũng tính là cần xem kỹ. Chỉ là gợi ý: nút Duyệt, Yêu cầu sửa, Từ chối vẫn như cũ.
+  - Tranh chưa có kết quả thì trang hỏi `/api/admin/ai-check` (chỉ admin), lần lượt từng tranh, trong lúc admin vẫn
+    duyệt tranh khác. Máy chủ đọc ảnh gốc bằng phiên của admin, thu về 1024 px, gọi AI như form đăng tranh
+    (`checkForReview()` trong `src/lib/ai/`), rồi lưu vào bảng `artwork_checks` (chỉ admin đọc; học sinh không thấy).
+    Mỗi ảnh chỉ gọi một lần; học sinh gửi ảnh mới thì xem lại. Tối đa 2 lần/tranh và 300 lần/ngày mỗi máy chủ.
+  - AI chưa bật (không có `GEMINI_API_KEY` hay `ANTHROPIC_API_KEY`) thì hàng chờ như trước. Đã thử SQL trên Postgres
+    chạy tạm, unit test trong `src/lib/admin/review/ai.test.ts`, xem giao diện bằng dữ liệu giả. Chưa thử với tài
+    khoản và khoá AI thật: cần chạy lại `supabase/schema.sql`.
 - [ ] **P4.4. Bộ ảnh kiểm thử cho AI** (khoảng 30–50 ảnh đã biết đáp án) để đo AI đoán chủ đề và gắn cờ đúng bao nhiêu phần trăm trước khi bật cho người dùng thật. Cần: P4.2, P4.3.
   - Có sẵn: 37 tranh đã nhập từ Drive, đáp án thể loại và chất liệu lấy từ thư mục (`catalog.json`).
   - Xong khi: có con số độ chính xác ghi lại trong file này.
@@ -316,10 +434,32 @@ Giá và tên model đổi nhanh: xem lại trang giá trước khi làm. Chất
     đúng chất liệu, số tranh bị gắn cờ nhầm (tranh đã duyệt đều ổn) và chi phí (37 tranh: 0 USD trên gói miễn phí của
     Gemini, khoảng 0,01 USD trên Claude). Chưa chạy: chờ khóa API. Chưa có ảnh "cần xem kỹ" thật để đo phần bắt đúng.
 - [ ] **P4.5. Hỗ trợ viết giới thiệu:** gợi ý câu, sửa chính tả trong form đăng tranh; học sinh xem, sửa, bấm xác nhận mới lưu. Cần: P4.1.
-- [ ] **P4.6. Tóm tắt thống kê** cho admin bằng lời (vd. "Tháng này có 34 tác phẩm mới, chủ đề Động vật tăng mạnh"). Cần: P4.1, P3.9.
-- [ ] **P4.7. Trợ lý hỏi đáp cho admin.** Cần: P4.1.
+- [x] **P4.6** · _nhantrnh_ · **Tóm tắt thống kê** cho admin bằng lời (vd. "Tháng này có 34 tác phẩm mới, chủ đề Động vật tăng mạnh"). Cần: P4.1, P3.9.
+  - Đã làm (13/12/2026): phần "Tóm tắt" đầu trang `/admin/stats`. Máy chủ tự rút các ý chính từ đúng số liệu của
+    dashboard (`src/lib/admin/stats/summary.ts`: lượt xem so kỳ trước, tranh gửi và duyệt, thời gian chờ duyệt, việc
+    đang chờ, khu xem nhiều nhất, khu tăng hoặc giảm mạnh, tranh xem nhiều nhất, tranh chưa ai xem, chi phí AI); các ý
+    này luôn hiện, kể cả khi không có AI. Có AI thì AI viết lại thành một đoạn 2–4 câu (`src/lib/ai/stats-summary.ts`),
+    hiện sau khi trang đã tải.
+  - AI chỉ được chép số: đoạn văn có con số nào không nằm trong các ý thì bỏ, chỉ hiện các ý. Chỉ gửi số đếm, tỉ lệ,
+    tên khu và tên tranh đã công khai, không gửi ảnh hay tên học sinh, nên dùng gói miễn phí của Gemini được.
+  - Cùng các ý thì dùng lại đoạn đã viết (cache vài giờ); tối đa 60 lần gọi/ngày mỗi máy chủ. Chi phí mỗi lần gọi ghi
+    vào log, chưa cộng vào thẻ chi phí AI (thẻ đó đọc `artwork_checks`). Unit test cạnh từng file; chưa thử với khoá
+    AI thật.
+- [x] **P4.7** · _nhantrnh_ · **Trợ lý hỏi đáp cho admin.** Cần: P4.1.
   - Chỉ đọc dữ liệu qua vài truy vấn cố định (đếm tác phẩm chờ duyệt, thống kê theo chủ đề, báo cáo theo tháng).
   - Không tự xóa, sửa hay đổi quyền; nếu được yêu cầu thì chỉ hướng dẫn admin tự làm.
+  - Đã làm (13/12/2026): trang `/admin/assistant` (mục "Trợ lý" trong menu quản trị), có câu hỏi gợi ý. Máy chủ đọc
+    số liệu bằng các truy vấn cố định (`admin_stats()` cho 7, 30 và 90 ngày theo phiên của admin, tranh đang triển
+    lãm) và viết thành các câu bằng chính các hàm của trang thống kê (`src/lib/admin/assistant/data.ts`): việc đang
+    chờ, từng kỳ (lượt xem, tranh gửi và duyệt, thời gian duyệt, từng khu, 5 tranh xem nhiều nhất), tranh theo khu và
+    chất liệu, trạng thái tranh và tài khoản, 12 tháng gần nhất kèm chi phí AI, và hướng dẫn các trang quản trị.
+  - AI không có công cụ hay quyền gì: chỉ nhận câu hỏi và các câu đó, trả lời kèm phần đã dùng (hiện thành link tới
+    trang có số liệu). Câu trả lời có con số không nằm trong số liệu hay câu hỏi thì không hiện. Hỏi việc phải sửa
+    (duyệt, ẩn, khoá…) thì trợ lý chỉ cách làm ở trang nào. Không gửi ảnh, tên học sinh hay thông tin tài khoản, nên
+    dùng gói miễn phí của Gemini được. Mỗi câu hỏi trả lời riêng, không nhớ hội thoại.
+  - Tối đa 40 câu/ngày mỗi admin và 200 câu/ngày mỗi máy chủ; chi phí ghi vào log. Trang có mục "Trợ lý đọc những số
+    liệu nào?" liệt kê đúng các câu gửi cho AI. Unit test cạnh từng file; xem giao diện bằng câu trả lời giả. Chưa thử
+    với khoá AI thật.
 - [ ] **P4.8. Tranh tương tự và tìm theo ý nghĩa:** tạo embedding cho mỗi tranh khi được duyệt, lưu bằng pgvector; trang tác phẩm hiện "Tranh tương tự", ô tìm kiếm hiểu câu như "cô gái tóc xanh". Cần: P4.1, DB.2.
 
 ---
@@ -372,7 +512,19 @@ Phòng tranh 3D để người xem dạo quanh như đi triển lãm thật. Th�
 - [x] **3D.3. Ảnh tranh riêng cho 3D:** `textureUrl`, bản 1024 px (WebP, 3,9 MB cho 37 tranh) do script nhập ảnh tạo; phòng 3D không tải ảnh 2000 px nữa. Khi có kho ảnh (DB.4) thì thành `texture.webp`.
 - [x] **3D.5. Thuyết minh khi tự dạo (ngoài tour):** đứng trước một bức tranh (đúng phòng, nhìn về phía tranh, không xa quá chỗ đứng xem 2 m) thì hiện thẻ "Trước mặt bạn" có nút "Nghe thuyết minh"; khung thông tin tranh cũng có nút này. Dưới khung mỗi bức tranh trong phòng có nút loa "Nghe" (bấm lại thành "Dừng"); bấm từ xa thì đi tới tranh rồi nghe. Người xem tự chọn nghe, không tự phát. Lời đọc như trong tour nhưng bỏ lời dẫn viết riêng cho tour; quay đi hay đi chỗ khác thì dừng. (`src/lib/gallery-3d/facing.ts`)
 - [ ] **3D.7. Học sinh tự thu âm giới thiệu tranh của mình** ngay trong form đăng tranh (P2.4): ghi âm trên trình duyệt, nghe lại, gửi kèm tranh, admin duyệt cùng tranh.
-- [ ] **3D.8. Giọng đọc AI tiếng Việt cho tranh không có bản thu âm:** tạo file âm thanh một lần khi tác phẩm được duyệt, lưu lại để phát; giáo viên/admin nghe thử trước khi bật.
+- [x] **3D.8** · _nhantrnh_ · **Giọng đọc AI tiếng Việt cho tranh không có bản thu âm:** tạo file âm thanh một lần khi tác phẩm được duyệt, lưu lại để phát; giáo viên/admin nghe thử trước khi bật.
+  - Đã làm (13/12/2026): ở `/admin/narration` (P3.7) có ô "Giọng đọc AI": chọn một trong 4 giọng (ấm áp, nhẹ nhàng,
+    rõ ràng, vui tươi), bấm tạo thì AI đọc lời tiếng Việt đang viết thành file MP3 (`gemini-3.8-flash-tts`,
+    `src/lib/ai/voice.ts`). File vào kho `narrations` dưới một tên mới, admin nghe thử, bấm "Lưu thuyết minh" thì người
+    xem mới nghe thấy (trang tranh, tour, phòng 3D). Tạo lại giọng khác thì file vừa tạo trước đó bị xoá; sửa lời sau
+    khi tạo thì trang nhắc tạo lại.
+  - Khác kế hoạch: không tự tạo khi duyệt tranh mà để admin bấm cho từng tranh. Vì admin phải nghe thử trước khi bật,
+    và không tốn tiền cho tranh chưa cần giọng đọc.
+  - Chi phí: khoảng $0.007 cho 30 giây đọc (giá giới thiệu đến 31/12/2026, sau đó gấp đôi); mỗi admin tối đa 40 lần,
+    cả trang 150 lần mỗi ngày. Chỉ chạy với `GEMINI_API_KEY`.
+  - Chưa thử với khóa thật: cần thêm khóa rồi tạo thử vài tranh, nghe chất lượng tiếng Việt và so với hai phương án
+    khác trong bảng chọn model (VieNeu-TTS, FPT.AI). Gói miễn phí của Gemini cho Google dùng lời gửi lên (D6); lời
+    thuyết minh vốn công khai nên ít rủi ro hơn ảnh.
 - [x] **3D.9. Không đi xuyên đồ vật:** chặn va chạm với ghế, bục tượng, nhân vật.
   - Đã làm (12/12/2026): vị trí ghế, chậu cây, bục tượng và hai nhân vật đứng ở sảnh nằm trong `layout.ts` (trước ở
     `scene.tsx`), mỗi thứ là một ô trên sàn theo kích thước đo từ mô hình. Đi bằng phím thì trượt dọc theo đồ vật; bấm
@@ -438,8 +590,10 @@ Phòng tranh 3D để người xem dạo quanh như đi triển lãm thật. Th�
     Mỗi nhóm một kênh Supabase Realtime (`museum:group:<mã>`); chỉ gửi mã phòng, số thứ tự tranh và cờ đang thuyết
     minh, người theo kiểm lại với bố cục triển lãm (`src/lib/gallery-3d/group.ts`, có unit test); ô nhập mã chỉ nhận
     chữ số và không hiện cho ai khác. Đã thử 2 trình duyệt: vào nhóm, sang phòng, mở tranh, nghe thuyết minh, kết thúc.
-  - **Còn:** chỉ tài khoản giáo viên được dẫn (cần vai trò tài khoản, phần P2/P3; hiện ai cũng dẫn được); tạm dừng
-    thuyết minh cho cả nhóm; e2e (CI chưa có Supabase Realtime); thử với cả lớp trên điện thoại thật.
+  - Thêm (13/12/2026): người dẫn bấm "Tạm dừng" / "Tiếp tục" thì thuyết minh của cả nhóm dừng và đọc tiếp theo;
+    người vừa vào nhóm tới ngay bức tranh người dẫn đang xem (trước đó có lúc bị đẩy ngược ra cửa phòng).
+  - **Còn:** chỉ tài khoản giáo viên được dẫn (cần vai trò tài khoản, phần P2/P3; hiện ai cũng dẫn được); e2e
+    (CI chưa có Supabase Realtime); thử với cả lớp trên điện thoại thật.
 - [x] **3D.16. Phòng con theo bộ sưu tập, khi có nhiều tranh.** Bây giờ mỗi khu lớn là một phòng; khi học sinh tự
   đăng tranh (P2.4) sẽ có hàng trăm tranh, một phòng không chứa nổi. Đã làm (12/12/2026); với 37 tranh thật chưa khu
   nào đủ lớn nên phòng 3D trông như cũ. Xem thử trên máy dev: `/gallery/3d?demo=300` (hoặc `?demo=1000`), dữ liệu giả

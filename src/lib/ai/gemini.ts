@@ -1,22 +1,18 @@
-import { FinishReason, ThinkingLevel, type GenerateContentResponse, type GoogleGenAI } from "@google/genai";
-import { z } from "zod";
 import {
-  ModelAnswerSchema,
-  readAnswer,
-  studentText,
-  SYSTEM_PROMPT,
-  type ArtworkCheck,
-  type CheckInput,
-} from "./artwork-check.ts";
+  FinishReason,
+  ThinkingLevel,
+  type GenerateContentResponse,
+  type GoogleGenAI,
+  type Part,
+} from "@google/genai";
+import { asCheck, CHECK_TASK, studentText, type ArtworkCheck, type CheckInput } from "./artwork-check.ts";
 import { costUsd, type AiModel } from "./pricing.ts";
+import { readJson, type Ending, type JsonResult, type JsonTask } from "./task.ts";
 
 /** Has a free tier (Google may use what is sent on it to improve its products: see D6 in docs/PLAN.md). */
 export const GEMINI_MODEL: AiModel = "gemini-3.5-flash-lite";
 
-type ModelsClient = { models: Pick<GoogleGenAI["models"], "generateContent"> };
-
-const ANSWER_JSON_SCHEMA = z.toJSONSchema(ModelAnswerSchema);
-delete ANSWER_JSON_SCHEMA.$schema;
+export type ModelsClient = { models: Pick<GoogleGenAI["models"], "generateContent"> };
 
 /** Endings where Gemini's safety filters stopped the answer. */
 const BLOCKED = new Set<FinishReason | undefined>([
@@ -27,37 +23,46 @@ const BLOCKED = new Set<FinishReason | undefined>([
   FinishReason.IMAGE_SAFETY,
 ]);
 
-/** The check on Gemini. API errors (network, quota, bad key) are thrown for the caller to handle. */
-export async function checkWithGemini(client: ModelsClient, input: CheckInput): Promise<ArtworkCheck> {
+/**
+ * One task on Gemini: `input` is the user message, as text or as parts (an image, then text). API errors (network,
+ * quota, bad key) are thrown for the caller to handle.
+ */
+export async function geminiJson<T>(
+  client: ModelsClient,
+  task: JsonTask<T>,
+  input: string | Part[],
+): Promise<JsonResult<T>> {
   const response = await client.models.generateContent({
     model: GEMINI_MODEL,
-    contents: [
-      {
-        role: "user",
-        parts: [
-          { inlineData: { mimeType: input.image.mediaType, data: input.image.data } },
-          { text: studentText(input) },
-        ],
-      },
-    ],
+    contents: [{ role: "user", parts: typeof input === "string" ? [{ text: input }] : input }],
     config: {
-      systemInstruction: SYSTEM_PROMPT,
+      systemInstruction: task.prompt,
       responseMimeType: "application/json",
-      responseJsonSchema: ANSWER_JSON_SCHEMA,
+      responseJsonSchema: task.jsonSchema,
       thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-      maxOutputTokens: 2048,
-      httpOptions: { timeout: 30_000 },
+      maxOutputTokens: task.maxTokens,
+      httpOptions: { timeout: task.timeoutMs },
     },
   });
+  const cost = costUsd(GEMINI_MODEL, geminiUsage(response));
+  return readJson(task.read, response.text ?? "", geminiEnding(response), cost);
+}
 
+/** The upload check (P4.2, P4.3) on Gemini: the drawing, then the student's own words. */
+export async function checkWithGemini(client: ModelsClient, input: CheckInput): Promise<ArtworkCheck> {
+  const image = { inlineData: { mimeType: input.image.mediaType, data: input.image.data } };
+  return asCheck(await geminiJson(client, CHECK_TASK, [image, { text: studentText(input) }]));
+}
+
+/** How the answer ended: in full, cut short (token limit and the like), or stopped by a safety filter. */
+export function geminiEnding(response: GenerateContentResponse): Ending {
   const finish = response.candidates?.[0]?.finishReason;
   const blocked = Boolean(response.promptFeedback?.blockReason) || BLOCKED.has(finish);
-  const ending = blocked ? "refused" : finish === FinishReason.STOP ? "done" : "cut";
-  return readAnswer(response.text ?? "", ending, costUsd(GEMINI_MODEL, geminiUsage(response)));
+  return blocked ? "refused" : finish === FinishReason.STOP ? "done" : "cut";
 }
 
 /** Gemini's token counts in the shape `costUsd` takes; thinking tokens are billed as output. */
-function geminiUsage(response: GenerateContentResponse) {
+export function geminiUsage(response: GenerateContentResponse) {
   const usage = response.usageMetadata ?? {};
   const cached = usage.cachedContentTokenCount ?? 0;
   return {

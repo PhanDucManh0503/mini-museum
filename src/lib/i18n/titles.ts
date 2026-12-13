@@ -10,6 +10,7 @@ const PARTS: [vi: string, en: string][] = [
   ["Tác phẩm không còn trưng bày", "Work no longer on display"],
   ["In nhãn tranh", "Print labels"],
   ["Thử nghiệm: quá trình vẽ", "Lab: drawing steps"],
+  ["Quản trị", "Admin"],
 ];
 
 /**

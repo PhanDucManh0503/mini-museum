@@ -19,37 +19,45 @@ describe("group codes", () => {
 
 describe("parseGroupState", () => {
   it("accepts what the leader sends", () => {
-    expect(parseGroupState({ room: "anime", painting: 3, narrating: true }, rooms, 10)).toEqual({
+    expect(parseGroupState({ room: "anime", painting: 3, narrating: true, paused: false }, rooms, 10)).toEqual({
       room: "anime",
       painting: 3,
       narrating: true,
+      paused: false,
     });
-    expect(parseGroupState({ room: "lobby", painting: null, narrating: false }, rooms, 10)).toEqual({
+    expect(parseGroupState({ room: "lobby", painting: null, narrating: false, paused: false }, rooms, 10)).toEqual({
       room: "lobby",
       painting: null,
       narrating: false,
+      paused: false,
     });
   });
 
   it("rejects rooms and paintings this exhibition does not have", () => {
-    expect(parseGroupState({ room: "nowhere", painting: 1, narrating: false }, rooms, 10)).toBeNull();
-    expect(parseGroupState({ room: "anime", painting: 10, narrating: false }, rooms, 10)).toBeNull();
-    expect(parseGroupState({ room: "anime", painting: 1.5, narrating: false }, rooms, 10)).toBeNull();
-    expect(parseGroupState({ room: "anime", painting: "1", narrating: false }, rooms, 10)).toBeNull();
-    expect(parseGroupState({ room: "anime", painting: 1, narrating: "yes" }, rooms, 10)).toBeNull();
+    expect(parseGroupState({ room: "nowhere", painting: 1, narrating: false, paused: false }, rooms, 10)).toBeNull();
+    expect(parseGroupState({ room: "anime", painting: 10, narrating: false, paused: false }, rooms, 10)).toBeNull();
+    expect(parseGroupState({ room: "anime", painting: 1.5, narrating: false, paused: false }, rooms, 10)).toBeNull();
+    expect(parseGroupState({ room: "anime", painting: "1", narrating: false, paused: false }, rooms, 10)).toBeNull();
+    expect(parseGroupState({ room: "anime", painting: 1, narrating: "yes", paused: false }, rooms, 10)).toBeNull();
     expect(parseGroupState("anime", rooms, 10)).toBeNull();
   });
 
+  it("pauses only a narration that is playing", () => {
+    expect(parseGroupState({ room: "anime", painting: 2, narrating: true, paused: true }, rooms, 10)?.paused).toBe(true);
+    expect(parseGroupState({ room: "anime", painting: 2, narrating: false, paused: true }, rooms, 10)?.paused).toBe(false);
+    expect(parseGroupState({ room: "anime", painting: 2, narrating: true }, rooms, 10)).toBeNull();
+  });
+
   it("never narrates without a painting", () => {
-    expect(parseGroupState({ room: "anime", painting: null, narrating: true }, rooms, 10)?.narrating).toBe(false);
+    expect(parseGroupState({ room: "anime", painting: null, narrating: true, paused: false }, rooms, 10)?.narrating).toBe(false);
   });
 });
 
 describe("helpers", () => {
   it("compares states and picks one leader the same way everywhere", () => {
-    const a = { room: "anime", painting: 2, narrating: false };
+    const a = { room: "anime", painting: 2, narrating: false, paused: false };
     expect(sameGroupState(a, { ...a })).toBe(true);
-    expect(sameGroupState(a, { ...a, narrating: true })).toBe(false);
+    expect(sameGroupState(a, { ...a, narrating: true, paused: false })).toBe(false);
     expect(sameGroupState(null, a)).toBe(false);
     expect(pickLeader(["b", "a"])).toBe("a");
     expect(pickLeader([])).toBeNull();

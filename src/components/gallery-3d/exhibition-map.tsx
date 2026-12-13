@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, type RefObject } from "react";
 import { DoorOpen, Map as MapIcon, MapPin, X } from "lucide-react";
-import { PALETTES } from "@/components/gallery-3d/scene";
+import { PALETTES } from "@/components/gallery-3d/palettes";
 import type { Pose, RemotePose } from "@/components/gallery-3d/live-visitors";
 import { T } from "@/components/i18n/t";
 import { useLang, useT } from "@/components/i18n/use-lang";

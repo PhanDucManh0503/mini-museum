@@ -15,6 +15,8 @@ export type GroupState = {
   painting: number | null;
   /** The leader is listening to that painting's narration. */
   narrating: boolean;
+  /** That narration is paused. */
+  paused: boolean;
 };
 
 export function isGroupCode(value: unknown): value is string {
@@ -34,17 +36,18 @@ export function cleanGroupCode(typed: string): string {
 /** A leader's message, or null when it is not one this exhibition could have sent. */
 export function parseGroupState(payload: unknown, rooms: ReadonlySet<string>, paintings: number): GroupState | null {
   if (typeof payload !== "object" || payload === null) return null;
-  const { room, painting, narrating } = payload as Record<string, unknown>;
+  const { room, painting, narrating, paused } = payload as Record<string, unknown>;
   if (typeof room !== "string" || !rooms.has(room)) return null;
   if (painting !== null && !(Number.isInteger(painting) && (painting as number) >= 0 && (painting as number) < paintings)) {
     return null;
   }
-  if (typeof narrating !== "boolean") return null;
-  return { room, painting: painting as number | null, narrating: narrating && painting !== null };
+  if (typeof narrating !== "boolean" || typeof paused !== "boolean") return null;
+  const playing = narrating && painting !== null;
+  return { room, painting: painting as number | null, narrating: playing, paused: playing && paused };
 }
 
 export function sameGroupState(a: GroupState | null, b: GroupState | null): boolean {
-  return a?.room === b?.room && a?.painting === b?.painting && a?.narrating === b?.narrating;
+  return a?.room === b?.room && a?.painting === b?.painting && a?.narrating === b?.narrating && a?.paused === b?.paused;
 }
 
 /** When several visitors claim to lead the same code, every follower picks the same one. */
