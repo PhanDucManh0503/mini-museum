@@ -1,0 +1,147 @@
+% Architecture of Mini Museum, shown at the top of README.md (the explanation is in the README). Drawn in the style of
+% the paper-figures skill: pastel dashed zones, black boxes, hand-drawn pieces instead of icon badges, a gradient block
+% arrow between zones, dashed lines for side paths. icons/*.png are Simple Icons logos (CC0, https://simpleicons.org).
+% Rebuild the PNG after editing (needs tectonic and poppler: brew install tectonic poppler):
+%   cd docs/figures && tectonic architecture.tex && pdftoppm -r 250 -singlefile -png architecture.pdf architecture
+%   && rm architecture.pdf
+\documentclass[border=8pt]{standalone}
+\usepackage{fontspec}
+\setsansfont{texgyreheros}[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-italic,
+  BoldItalicFont=*-bolditalic]
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{xcolor,tikz,graphicx,fontawesome5}
+\usetikzlibrary{arrows.meta}
+\definecolor{gz}{HTML}{9CA3AF}\definecolor{bz}{HTML}{6FA8F5}\definecolor{yz}{HTML}{F2C14E}
+\definecolor{pk}{HTML}{F4A7A7}\definecolor{dr}{HTML}{8B2E2E}\definecolor{db}{HTML}{1F4E8C}
+\definecolor{peach}{HTML}{FBE3D2}\definecolor{gold}{HTML}{B8860B}
+\definecolor{tl}{HTML}{9ED9D2}\definecolor{dt}{HTML}{1D5C57}\definecolor{sg}{HTML}{3ECF8E}
+\newcommand{\logo}[2][0.42cm]{\includegraphics[height=#1]{icons/#2.png}}
+% ---------- hand-drawn pieces ----------
+% robot head (an AI model): #1 x, #2 y, #3 scale, #4 fill, #5 outline
+\newcommand{\robot}[5]{\begin{scope}[shift={(#1,#2)}, scale=#3]
+  \draw[#5, line width=1.1pt] (0,0.5) -- (0,0.74);
+  \draw[#5, fill=#4, line width=1.1pt] (0,0.82) circle (0.09);
+  \draw[#5, fill=#4, line width=1.1pt, rounded corners=1.5pt] (-0.78,-0.16) rectangle (-0.62,0.16);
+  \draw[#5, fill=#4, line width=1.1pt, rounded corners=1.5pt] (0.62,-0.16) rectangle (0.78,0.16);
+  \draw[#5, fill=#4, line width=1.2pt, rounded corners=7pt] (-0.64,-0.52) rectangle (0.64,0.52);
+  \draw[#5, fill=white, line width=0.9pt, rounded corners=4pt] (-0.44,-0.3) rectangle (0.44,0.3);
+  \fill[#5] (-0.19,0.05) circle (0.075) (0.19,0.05) circle (0.075);
+  \draw[#5, line width=1pt, line cap=round] (-0.14,-0.15) .. controls (0,-0.23) .. (0.14,-0.15);
+\end{scope}}
+% a person: #1 x, #2 y, #3 scale, #4 fill, #5 outline
+\newcommand{\person}[5]{\begin{scope}[shift={(#1,#2)}, scale=#3]
+  \draw[#5, fill=#4, line width=1.1pt] (-0.5,-0.55) .. controls (-0.5,0.05) and (0.5,0.05) .. (0.5,-0.55) -- cycle;
+  \draw[#5, fill=#4, line width=1.1pt] (0,0.3) circle (0.27);
+\end{scope}}
+% database cylinder: #1 x, #2 y (centre), #3 half width, #4 half height
+\newcommand{\cylinder}[4]{\begin{scope}[shift={(#1,#2)}]
+  \draw[gold, fill=peach, line width=1.2pt] (-#3,#4) -- (-#3,-#4) arc[start angle=180, end angle=360, x radius=#3, y radius=0.2]
+    -- (#3,#4);
+  \draw[gold, fill=peach!60, line width=1.2pt] (0,#4) ellipse[x radius=#3, y radius=0.2];
+  \draw[gold, line width=0.8pt] (-#3,#4-0.45) arc[start angle=180, end angle=360, x radius=#3, y radius=0.2];
+\end{scope}}
+% QR code (a fixed made-up pattern): #1 x, #2 y (lower left), #3 cell size
+\newcommand{\qr}[3]{\begin{scope}[shift={(#1,#2)}]
+  \foreach \r/\row in {0/{1,1,1,0,1,0,1},1/{1,0,1,0,0,1,1},2/{1,1,1,0,1,1,0},3/{0,0,0,1,0,1,0},4/{1,0,1,1,0,0,1},
+    5/{0,1,0,0,1,1,1},6/{1,1,0,1,0,1,1}} {
+    \foreach \v [count=\c] in \row { \ifnum\v=1 \fill[black!85] ({#3*(\c-1)},{#3*(6-\r)}) rectangle ++(#3,#3); \fi }}
+  \draw[black, line width=0.8pt] (-0.04,-0.04) rectangle ({7*#3+0.04},{7*#3+0.04});
+\end{scope}}
+% framed picture: #1 x, #2 y (centre), #3 scale
+\newcommand{\framedpic}[3]{\begin{scope}[shift={(#1,#2)}, scale=#3]
+  \draw[gold, fill=white, line width=1.1pt] (-0.5,-0.38) rectangle (0.5,0.38);
+  \fill[bz!55] (-0.42,-0.3) rectangle (0.42,0.3);
+  \fill[sg!80!black] (-0.42,-0.3) -- (-0.12,0.08) -- (0.06,-0.1) -- (0.2,0.02) -- (0.42,-0.22) -- (0.42,-0.3) -- cycle;
+  \fill[yz] (0.24,0.17) circle (0.07);
+\end{scope}}
+% clock: #1 x, #2 y, #3 radius
+\newcommand{\clock}[3]{\begin{scope}[shift={(#1,#2)}]
+  \draw[black, fill=white, line width=1.1pt] (0,0) circle (#3);
+  \foreach \a in {0,90,180,270} \draw[black, line width=0.9pt] (\a:#3*0.78) -- (\a:#3*0.92);
+  \draw[black, line width=1.2pt, line cap=round] (0,0) -- (90:#3*0.6) (0,0) -- (20:#3*0.45);
+\end{scope}}
+
+\begin{document}
+\begin{tikzpicture}[x=1cm, y=1cm, font=\sffamily\small,
+  box/.style={draw=black, line width=1pt, fill=white, align=center, font=\sffamily\small, inner sep=3pt},
+  zone/.style={rounded corners=14pt, fill=#1!13, draw=#1!75!black, line width=1pt, dash pattern=on 4.5pt off 3pt},
+  frame/.style={draw=black, line width=1.1pt, dotted},
+  arr/.style={-{Latex[length=2.6mm, width=2mm]}, line width=1.1pt, draw=black},
+  lbl/.style={font=\sffamily\small, align=center},
+  note/.style={font=\sffamily\footnotesize\itshape, align=center},
+  side/.style={font=\sffamily\large\itshape, rotate=90}]
+
+% ======================= browser =======================
+\draw[zone=gz] (0.3,0.4) rectangle (4.1,9.4);
+\node[side] at (-0.05,4.9) {Trình duyệt};
+\person{1.5}{8.0}{0.85}{pk!70}{dr}
+\qr{2.55}{7.55}{0.13}
+\node[lbl] at (1.95,6.85) {Người xem};
+\person{1.95}{5.0}{0.85}{pk!70}{dr}
+\node[lbl] at (1.95,3.85) {Học sinh};
+\person{1.95}{2.0}{0.85}{pk!70}{dr}
+\node[lbl] at (1.95,0.85) {Giáo viên};
+
+% ======================= Vercel =======================
+\draw[zone=bz] (4.9,0.4) rectangle (13.0,9.4);
+\node[side] at (4.55,3.15) {Vercel};
+\node[anchor=north west] at (5.15,9.2) {\logo[0.36cm]{vercel}};
+\node[box, minimum width=2.7cm, minimum height=1cm] (pub) at (6.9,7.65) {Triển lãm\\[-1pt]{\scriptsize tranh, tour, phòng 3D}};
+\node[box, minimum width=2.7cm, minimum height=1cm] (acc) at (6.9,4.65) {Đăng tranh\\[-1pt]{\scriptsize chờ giáo viên duyệt}};
+\node[box, minimum width=2.7cm, minimum height=1cm] (adm) at (6.9,1.65) {Quản trị\\[-1pt]{\scriptsize chỉ admin}};
+\draw[arr] (2.8,7.65) -- (pub.west);
+\draw[arr] (2.6,4.65) -- (acc.west);
+\draw[arr] (2.6,1.65) -- (adm.west);
+
+\node[box, minimum width=2.6cm, minimum height=2.3cm, line width=1.4pt, draw=db] (srv) at (10.75,4.9) {};
+\node at (10.75,5.55) {\logo[0.62cm]{nextdotjs}};
+\node[lbl] at (10.75,4.75) {\textbf{Next.js}};
+\node[font=\sffamily\footnotesize] at (10.75,4.25) {\faIcon{lock}\ kiểm quyền};
+\draw[arr] (pub.east) -- ++(0.55,0) |- ([yshift=0.6cm]srv.west);
+\draw[arr] (acc.east) -- ([yshift=-0.25cm]srv.west);
+\draw[arr] (adm.east) -- ++(0.55,0) |- ([yshift=-0.75cm]srv.west);
+
+% the 37 works imported from Drive live in the repo
+\begin{scope}[xshift=-0.75cm]
+\draw[gold, fill=peach, line width=1pt] (10.1,7.25) -- (11.4,7.25) -- (11.4,8.55) -- (11.15,8.8) -- (10.1,8.8) -- cycle;
+\draw[gold, line width=0.8pt] (11.15,8.8) -- (11.15,8.55) -- (11.4,8.55);
+\foreach \k/\w in {1/0.8,2/0.6,3/0.75,4/0.5} \draw[dr!80, line width=1.5pt, line cap=round] (10.3,8.75-0.27*\k) -- ++(\w,0);
+\end{scope}
+\node[lbl, anchor=west] at (10.85,8.0) {catalog.json\\[-1pt]{\scriptsize 37 tranh}};
+\draw[arr] (10.0,6.05) -- (10.0,7.2);
+
+\clock{10.75}{1.75}{0.42}
+\node[lbl, anchor=west] at (11.3,1.75) {Cron\\[-1pt]{\scriptsize hằng ngày}};
+\draw[arr] (10.75,2.2) -- (srv.south);
+
+% ======================= server -> Supabase =======================
+\shade[left color=bz!70, right color=sg!55] (13.05,5.55) -- (13.7,5.55) -- (13.7,5.85) -- (14.35,5.25) -- (13.7,4.65)
+  -- (13.7,4.95) -- (13.05,4.95) -- cycle;
+\node[note, anchor=south] at (13.7,5.9) {đọc, ghi};
+\draw[arr] ([yshift=-0.85cm]srv.east) -- (13.4,4.05) |- (14.6,1.45);
+\node[note, rotate=90, anchor=north] at (13.5,2.75) {chỉ từ máy chủ};
+
+% ======================= Supabase =======================
+\draw[zone=sg] (14.4,3.0) rectangle (19.6,9.4);
+\node[side, rotate=180] at (19.95,6.2) {Supabase};
+\node[anchor=north west] at (14.6,9.2) {\logo[0.4cm]{supabase}};
+\node[box, text width=3.5cm, minimum height=0.8cm] (auth) at (17.3,8.5) {Đăng nhập Google};
+\node[box, text width=3.5cm, minimum height=0.8cm] (rt) at (17.3,7.4) {Realtime {\scriptsize(xem cùng nhau)}};
+\cylinder{16.15}{5.2}{0.62}{0.55}
+\node at (16.15,5.05) {\logo[0.48cm]{postgresql}};
+\node[lbl, anchor=west] at (16.95,5.3) {\textbf{Postgres}\\[-1pt]{\scriptsize RLS kiểm lại quyền}};
+\framedpic{15.95}{3.75}{0.8}\framedpic{16.25}{3.6}{0.8}
+\node[lbl, anchor=west] at (16.95,3.7) {Kho ảnh};
+
+% ======================= AI =======================
+\draw[zone=tl] (14.4,0.4) rectangle (19.6,2.5);
+\robot{15.35}{1.45}{0.75}{tl}{dt}
+\node[lbl, anchor=west] at (16.15,1.45) {\logo[0.38cm]{googlegemini}\ Gemini\hspace{0.7em}\logo[0.38cm]{claude}\ Claude};
+
+% ======================= browser straight to Supabase =======================
+\draw[arr, dash pattern=on 4pt off 3pt, draw=sg!70!black] (2.2,9.4) -- (2.2,10.0) -- (17.3,10.0) -- (17.3,8.95);
+\node[note, fill=white, inner sep=2pt] at (9.7,10.0) {trình duyệt nối thẳng bằng khoá công khai: đăng nhập, tải ảnh, xem cùng nhau};
+
+\node[font=\sffamily\bfseries\Large] at (9.95,-0.35) {Mini Museum};
+\end{tikzpicture}
+\end{document}

@@ -3,9 +3,9 @@ import { siteUrl } from "@/lib/site";
 
 export default function robots(): MetadataRoute.Robots {
   return {
-    // /labels is the print sheet, /lab holds experiments and /admin is for organisers: all are also marked noindex
-    // on the page itself.
-    rules: { userAgent: "*", allow: "/", disallow: ["/api/", "/labels", "/lab/", "/admin"] },
+    // /lab holds experiments and /admin (with the label sheet) is for organisers: both are also marked noindex on the
+    // page itself.
+    rules: { userAgent: "*", allow: "/", disallow: ["/api/", "/lab/", "/admin"] },
     sitemap: `${siteUrl()}/sitemap.xml`,
   };
 }

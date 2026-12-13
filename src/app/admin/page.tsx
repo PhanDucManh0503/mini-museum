@@ -26,7 +26,7 @@ export const instant = false;
  * queue (P3.3) with the AI's notes (P4.3) and how long each work has waited. Statistics are on /admin/stats (P3.9),
  * posted works on /admin/artworks (P3.4), accounts on /admin/accounts (P3.5). Only for active admin accounts: anyone
  * else gets a 404 (src/lib/admin/access.ts), and the database refuses them again on every read and write. Organisers'
- * page, so Vietnamese only, like /labels.
+ * page, so Vietnamese only.
  */
 export default async function AdminPage() {
   await requireAdmin("/admin");
