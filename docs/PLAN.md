@@ -49,7 +49,7 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Đồng ý của phụ huynh làm trên giấy, ngoài web: giáo viên phát giấy đồng ý (soạn từ trang quy định P2.2), thu lại, giữ danh sách "đã có giấy"; giấy không đưa lên web. Nên hỏi nhà trường đã có mẫu đồng ý chung đầu năm bao gồm việc đăng tranh lên web chưa. Giấy này cũng là phần "xác nhận đồng ý đăng" còn thiếu của D3. Trang quy định ghi: "Trước khi em đăng tranh, nhà trường cần bố mẹ em ký giấy đồng ý. Giáo viên chỉ xác nhận tài khoản khi đã nhận được giấy này. Nếu tài khoản của em đang "chờ xác nhận", em hãy hỏi giáo viên mỹ thuật."
   - Luồng: nhà trường xin giấy đồng ý của phụ huynh (Luật 91/2025/QH15) → học sinh đăng nhập, qua `/welcome` → `pending` → giáo viên đối chiếu họ tên/email Google (chỉ admin thấy) với danh sách lớp và giấy đồng ý → `active`, hoặc đổi tên hiển thị rồi xác nhận, hoặc `locked` kèm lý do. Chỉ `active` mới đăng tranh được, chặn bằng RLS (DB.3). Trước khi có P3.5, giáo viên đổi `status` bằng tay trong Supabase Table Editor.
   - Vai trò (chốt 12/12/2026): `super_admin` là **một tài khoản riêng** do trưởng bộ môn hoặc nhà trường giữ, có toàn quyền và là người duy nhất cấp/thu quyền `admin`; giáo viên (vd. giáo viên mỹ thuật) dùng Gmail của mình với vai trò `admin`: xác nhận/khoá học sinh, duyệt tranh, xử lý báo cáo, không đổi được vai trò của ai; học sinh là `student`. Người giữ project Supabase (D1) đứng trên `super_admin` và là đường cứu khi mất tài khoản này. Mọi tài khoản `admin`/`super_admin` bật xác minh 2 bước. Gmail mới phải có trong Test users của Google Auth Platform khi app còn ở chế độ Testing.
-  - Cấp quyền trước khi có P3.5: người đó đăng nhập và qua `/welcome` một lần, rồi chạy trong SQL Editor: `update public.profiles set role = 'admin', status = 'active' where id = (select id from auth.users where email = '<gmail>');`
+  - Tài khoản `super_admin` đầu tiên: người đó đăng nhập và qua `/welcome` một lần, rồi người giữ project chạy trong SQL Editor: `update public.profiles set role = 'super_admin', status = 'active' where id = (select id from auth.users where email = '<gmail>');`. Từ đó `super_admin` cấp/thu quyền `admin` ở `/admin/accounts` (P3.5); đổi chính `super_admin` thì vẫn làm trong SQL Editor như trên.
 - [ ] **D6. Dịch vụ AI dùng gói trả phí** (dữ liệu không bị dùng để huấn luyện) **hay miễn phí?** Đề xuất trả phí vì là ảnh của học sinh: gói miễn phí của Gemini cho Google dùng dữ liệu gửi lên để cải thiện sản phẩm. Chi phí ước tính 2–5 USD/tháng ([chọn model](#chọn-model-tra-ngày-10122026)). Chặn: P4.1.
   - 12/12/2026: thử trước bằng gói miễn phí của Gemini (`gemini-3.5-flash-lite`), chỉ trên tranh đã công khai
     (`npm run ai:eval`). Trước khi bật cho học sinh đăng tranh thật thì chốt lại D6.
@@ -228,7 +228,7 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     - **Tên và giới thiệu** sửa xong thì chờ giáo viên duyệt (`pending_display_name`, `pending_bio`), trang công khai giữ bản cũ; bộ lọc tự chặn ngay số điện thoại, email, đường link. Học sinh không còn quyền ghi thẳng `display_name`.
     - **Trang công khai** `/artists/<mã 6 ký tự>`: chỉ đọc qua hàm `get_public_profile()` (tên, hình, giới thiệu; không trả id), chỉ tài khoản `active`; mã sai, tài khoản chờ xác nhận hoặc bị khoá đều 404. Không đưa vào sitemap, `noindex`: trang của trẻ em, người xem tìm tới qua tranh.
     - **Tranh trên hồ sơ:** `listArtworksByArtist(publicCode)` trong `repository.ts`, tạm trả rỗng; P2.4/DB.5 làm cho nó trả tranh thật.
-  - Giáo viên duyệt bản sửa (trước khi có P3.5), trong SQL Editor, thay `<mã>` bằng mã hồ sơ:
+  - Giáo viên duyệt bản sửa ở `/admin/accounts`, mục "Đổi tên, giới thiệu" (P3.5). Cách cũ trong SQL Editor, thay `<mã>` bằng mã hồ sơ:
     - Duyệt: `update public.profiles set display_name = coalesce(pending_display_name, display_name), bio = case when pending_bio is null then bio else nullif(pending_bio, '') end, pending_display_name = null, pending_bio = null where public_code = '<mã>';`
     - Từ chối: `update public.profiles set pending_display_name = null, pending_bio = null where public_code = '<mã>';`
     - Xem các bản đang chờ: `select public_code, display_name, pending_display_name, bio, pending_bio from public.profiles where pending_display_name is not null or pending_bio is not null;`
@@ -277,8 +277,24 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Chưa thử với tài khoản admin thật (cần bước trên). Khi thử: xem ảnh trong phòng 3D có hiện không (ảnh nằm ở
     tên miền Supabase, cần CORS; kho công khai của Supabase cho phép mặc định).
 - [ ] **P3.4. Quản lý tác phẩm:** tìm, sửa, ẩn, hiện lại, gỡ, xử lý yêu cầu xóa; mọi thao tác ghi `audit_log`. Cần: P3.1.
-- [ ] **P3.5. Quản lý tài khoản:** xem danh sách, xác nhận tài khoản chờ, đổi tên hiển thị, khóa/mở khóa kèm lý do, cấp/thu quyền admin. Xóa tài khoản phải xác nhận 2 bước. Cần: P3.1.
+- [x] **P3.5** · _nhantrnh_ · **Quản lý tài khoản:** xem danh sách, xác nhận tài khoản chờ, đổi tên hiển thị, khóa/mở khóa kèm lý do, cấp/thu quyền admin. Xóa tài khoản phải xác nhận 2 bước. Cần: P3.1.
   - Chỉ `super_admin` cấp/thu quyền `admin` và đụng được tới tài khoản admin; kiểm tra trong một hàm của cơ sở dữ liệu (vd. `set_role`), không chỉ ẩn nút. Mọi lần đổi quyền ghi `audit_log`.
+  - Đã làm (13/12/2026): `/admin/accounts`, các mục Chờ xác nhận (cũ nhất trước), Đổi tên, giới thiệu, Đang khoá,
+    Admin, Tất cả. Mỗi tài khoản có tên và email Google (chỉ admin thấy, để đối chiếu danh sách lớp và giấy đồng ý,
+    D5), số tranh đã gửi; nút Xác nhận, Mở khoá, Duyệt / Bỏ tên và giới thiệu mới (P2.3); mở ra mới thấy Đổi tên hiển
+    thị (kiểm tra như form của học sinh), Khoá (bắt buộc lý do, học sinh thấy ở `/account`), Cấp / Thu quyền admin
+    (chỉ `super_admin`), Xoá tài khoản.
+  - Mỗi việc là một hàm trong `supabase/schema.sql` kiểm tra người gọi và ghi `audit_log` cùng lúc:
+    `can_manage_account()` (admin đổi được học sinh; tài khoản admin chỉ `super_admin` đổi được; không ai tự đổi
+    tài khoản mình; `super_admin` chỉ đổi trong SQL Editor), `admin_set_account_status`, `admin_rename_account`,
+    `admin_review_profile`, `set_role` (chỉ `super_admin`; chỉ tài khoản đã xác nhận mới thành admin).
+  - Xoá 2 bước: mở mục Xoá rồi gõ đúng tên hiển thị. Máy chủ hỏi `admin_account_for_deletion()` (có được xoá
+    không), rồi dùng khóa bí mật xoá ảnh gốc, ảnh công khai, rồi tài khoản Google đăng nhập; hồ sơ và tranh đi theo
+    (`on delete cascade`). `audit_log` chỉ ghi mã hồ sơ. Cần `SUPABASE_SECRET_KEY` trên Vercel (P2.4 cũng cần).
+  - Đã thử trên Postgres 16 chạy tạm: học sinh bị từ chối mọi việc; admin không đổi được admin khác, chính mình hay
+    `super_admin`; khoá thiếu lý do bị từ chối; duyệt giới thiệu rỗng thì xoá giới thiệu cũ; `super_admin` cấp và thu
+    quyền admin, admin bị khoá mất quyền ngay. Unit test trong `src/lib/admin/`; e2e: `e2e/admin.spec.ts`.
+  - Chưa thử với tài khoản thật: cần chạy lại `supabase/schema.sql` như ở P3.3.
 - [ ] **P3.6. Quản lý tour:** thêm/bớt điểm dừng, kéo thả đổi thứ tự, sửa lời dẫn. Cần: P3.1.
 - [ ] **P3.7. Quản lý thuyết minh:** tải file âm thanh lên cho một tác phẩm, hoặc tạo bằng công cụ đọc văn bản rồi nghe thử trước khi lưu. Cần: P3.1.
 - [ ] **P3.8. Xử lý báo cáo nội dung:** xem, ẩn tác phẩm bị báo cáo, đánh dấu đã xử lý. Cần: P2.8, P3.4.

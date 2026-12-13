@@ -1,8 +1,8 @@
 -- Mini Museum database schema.
 -- Run in the Supabase dashboard: SQL Editor → New query → paste → Run. Safe to run again.
 --
--- So far: profiles (P2.1–P2.3), artworks with its private storage bucket (P2.4), and the admin side (P3.1–P3.3):
--- review, audit_log, public pictures. The other tables of DB.2
+-- So far: profiles (P2.1–P2.3), artworks with its private storage bucket (P2.4), and the admin side (P3.1–P3.5):
+-- review, audit_log, public pictures, accounts. The other tables of DB.2
 -- (tours, reports, …) come later.
 
 -- ─── profiles ────────────────────────────────────────────────────────────────────────────────────────────
@@ -24,7 +24,7 @@ create table if not exists public.profiles (
 
 -- Added after the first version (P2.2). `alter` so that running this file again updates a table that already exists.
 -- super_admin: one separate account held by the head of department or the school; the only one that grants or
--- removes `admin` (D5, P3.5). Changed only from the SQL Editor until P3.5 adds a checked function for it.
+-- removes `admin` (D5), through set_role() below (P3.5).
 alter table public.profiles drop constraint if exists profiles_role_check;
 alter table public.profiles add constraint profiles_role_check check (role in ('student', 'admin', 'super_admin'));
 -- Why an account is locked, shown to its owner on /account. Written by a teacher, never by the student.
@@ -50,7 +50,7 @@ alter table public.profiles add column if not exists avatar text check (
 alter table public.profiles add column if not exists bio text check (char_length(bio) <= 160);
 -- A student's changes to their name or bio wait here until a teacher approves them; the public page keeps
 -- showing display_name and bio meanwhile. pending_bio '' means "remove my bio". Approving or refusing is an
--- admin's job: docs/PLAN.md P2.3 has the SQL until P3.5 adds buttons for it.
+-- admin's job, on /admin/accounts (admin_review_profile() below, P3.5).
 alter table public.profiles add column if not exists pending_display_name text
   check (char_length(pending_display_name) between 2 and 40);
 alter table public.profiles add column if not exists pending_bio text check (char_length(pending_bio) <= 160);
@@ -106,7 +106,7 @@ create table if not exists public.artworks (
   -- In the link and the printed QR code: never changes. Made by the server, which also avoids catalog.json's codes.
   code text not null unique check (code ~ '^[a-z0-9]{6}$'),
   -- Null for works imported from Drive (DB.6). Deleting an account deletes its drawings, as the rules page says;
-  -- the files in storage are removed by P3.5.
+  -- the files in storage are removed with the account (P3.5, src/lib/admin/delete-account.ts).
   owner_id uuid references public.profiles (id) on delete cascade,
   -- Only for works without an owner. Works with one show the owner's current display name.
   artist_name text check (char_length(artist_name) between 1 and 60),
@@ -312,3 +312,187 @@ create policy "artworks bucket: admins replace" on storage.objects
   for update to authenticated
   using (bucket_id = 'artworks' and (select public.is_admin()))
   with check (bucket_id = 'artworks' and (select public.is_admin()));
+
+-- ─── accounts (P3.5) ─────────────────────────────────────────────────────────────────────────────────────
+-- Admins confirm, lock and rename accounts and approve name and bio changes (P2.3); only the super_admin makes or
+-- unmakes admins (D5). Every change goes through these functions, which check who is calling, change one account and
+-- write its audit_log line in one step. Deleting an account is done by the server with the secret key (removing a
+-- sign-in and its files needs it), after admin_account_for_deletion() has checked the caller may.
+
+alter table public.audit_log add column if not exists account_id uuid references public.profiles (id) on delete set null;
+alter table public.audit_log drop constraint if exists audit_log_action_check;
+alter table public.audit_log add constraint audit_log_action_check check (action in (
+  'approve', 'request_changes', 'reject',
+  'confirm_account', 'lock_account', 'unlock_account', 'rename_account', 'approve_profile', 'reject_profile',
+  'set_role', 'delete_account'
+));
+
+-- Whether the caller may change this account: an active admin, never on their own account (nobody locks or demotes
+-- themselves by mistake), on a student; an admin's account only by the super_admin; the super_admin's own only from
+-- the SQL Editor, by whoever holds the Supabase project (D1).
+create or replace function public.can_manage_account(target uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select public.is_admin() and target <> (select auth.uid()) and exists (
+    select 1 from public.profiles t
+    where t.id = target and (
+      t.role = 'student'
+      or (t.role = 'admin' and exists (
+        select 1 from public.profiles me where me.id = (select auth.uid()) and me.role = 'super_admin'
+      ))
+    )
+  )
+$$;
+revoke all on function public.can_manage_account(uuid) from public;
+grant execute on function public.can_manage_account(uuid) to authenticated;
+
+-- Every account for the admin's list, with what only admins may see: the Google sign-in's email and name, to match
+-- against the class list and the parents' consent forms (D5). Never shown anywhere else.
+create or replace function public.admin_list_accounts()
+returns table (
+  id uuid, public_code text, display_name text, role text, status text, status_note text, avatar text, bio text,
+  pending_display_name text, pending_bio text, created_at timestamptz, email text, google_name text,
+  works int, can_manage boolean, can_set_role boolean
+)
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  super boolean;
+begin
+  if not public.is_admin() then
+    raise exception 'only an admin can list accounts' using errcode = '42501';
+  end if;
+  select p.role = 'super_admin' into super from public.profiles p where p.id = (select auth.uid());
+  return query
+    select p.id, p.public_code, p.display_name, p.role, p.status, p.status_note, p.avatar, p.bio,
+      p.pending_display_name, p.pending_bio, p.created_at, u.email::text,
+      coalesce(u.raw_user_meta_data ->> 'full_name', u.raw_user_meta_data ->> 'name'),
+      (select count(*)::int from public.artworks a where a.owner_id = p.id and a.original_path is not null),
+      public.can_manage_account(p.id),
+      super and p.id <> (select auth.uid()) and p.role <> 'super_admin'
+    from public.profiles p
+    left join auth.users u on u.id = p.id
+    order by p.created_at desc;
+end
+$$;
+revoke all on function public.admin_list_accounts() from public;
+grant execute on function public.admin_list_accounts() to authenticated;
+
+-- Confirm (pending → active), lock (with a reason the student sees on /account) or unlock an account.
+create or replace function public.admin_set_account_status(account_id uuid, new_status text, note text default null)
+returns text
+language plpgsql security definer set search_path = '' as $$
+declare
+  old_status text;
+begin
+  if not public.can_manage_account(account_id) then
+    raise exception 'you cannot change this account' using errcode = '42501';
+  end if;
+  if new_status not in ('active', 'locked') then
+    raise exception 'unknown status %', new_status using errcode = '22023';
+  end if;
+  if new_status = 'locked' and coalesce(btrim(note), '') = '' then
+    raise exception 'locking needs a reason for the student' using errcode = '22023';
+  end if;
+  select p.status into old_status from public.profiles p where p.id = account_id for update;
+  if old_status = new_status then
+    raise exception 'the account is already %', new_status using errcode = 'P0002';
+  end if;
+  update public.profiles p set
+    status = new_status,
+    status_note = case when new_status = 'locked' then left(btrim(note), 200) end
+  where p.id = account_id;
+  insert into public.audit_log (actor_id, action, account_id, note)
+  values (
+    (select auth.uid()),
+    case when new_status = 'locked' then 'lock_account' when old_status = 'pending' then 'confirm_account'
+      else 'unlock_account' end,
+    account_id,
+    case when new_status = 'locked' then left(btrim(note), 200) end
+  );
+  return new_status;
+end
+$$;
+revoke all on function public.admin_set_account_status(uuid, text, text) from public;
+grant execute on function public.admin_set_account_status(uuid, text, text) to authenticated;
+
+-- A teacher picks the name shown for a student (D5: "đổi tên hiển thị rồi xác nhận"). A change the student asked for
+-- is dropped: the teacher's choice replaces it. The server checks the name the same way as the student's form.
+create or replace function public.admin_rename_account(account_id uuid, new_name text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.can_manage_account(account_id) then
+    raise exception 'you cannot change this account' using errcode = '42501';
+  end if;
+  update public.profiles p set display_name = btrim(new_name), pending_display_name = null where p.id = account_id;
+  insert into public.audit_log (actor_id, action, account_id) values ((select auth.uid()), 'rename_account', account_id);
+end
+$$;
+revoke all on function public.admin_rename_account(uuid, text) from public;
+grant execute on function public.admin_rename_account(uuid, text) to authenticated;
+
+-- Approve or refuse the name and bio a student asked for (P2.3); the public page keeps the old ones until approved.
+create or replace function public.admin_review_profile(account_id uuid, accept boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.can_manage_account(account_id) then
+    raise exception 'you cannot change this account' using errcode = '42501';
+  end if;
+  update public.profiles p set
+    display_name = case when accept then coalesce(p.pending_display_name, p.display_name) else p.display_name end,
+    bio = case when accept and p.pending_bio is not null then nullif(p.pending_bio, '') else p.bio end,
+    pending_display_name = null,
+    pending_bio = null
+  where p.id = account_id and (p.pending_display_name is not null or p.pending_bio is not null);
+  if not found then
+    raise exception 'nothing is waiting for review on this account' using errcode = 'P0002';
+  end if;
+  insert into public.audit_log (actor_id, action, account_id)
+  values ((select auth.uid()), case when accept then 'approve_profile' else 'reject_profile' end, account_id);
+end
+$$;
+revoke all on function public.admin_review_profile(uuid, boolean) from public;
+grant execute on function public.admin_review_profile(uuid, boolean) to authenticated;
+
+-- Make an account admin or student again. Only the super_admin, never on themselves or another super_admin; only a
+-- confirmed account becomes admin (D5), while any admin can be made a student again, locked or not.
+create or replace function public.set_role(account_id uuid, new_role text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not exists (
+    select 1 from public.profiles me
+    where me.id = (select auth.uid()) and me.role = 'super_admin' and me.status = 'active'
+  ) then
+    raise exception 'only the super admin can change roles' using errcode = '42501';
+  end if;
+  if new_role not in ('student', 'admin') then
+    raise exception 'unknown role %', new_role using errcode = '22023';
+  end if;
+  update public.profiles p set role = new_role
+  where p.id = account_id and p.id <> (select auth.uid()) and p.role <> 'super_admin' and p.role <> new_role
+    and (new_role = 'student' or p.status = 'active');
+  if not found then
+    raise exception 'this account cannot get that role' using errcode = 'P0002';
+  end if;
+  insert into public.audit_log (actor_id, action, account_id, note)
+  values ((select auth.uid()), 'set_role', account_id, new_role);
+end
+$$;
+revoke all on function public.set_role(uuid, text) from public;
+grant execute on function public.set_role(uuid, text) to authenticated;
+
+-- Before the server deletes an account: checks the caller may, and says what to clean up (the works' codes, for their
+-- public pictures). The delete itself (sign-in, profile, works through `on delete cascade`, files) uses the secret key.
+create or replace function public.admin_account_for_deletion(account_id uuid)
+returns table (public_code text, display_name text, codes text[])
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.can_manage_account(account_id) then
+    raise exception 'you cannot delete this account' using errcode = '42501';
+  end if;
+  return query
+    select p.public_code, p.display_name,
+      coalesce((select array_agg(a.code order by a.code) from public.artworks a where a.owner_id = p.id), '{}')
+    from public.profiles p where p.id = account_id;
+end
+$$;
+revoke all on function public.admin_account_for_deletion(uuid) from public;
+grant execute on function public.admin_account_for_deletion(uuid) to authenticated;

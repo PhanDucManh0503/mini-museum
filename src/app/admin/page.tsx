@@ -4,6 +4,7 @@ import { requireAdmin } from "@/lib/admin/access";
 import { loadOverview, loadQueue, type QueueItem } from "@/lib/admin/queue";
 import { listArtworks } from "@/lib/artworks/repository";
 import { mediumLabel, themeLabel } from "@/lib/artworks/schema";
+import { AdminNav } from "./admin-nav";
 import { ReviewForm } from "./review-form";
 
 export const metadata: Metadata = { title: "Quản trị", robots: { index: false } };
@@ -12,7 +13,7 @@ export const metadata: Metadata = { title: "Quản trị", robots: { index: fals
 export const instant = false;
 
 /**
- * The admin area (P3): the overview (P3.2) and the review queue (P3.3). Only for active admin accounts: anyone else
+ * The admin area (P3): the overview (P3.2) and the review queue (P3.3); accounts are on /admin/accounts (P3.5). Only for active admin accounts: anyone else
  * gets a 404 (src/lib/admin/access.ts), and the database refuses them again on every read and write. Organisers'
  * page, so Vietnamese only, like /labels.
  */
@@ -23,6 +24,7 @@ export default async function AdminPage() {
   return (
     <div className="mx-auto max-w-4xl px-4 py-12 sm:py-16">
       <h1 className="font-display text-3xl font-bold">Quản trị</h1>
+      <AdminNav current="/admin" />
 
       <section aria-labelledby="overview" className="mt-8">
         <h2 id="overview" className="font-display text-xl font-semibold">
@@ -38,8 +40,11 @@ export default async function AdminPage() {
           {overview && overview.worksChangesRequested > 0 && (
             <>{overview.worksChangesRequested} tranh đang chờ học sinh sửa. </>
           )}
-          Xác nhận tài khoản và duyệt đổi tên, giới thiệu: chưa có nút (P3.5), làm trong SQL Editor theo{" "}
-          <code>docs/PLAN.md</code>. Báo cáo nội dung: chưa có (P2.8).
+          Xác nhận, khoá tài khoản và duyệt đổi tên, giới thiệu ở trang{" "}
+          <Link href="/admin/accounts" className="underline underline-offset-2">
+            Tài khoản
+          </Link>
+          . Báo cáo nội dung: chưa có (P2.8).
         </p>
       </section>
 

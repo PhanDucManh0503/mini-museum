@@ -51,7 +51,7 @@ Máy chủ tạo mã ngẫu nhiên và thử lại nếu trùng, với **cả b�
 ### Đã chốt (duyệt cùng PR #2)
 
 1. Danh sách cột ở trên, gồm `artist_name` (chỉ cho tranh không có chủ) và trạng thái `changes_requested`.
-2. Xoá tài khoản thì xoá tranh của người đó (`on delete cascade`). File ảnh trong kho không tự xoá theo: P3.5 (xoá tài khoản) phải xoá cả file.
+2. Xoá tài khoản thì xoá tranh của người đó (`on delete cascade`). File ảnh trong kho không tự xoá theo: xoá tài khoản ở `/admin/accounts` (P3.5) xoá cả file.
 3. Học sinh không ghi thẳng vào bảng, mọi ghi đi qua máy chủ bằng khoá bí mật.
 
 ## Khu quản trị (P3.1–P3.3)
@@ -73,4 +73,18 @@ một lần nữa: trang hay Server Action có quên kiểm tra thì học sinh 
   `approved` có đủ cột trang cần, tên người vẽ là tên hiển thị hiện tại của chủ và mã hồ sơ công khai; tranh `hidden`,
   `removed` chỉ có mã và trạng thái. Tranh của tài khoản không `active` không hiện, giống trang hồ sơ.
 - Kho `artworks` (công khai): `<mã>/v<n>/display.webp`, `texture.webp`, `share.jpg`; chỉ admin ghi được.
+
+## Tài khoản (P3.5)
+
+- `audit_log` có thêm `account_id` (→ `profiles`, `on delete set null`) và các việc `confirm_account`,
+  `lock_account`, `unlock_account`, `rename_account`, `approve_profile`, `reject_profile`, `set_role`,
+  `delete_account`.
+- `can_manage_account(target)`: admin đổi được tài khoản học sinh; tài khoản admin chỉ `super_admin` đổi được; không ai
+  tự đổi tài khoản của mình; tài khoản `super_admin` chỉ đổi trong SQL Editor.
+- `admin_list_accounts()`: mọi tài khoản kèm email và tên Google (đọc từ `auth.users`, chỉ admin gọi được).
+- `admin_set_account_status`, `admin_rename_account`, `admin_review_profile`, `set_role`: mỗi hàm đổi một tài khoản và
+  ghi `audit_log` trong cùng bước. `set_role` chỉ `super_admin` gọi được.
+- `admin_account_for_deletion()`: kiểm tra có được xoá và trả mã các tranh, để máy chủ xoá ảnh công khai; việc xoá
+  (ảnh, tài khoản đăng nhập, rồi hồ sơ và tranh theo `on delete cascade`) dùng khoá bí mật, trong
+  `src/lib/admin/manage-account.ts`.
 
