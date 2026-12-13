@@ -53,6 +53,14 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
 - [ ] **D6. Dịch vụ AI dùng gói trả phí** (dữ liệu không bị dùng để huấn luyện) **hay miễn phí?** Đề xuất trả phí vì là ảnh của học sinh: gói miễn phí của Gemini cho Google dùng dữ liệu gửi lên để cải thiện sản phẩm. Chi phí ước tính 2–5 USD/tháng ([chọn model](#chọn-model-tra-ngày-10122026)). Chặn: P4.1.
   - 12/12/2026: thử trước bằng gói miễn phí của Gemini (`gemini-3.5-flash-lite`), chỉ trên tranh đã công khai
     (`npm run ai:eval`). Trước khi bật cho học sinh đăng tranh thật thì chốt lại D6.
+  - 13/12/2026, các khóa và hạn mức (chi tiết ở [chọn model](#chọn-model-tra-ngày-10122026)):
+    - Gemini miễn phí: có cho cả model chữ lẫn model đọc thành tiếng, dùng được ở Việt Nam, nhưng Google dùng dữ liệu
+      gửi lên. Trả phí (Tier 1): bật thanh toán trong AI Studio, nạp trước ít nhất $5, có hiệu lực gần như ngay; dữ
+      liệu không bị dùng.
+    - Claude: khóa lấy ở Claude Console, tài khoản và tiền riêng, không có gói miễn phí. Gói trả tháng trên claude.ai
+      (Pro, Max…) không kèm khóa API.
+    - Đề xuất: thử bằng Gemini miễn phí với tranh đã công khai; trước khi học sinh đăng tranh thật thì nạp $5 cho Gemini
+      hoặc dùng khóa Claude, và đặt giới hạn chi tiêu hằng tháng.
 
 ---
 
@@ -386,6 +394,17 @@ Giá và tên model đổi nhanh: xem lại trang giá trước khi làm. Chất
 | Tranh tương tự, tìm theo ý nghĩa (việc mới, P4.8) | `gemini-embedding-2` + pgvector của Supabase | | < $0.05 |
 
 - Giá giới thiệu của Gemini 3.8 Flash và 3.8 TTS hết hạn 31/12/2026, từ 1/1/2027 tăng gấp đôi.
+- Hạn mức gói miễn phí của Gemini (tra 13/12/2026): tính theo project chứ không theo khóa (nhiều khóa cùng project vẫn
+  chung hạn mức); có giới hạn số lần gọi mỗi phút, số token mỗi phút và số lần gọi mỗi ngày; hạn mức ngày đặt lại lúc
+  nửa đêm giờ Mỹ (Pacific), khoảng 15:00 giờ Việt Nam. Trang tài liệu không ghi số cho từng model: xem ở trang
+  [Rate limit](https://aistudio.google.com/rate-limit) của AI Studio khi đã đăng nhập. Vượt hạn mức thì Google trả lỗi
+  429, tính năng AI tạm không chạy, web vẫn chạy.
+- Code tự giới hạn thêm (`src/lib/ai/index.ts`, đếm trong bộ nhớ từng máy chủ): gợi ý khi đăng tranh 20 lần/học
+  sinh/ngày; AI xem tranh chờ duyệt 2 lần/tranh, 300 lần/ngày (hàng chờ gửi từng tranh một vì gói miễn phí chỉ cho vài
+  lần mỗi phút); tóm tắt thống kê 60 lần/ngày; trợ lý 40 câu/admin, 200 câu/ngày; giọng đọc 40 lần/admin, 150
+  lần/ngày.
+- Code hiện chưa khớp bảng trên: có `GEMINI_API_KEY` thì mọi việc chữ dùng Gemini 3.5 Flash-Lite (để thử miễn phí),
+  chỉ khi không có mới dùng Claude Haiku 5.5. Chốt D6 xong thì chỉnh cho mỗi việc dùng đúng model đã chọn.
 - Gọi AI chỉ ở máy chủ; kết quả kiểm tra bằng Zod. Với Claude Sonnet 5.5 và Opus 5.5, không ép gọi tool (`tool_choice` `any`/`tool` bị từ chối): dùng structured outputs hoặc `auto` + `strict: true`.
 - Luật Bảo vệ dữ liệu cá nhân (91/2025/QH15, hiệu lực 1/1/2026): đăng thông tin của trẻ từ 7 tuổi cần cả trẻ và phụ huynh đồng ý. Gắn với D3, nhất là khi làm giọng nói, video hay tượng 3D từ tranh.
 
