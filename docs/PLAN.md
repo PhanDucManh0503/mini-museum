@@ -317,11 +317,21 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     bắt buộc; có thì lưu tên mới (`original-<ngẫu nhiên>`), kiểm bằng `sharp`, lưu xong mới xoá ảnh cũ. Chỉ lưu khi
     tranh vẫn ở trạng thái học sinh đã thấy (giáo viên duyệt cùng lúc thì học sinh được báo). Mã sai định dạng trả 404
     qua `src/proxy.ts`. Đã thử (13/12/2026) cả hai trạng thái, kèm ảnh mới và mã không phải của mình.
-- [ ] **P2.7. Yêu cầu xóa tác phẩm:** nút gửi yêu cầu và lưu yêu cầu (admin xử lý ở P3.4). Cần: P2.5.
+- [x] **P2.7** · _PhanDucManh0503_ · **Yêu cầu xóa tác phẩm:** nút gửi yêu cầu và lưu yêu cầu (admin xử lý ở P3.4).
+  Cần: P2.5.
   - Ghi chú (13/12/2026): nút ở `/account/artworks`; lưu bằng bảng hoặc cột mới trong `schema.sql` và một hàm
     `security definer` chỉ cho chủ tranh gửi. Chốt tên bảng/cột và hàm đọc danh sách với nhantrnh, người làm phần admin
     (mục "Yêu cầu xoá" ở `/admin/artworks`, dùng lại "Gỡ hẳn" `admin_set_artwork_status`). Việc này đang chặn phần còn
     lại của P3.4.
+  - Đã làm: cột `artworks.removal_requested_at`, hàm `request_artwork_removal(work_code, cancel)` (`security definer`,
+    chỉ chủ tranh, ghi `audit_log` `request_removal` / `cancel_removal`). **Danh sách cho admin:** `artworks` có
+    `removal_requested_at is not null` và `status in ('approved', 'hidden')`, cũ nhất trước; admin đọc thẳng được
+    (policy "admins read"), gỡ bằng "Gỡ hẳn". Tranh chưa từng trưng bày (`pending`, `changes_requested`, `rejected`):
+    học sinh tự xoá ngay (dòng + file, `audit_log` `delete_own_work`, mã ở `note`), vì không có link hay QR nào trỏ tới
+    và "Gỡ hẳn" chỉ nhận tranh đã duyệt hoặc đang ẩn. Không hỏi lý do; tài khoản bị khoá vẫn làm được; nút ở "Tác phẩm
+    của tôi", hỏi lại một lần.
+  - Đã thử (13/12/2026): xoá tranh chờ duyệt → mất dòng, thư mục `originals`, có `delete_own_work`; tranh đã duyệt →
+    yêu cầu, huỷ, yêu cầu lại ghi đúng, tranh vẫn trưng bày tới khi admin gỡ; chưa đăng nhập gọi hàm bị từ chối.
 - [ ] **P2.8. Báo cáo nội dung:** nút "Báo cáo" trên trang tác phẩm, lưu vào bảng `reports`.
   - Ghi chú (13/12/2026): bảng `reports` chưa có trong `schema.sql`. Lý do chọn trong danh sách cố định (không cho gõ
     chữ tự do, như phòng 3D). Chốt các cột với nhantrnh, người làm P3.8. Việc này đang chặn P3.8.

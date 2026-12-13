@@ -31,6 +31,7 @@ trang và phòng 3D không phải sửa. Kiểu có `?`: có thể trống.
 | `image_width`, `image_height` | int? | kích thước ảnh gốc, máy chủ đọc từ chính file | `imageWidth`, `imageHeight` |
 | `image_version` | int, mặc định 0 | `n` trong `artworks/{code}/v{n}/`, tăng mỗi lần thay ảnh (IMAGE-STORAGE.md) | (không có) |
 | `display_path`, `texture_path`, `share_path` | text? | ảnh công khai, chỉ có khi `approved` (tạo lúc duyệt, P3.3) | `imageUrl`, `textureUrl`, `shareImageUrl` qua `publicImageUrl()` |
+| `removal_requested_at` | timestamptz? | học sinh xin gỡ tranh đang trưng bày hoặc đang ẩn (P2.7); admin gỡ ở `/admin/artworks` | (không có) |
 | `created_at` | timestamptz | lúc tạo dòng (bước 1 luồng đăng) | |
 | `submitted_at` | timestamptz? | lúc tải ảnh xong; giới hạn 10 tranh/ngày đếm theo cột này | |
 | `approved_at`, `approved_by` | timestamptz, uuid → `profiles.id` | | `createdAt` (trang công khai dùng `approved_at`) |
