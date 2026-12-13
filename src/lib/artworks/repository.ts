@@ -3,13 +3,19 @@
  * ./catalog (imported from the exhibition's Drive folder) is the source until the database is connected; swapping it for Supabase
  * should only change the bodies of these functions, not their signatures.
  *
- * Every read is wrapped in "use cache" and tagged "artworks", so approving, hiding or editing a work can
- * refresh pages with revalidateTag("artworks").
+ * Every public read is wrapped in "use cache" and tagged "artworks", so approving, hiding or editing a work can
+ * refresh pages with revalidateTag("artworks"). The one exception is listMyArtworks: a student's own works, read
+ * per request and never cached, so one child's list can never be served to another.
  */
 import { cacheLife, cacheTag } from "next/cache";
+import { getCurrentUserId } from "@/lib/auth/session";
+import { adminSupabase } from "@/lib/supabase/admin";
+import { serverSupabase } from "@/lib/supabase/server";
 import { ARTWORKS, TOUR } from "./catalog";
 import { collectionSlug } from "./collections";
+import { isArtworkRowStatus, type ArtworkRowStatus } from "./owner-status";
 import { normalizeForSearch } from "./search";
+import { thumbPath } from "./thumbnail";
 import {
   PublicArtworkSchema,
   mediumLabel,
@@ -91,6 +97,61 @@ export async function listFandoms(): Promise<string[]> {
   const counts = new Map<string, number>();
   for (const a of approved()) if (a.fandom) counts.set(a.fandom, (counts.get(a.fandom) ?? 0) + 1);
   return [...counts].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0], "vi")).map(([name]) => name);
+}
+
+/** One of the signed-in student's own works, as "Tác phẩm của tôi" (P2.5) shows it. */
+export type MyArtwork = {
+  code: string;
+  title: string;
+  theme: ThemeId;
+  status: ArtworkRowStatus;
+  /** The teacher's reason or request, for changes_requested, rejected, hidden, removed. */
+  reviewNote: string | null;
+  submittedAt: string;
+  /** A link to the small picture, valid for an hour; null when there is none (works sent before P2.5). */
+  thumbUrl: string | null;
+};
+
+const THUMB_LINK_SECONDS = 60 * 60;
+
+/**
+ * The signed-in student's works, newest first: every status, without abandoned drafts. Read with the student's own
+ * session, so row level security returns only their rows even if this query were wrong; the owner filter stays for
+ * when admins can read more (P3). The small pictures live in the private originals bucket: the server signs a
+ * short-lived link for each, only for rows that query returned.
+ */
+export async function listMyArtworks(): Promise<MyArtwork[]> {
+  const userId = await getCurrentUserId();
+  const supabase = await serverSupabase();
+  if (!userId || !supabase) return [];
+  const { data, error } = await supabase
+    .from("artworks")
+    .select("code, title, theme, status, review_note, submitted_at, original_path")
+    .eq("owner_id", userId)
+    .not("submitted_at", "is", null)
+    .order("submitted_at", { ascending: false })
+    .limit(200);
+  if (error) throw new Error(`Could not read own artworks: ${error.message}`);
+
+  const rows = data.filter((r) => isArtworkRowStatus(r.status) && r.original_path);
+  const paths = rows.map((r) => thumbPath(r.original_path as string));
+  const links = new Map<string, string>();
+  const admin = adminSupabase();
+  if (admin && paths.length > 0) {
+    const signed = await admin.storage.from("originals").createSignedUrls(paths, THUMB_LINK_SECONDS);
+    // A missing file (a work sent before thumbnails existed) comes back with its own error and no link.
+    for (const s of signed.data ?? []) if (s.path && s.signedUrl && !s.error) links.set(s.path, s.signedUrl);
+  }
+
+  return rows.map((r, i) => ({
+    code: r.code,
+    title: r.title,
+    theme: r.theme,
+    status: r.status as ArtworkRowStatus,
+    reviewNote: r.review_note,
+    submittedAt: r.submitted_at as string,
+    thumbUrl: links.get(paths[i]) ?? null,
+  }));
 }
 
 /**

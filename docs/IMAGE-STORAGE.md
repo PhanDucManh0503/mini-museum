@@ -55,6 +55,7 @@ flowchart TB
 originals/                     riêng tư: chỉ chủ tranh (qua máy chủ) và admin
   {owner_id}/{artwork_id}/
     original.jpg               ảnh học sinh tải lên (đã nén trên máy, cạnh dài ≤ 3000 px)
+    thumb.webp                 ảnh nhỏ (cạnh dài 480 px) cho trang "Tác phẩm của tôi" (P2.5), tạo lúc gửi
     process-1.jpg … -N.jpg     ảnh quá trình vẽ đã nắn trên trình duyệt (nếu có)
 
 artworks/                      công khai: chỉ tranh đã duyệt
@@ -80,7 +81,7 @@ process/                       công khai: quá trình vẽ của tranh đã duy
 | Admin (qua máy chủ) | đọc bằng link xem tạm (10 phút), xoá | ghi, xoá |
 | Máy chủ (khóa service role, chỉ ở server) | đọc, ghi, xoá | ghi, xoá |
 
-Luật trên `storage.objects` (RLS): `originals` chỉ cho chủ thư mục (`(storage.foldername(name))[1] = auth.uid()::text`) và admin; `artworks`, `process` đọc công khai, chỉ service role được ghi.
+Luật trên `storage.objects` (RLS): `originals` không có luật nào cho học sinh hay người xem, chỉ máy chủ (khoá bí mật) đọc và ghi; học sinh tải lên bằng link máy chủ cấp, xem ảnh nhỏ của tranh mình bằng link xem tạm máy chủ ký (P2.5). `artworks`, `process` đọc công khai, chỉ service role được ghi.
 
 ## Dữ liệu liên quan tới ảnh
 

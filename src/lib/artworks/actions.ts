@@ -6,6 +6,7 @@ import { checkSubmissionLimit } from "@/lib/limits";
 import { adminSupabase } from "@/lib/supabase/admin";
 import { checkImage } from "./check-image";
 import { newArtworkCode } from "./codes";
+import { makeThumbnail, thumbPath } from "./thumbnail";
 import { IMAGE_TYPES, originalPath, submissionSchema, type ImageType } from "./submission";
 
 /**
@@ -78,7 +79,8 @@ export async function startSubmission(fields: Record<string, string>): Promise<S
     const { error } = await admin.from("artworks").update(details).eq("id", artworkId);
     if (error) return failed("start: update draft", error);
     // A file that arrived but was never checked may sit there, maybe of another type: start clean.
-    const leftovers = (Object.keys(IMAGE_TYPES) as ImageType[]).map((t) => originalPath(profile.id, artworkId, t));
+    const originals = (Object.keys(IMAGE_TYPES) as ImageType[]).map((t) => originalPath(profile.id, artworkId, t));
+    const leftovers = [...originals, thumbPath(originals[0])];
     await admin.storage.from(BUCKET).remove(leftovers);
   } else {
     const created = await insertWithNewCode(admin, { ...details, owner_id: profile.id });
@@ -150,10 +152,23 @@ export async function finishSubmission(artworkId: string, imageType: string): Pr
     return { error: "Ảnh chưa tải lên xong, em thử gửi lại nhé." };
   }
 
-  const check = await checkImage(new Uint8Array(await file.arrayBuffer()), parsed.data.imageType);
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const check = await checkImage(bytes, parsed.data.imageType);
   if (!check.ok) {
     await admin.storage.from(BUCKET).remove([path]);
     return { error: check.message };
+  }
+
+  // The small picture for "Tác phẩm của tôi" (P2.5). Not worth failing the submission over: the list then shows
+  // "no preview" for this work.
+  try {
+    const thumb = await makeThumbnail(bytes);
+    const { error: thumbError } = await admin.storage
+      .from(BUCKET)
+      .upload(thumbPath(path), thumb, { contentType: "image/webp", upsert: true });
+    if (thumbError) failed("finish: upload thumbnail", thumbError);
+  } catch (e) {
+    failed("finish: make thumbnail", e instanceof Error ? e : null);
   }
 
   const { error: updateError } = await admin

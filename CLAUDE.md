@@ -14,7 +14,8 @@
 - Không có Prettier. Giữ dòng khoảng 120 ký tự như code đang có, và đừng chạy công cụ format lại cả file: diff sẽ lẫn
   thay đổi thật với đổi định dạng.
 - Trang và API lấy dữ liệu tranh qua `src/lib/artworks/repository.ts`, không đọc thẳng `catalog.json`. Khi chuyển
-  sang Supabase (DB.5) chỉ file đó đổi. Hàm đọc dữ liệu dùng `"use cache"` với `cacheTag(ARTWORKS_CACHE_TAG)`.
+  sang Supabase (DB.5) chỉ file đó đổi. Hàm đọc dữ liệu công khai dùng `"use cache"` với
+  `cacheTag(ARTWORKS_CACHE_TAG)`; dữ liệu riêng của một người (vd. `listMyArtworks`) thì không cache.
 - Mã tranh hay bước tour sai phải trả 404 thật. Với Cache Components, `notFound()` trong trang chạy sau khi trang đã
   gửi 200, nên `src/proxy.ts` kiểm tra mã trước (qua `artworkPageExists`, `tourStepExists` trong repository). Thêm
   route động mới mà mã sai phải 404 thì thêm nó vào `matcher` của proxy.

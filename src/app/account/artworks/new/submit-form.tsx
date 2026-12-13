@@ -105,10 +105,10 @@ export function SubmitForm({ fandoms }: { fandoms: string[] }) {
             Đăng tranh khác
           </button>
           <Link
-            href="/account"
+            href="/account/artworks"
             className="rounded-full border border-ink/15 px-6 py-3 font-semibold transition hover:bg-wall-deep"
           >
-            Về trang tài khoản
+            Xem tranh của em
           </Link>
         </div>
       </div>
