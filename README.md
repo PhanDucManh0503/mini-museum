@@ -39,6 +39,7 @@ Mở bằng điện thoại cùng Wi-Fi: `http://<IP máy tính>:3000`. Mã QR t
 | `npm run test:check` | Kiểm tra bộ test còn đúng chỗ: test lỗi thời, skip quá hạn, test mở trang đã xóa ([quy tắc](docs/TESTING.md)) |
 | `npm run import:drive` | Lấy tranh mới từ thư mục Google Drive, tạo ảnh ([chi tiết](docs/IMAGE-STORAGE.md)) |
 | `npm run images` | Tạo ảnh xem trước khi chia sẻ link và favicon từ ảnh đã có |
+| `npm run translate` | Dịch sang tiếng Anh mô tả và lời thuyết minh của tranh đã duyệt chưa có bản dịch, ghi vào `catalog.json` (Gemini, khóa trong `.env.local`). `-- --dry-run` chỉ liệt kê; `-- <mã>` chỉ dịch tranh đó |
 | `npm run ai:eval` | Cho AI đoán khu và chất liệu của các tranh đã duyệt, in tỉ lệ đúng và chi phí (P4.4). Đọc khóa trong `.env.local`; `-- claude` để dùng Claude |
 
 Mỗi lần push lên `main` hay mở PR, GitHub Actions chạy lint, typecheck, unit test, `test:check`, build rồi test

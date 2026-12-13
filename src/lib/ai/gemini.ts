@@ -13,7 +13,7 @@ import { costUsd, type AiModel } from "./pricing.ts";
 /** Has a free tier (Google may use what is sent on it to improve its products: see D6 in docs/PLAN.md). */
 export const GEMINI_MODEL: AiModel = "gemini-3.5-flash-lite";
 
-type ModelsClient = { models: Pick<GoogleGenAI["models"], "generateContent"> };
+export type ModelsClient = { models: Pick<GoogleGenAI["models"], "generateContent"> };
 
 const ANSWER_JSON_SCHEMA = z.toJSONSchema(ModelAnswerSchema);
 delete ANSWER_JSON_SCHEMA.$schema;
@@ -50,14 +50,18 @@ export async function checkWithGemini(client: ModelsClient, input: CheckInput): 
     },
   });
 
+  return readAnswer(response.text ?? "", geminiEnding(response), costUsd(GEMINI_MODEL, geminiUsage(response)));
+}
+
+/** How the answer ended: in full, cut short (token limit and the like), or stopped by a safety filter. */
+export function geminiEnding(response: GenerateContentResponse): "done" | "cut" | "refused" {
   const finish = response.candidates?.[0]?.finishReason;
   const blocked = Boolean(response.promptFeedback?.blockReason) || BLOCKED.has(finish);
-  const ending = blocked ? "refused" : finish === FinishReason.STOP ? "done" : "cut";
-  return readAnswer(response.text ?? "", ending, costUsd(GEMINI_MODEL, geminiUsage(response)));
+  return blocked ? "refused" : finish === FinishReason.STOP ? "done" : "cut";
 }
 
 /** Gemini's token counts in the shape `costUsd` takes; thinking tokens are billed as output. */
-function geminiUsage(response: GenerateContentResponse) {
+export function geminiUsage(response: GenerateContentResponse) {
   const usage = response.usageMetadata ?? {};
   const cached = usage.cachedContentTokenCount ?? 0;
   return {
