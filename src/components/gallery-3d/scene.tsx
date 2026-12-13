@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { Html, useAnimations, useGLTF, useTexture } from "@react-three/drei";
 import * as THREE from "three";
@@ -1593,8 +1593,10 @@ function CameraRig({
   const keys = useRef(new Set<string>());
   const drag = useRef({ active: false, x: 0, y: 0 });
 
-  // Must run before the walk effect: entering a room and walking to a painting there can arrive together.
-  useEffect(() => {
+  // Must run before the walk effect: entering a room and walking to a painting there can arrive together. Layout
+  // effects, so no frame sees the new room with the old position (a deferred effect let a follower of a group, moved
+  // by a network message, stand in the new room's doorway for a frame and walk straight back out).
+  useLayoutEffect(() => {
     if (!spawn) return;
     pos.current.set(spawn.x, spawn.z);
     look.current = { yaw: spawn.yaw, pitch: 0 };
@@ -1603,7 +1605,7 @@ function CameraRig({
     zoom.current.target = 1;
   }, [spawn]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!walkTo) return;
     goal.current = {
       x: walkTo.x,

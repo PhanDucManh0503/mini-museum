@@ -57,6 +57,18 @@ export function useGroupTour({
     let leader: string | null = null;
     let lastApplied: GroupState | null = null;
     let heardAt = performance.now();
+    /** The latest message of each sender, kept until presence says who leads: the first state can come first. */
+    const latest = new Map<string, unknown>();
+    const apply = (payload: unknown) => {
+      const { rooms: known, paintings: count } = checkRef.current;
+      const next = parseGroupState(payload, known, count);
+      if (!next) return;
+      heardAt = performance.now();
+      setStatus("on");
+      if (sameGroupState(next, lastApplied)) return;
+      lastApplied = next;
+      onStateRef.current(next);
+    };
     const channel = supabase.channel(`museum:group:${code}`, {
       config: { presence: { key: selfId }, broadcast: { self: false } },
     });
@@ -74,6 +86,7 @@ export function useGroupTour({
           return;
         }
         leader = pickLeader(ids.filter((id) => present[id]?.at(-1)?.leader === true));
+        if (leader && latest.has(leader)) apply(latest.get(leader));
       })
       .on("presence", { event: "join" }, ({ key }) => {
         if (leading && key !== selfId) send();
@@ -81,15 +94,13 @@ export function useGroupTour({
       .on("broadcast", { event: "state" }, ({ payload }) => {
         if (leading) return;
         const from = (payload as { id?: unknown } | undefined)?.id;
-        if (typeof from !== "string" || from !== leader) return;
-        const { rooms: known, paintings: count } = checkRef.current;
-        const next = parseGroupState(payload, known, count);
-        if (!next) return;
-        heardAt = performance.now();
-        setStatus("on");
-        if (sameGroupState(next, lastApplied)) return;
-        lastApplied = next;
-        onStateRef.current(next);
+        if (typeof from !== "string" || from.length > 40) return;
+        if (from !== leader) {
+          // At most a few senders on one code: keep a handful, never a growing list.
+          if (latest.size < 8 || latest.has(from)) latest.set(from, payload);
+          return;
+        }
+        apply(payload);
       })
       .subscribe((s) => {
         if (s === "SUBSCRIBED") {
@@ -119,7 +130,7 @@ export function useGroupTour({
   }, [kind, code, selfId]);
 
   // The leader sends each change at once.
-  const stateKey = `${state.room}|${state.painting}|${state.narrating}`;
+  const stateKey = `${state.room}|${state.painting}|${state.narrating}|${state.paused}`;
   useEffect(() => {
     stateRef.current = state;
     const channel = channelRef.current;

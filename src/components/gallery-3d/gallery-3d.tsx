@@ -14,6 +14,8 @@ import {
   MapPin,
   Maximize,
   Minimize,
+  Pause,
+  Play,
   Shuffle,
   Square,
   Users,
@@ -201,7 +203,7 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
 
   // Narration is spoken in the interface language.
   const noVoice = useVoice(lang) === "no";
-  const { caption, speak, stop: stopNarration } = useNarrator(voiceOn && !noVoice ? "voice" : "subtitles");
+  const { caption, speak, stop: stopNarration, pause, resume } = useNarrator(voiceOn && !noVoice ? "voice" : "subtitles");
 
   /** Plays a painting's drawing process on the wall (restarts it if already playing). */
   const playProcess = useCallback((index: number) => {
@@ -247,9 +249,24 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
    */
   const [listening, setListeningState] = useState<number | null>(null);
   const listenRef = useRef<{ index: number; seen: boolean } | null>(null);
+  /** That narration is paused (it goes on from the start of the interrupted sentence). */
+  const [paused, setPausedState] = useState(false);
+  const pausedRef = useRef(false);
+  const setNarrationPaused = useCallback(
+    (on: boolean) => {
+      if (!listenRef.current || pausedRef.current === on) return;
+      pausedRef.current = on;
+      setPausedState(on);
+      if (on) pause();
+      else resume();
+    },
+    [pause, resume],
+  );
   const stopListening = useCallback(() => {
     if (!listenRef.current) return;
     listenRef.current = null;
+    pausedRef.current = false;
+    setPausedState(false);
     setListeningState(null);
     stopNarration();
   }, [stopNarration]);
@@ -258,12 +275,16 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
   const listenTo = useCallback(
     (index: number) => {
       listenRef.current = { index, seen: false };
+      pausedRef.current = false;
+      setPausedState(false);
       setListeningState(index);
       speak(
         narrationScript(layout.items[index], () => playProcess(index), lang),
         () => {
           if (listenRef.current?.index !== index) return;
           listenRef.current = null;
+          pausedRef.current = false;
+          setPausedState(false);
           setListeningState(null);
         },
         lang,
@@ -333,15 +354,18 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
         return;
       }
       if (!s.narrating) stopListening();
-      else if (listenRef.current?.index !== s.painting) listenTo(s.painting);
+      else {
+        if (listenRef.current?.index !== s.painting) listenTo(s.painting);
+        setNarrationPaused(s.paused);
+      }
       setSelected(s.narrating ? null : s.painting);
       walkToPainting(s.painting);
     },
-    [stopListening, enterRoom, listenTo, walkToPainting],
+    [stopListening, enterRoom, listenTo, setNarrationPaused, walkToPainting],
   );
   const groupTour = useGroupTour({
     role: group,
-    state: { room: roomId, painting: listening ?? selected, narrating: listening !== null },
+    state: { room: roomId, painting: listening ?? selected, narrating: listening !== null, paused },
     onState: followGroup,
     rooms: roomIds,
     paintings: total,
@@ -648,6 +672,8 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
             <ListenButton
               playing={listening === atPainting.index}
               onClick={() => (listening === atPainting.index ? stopListening() : listenTo(atPainting.index))}
+              paused={paused}
+              onPause={() => setNarrationPaused(!paused)}
             />
             <button
               type="button"
@@ -716,10 +742,12 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
               {t(current.artwork.description, current.artwork.descriptionEn ?? current.artwork.description)}
             </p>
           )}
-          <div className="mt-3">
+          <div className="mt-3 flex flex-wrap gap-1.5">
             <ListenButton
               playing={listening === current.index}
               onClick={() => (listening === current.index ? stopListening() : listenTo(current.index))}
+              paused={paused}
+              onPause={() => setNarrationPaused(!paused)}
             />
           </div>
           {current.artwork.narration && (
@@ -1095,16 +1123,40 @@ function secureRandom(): number {
 }
 
 /** Starts or stops a painting's narration. */
-function ListenButton({ playing, onClick }: { playing: boolean; onClick: () => void }) {
+function ListenButton({
+  playing,
+  onClick,
+  paused,
+  onPause,
+}: {
+  playing: boolean;
+  onClick: () => void;
+  paused: boolean;
+  /** Pauses or resumes it; shown while it plays. */
+  onPause: () => void;
+}) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-[13px] font-semibold text-white hover:bg-accent/90 sm:text-sm"
-    >
-      {playing ? <Square aria-hidden className="size-4" /> : <Headphones aria-hidden className="size-4" />}
-      {playing ? <T vi="Dừng nghe" en="Stop" /> : <T vi="Nghe thuyết minh" en="Listen" />}
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={onClick}
+        className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-[13px] font-semibold text-white hover:bg-accent/90 sm:text-sm"
+      >
+        {playing ? <Square aria-hidden className="size-4" /> : <Headphones aria-hidden className="size-4" />}
+        {playing ? <T vi="Dừng nghe" en="Stop" /> : <T vi="Nghe thuyết minh" en="Listen" />}
+      </button>
+      {playing && (
+        <button
+          type="button"
+          onClick={onPause}
+          aria-pressed={paused}
+          className="inline-flex items-center gap-1.5 rounded-full border border-accent/40 px-3 py-1 text-[13px] font-semibold text-accent hover:bg-accent-soft sm:text-sm"
+        >
+          {paused ? <Play aria-hidden className="size-4" /> : <Pause aria-hidden className="size-4" />}
+          {paused ? <T vi="Tiếp tục" en="Resume" /> : <T vi="Tạm dừng" en="Pause" />}
+        </button>
+      )}
+    </>
   );
 }
 

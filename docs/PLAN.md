@@ -157,8 +157,11 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     `placeholder`) và chữ vẽ trên canvas dùng `useT()`. Test: `e2e/language.spec.ts`.
   - Thuyết minh: phòng 3D ghép câu giới thiệu (tên tranh, người vẽ, chất liệu, quá trình vẽ) bằng tiếng Anh và đọc
     bằng giọng tiếng Anh; lời của học sinh đọc bằng tiếng Anh khi tranh có bản dịch (`descriptionEn`, `narrationEn`
-    trong `catalog.json`, sửa tay được như `description`). Hiện mới dịch mô tả của Go Beyond (n6c2go). Tranh mới đăng
-    (P2.4) chưa có bản dịch: có thể cho AI ở P4 dịch lúc kiểm tra tranh.
+    trong `catalog.json`, sửa tay được như `description`). Hiện mới dịch mô tả của Go Beyond (n6c2go).
+  - Dịch tự động (13/12/2026): `npm run translate` gửi mô tả và lời thuyết minh chưa có bản dịch của tranh đã duyệt
+    cho Gemini và ghi vào `descriptionEn`, `narrationEn`; bản dịch đã có (kể cả sửa tay) không bị ghi đè
+    (`src/lib/ai/translate.ts`, có unit test). Chưa chạy thật: chờ `GEMINI_API_KEY`. Đọc lại bản dịch trước khi push.
+    Tranh học sinh tự đăng (P2.4) sau này có thể dịch ngay lúc AI kiểm tra tranh (P4).
   - Thêm (13/12/2026): tên, lời giới thiệu và ghi chú của tour có bản tiếng Anh (`titleEn`, `introEn`, `noteEn` trong
     `catalog.ts`); tiêu đề tab trình duyệt đổi theo ngôn ngữ (`src/lib/i18n/titles.ts`, thêm trang mới thì thêm tên
     vào đó).
@@ -436,8 +439,10 @@ Phòng tranh 3D để người xem dạo quanh như đi triển lãm thật. Th�
     Mỗi nhóm một kênh Supabase Realtime (`museum:group:<mã>`); chỉ gửi mã phòng, số thứ tự tranh và cờ đang thuyết
     minh, người theo kiểm lại với bố cục triển lãm (`src/lib/gallery-3d/group.ts`, có unit test); ô nhập mã chỉ nhận
     chữ số và không hiện cho ai khác. Đã thử 2 trình duyệt: vào nhóm, sang phòng, mở tranh, nghe thuyết minh, kết thúc.
-  - **Còn:** chỉ tài khoản giáo viên được dẫn (cần vai trò tài khoản, phần P2/P3; hiện ai cũng dẫn được); tạm dừng
-    thuyết minh cho cả nhóm; e2e (CI chưa có Supabase Realtime); thử với cả lớp trên điện thoại thật.
+  - Thêm (13/12/2026): người dẫn bấm "Tạm dừng" / "Tiếp tục" thì thuyết minh của cả nhóm dừng và đọc tiếp theo;
+    người vừa vào nhóm tới ngay bức tranh người dẫn đang xem (trước đó có lúc bị đẩy ngược ra cửa phòng).
+  - **Còn:** chỉ tài khoản giáo viên được dẫn (cần vai trò tài khoản, phần P2/P3; hiện ai cũng dẫn được); e2e
+    (CI chưa có Supabase Realtime); thử với cả lớp trên điện thoại thật.
 - [x] **3D.16. Phòng con theo bộ sưu tập, khi có nhiều tranh.** Bây giờ mỗi khu lớn là một phòng; khi học sinh tự
   đăng tranh (P2.4) sẽ có hàng trăm tranh, một phòng không chứa nổi. Đã làm (12/12/2026); với 37 tranh thật chưa khu
   nào đủ lớn nên phòng 3D trông như cũ. Xem thử trên máy dev: `/gallery/3d?demo=300` (hoặc `?demo=1000`), dữ liệu giả
