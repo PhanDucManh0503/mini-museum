@@ -5,6 +5,25 @@ trang của bức tranh, và dạo phòng tranh 3D cùng người khác.
 
 Bản đang chạy: https://trien-lam-tranh-thcs.vercel.app · Kế hoạch và phân việc: [docs/PLAN.md](docs/PLAN.md)
 
+## Kiến trúc
+
+![Kiến trúc Mini Museum: trình duyệt, Next.js trên Vercel, Supabase và dịch vụ AI](docs/figures/architecture.png)
+
+- **Trình duyệt → Next.js trên Vercel.** Trang công khai, tài khoản học sinh và khu quản trị đều gọi `src/lib`; quyền
+  được kiểm ở đây trước khi đọc hay ghi.
+- **Supabase** giữ dữ liệu (Postgres), ảnh (Storage), đăng nhập Google (Auth) và kênh xem cùng nhau trong phòng 3D
+  (Realtime). Postgres kiểm lại quyền ở mọi lần đọc và ghi (RLS, `is_admin()`), nên một trang quên kiểm tra vẫn bị
+  từ chối.
+- **Trình duyệt nối thẳng tới Supabase** chỉ bằng khoá công khai, cho ba việc: đăng nhập, tải ảnh lên bằng link do máy
+  chủ ký, và Realtime. Khoá bí mật chỉ nằm ở máy chủ.
+- **37 tranh đầu tiên** nằm trong repo (`catalog.json` và `public/artworks/`), nhập từ Google Drive; tranh học sinh
+  gửi nằm trong Supabase. Trang đọc cả hai qua `src/lib/artworks/repository.ts`.
+- **AI** (Gemini hoặc Claude) chỉ được gọi từ máy chủ. **Vercel Cron** chạy mỗi ngày để giữ Supabase không tự tạm dừng
+  và dọn tranh gửi dở.
+
+Code chia lớp thế nào và đặt code mới ở đâu: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Sửa hình: file nguồn
+[docs/figures/architecture.tex](docs/figures/architecture.tex) (TikZ), lệnh tạo lại ảnh ghi ở đầu file.
+
 ## Chạy trên máy
 
 Cần Node.js 24 (CI dùng bản này) và npm.
