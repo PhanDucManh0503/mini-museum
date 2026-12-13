@@ -5,7 +5,7 @@
  * (profile pictures in P2.3, AI in P4…), update it here and change RULES_VERSION: each profile records the
  * version its owner accepted.
  */
-export const RULES_VERSION = "2026-12-12-draft-2";
+export const RULES_VERSION = "2026-12-13-draft-3";
 
 /** True until a teacher has approved the text (docs/PLAN.md P2.2): the page then says it is a draft. */
 export const RULES_DRAFT = true;
@@ -105,7 +105,8 @@ export const RULE_SECTIONS: readonly RuleSection[] = [
     id: "bao-cao",
     title: "Báo cáo nội dung không phù hợp",
     blocks: [
-      "Nếu em thấy một bức tranh hay tên hiển thị không phù hợp, hoặc thấy thông tin cá nhân của ai đó, em hãy báo cho giáo viên mỹ thuật hoặc gửi email tới địa chỉ liên hệ bên dưới, kèm đường dẫn tới trang đó. Thầy cô sẽ xem và ẩn nội dung nếu cần.",
+      "Dưới mỗi bức tranh có nút \"Báo cáo\": chọn lý do rồi gửi, không cần đăng nhập. Báo cáo không ghi tên hay thông tin gì của người gửi.",
+      "Nếu em thấy một tên hiển thị không phù hợp, hoặc thấy thông tin cá nhân của ai đó, em cũng có thể báo cho giáo viên mỹ thuật hoặc gửi email tới địa chỉ liên hệ bên dưới, kèm đường dẫn tới trang đó. Thầy cô sẽ xem và ẩn nội dung nếu cần.",
     ],
   },
   {

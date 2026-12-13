@@ -3,7 +3,7 @@
 --
 -- So far: profiles (P2.1–P2.3), artworks with its private storage bucket (P2.4), and the admin side: review,
 -- audit_log, public pictures, works, accounts (P3.1–P3.5), AI review help (P4.3), statistics (P3.9), tours (P3.6)
--- and narrations (P3.7). Reports (P2.8) come later.
+-- and narrations (P3.7), and reports from visitors (P2.8).
 
 -- ─── profiles ────────────────────────────────────────────────────────────────────────────────────────────
 -- One row per signed-in person, created at the welcome step once they have picked a display name and
@@ -1041,3 +1041,40 @@ end
 $$;
 revoke all on function public.admin_save_narration(text, text, text, text, timestamptz, boolean) from public;
 grant execute on function public.admin_save_narration(text, text, text, text, timestamptz, boolean) to authenticated;
+
+-- ─── reports (P2.8) ─────────────────────────────────────────────────────────────────────────────────────
+-- A visitor tells the teachers something is wrong with a work on show, by picking a reason from a fixed list: no
+-- text to type (nothing a child could misuse, nothing personal to keep) and nothing about who sent it, not even an
+-- address. One row per work and reason while it is open, with a count: the same report sent again, by anyone, adds
+-- one, so a flood of clicks cannot fill the table. Admins read and resolve them (P3.8); once resolved, a new report
+-- of the same kind opens a new row. A code, not a link to artworks: the 37 imported works are still in catalog.json.
+-- The reasons must match src/lib/reports/reasons.ts (reasons.test.ts checks they do).
+create table if not exists public.reports (
+  id bigint generated always as identity primary key,
+  code text not null check (code ~ '^[a-z0-9]{6}$'),
+  reason text not null check (reason in ('personal_info', 'not_own_work', 'inappropriate', 'bullying', 'other')),
+  count int not null default 1 check (count >= 1),
+  first_at timestamptz not null default now(),
+  last_at timestamptz not null default now(),
+  status text not null default 'open' check (status in ('open', 'resolved')),
+  resolved_at timestamptz,
+  resolved_by uuid references public.profiles (id) on delete set null
+);
+create unique index if not exists reports_one_open on public.reports (code, reason) where status = 'open';
+
+alter table public.reports enable row level security;
+revoke all on public.reports from anon, authenticated;
+grant select on public.reports to authenticated;
+drop policy if exists "reports: admins read" on public.reports;
+create policy "reports: admins read" on public.reports
+  for select to authenticated using ((select public.is_admin()));
+
+-- Adds one report. Only the server calls it (src/lib/reports/actions.ts, secret key), after checking the work is on
+-- show and the sender's rate (P2.9): with the public key anyone could fill the counts with made-up codes.
+create or replace function public.report_artwork(work_code text, reason text) returns void
+language sql security definer set search_path = '' as $$
+  insert into public.reports as r (code, reason) values (work_code, report_artwork.reason)
+  on conflict (code, reason) where status = 'open' do update set count = r.count + 1, last_at = now()
+$$;
+revoke all on function public.report_artwork(text, text) from public, anon, authenticated;
+grant execute on function public.report_artwork(text, text) to service_role;

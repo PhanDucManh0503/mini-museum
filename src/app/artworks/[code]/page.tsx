@@ -6,6 +6,7 @@ import { ArtworkActions } from "@/components/artwork-actions";
 import { ArtworkCard } from "@/components/artwork-card";
 import { ArtworkView } from "@/components/artwork-view";
 import { CountView } from "@/components/count-view";
+import { ReportButton } from "@/components/report-button";
 import { SrName } from "@/components/i18n/sr-name";
 import { T } from "@/components/i18n/t";
 import { TourKeys } from "@/components/tour-keys";
@@ -74,7 +75,12 @@ export default async function ArtworkPage({ params }: PageProps<"/artworks/[code
         eyebrow={
           entry && <T vi={`Tranh số ${entry.number}/${order.length}`} en={`Work ${entry.number} of ${order.length}`} />
         }
-        actions={<ArtworkActions code={artwork.code} title={artwork.title} />}
+        actions={
+          <>
+            <ArtworkActions code={artwork.code} title={artwork.title} />
+            <ReportButton code={artwork.code} />
+          </>
+        }
       />
 
       {/* Next and previous in hanging order, so the phone walks along the wall with the visitor. Sticky on phones. */}
