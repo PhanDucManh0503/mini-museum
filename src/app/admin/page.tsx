@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/admin/access";
+import { aiProvider } from "@/lib/ai";
 import { loadOverview, loadQueue, type QueueItem } from "@/lib/admin/queue";
 import { listArtworks } from "@/lib/artworks/repository";
 import { mediumLabel, themeLabel } from "@/lib/artworks/schema";
 import { AdminNav } from "./admin-nav";
+import { AiNoteBox } from "./ai-note";
 import { ReviewForm } from "./review-form";
 
 export const metadata: Metadata = { title: "Quản trị", robots: { index: false } };
@@ -13,13 +15,15 @@ export const metadata: Metadata = { title: "Quản trị", robots: { index: fals
 export const instant = false;
 
 /**
- * The admin area (P3): the overview (P3.2) and the review queue (P3.3); posted works are managed on /admin/artworks
- * (P3.4), accounts on /admin/accounts (P3.5). Only for active admin accounts: anyone else gets a 404 (src/lib/admin/access.ts), and the database refuses them again on every read and write. Organisers'
+ * The admin area (P3): the overview (P3.2) and the review queue (P3.3) with the AI's notes (P4.3); posted works are
+ * managed on /admin/artworks (P3.4), accounts on /admin/accounts (P3.5). Only for active admin accounts: anyone else
+ * gets a 404 (src/lib/admin/access.ts), and the database refuses them again on every read and write. Organisers'
  * page, so Vietnamese only, like /labels.
  */
 export default async function AdminPage() {
   await requireAdmin("/admin");
   const [overview, queue, shown] = await Promise.all([loadOverview(), loadQueue(), listArtworks()]);
+  const aiOn = aiProvider() !== null;
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-12 sm:py-16">
@@ -57,7 +61,7 @@ export default async function AdminPage() {
         ) : (
           <ol className="mt-4 space-y-6">
             {queue.map((item) => (
-              <QueueCard key={item.id} item={item} />
+              <QueueCard key={item.id} item={item} aiOn={aiOn} />
             ))}
           </ol>
         )}
@@ -81,7 +85,7 @@ const SUBMITTED = new Intl.DateTimeFormat("vi-VN", {
   timeZone: "Asia/Ho_Chi_Minh",
 });
 
-function QueueCard({ item }: { item: QueueItem }) {
+function QueueCard({ item, aiOn }: { item: QueueItem; aiOn: boolean }) {
   return (
     <li className="grid gap-5 rounded-2xl border border-ink/10 bg-white/70 p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div>
@@ -139,6 +143,7 @@ function QueueCard({ item }: { item: QueueItem }) {
           )}
         </dl>
         {item.description && <p className="mt-3 whitespace-pre-line text-sm">{item.description}</p>}
+        <AiNoteBox artworkId={item.id} kept={item.aiNote} canAsk={aiOn} chosenTheme={item.theme} />
         <ReviewForm artworkId={item.id} title={item.title} />
       </div>
     </li>

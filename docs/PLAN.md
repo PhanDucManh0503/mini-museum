@@ -358,13 +358,24 @@ Giá và tên model đổi nhanh: xem lại trang giá trước khi làm. Chất
     việc đăng. Mỗi tài khoản tối đa 20 lần/ngày (đếm trong bộ nhớ từng máy chủ), mỗi lần gọi
     ghi chi phí vào log.
   - Còn lại: tạo khóa Gemini và chạy `npm run ai:eval`; chốt D6 và D1 (ai giữ tài khoản AI) trước khi thêm khóa vào
-    Vercel; nếu trả phí thì đặt giới hạn chi tiêu hằng tháng trong trang quản lý. Lưu chi phí vào database khi có DB.
+    Vercel; nếu trả phí thì đặt giới hạn chi tiêu hằng tháng trong trang quản lý. Lưu chi phí vào database khi có DB
+    (lần xem trong hàng chờ duyệt đã lưu ở `artwork_checks.cost_usd`, P4.3).
 - [ ] **P4.2. Đề xuất chủ đề khi đăng tranh.** Cần: P4.1, P2.4.
   - AI xem ảnh và gợi ý chủ đề ngay trong form đăng tranh; học sinh/admin sửa được trước khi lưu.
   - Kết quả AI được kiểm tra bằng Zod, lỗi thì bỏ qua (không chặn việc đăng).
-- [ ] **P4.3. Hỗ trợ kiểm duyệt.** Cần: P4.1, P3.3.
+- [x] **P4.3** · _nhantrnh_ · **Hỗ trợ kiểm duyệt.** Cần: P4.1, P3.3.
   - AI kiểm tra ảnh và mô tả, gắn cờ "cần xem kỹ" kèm lý do ngắn, hiện trong hàng chờ duyệt.
   - Không tự duyệt hay tự từ chối.
+  - Đã làm (13/12/2026): mỗi tranh trong hàng chờ `/admin` có ô "AI: cần xem kỹ" kèm lý do (vàng), hoặc "AI không
+    thấy gì cần chú ý", cùng khu, chất liệu, nhân vật AI đoán (báo khi khác khu học sinh chọn). Bộ lọc an toàn của AI
+    không chịu xem cũng tính là cần xem kỹ. Chỉ là gợi ý: nút Duyệt, Yêu cầu sửa, Từ chối vẫn như cũ.
+  - Tranh chưa có kết quả thì trang hỏi `/api/admin/ai-check` (chỉ admin), lần lượt từng tranh, trong lúc admin vẫn
+    duyệt tranh khác. Máy chủ đọc ảnh gốc bằng phiên của admin, thu về 1024 px, gọi AI như form đăng tranh
+    (`checkForReview()` trong `src/lib/ai/`), rồi lưu vào bảng `artwork_checks` (chỉ admin đọc; học sinh không thấy).
+    Mỗi ảnh chỉ gọi một lần; học sinh gửi ảnh mới thì xem lại. Tối đa 2 lần/tranh và 300 lần/ngày mỗi máy chủ.
+  - AI chưa bật (không có `GEMINI_API_KEY` hay `ANTHROPIC_API_KEY`) thì hàng chờ như trước. Đã thử SQL trên Postgres
+    chạy tạm, unit test trong `src/lib/admin/ai-review.test.ts`, xem giao diện bằng dữ liệu giả. Chưa thử với tài
+    khoản và khoá AI thật: cần chạy lại `supabase/schema.sql`.
 - [ ] **P4.4. Bộ ảnh kiểm thử cho AI** (khoảng 30–50 ảnh đã biết đáp án) để đo AI đoán chủ đề và gắn cờ đúng bao nhiêu phần trăm trước khi bật cho người dùng thật. Cần: P4.2, P4.3.
   - Có sẵn: 37 tranh đã nhập từ Drive, đáp án thể loại và chất liệu lấy từ thư mục (`catalog.json`).
   - Xong khi: có con số độ chính xác ghi lại trong file này.

@@ -31,19 +31,43 @@ let gemini: GoogleGenAI | undefined;
  * failed. Uploading must never wait on or fail because of this.
  */
 export async function checkUpload(userId: string, input: CheckInput): Promise<ArtworkCheck | null> {
+  if (!checksPerUser.take(userId)) return null;
+  return (await runCheck("artwork-check", input))?.result ?? null;
+}
+
+/** A work is looked at once per picture; a second try covers a failed call, and the cap a page stuck reloading. */
+const reviewChecksPerWork = new CallLimiter(2, 24 * 60 * 60 * 1000);
+const reviewChecksPerDay = new CallLimiter(300, 24 * 60 * 60 * 1000);
+
+/**
+ * The same look for the review queue (P4.3), when an admin opens it: works sent before AI was on, or whose upload
+ * check was not kept, get one here. Null when AI is off, over its limits, or the call failed.
+ */
+export async function checkForReview(
+  artworkId: string,
+  input: CheckInput,
+): Promise<{ provider: AiProvider; result: ArtworkCheck } | null> {
+  if (!aiProvider() || !reviewChecksPerWork.take(artworkId) || !reviewChecksPerDay.take("all")) return null;
+  return runCheck("review-check", input);
+}
+
+async function runCheck(
+  label: string,
+  input: CheckInput,
+): Promise<{ provider: AiProvider; result: ArtworkCheck } | null> {
   const provider = aiProvider();
-  if (!provider || !checksPerUser.take(userId)) return null;
+  if (!provider) return null;
   try {
     const result =
       provider === "gemini"
         ? await checkWithGemini((gemini ??= new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })), input)
         : await checkWithClaude((claude ??= new Anthropic({ timeout: 30_000, maxRetries: 1 })), input);
-    // One line per call: Vercel logs are where the monthly cost is added up until it is stored in the database.
-    console.info(JSON.stringify({ ai: "artwork-check", provider, ok: result.ok, costUsd: result.costUsd }));
-    return result;
+    // One line per call: Vercel logs show the cost of each call; review checks also store it (artwork_checks).
+    console.info(JSON.stringify({ ai: label, provider, ok: result.ok, costUsd: result.costUsd }));
+    return { provider, result };
   } catch (error) {
     const status = error instanceof Anthropic.APIError ? error.status : undefined;
-    console.error(JSON.stringify({ ai: "artwork-check", provider, error: String(error), status }));
+    console.error(JSON.stringify({ ai: label, provider, error: String(error), status }));
     return null;
   }
 }

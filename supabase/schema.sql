@@ -602,3 +602,72 @@ grant execute on function public.admin_edit_artwork(uuid, text, text, text, text
 drop policy if exists "artworks bucket: admins delete" on storage.objects;
 create policy "artworks bucket: admins delete" on storage.objects
   for delete to authenticated using (bucket_id = 'artworks' and (select public.is_admin()));
+
+-- ─── AI review help (P4.3) ───────────────────────────────────────────────────────────────────────────────
+-- What the AI said about a work waiting for review: whether an admin should look closely, and why, plus its guess
+-- at section, medium, title and fandom. It only suggests; admins decide. Its own table so students never read it
+-- (they read their own rows of artworks). One row per work, for the original it looked at: a new original (a
+-- student fixing their work) is looked at again. cost_usd is what the call cost, to add up the monthly bill (P4.1).
+create table if not exists public.artwork_checks (
+  artwork_id uuid primary key references public.artworks (id) on delete cascade,
+  original_path text not null,
+  -- ok: an answer; refused: the model's safety check would not look (needs a close look); unusable: no answer.
+  outcome text not null check (outcome in ('ok', 'refused', 'unusable')),
+  needs_review boolean,
+  reason text check (char_length(reason) <= 300),
+  suggestion jsonb,
+  provider text not null check (provider in ('gemini', 'claude')),
+  cost_usd numeric(10, 6) not null default 0 check (cost_usd >= 0),
+  checked_at timestamptz not null default now()
+);
+
+alter table public.artwork_checks enable row level security;
+revoke all on public.artwork_checks from anon, authenticated;
+grant select on public.artwork_checks to authenticated;
+
+drop policy if exists "artwork_checks: admins read" on public.artwork_checks;
+create policy "artwork_checks: admins read" on public.artwork_checks
+  for select to authenticated using ((select public.is_admin()));
+
+-- Saves one look, by an admin, at a work still waiting for review, for the original it is waiting with.
+create or replace function public.admin_save_artwork_check(
+  artwork_id uuid,
+  original_path text,
+  outcome text,
+  needs_review boolean,
+  reason text,
+  suggestion jsonb,
+  provider text,
+  cost_usd numeric
+) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_admin() then
+    raise exception 'only an admin can save checks' using errcode = '42501';
+  end if;
+  if not exists (
+    select 1 from public.artworks a
+    where a.id = admin_save_artwork_check.artwork_id and a.status = 'pending'
+      and a.original_path = admin_save_artwork_check.original_path
+  ) then
+    raise exception 'this work is not waiting for review with that picture' using errcode = 'P0002';
+  end if;
+
+  insert into public.artwork_checks as c
+    (artwork_id, original_path, outcome, needs_review, reason, suggestion, provider, cost_usd, checked_at)
+  values (
+    admin_save_artwork_check.artwork_id, admin_save_artwork_check.original_path, admin_save_artwork_check.outcome,
+    admin_save_artwork_check.needs_review, nullif(left(btrim(admin_save_artwork_check.reason), 300), ''),
+    admin_save_artwork_check.suggestion, admin_save_artwork_check.provider,
+    greatest(coalesce(admin_save_artwork_check.cost_usd, 0), 0), now()
+  )
+  on conflict on constraint artwork_checks_pkey do update set
+    original_path = excluded.original_path, outcome = excluded.outcome, needs_review = excluded.needs_review,
+    reason = excluded.reason, suggestion = excluded.suggestion, provider = excluded.provider,
+    cost_usd = excluded.cost_usd, checked_at = excluded.checked_at;
+end
+$$;
+revoke all on function public.admin_save_artwork_check(uuid, text, text, boolean, text, jsonb, text, numeric)
+  from public;
+grant execute on function public.admin_save_artwork_check(uuid, text, text, boolean, text, jsonb, text, numeric)
+  to authenticated;

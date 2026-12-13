@@ -86,6 +86,14 @@ một lần nữa: trang hay Server Action có quên kiểm tra thì học sinh 
 - Tranh bỏ dở (DB.9): `/api/clean-drafts` dùng khoá bí mật xoá tranh chưa có ảnh gốc sau 24 giờ, xem
   `src/lib/artworks/drafts.ts`.
 
+## AI hỗ trợ duyệt (P4.3)
+
+- `artwork_checks`: một dòng cho mỗi tranh chờ duyệt mà AI đã xem: `original_path` (ảnh đã xem; ảnh mới thì xem lại),
+  `outcome` (`ok`, `refused`: bộ lọc an toàn không chịu xem, `unusable`: không đọc được câu trả lời), `needs_review`,
+  `reason`, `suggestion` (khu, chất liệu, tên, nhân vật AI đoán), `provider`, `cost_usd`, `checked_at`. Xoá tranh thì
+  xoá theo. Chỉ admin đọc; học sinh không đọc được, kể cả tranh của mình.
+- `admin_save_artwork_check()`: admin lưu kết quả cho tranh còn `pending` với đúng ảnh đó; ghi đè lần trước.
+
 ## Tài khoản (P3.5)
 
 - `audit_log` có thêm `account_id` (→ `profiles`, `on delete set null`) và các việc `confirm_account`,

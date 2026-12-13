@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { serverSupabase } from "@/lib/supabase/server";
+import { loadNotes, type AiNote } from "./ai-review";
 import type { MediumId, ThemeId } from "@/lib/artworks/schema";
 
 /**
@@ -30,6 +31,8 @@ export type QueueItem = {
   artist: { displayName: string; publicCode: string } | null;
   /** A link to the original that works for 10 minutes; null if it could not be made. */
   imageUrl: string | null;
+  /** The AI's kept look at this picture (P4.3), if it has had one. */
+  aiNote: AiNote | null;
 };
 
 /** How long the queue's picture links work. The originals stay private: a link is made for each page load. */
@@ -106,6 +109,10 @@ export async function loadQueue(): Promise<QueueItem[]> {
     );
   if (linkError) console.error("[queue] picture links failed", linkError.message);
   const linkOf = new Map((links ?? []).filter((l) => !l.error && l.path).map((l) => [l.path, l.signedUrl]));
+  const notes = await loadNotes(
+    supabase,
+    rows.map((r) => ({ id: r.id, originalPath: r.original_path })),
+  );
 
   return rows.map((r) => ({
     id: r.id,
@@ -120,5 +127,6 @@ export async function loadQueue(): Promise<QueueItem[]> {
     submittedAt: r.submitted_at,
     artist: r.owner ? { displayName: r.owner.display_name, publicCode: r.owner.public_code } : null,
     imageUrl: linkOf.get(r.original_path) ?? null,
+    aiNote: notes.get(r.id) ?? null,
   }));
 }
