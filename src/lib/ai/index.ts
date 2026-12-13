@@ -5,10 +5,12 @@ import type { ArtworkCheck, CheckInput } from "./artwork-check";
 import { checkWithClaude } from "./claude";
 import { checkWithGemini } from "./gemini";
 import { CallLimiter } from "./limits";
+import { answerWithClaude, answerWithGemini, type AssistantRequest, type AssistantResult } from "./admin-assistant";
 import { summarizeWithClaude, summarizeWithGemini, type SummaryRequest, type SummaryResult } from "./stats-summary";
 
 export type { ArtworkCheck, ArtworkSuggestion, CheckInput, ReviewFlag } from "./artwork-check";
 export type { SummaryRequest } from "./stats-summary";
+export type { AssistantRequest } from "./admin-assistant";
 
 /** Uploads are a few a day per student; 20 leaves room for retries and still stops a runaway loop. */
 const checksPerUser = new CallLimiter(20, 24 * 60 * 60 * 1000);
@@ -53,25 +55,12 @@ export async function checkForReview(
   return runCheck("review-check", input);
 }
 
-async function runCheck(
-  label: string,
-  input: CheckInput,
-): Promise<{ provider: AiProvider; result: ArtworkCheck } | null> {
-  const provider = aiProvider();
-  if (!provider) return null;
-  try {
-    const result =
-      provider === "gemini"
-        ? await checkWithGemini((gemini ??= new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })), input)
-        : await checkWithClaude((claude ??= new Anthropic({ timeout: 30_000, maxRetries: 1 })), input);
-    // One line per call: Vercel logs show the cost of each call; review checks also store it (artwork_checks).
-    console.info(JSON.stringify({ ai: label, provider, ok: result.ok, costUsd: result.costUsd }));
-    return { provider, result };
-  } catch (error) {
-    const status = error instanceof Anthropic.APIError ? error.status : undefined;
-    console.error(JSON.stringify({ ai: label, provider, error: String(error), status }));
-    return null;
-  }
+function runCheck(label: string, input: CheckInput) {
+  return callAi(
+    label,
+    (client) => checkWithGemini(client, input),
+    (client) => checkWithClaude(client, input),
+  );
 }
 
 /**
@@ -84,18 +73,56 @@ const summariesPerDay = new CallLimiter(60, 24 * 60 * 60 * 1000);
 export async function summarizeStats(
   request: SummaryRequest,
 ): Promise<{ provider: AiProvider; result: SummaryResult } | null> {
+  if (!aiProvider() || !summariesPerDay.take("all")) return null;
+  return callAi(
+    "stats-summary",
+    (client) => summarizeWithGemini(client, request),
+    (client) => summarizeWithClaude(client, request),
+  );
+}
+
+/** A teacher asks a few questions a day; the caps stop a stuck page or a misuse from running up the bill. */
+const questionsPerAdmin = new CallLimiter(40, 24 * 60 * 60 * 1000);
+const questionsPerDay = new CallLimiter(200, 24 * 60 * 60 * 1000);
+
+/**
+ * The admin assistant's answer to one question (P4.7): "over-limit" when this admin or the server has asked enough
+ * for today, null when AI is off or the call failed.
+ */
+export async function askAssistant(
+  adminId: string,
+  request: AssistantRequest,
+): Promise<{ provider: AiProvider; result: AssistantResult } | "over-limit" | null> {
+  if (!aiProvider()) return null;
+  if (!questionsPerAdmin.take(adminId) || !questionsPerDay.take("all")) return "over-limit";
+  return callAi(
+    "admin-assistant",
+    (client) => answerWithGemini(client, request),
+    (client) => answerWithClaude(client, request),
+  );
+}
+
+/**
+ * One call to whichever service is on, logged with its cost (Vercel logs show what each call cost; review checks
+ * also store it in artwork_checks). Null when AI is off or the call threw.
+ */
+async function callAi<T extends { ok: boolean; costUsd: number }>(
+  label: string,
+  withGemini: (client: GoogleGenAI) => Promise<T>,
+  withClaude: (client: Anthropic) => Promise<T>,
+): Promise<{ provider: AiProvider; result: T } | null> {
   const provider = aiProvider();
-  if (!provider || !summariesPerDay.take("all")) return null;
+  if (!provider) return null;
   try {
     const result =
       provider === "gemini"
-        ? await summarizeWithGemini((gemini ??= new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })), request)
-        : await summarizeWithClaude((claude ??= new Anthropic({ timeout: 30_000, maxRetries: 1 })), request);
-    console.info(JSON.stringify({ ai: "stats-summary", provider, ok: result.ok, costUsd: result.costUsd }));
+        ? await withGemini((gemini ??= new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })))
+        : await withClaude((claude ??= new Anthropic({ timeout: 30_000, maxRetries: 1 })));
+    console.info(JSON.stringify({ ai: label, provider, ok: result.ok, costUsd: result.costUsd }));
     return { provider, result };
   } catch (error) {
     const status = error instanceof Anthropic.APIError ? error.status : undefined;
-    console.error(JSON.stringify({ ai: "stats-summary", provider, error: String(error), status }));
+    console.error(JSON.stringify({ ai: label, provider, error: String(error), status }));
     return null;
   }
 }

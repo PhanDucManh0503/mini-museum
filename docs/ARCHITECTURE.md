@@ -67,6 +67,15 @@ giữ mọi ngưỡng tô màu cùng chú giải; `summary.ts` rút các ý chí
 `written.ts` nhờ AI viết các ý chính thành một đoạn và bỏ đoạn nào có con số không nằm trong các ý. Phần vẽ nằm ở
 `src/app/admin/dashboard/`.
 
+## Trợ lý của admin (P4.7)
+
+`src/lib/admin/assistant/`: trợ lý không có công cụ hay quyền gì trên cơ sở dữ liệu. `read.ts` đọc số liệu bằng vài
+truy vấn cố định (`admin_stats()` cho kỳ 7, 30 và 90 ngày theo phiên của admin, tranh đang triển lãm); `data.ts` viết
+chúng thành các phần, mỗi phần là vài câu, bằng chính các hàm của trang thống kê, kèm phần hướng dẫn các trang quản trị.
+AI (`src/lib/ai/admin-assistant.ts`) chỉ nhận câu hỏi và các phần đó, trả lời kèm tên các phần đã dùng; câu trả lời có
+con số không nằm trong số liệu hay câu hỏi thì không hiện (`groundedAnswer`). Action ở `actions.ts`, trang ở
+`src/app/admin/assistant/`.
+
 ## Phòng tranh 3D
 
 `src/lib/gallery-3d/` tính bố trí (phòng, cửa, vị trí tranh và đồ vật, va chạm): hàm thuần, có unit test.

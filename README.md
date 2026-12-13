@@ -20,9 +20,9 @@ Không có `.env.local` thì web vẫn chạy đủ, chỉ mất nút "Tham quan
 repo hay nhóm chat). Đăng tranh (`/account/artworks/new`) cần thêm `SUPABASE_SECRET_KEY`: khóa này chỉ dùng ở máy
 chủ, trong `src/lib/supabase/admin.ts`.
 
-Phần AI (gợi ý chủ đề, gắn cờ "cần xem kỹ", đoạn tóm tắt trên trang thống kê) chỉ bật khi có `GEMINI_API_KEY`
-(dùng trước, có gói miễn phí) hoặc `ANTHROPIC_API_KEY`. Khóa chỉ nằm ở máy chủ, không có tiền tố `NEXT_PUBLIC_`; không
-có khóa thì web chạy như cũ, chỉ không có gợi ý và đoạn tóm tắt.
+Phần AI (gợi ý chủ đề, gắn cờ "cần xem kỹ", đoạn tóm tắt trên trang thống kê, trợ lý của admin) chỉ bật khi có
+`GEMINI_API_KEY` (dùng trước, có gói miễn phí) hoặc `ANTHROPIC_API_KEY`. Khóa chỉ nằm ở máy chủ, không có tiền tố
+`NEXT_PUBLIC_`; không có khóa thì web chạy như cũ, chỉ không có gợi ý, đoạn tóm tắt và trợ lý.
 
 Mở bằng điện thoại cùng Wi-Fi: `http://<IP máy tính>:3000`. Mã QR tạo trên máy dev trỏ về đúng địa chỉ đó.
 
@@ -57,7 +57,8 @@ src/app/                  Trang (App Router)
   labels/                 Trang in nhãn tranh có mã QR (không có trong menu)
   lab/process/            Công cụ căn ảnh chụp từng bước vẽ (thử nghiệm)
   admin/                  Khu quản trị (chỉ tài khoản admin): duyệt tranh; admin/artworks quản lý tranh đã đăng,
-                          admin/accounts quản lý tài khoản, admin/tour sửa tour, admin/stats thống kê;
+                          admin/accounts quản lý tài khoản, admin/tour sửa tour, admin/stats thống kê,
+                          admin/assistant trợ lý hỏi đáp;
                           admin/dashboard là các phần dùng chung của hai dashboard (thẻ số, biểu đồ, bảng sắp xếp
                           được, chú thích khi rê chuột)
   api/artworks/[code]/qr  Ảnh mã QR của một bức tranh
@@ -79,8 +80,10 @@ src/lib/admin/            Khu quản trị: access.ts kiểm tra quyền, format
   review/                 Duyệt tranh, AI gắn cờ (actions, form, apply, read: docs/ARCHITECTURE.md)
   works/ accounts/ tour/  Quản lý tranh đã đăng, tài khoản, tour (cùng bốn file như trên)
   pictures/               Tạo ảnh công khai từ ảnh gốc khi duyệt hoặc hiện lại tranh
-  stats/                  Số liệu dashboard, việc cần làm, ngưỡng tô màu, file Excel
-src/lib/ai/                Gọi AI ở máy chủ: gợi ý khu, chất liệu, tên tranh và gắn cờ cần xem kỹ (Gemini hoặc Claude)
+  stats/                  Số liệu dashboard, việc cần làm, ngưỡng tô màu, file Excel, tóm tắt bằng lời
+  assistant/              Số liệu trợ lý hỏi đáp được đọc, và kiểm tra câu trả lời của AI
+src/lib/ai/                Gọi AI ở máy chủ: gợi ý khu, chất liệu, tên tranh, gắn cờ cần xem kỹ, tóm tắt thống kê, trả
+                          lời câu hỏi của admin (Gemini hoặc Claude)
 src/lib/gallery-3d/       Bố trí phòng 3D (sảnh, khu, phòng nhỏ, lối vòm)
 src/lib/i18n/             Giao diện tiếng Việt / tiếng Anh; <T>, useT() và nút đổi ngôn ngữ ở src/components/i18n/
 public/artworks/          Ảnh tranh: <mã>.webp (hiển thị), tex/ (phòng 3D), share/ (xem trước khi chia sẻ link)

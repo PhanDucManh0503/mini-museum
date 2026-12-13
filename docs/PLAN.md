@@ -421,9 +421,21 @@ Giá và tên model đổi nhanh: xem lại trang giá trước khi làm. Chất
   - Cùng các ý thì dùng lại đoạn đã viết (cache vài giờ); tối đa 60 lần gọi/ngày mỗi máy chủ. Chi phí mỗi lần gọi ghi
     vào log, chưa cộng vào thẻ chi phí AI (thẻ đó đọc `artwork_checks`). Unit test cạnh từng file; chưa thử với khoá
     AI thật.
-- [ ] **P4.7. Trợ lý hỏi đáp cho admin.** Cần: P4.1.
+- [x] **P4.7** · _nhantrnh_ · **Trợ lý hỏi đáp cho admin.** Cần: P4.1.
   - Chỉ đọc dữ liệu qua vài truy vấn cố định (đếm tác phẩm chờ duyệt, thống kê theo chủ đề, báo cáo theo tháng).
   - Không tự xóa, sửa hay đổi quyền; nếu được yêu cầu thì chỉ hướng dẫn admin tự làm.
+  - Đã làm (13/12/2026): trang `/admin/assistant` (mục "Trợ lý" trong menu quản trị), có câu hỏi gợi ý. Máy chủ đọc
+    số liệu bằng các truy vấn cố định (`admin_stats()` cho 7, 30 và 90 ngày theo phiên của admin, tranh đang triển
+    lãm) và viết thành các câu bằng chính các hàm của trang thống kê (`src/lib/admin/assistant/data.ts`): việc đang
+    chờ, từng kỳ (lượt xem, tranh gửi và duyệt, thời gian duyệt, từng khu, 5 tranh xem nhiều nhất), tranh theo khu và
+    chất liệu, trạng thái tranh và tài khoản, 12 tháng gần nhất kèm chi phí AI, và hướng dẫn các trang quản trị.
+  - AI không có công cụ hay quyền gì: chỉ nhận câu hỏi và các câu đó, trả lời kèm phần đã dùng (hiện thành link tới
+    trang có số liệu). Câu trả lời có con số không nằm trong số liệu hay câu hỏi thì không hiện. Hỏi việc phải sửa
+    (duyệt, ẩn, khoá…) thì trợ lý chỉ cách làm ở trang nào. Không gửi ảnh, tên học sinh hay thông tin tài khoản, nên
+    dùng gói miễn phí của Gemini được. Mỗi câu hỏi trả lời riêng, không nhớ hội thoại.
+  - Tối đa 40 câu/ngày mỗi admin và 200 câu/ngày mỗi máy chủ; chi phí ghi vào log. Trang có mục "Trợ lý đọc những số
+    liệu nào?" liệt kê đúng các câu gửi cho AI. Unit test cạnh từng file; xem giao diện bằng câu trả lời giả. Chưa thử
+    với khoá AI thật.
 - [ ] **P4.8. Tranh tương tự và tìm theo ý nghĩa:** tạo embedding cho mỗi tranh khi được duyệt, lưu bằng pgvector; trang tác phẩm hiện "Tranh tương tự", ô tìm kiếm hiểu câu như "cô gái tóc xanh". Cần: P4.1, DB.2.
 
 ---

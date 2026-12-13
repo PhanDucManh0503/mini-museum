@@ -6,6 +6,7 @@ const LINKS = [
   { href: "/admin/accounts", label: "Tài khoản" },
   { href: "/admin/tour", label: "Tour" },
   { href: "/admin/stats", label: "Thống kê" },
+  { href: "/admin/assistant", label: "Trợ lý" },
 ] as const;
 
 /** Moves between the admin pages. */
