@@ -51,7 +51,7 @@ Vào project → **Settings** → **Environment Variables**, thêm cho môi trư
 |---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | Địa chỉ project Supabase, dạng `https://<mã>.supabase.co` (không có `/rest/v1/`) | Bật "Tham quan cùng mọi người" trong phòng 3D |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Khóa `sb_publishable_…` trong Supabase → Project Settings → API Keys | Như trên |
-| `SUPABASE_SECRET_KEY` | Khóa `sb_secret_…` trong Supabase → Project Settings → API Keys. **Không** có tiền tố `NEXT_PUBLIC_` | Học sinh đăng tranh (P2.4): máy chủ ghi bảng `artworks` và cấp link tải ảnh lên. Xoá tài khoản (P3.5) và dọn tranh bỏ dở hằng ngày (`/api/clean-drafts`, DB.9) |
+| `SUPABASE_SECRET_KEY` | Khóa `sb_secret_…` trong Supabase → Project Settings → API Keys. **Không** có tiền tố `NEXT_PUBLIC_` | Học sinh đăng tranh (P2.4): máy chủ ghi bảng `artworks` và cấp link tải ảnh lên. Xoá tài khoản (P3.5), dọn tranh bỏ dở hằng ngày (`/api/clean-drafts`, DB.9) và đếm lượt xem tranh (`/api/views`, P3.9) |
 | `CRON_SECRET` | Một chuỗi ngẫu nhiên dài, tạo bằng `openssl rand -hex 32` | Lịch gọi hằng ngày `/api/keep-alive` (trong `vercel.json`) giữ project Supabase không tự tạm dừng sau 7 ngày không dùng (DB.8); `/api/clean-drafts` xoá tranh bỏ dở (DB.9). Vercel tự gửi chuỗi này khi gọi; thiếu nó thì lịch gọi bị từ chối |
 | `NEXT_PUBLIC_SITE_URL` | Tên miền chính thức, vd. `https://ten-mien-cua-trien-lam.vn` | Địa chỉ in trong mã QR. Chỉ đặt khi đã chốt tên miền. Chưa đặt thì ảnh xem trước khi chia sẻ link và sitemap tự dùng tên miền production của Vercel (`trien-lam-tranh-thcs.vercel.app`) |
 

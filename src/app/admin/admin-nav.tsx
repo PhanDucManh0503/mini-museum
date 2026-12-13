@@ -4,12 +4,13 @@ const LINKS = [
   { href: "/admin", label: "Duyệt tranh" },
   { href: "/admin/artworks", label: "Tranh" },
   { href: "/admin/accounts", label: "Tài khoản" },
+  { href: "/admin/stats", label: "Thống kê" },
 ] as const;
 
 /** Moves between the admin pages. */
 export function AdminNav({ current }: { current: (typeof LINKS)[number]["href"] }) {
   return (
-    <nav aria-label="Khu quản trị" className="mt-4 flex gap-2 text-sm">
+    <nav aria-label="Khu quản trị" className="mt-4 flex flex-wrap gap-2 text-sm">
       {LINKS.map((l) => (
         <Link
           key={l.href}

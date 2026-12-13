@@ -671,3 +671,108 @@ revoke all on function public.admin_save_artwork_check(uuid, text, text, boolean
   from public;
 grant execute on function public.admin_save_artwork_check(uuid, text, text, boolean, text, jsonb, text, numeric)
   to authenticated;
+
+-- ─── statistics (P3.9) ───────────────────────────────────────────────────────────────────────────────────
+-- Page views of each work, one number per work and day (Vietnam time). Nothing about the visitor is kept: no
+-- address, no cookie, no account. Counted by the server (/api/views, secret key) for works on show, on the live site
+-- only. A code, not a link to artworks: the 37 imported works are still in catalog.json (until DB.6).
+create table if not exists public.artwork_views (
+  code text not null check (code ~ '^[a-z0-9]{6}$'),
+  day date not null,
+  views int not null default 0 check (views >= 0),
+  primary key (code, day)
+);
+
+alter table public.artwork_views enable row level security;
+revoke all on public.artwork_views from anon, authenticated;
+grant select on public.artwork_views to authenticated;
+
+drop policy if exists "artwork_views: admins read" on public.artwork_views;
+create policy "artwork_views: admins read" on public.artwork_views
+  for select to authenticated using ((select public.is_admin()));
+
+create or replace function public.count_artwork_view(code text) returns void
+language sql security definer set search_path = '' as $$
+  insert into public.artwork_views as v (code, day, views)
+  values (count_artwork_view.code, (now() at time zone 'Asia/Ho_Chi_Minh')::date, 1)
+  on conflict (code, day) do update set views = v.views + 1
+$$;
+-- Only the server calls it: with the public key anyone could fill the table with made-up codes.
+revoke all on function public.count_artwork_view(text) from public, anon, authenticated;
+grant execute on function public.count_artwork_view(text) to service_role;
+
+-- Everything the statistics page counts (P3.9), in one call, for admins only. Months and days are Vietnam time;
+-- `days` is the window for daily views. Works the catalog holds (until DB.6) are counted by the page itself.
+create or replace function public.admin_stats(days int default 30) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  today date := (now() at time zone 'Asia/Ho_Chi_Minh')::date;
+  since date := today - (greatest(least(coalesce(days, 30), 366), 1) - 1);
+  first_month text := to_char(today - interval '11 months', 'YYYY-MM');
+begin
+  if not public.is_admin() then
+    raise exception 'only an admin can read statistics' using errcode = '42501';
+  end if;
+
+  return jsonb_build_object(
+    'today', today,
+    'since', since,
+    -- Works sent (drafts without a picture are not counted, DB.9), by where they are now.
+    'works_by_status', (
+      select coalesce(jsonb_object_agg(s.status, s.n), '{}'::jsonb)
+      from (
+        select a.status, count(*) as n from public.artworks a where a.original_path is not null group by a.status
+      ) s
+    ),
+    -- Sent and approved per month, the last 12 months.
+    'works_by_month', (
+      select coalesce(jsonb_agg(jsonb_build_object('month', x.m, 'sent', x.sent, 'approved', x.approved)
+        order by x.m), '[]'::jsonb)
+      from (
+        select e.m, sum(e.sent)::int as sent, sum(e.approved)::int as approved
+        from (
+          select to_char(a.submitted_at at time zone 'Asia/Ho_Chi_Minh', 'YYYY-MM') as m, 1 as sent, 0 as approved
+          from public.artworks a where a.submitted_at is not null and a.original_path is not null
+          union all
+          select to_char(a.approved_at at time zone 'Asia/Ho_Chi_Minh', 'YYYY-MM'), 0, 1
+          from public.artworks a where a.approved_at is not null
+        ) e
+        where e.m >= first_month
+        group by e.m
+      ) x
+    ),
+    'views_by_day', (
+      select coalesce(jsonb_agg(jsonb_build_object('day', v.day, 'views', v.n) order by v.day), '[]'::jsonb)
+      from (
+        select w.day, sum(w.views)::int as n from public.artwork_views w where w.day >= since group by w.day
+      ) v
+    ),
+    'views_by_code', (
+      select coalesce(jsonb_agg(jsonb_build_object('code', v.code, 'recent', v.recent, 'total', v.total)),
+        '[]'::jsonb)
+      from (
+        select w.code, (coalesce(sum(w.views) filter (where w.day >= since), 0))::int as recent,
+          sum(w.views)::int as total
+        from public.artwork_views w group by w.code
+      ) v
+    ),
+    -- What the AI's looks at the review queue cost (P4.3), per month.
+    'ai_by_month', (
+      select coalesce(jsonb_agg(jsonb_build_object('month', c.m, 'checks', c.n, 'cost_usd', c.cost)
+        order by c.m), '[]'::jsonb)
+      from (
+        select to_char(k.checked_at at time zone 'Asia/Ho_Chi_Minh', 'YYYY-MM') as m, count(*)::int as n,
+          sum(k.cost_usd)::float8 as cost
+        from public.artwork_checks k group by 1
+      ) c
+      where c.m >= first_month
+    ),
+    'accounts_by_status', (
+      select coalesce(jsonb_object_agg(p.status, p.n), '{}'::jsonb)
+      from (select pr.status, count(*) as n from public.profiles pr group by pr.status) p
+    )
+  );
+end
+$$;
+revoke all on function public.admin_stats(int) from public;
+grant execute on function public.admin_stats(int) to authenticated;

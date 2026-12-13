@@ -94,6 +94,15 @@ một lần nữa: trang hay Server Action có quên kiểm tra thì học sinh 
   xoá theo. Chỉ admin đọc; học sinh không đọc được, kể cả tranh của mình.
 - `admin_save_artwork_check()`: admin lưu kết quả cho tranh còn `pending` với đúng ảnh đó; ghi đè lần trước.
 
+## Thống kê (P3.9)
+
+- `artwork_views (code, day, views)`: số lượt mở trang mỗi tranh mỗi ngày (giờ Việt Nam). Không có cột nào về người
+  xem. Theo mã chứ không nối với `artworks`, vì 37 tranh nhập từ Drive còn ở `catalog.json` tới DB.6. Chỉ admin đọc.
+- `count_artwork_view(code)`: cộng một lượt; chỉ khoá bí mật gọi được (route `/api/views`), vì với khoá công khai ai
+  cũng có thể thêm mã bịa.
+- `admin_stats(days)`: mọi con số của trang thống kê trong một lần gọi (tranh theo trạng thái và theo tháng, lượt xem
+  theo ngày và theo tranh, chi phí AI theo tháng, tài khoản theo trạng thái); chỉ admin gọi được.
+
 ## Tài khoản (P3.5)
 
 - `audit_log` có thêm `account_id` (→ `profiles`, `on delete set null`) và các việc `confirm_account`,

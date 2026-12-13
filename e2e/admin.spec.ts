@@ -9,11 +9,14 @@ test("the admin area asks a visitor to sign in first, and comes back after", asy
   await expect(page.getByRole("heading", { level: 1, name: "Đăng nhập" })).toBeVisible();
 });
 
-test("the works and accounts pages, and the AI check, are behind the same sign-in", async ({ page }) => {
+test("the other admin pages, the AI check and the export are behind the same sign-in", async ({ page }) => {
   const check = await page.request.post("/api/admin/ai-check", {
     data: { artworkId: "10000000-0000-4000-8000-000000000001" },
   });
   expect(check.status()).toBe(404);
+  expect((await page.request.get("/api/admin/stats-xlsx")).status()).toBe(404);
+  await page.goto("/admin/stats");
+  await expect(page).toHaveURL(/\/login\?next=%2Fadmin%2Fstats$/);
   await page.goto("/admin/artworks?trang_thai=hidden");
   await expect(page).toHaveURL(/\/login\?next=%2Fadmin%2Fartworks$/);
   await page.goto("/admin/accounts?xem=tat-ca");

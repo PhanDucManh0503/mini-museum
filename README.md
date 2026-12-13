@@ -57,11 +57,13 @@ src/app/                  Trang (App Router)
   labels/                 Trang in nhãn tranh có mã QR (không có trong menu)
   lab/process/            Công cụ căn ảnh chụp từng bước vẽ (thử nghiệm)
   admin/                  Khu quản trị (chỉ tài khoản admin): duyệt tranh; admin/artworks quản lý tranh đã đăng,
-                          admin/accounts quản lý tài khoản
+                          admin/accounts quản lý tài khoản, admin/stats thống kê
   api/artworks/[code]/qr  Ảnh mã QR của một bức tranh
   api/keep-alive          Lịch gọi hằng ngày (vercel.json) để Supabase không tự tạm dừng
   api/clean-drafts        Lịch gọi hằng ngày: xoá tranh bỏ dở (chưa tải xong ảnh sau 24 giờ)
   api/admin/ai-check      AI xem một tranh trong hàng chờ duyệt (chỉ admin)
+  api/admin/stats-xlsx    Thống kê dạng file Excel (chỉ admin)
+  api/views               Đếm lượt mở trang một bức tranh (chỉ trên bản Production)
 src/components/           Thành phần giao diện; gallery-3d/ là phòng 3D (three.js qua React Three Fiber)
 src/lib/artworks/         Dữ liệu tranh
   catalog.json            Danh sách tranh (sửa tay được: tên, người vẽ, mô tả…)

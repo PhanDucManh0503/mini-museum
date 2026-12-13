@@ -314,7 +314,17 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
 - [ ] **P3.6. Quản lý tour:** thêm/bớt điểm dừng, kéo thả đổi thứ tự, sửa lời dẫn. Cần: P3.1.
 - [ ] **P3.7. Quản lý thuyết minh:** tải file âm thanh lên cho một tác phẩm, hoặc tạo bằng công cụ đọc văn bản rồi nghe thử trước khi lưu. Cần: P3.1.
 - [ ] **P3.8. Xử lý báo cáo nội dung:** xem, ẩn tác phẩm bị báo cáo, đánh dấu đã xử lý. Cần: P2.8, P3.4.
-- [ ] **P3.9. Thống kê:** đếm lượt xem, số liệu theo tác phẩm và chủ đề, tác phẩm mới theo tháng; xuất Excel nếu cần. Cần: P3.1.
+- [x] **P3.9** · _nhantrnh_ · **Thống kê:** đếm lượt xem, số liệu theo tác phẩm và chủ đề, tác phẩm mới theo tháng; xuất Excel nếu cần. Cần: P3.1.
+  - Đã làm (13/12/2026): `/admin/stats` có lượt xem 30 ngày qua (cột theo ngày) và 10 tranh xem nhiều nhất, tranh đang
+    triển lãm theo khu và chất liệu (kể cả 37 tranh của `catalog.json`), tranh học sinh gửi và được duyệt theo tháng,
+    số lần AI xem tranh và chi phí AI theo tháng (P4.3), tranh và tài khoản theo trạng thái. Nút "Tải file Excel"
+    (`/api/admin/stats-xlsx`, file `.xlsx` thật: Excel tiếng Việt mở CSV bị dồn một cột).
+  - Lượt xem: mở trang một bức tranh là một lượt, mỗi tab một lần mỗi tranh. Máy chủ (`/api/views`) cộng vào bảng
+    `artwork_views` một số cho mỗi tranh mỗi ngày; không lưu gì về người xem. Chỉ đếm trên bản Production
+    (`VERCEL_ENV=production`) và chỉ tranh đang triển lãm; cần `SUPABASE_SECRET_KEY`. Phòng 3D chưa đếm.
+  - Số liệu cộng trong `admin_stats()` (chỉ admin gọi được). Đã thử trên Postgres chạy tạm; unit test trong
+    `src/lib/admin/stats.test.ts` (cả file Excel, mở lại bằng openpyxl); xem giao diện bằng dữ liệu giả. Cần chạy lại
+    `supabase/schema.sql`.
 - [ ] **P3.10. Test Playwright:** admin duyệt → tác phẩm xuất hiện ở `/gallery`; admin ẩn → link cũ hiện thông báo. Cần: P3.3, P3.4.
 
 ---
