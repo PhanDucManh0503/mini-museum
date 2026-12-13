@@ -16,7 +16,7 @@ const STEP_LABEL: Record<Step, string> = {
   checking: "Đang kiểm tra ảnh…",
 };
 
-export function SubmitForm({ fandoms }: { fandoms: string[] }) {
+export function SubmitForm({ fandoms, aiOn = false }: { fandoms: string[]; aiOn?: boolean }) {
   const [step, setStep] = useState<Step>("idle");
   const [error, setError] = useState<string | null>(null);
   const [sentCode, setSentCode] = useState<string | null>(null);
@@ -98,7 +98,7 @@ export function SubmitForm({ fandoms }: { fandoms: string[] }) {
 
   return (
     <form key={round} onSubmit={submit} className="mt-8 space-y-8" aria-busy={busy}>
-      <ArtworkFields fandoms={fandoms} />
+      <ArtworkFields fandoms={fandoms} aiOn={aiOn} />
 
       <label className="flex items-start gap-3">
         <input type="checkbox" name="confirmOwnWork" required className="mt-1 size-5 shrink-0 accent-accent" />

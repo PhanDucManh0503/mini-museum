@@ -5,7 +5,7 @@
  * (profile pictures in P2.3, AI in P4…), update it here and change RULES_VERSION: each profile records the
  * version its owner accepted.
  */
-export const RULES_VERSION = "2026-12-13-draft-3";
+export const RULES_VERSION = "2026-12-13-draft-4";
 
 /** True until a teacher has approved the text (docs/PLAN.md P2.2): the page then says it is a draft. */
 export const RULES_DRAFT = true;
@@ -98,7 +98,8 @@ export const RULE_SECTIONS: readonly RuleSection[] = [
     title: "Tranh được duyệt thế nào",
     blocks: [
       "Mọi bức tranh đều được giáo viên xem trước khi hiện công khai. Giáo viên có thể duyệt, nhờ em sửa lại, hoặc từ chối kèm lý do.",
-      "Hiện Mini Museum chưa dùng trí tuệ nhân tạo (AI) với tranh của em. Nếu sau này dùng, quy định này sẽ được cập nhật và em sẽ được hỏi lại.",
+      "Mini Museum dùng trí tuệ nhân tạo (AI) Gemini của Google để gợi ý, không để quyết định. Khi em chọn ảnh trong form đăng tranh, một bản thu nhỏ của ảnh được gửi cho AI để gợi ý tên tranh, khu và chất liệu. Khi em bấm nút AI dưới ô giới thiệu, phần chữ em đã điền được gửi cho AI để sửa chính tả hoặc gợi ý câu mở đầu. Gợi ý chỉ vào form khi em bấm \"Dùng\", và em vẫn sửa được trước khi gửi.",
+      "Giáo viên cũng có thể nhờ AI xem trước tranh đang chờ duyệt để biết chỗ nào cần xem kỹ. AI không tự duyệt hay từ chối tranh nào. Tên, email và tài khoản của em không được gửi cho AI.",
     ],
   },
   {
@@ -123,7 +124,7 @@ export const RULE_SECTIONS: readonly RuleSection[] = [
     title: "Dịch vụ Mini Museum sử dụng",
     blocks: [
       [
-        "Google: để em đăng nhập.",
+        "Google: để em đăng nhập; Gemini của Google: AI gợi ý khi đăng tranh và giúp giáo viên duyệt tranh.",
         "Supabase: nơi lưu tài khoản và tranh.",
         "Vercel: nơi chạy trang web; như mọi trang web, máy chủ ghi lại nhật ký truy cập trong thời gian ngắn để xử lý lỗi.",
       ],

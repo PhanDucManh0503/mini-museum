@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { aiProvider } from "@/lib/ai";
 import { canEdit } from "@/lib/artworks/editing";
 import { OWNER_STATUS } from "@/lib/artworks/owner-status";
 import { getMyArtwork, listFandoms } from "@/lib/artworks/repository";
@@ -64,6 +65,7 @@ export default async function EditArtworkPage({ params }: PageProps<"/account/ar
             resubmits={work.status === "changes_requested"}
             fandoms={await listFandoms()}
             currentImageUrl={work.thumbUrl}
+            aiOn={aiProvider() !== null}
             defaults={{
               title: work.title,
               theme: work.theme,

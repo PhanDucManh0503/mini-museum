@@ -19,7 +19,7 @@ import { IMAGE_TYPES, originalPath, submissionSchema, type ImageType } from "./s
  * 3. finishSubmission: opens the file, checks it, and records it. Only then does the work count as sent.
  *
  * Both write with the secret key (students cannot write to `artworks`), so every check happens here first.
- * AI checks (src/lib/ai) are not called on students' drawings until D6 is decided and the rules page says so.
+ * The AI suggestions in the form (P4.2, P4.5) come before this, from ./ai-actions.ts: posting never calls the AI.
  */
 
 export type StartResult = { error: string } | { artworkId: string; path: string; token: string };

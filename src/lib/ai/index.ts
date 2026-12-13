@@ -10,11 +10,18 @@ import { answerWithClaude, answerWithGemini, type AssistantRequest, type Assista
 import { summarizeWithClaude, summarizeWithGemini, type SummaryRequest, type SummaryResult } from "./stats-summary";
 import type { VoiceId } from "./providers";
 import { speakWithGemini, type VoiceResult } from "./voice";
+import {
+  helpWithClaude,
+  helpWithGemini,
+  type DescriptionHelpRequest,
+  type DescriptionHelpResult,
+} from "./description-help";
 
 export type { ArtworkCheck, ArtworkSuggestion, CheckInput, ReviewFlag } from "./artwork-check";
 export type { SummaryRequest } from "./stats-summary";
 export type { AssistantRequest } from "./admin-assistant";
 export type { AiProvider } from "./providers";
+export type { DescriptionHelpKind, DescriptionHelpRequest } from "./description-help";
 
 /** Uploads are a few a day per student; 20 leaves room for retries and still stops a runaway loop. */
 const checksPerUser = new CallLimiter(20, 24 * 60 * 60 * 1000);
@@ -39,6 +46,28 @@ let gemini: GoogleGenAI | undefined;
 export async function checkUpload(userId: string, input: CheckInput): Promise<ArtworkCheck | null> {
   if (!checksPerUser.take(userId)) return null;
   return (await runCheck("artwork-check", input))?.result ?? null;
+}
+
+/** A student fixes or asks for ideas a few times per drawing; 30 a day covers several drawings. */
+const helpsPerUser = new CallLimiter(30, 24 * 60 * 60 * 1000);
+const helpsPerDay = new CallLimiter(1000, 24 * 60 * 60 * 1000);
+
+/**
+ * Help with a drawing's introduction (P4.5): "over-limit" when this student or the server has asked enough for
+ * today, null when AI is off or the call failed.
+ */
+export async function helpWithDescription(
+  userId: string,
+  request: DescriptionHelpRequest,
+): Promise<DescriptionHelpResult | "over-limit" | null> {
+  if (!aiProvider()) return null;
+  if (!helpsPerUser.take(userId) || !helpsPerDay.take("all")) return "over-limit";
+  const answer = await callAi(
+    `description-${request.kind}`,
+    (client) => helpWithGemini(client, request),
+    (client) => helpWithClaude(client, request),
+  );
+  return answer?.result ?? null;
 }
 
 /** A work is looked at once per picture; a second try covers a failed call, and the cap a page stuck reloading. */

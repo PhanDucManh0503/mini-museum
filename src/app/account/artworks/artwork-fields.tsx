@@ -4,6 +4,7 @@ import imageCompression from "browser-image-compression";
 import { useEffect, useState } from "react";
 import { MEDIUMS, THEMES } from "@/lib/artworks/schema";
 import { DESCRIPTION_MAX, FANDOM_MAX, IMAGE_TYPES, MAX_IMAGE_SIDE, TITLE_MAX } from "@/lib/artworks/submission";
+import { DescriptionHelpBox, PictureSuggestionBox, usePictureSuggestion } from "./ai-help";
 
 /** The fields a student fills in about a drawing, shared by posting (P2.4) and editing (P2.6). */
 
@@ -34,21 +35,27 @@ export function ArtworkFields({
   fandoms,
   defaults = EMPTY,
   currentImage,
+  aiOn = false,
 }: {
   fandoms: string[];
   defaults?: ArtworkDefaults;
   /** When editing: the small picture of the current one. The picture field is then optional. */
   currentImage?: { url: string | null };
+  /** The server has an AI key: suggest from the picked picture (P4.2) and help with the introduction (P4.5). */
+  aiOn?: boolean;
 }) {
   const [preview, setPreview] = useState<string | null>(null);
   const [description, setDescription] = useState(defaults.description);
+  const suggestion = usePictureSuggestion();
   const editing = currentImage !== undefined;
 
   // Free the preview's memory when it changes or the form goes away.
   useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
 
   function pick(file: File | undefined) {
-    setPreview(file && isAcceptedImage(file) ? URL.createObjectURL(file) : null);
+    const accepted = file && isAcceptedImage(file) ? file : undefined;
+    setPreview(accepted ? URL.createObjectURL(accepted) : null);
+    if (aiOn) void suggestion.look(accepted);
   }
 
   return (
@@ -93,6 +100,7 @@ export function ArtworkFields({
           // eslint-disable-next-line @next/next/no-img-element -- a local file the student just picked, not yet uploaded
           <img src={preview} alt="Ảnh em vừa chọn" className="mt-3 max-h-72 rounded-lg border border-ink/10" />
         )}
+        {aiOn && <PictureSuggestionBox state={suggestion.state} />}
       </div>
 
       <div>
@@ -194,6 +202,7 @@ export function ArtworkFields({
         <p id="description-count" className="mt-1 text-right text-xs text-ink-soft">
           {description.length}/{DESCRIPTION_MAX}
         </p>
+        {aiOn && <DescriptionHelpBox description={description} setDescription={setDescription} />}
       </div>
     </>
   );

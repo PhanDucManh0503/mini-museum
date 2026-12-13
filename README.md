@@ -95,7 +95,7 @@ src/lib/admin/            Quản trị: access.ts kiểm quyền, format.ts các
   stats/                  Số liệu dashboard, việc cần làm, ngưỡng tô màu, file Excel, tóm tắt bằng lời
   assistant/              Số liệu trợ lý hỏi đáp được đọc, kiểm tra câu trả lời của AI
 src/lib/ai/               Gọi AI ở máy chủ (Gemini hoặc Claude): gợi ý khu, chất liệu, tên tranh, gắn cờ cần xem kỹ,
-                          tóm tắt thống kê, trả lời admin; đọc thuyết minh thành giọng nói (Gemini)
+                          sửa chính tả và gợi ý câu giới thiệu, tóm tắt thống kê, trả lời admin; đọc thuyết minh (Gemini)
 src/lib/gallery-3d/       Bố trí phòng 3D (sảnh, khu, phòng nhỏ, lối vòm)
 src/lib/i18n/             Giao diện tiếng Việt / tiếng Anh; <T>, useT() và nút đổi ngôn ngữ ở src/components/i18n/
 public/artworks/          Ảnh tranh: <mã>.webp (hiển thị), tex/ (phòng 3D), share/ (xem trước khi chia sẻ link)

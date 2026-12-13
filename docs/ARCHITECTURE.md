@@ -76,6 +76,9 @@ Excel, tóm tắt luôn khớp. `written.ts`: AI viết ý chính thành một �
 - Tính năng mới: viết prompt và task, gọi qua `geminiJson`/`claudeJson`, thêm một hàm trong `index.ts`.
 - Chữ AI viết cho admin có con số: lọc bằng `onlyNumbersFrom` (`src/lib/admin/grounded.ts`), số không có trong dữ liệu
   đã gửi thì không hiện.
+- AI trong form của học sinh (P4.2, P4.5): Server Action `src/lib/artworks/ai-actions.ts` kiểm tra tài khoản như khi
+  đăng tranh rồi mới gọi; chỉ trả gợi ý, không lưu gì. Form (`src/app/account/artworks/ai-help.tsx`) chỉ điền khi học
+  sinh bấm "Dùng". Bản sửa chính tả khác chữ gốc quá nhiều (không tính dấu) thì bỏ (`keepsTheirWords`).
 - `voice.ts` (giọng đọc, 3D.8) không trả JSON: model đọc thành tiếng của Gemini qua Interactions API trả MP3; chỉ chạy
   khi có `GEMINI_API_KEY`.
 

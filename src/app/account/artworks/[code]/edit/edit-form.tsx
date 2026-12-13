@@ -15,6 +15,7 @@ export function EditForm({
   fandoms,
   defaults,
   currentImageUrl,
+  aiOn = false,
 }: {
   code: string;
   /** A work a teacher asked to change: saving sends it back for review. */
@@ -22,6 +23,7 @@ export function EditForm({
   fandoms: string[];
   defaults: ArtworkDefaults;
   currentImageUrl: string | null;
+  aiOn?: boolean;
 }) {
   const [step, setStep] = useState<Step>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -95,7 +97,7 @@ export function EditForm({
 
   return (
     <form onSubmit={submit} className="mt-8 space-y-8" aria-busy={busy}>
-      <ArtworkFields fandoms={fandoms} defaults={defaults} currentImage={{ url: currentImageUrl }} />
+      <ArtworkFields fandoms={fandoms} defaults={defaults} currentImage={{ url: currentImageUrl }} aiOn={aiOn} />
 
       {error && (
         <p role="alert" className="rounded-lg bg-accent-soft px-4 py-3 text-sm text-accent">

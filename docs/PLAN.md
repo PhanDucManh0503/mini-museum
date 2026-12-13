@@ -486,7 +486,7 @@ mỗi việc đều thử trên tranh thật trước khi chốt.
   cho từng model xem ở trang [Rate limit](https://aistudio.google.com/rate-limit) của AI Studio khi đã đăng nhập. Vượt
   hạn mức thì Google trả lỗi 429, tính năng AI tạm ngừng, web vẫn chạy.
 - Code tự giới hạn thêm (`src/lib/ai/index.ts`, đếm trong bộ nhớ từng máy chủ): gợi ý khi đăng tranh 20 lần/học
-  sinh/ngày; AI xem tranh chờ duyệt 2 lần/tranh, 300 lần/ngày (hàng chờ gửi từng tranh một vì gói miễn phí chỉ cho vài
+  sinh/ngày; sửa chính tả, gợi ý câu 30 lần/học sinh/ngày; AI xem tranh chờ duyệt 2 lần/tranh, 300 lần/ngày (hàng chờ gửi từng tranh một vì gói miễn phí chỉ cho vài
   lần mỗi phút); tóm tắt thống kê 60 lần/ngày; trợ lý 40 câu/admin, 200 câu/ngày; giọng đọc 40 lần/admin, 150 lần/ngày.
 - Code chưa khớp bảng trên: có `GEMINI_API_KEY` thì mọi việc chữ dùng Gemini 3.5 Flash-Lite (để thử miễn phí), không
   có mới dùng Claude Haiku 5.5. Chốt D6 xong thì chỉnh cho mỗi việc dùng đúng model đã chọn.
@@ -512,7 +512,7 @@ mỗi việc đều thử trên tranh thật trước khi chốt.
   - Còn: tạo khóa Gemini và chạy `npm run ai:eval`; chốt D6 và D1 (ai giữ tài khoản AI) trước khi thêm khóa vào
     Vercel; nếu trả phí thì đặt giới hạn chi tiêu hằng tháng trong trang quản lý. Lưu chi phí vào database (lần xem
     trong hàng chờ duyệt đã lưu ở `artwork_checks.cost_usd`, P4.3).
-- [ ] **P4.2. Đề xuất chủ đề khi đăng tranh.** Cần: P4.1, P2.4.
+- [x] **P4.2** · _nhantrnh_ · **Đề xuất chủ đề khi đăng tranh.** Cần: P4.1, P2.4.
   - AI xem ảnh và gợi ý chủ đề ngay trong form đăng tranh; học sinh/admin sửa được trước khi lưu. Kết quả kiểm bằng
     Zod, lỗi thì bỏ qua (không chặn việc đăng).
   - Ghi chú (13/12/2026): hàm đã có, `checkUpload(userId, input)` trong `src/lib/ai/index.ts` (gợi ý khu, chất liệu,
@@ -520,6 +520,14 @@ mỗi việc đều thử trên tranh thật trước khi chốt.
     nó trong `src/lib/artworks/actions.ts` sau khi kiểm tra ảnh, hiện gợi ý trong form. Nên lưu kết quả vào
     `artwork_checks` để hàng chờ duyệt không gọi AI lần nữa (`admin_save_artwork_check` chỉ cho admin: lưu bằng khoá bí
     mật ở máy chủ hoặc thêm hàm riêng).
+  - Đã làm (13/12/2026): chọn ảnh trong form đăng tranh hay sửa tranh thì trình duyệt thu ảnh về 1024 px, gửi cho
+    `suggestFromPicture` (`src/lib/artworks/ai-actions.ts`: kiểm tài khoản như khi đăng, mã hoá lại ảnh để bỏ EXIF, gọi
+    `checkUpload`). Hộp "AI gợi ý" hiện tên, khu, chất liệu, nhân vật, mỗi dòng một nút "Dùng" và nút "Dùng tất cả";
+    không bấm thì form không đổi. Cờ "cần xem kỹ" không cho học sinh thấy và không lưu: hàng chờ duyệt vẫn hỏi AI trên
+    ảnh gốc (P4.3), thêm khoảng 0,0006 USD một tranh nhưng không phải tin kết quả do trình duyệt gửi lên. AI lỗi hay
+    không có khoá thì không hiện gì. Tên gợi ý: prompt đòi đủ dấu, mã HTML (`&#226;`) đổi lại thành chữ (`plainText`).
+    Trang quy định (mục "duyet", "dich-vu") nói AI xem gì, `RULES_VERSION` lên `draft-4`. Chưa thử trên form thật (cần
+    đăng nhập học sinh và khoá Supabase).
 - [x] **P4.3** · _nhantrnh_ · **Hỗ trợ kiểm duyệt.** Cần: P4.1, P3.3.
   - AI kiểm tra ảnh và mô tả, gắn cờ "cần xem kỹ" kèm lý do ngắn, hiện trong hàng chờ duyệt. Không tự duyệt hay tự từ
     chối.
@@ -536,9 +544,19 @@ mỗi việc đều thử trên tranh thật trước khi chốt.
   - Xong khi: có con số độ chính xác ghi lại trong file này.
   - Đã có script: `npm run ai:eval` chạy đúng lệnh gọi của form đăng tranh trên các tranh đã duyệt, in tỉ lệ đúng khu,
     đúng chất liệu, số tranh bị gắn cờ nhầm và chi phí (37 tranh: 0 USD trên gói miễn phí của Gemini, khoảng 0,01 USD
-    trên Claude). Chưa chạy: chờ khóa API. Chưa có ảnh "cần xem kỹ" thật để đo phần bắt đúng.
-- [ ] **P4.5. Hỗ trợ viết giới thiệu:** gợi ý câu, sửa chính tả trong form đăng tranh; học sinh xem, sửa, bấm xác nhận
-  mới lưu. Cần: P4.1.
+    trên Claude). Chưa có ảnh "cần xem kỹ" thật để đo phần bắt đúng.
+  - Đã chạy (13/12/2026, Gemini 3.5 Flash-Lite, 37 tranh): đúng khu 32/37 (86%; sai 3 manga → anime, 2 cosplay →
+    anime/game), đúng chất liệu 21/25 (84%; bút bi màu hay bị đoán là chì màu), gắn cờ nhầm 0/37, khoảng 0,02 USD theo
+    giá trả phí. Tên gợi ý đôi khi thiếu dấu ("Chan dung thieu nu") hoặc còn mã HTML (`&#226;`): đã sửa ở P4.2.
+    Script tự thử lại khi mạng chậm hay model quá tải (503).
+- [x] **P4.5** · _nhantrnh_ · **Hỗ trợ viết giới thiệu:** gợi ý câu, sửa chính tả trong form đăng tranh; học sinh
+  xem, sửa, bấm xác nhận mới lưu. Cần: P4.1.
+  - Đã làm (13/12/2026): dưới ô giới thiệu (form đăng và sửa tranh) có "AI sửa chính tả" và "AI gợi ý câu mở đầu"
+    (`src/lib/ai/description-help.ts`). Sửa chính tả chỉ thêm dấu, chính tả, dấu câu; bản sửa khác chữ gốc quá 10% (bỏ
+    dấu, so từng chữ) thì bỏ, vì AI có thể làm theo câu lệnh học sinh gõ vào hoặc tự viết thêm. Câu mở đầu: 3 câu chỉ từ
+    tên, khu, chất liệu, nhân vật; chỗ chỉ học sinh biết để "…". Học sinh bấm "Dùng bản đã sửa" / "Thêm vào" mới vào ô.
+    Chỉ gửi chữ, không gửi ảnh hay tên học sinh. 30 lần/học sinh/ngày. Đã thử với Gemini thật: sửa đúng dấu, giữ
+    nguyên lời; câu có lệnh chèn vào bị loại.
 - [x] **P4.6** · _nhantrnh_ · **Tóm tắt thống kê** cho admin bằng lời (vd. "Tháng này có 34 tác phẩm mới, chủ đề Động
   vật tăng mạnh"). Cần: P4.1, P3.9.
   - Đã làm (13/12/2026): phần "Tóm tắt" đầu `/admin/stats`. Máy chủ rút ý chính từ số liệu của dashboard

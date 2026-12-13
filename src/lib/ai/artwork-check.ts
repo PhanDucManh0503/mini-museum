@@ -38,7 +38,8 @@ ${THEMES.map((t) => `- ${t.id}: ${THEME_HINTS[t.id]}`).join("\n")}
 Medium, pick one, or "${NO_MEDIUM}" when it is none of these or you cannot tell:
 ${MEDIUMS.map((m) => `- ${m.id}: ${MEDIUM_HINTS[m.id]}`).join("\n")}
 
-title: a short title in Vietnamese (at most 8 words). For fan art, the character's name is a good title.
+title: a short title in Vietnamese (at most 8 words), with full Vietnamese diacritics ("Chân dung thiếu nữ", never
+"Chan dung thieu nu"), as plain text without HTML entities. For fan art, the character's name is a good title.
 fandom: the anime, manga or game the character comes from, by its usual international name, or null.
 
 needsReview is true only when an admin must check before the drawing is public:
@@ -61,18 +62,33 @@ const ModelAnswerSchema = z.object({
   reason: z.string().nullable(),
 });
 
+/**
+ * Models sometimes answer "Ch&#226;n dung" for "Chân dung": numeric and the common named HTML entities become the
+ * characters they stand for. Plain text in a form field, so nothing here is ever rendered as HTML.
+ */
+export function plainText(s: string): string {
+  const named: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+  return s
+    .replace(/&#(x[0-9a-f]+|\d+);/gi, (whole, n: string) => {
+      const code = n[0].toLowerCase() === "x" ? parseInt(n.slice(1), 16) : Number(n);
+      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
+    })
+    .replace(/&([a-z]+);/gi, (whole, name: string) => named[name.toLowerCase()] ?? whole)
+    .normalize("NFC");
+}
+
 const optionalText = (max: number) =>
   z
     .string()
     .nullable()
-    .transform((s) => s?.trim() || undefined)
+    .transform((s) => (s ? plainText(s).trim() : "") || undefined)
     .pipe(z.string().max(max).optional());
 
 /** Same limits as `ArtworkSchema`, so a suggestion can go straight into the upload form. */
 const CheckAnswerSchema = z.object({
   theme: ModelAnswerSchema.shape.theme,
   medium: ModelAnswerSchema.shape.medium.transform((m) => (m === NO_MEDIUM ? undefined : m)),
-  title: z.string().trim().min(1).max(120),
+  title: z.string().transform((s) => plainText(s).trim()).pipe(z.string().min(1).max(120)),
   fandom: optionalText(80),
   needsReview: z.boolean(),
   reason: optionalText(300),
