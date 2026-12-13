@@ -55,11 +55,10 @@ src/app/                  Trang (App Router)
   gallery/                Triển lãm: lọc theo khu, chất liệu, bộ sưu tập; gallery/3d là phòng tranh 3D
   artworks/[code]/        Trang của một bức tranh, là trang mã QR mở ra
   tour/                   Tour có thuyết minh, từng bước một
-  labels/                 Trang in nhãn tranh có mã QR (không có trong menu)
   lab/process/            Công cụ căn ảnh chụp từng bước vẽ (thử nghiệm)
   admin/                  Khu quản trị (chỉ tài khoản admin): duyệt tranh; admin/artworks quản lý tranh đã đăng,
                           admin/accounts quản lý tài khoản, admin/tour sửa tour, admin/narration thuyết minh,
-                          admin/stats thống kê,
+                          admin/labels in nhãn tranh có mã QR, admin/stats thống kê,
                           admin/assistant trợ lý hỏi đáp;
                           admin/dashboard là các phần dùng chung của hai dashboard (thẻ số, biểu đồ, bảng sắp xếp
                           được, chú thích khi rê chuột)

@@ -39,7 +39,7 @@ export default async function TourAdminPage() {
       >
         Các tranh trong tour được treo đầu tiên, theo đúng thứ tự này: thứ tự tour quyết định{" "}
         <strong>số trên nhãn in</strong> (trang{" "}
-        <Link href="/labels" target="_blank" className="underline underline-offset-2">
+        <Link href="/admin/labels" target="_blank" className="underline underline-offset-2">
           In nhãn
         </Link>
         ) và thứ tự tranh trong phòng 3D. Nhãn đã in và dán rồi thì sau khi đổi tour cần in lại.

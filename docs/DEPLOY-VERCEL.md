@@ -65,7 +65,8 @@ Vào project → **Settings** → **Environment Variables**, thêm cho môi trư
 
 Mở trên điện thoại, nên thử bằng 4G:
 
-- [ ] https://trien-lam-tranh-thcs.vercel.app/labels mở được trang **In nhãn tranh** (trước đây là trang 404).
+- [ ] https://trien-lam-tranh-thcs.vercel.app/labels chuyển sang `/admin/labels`: chưa đăng nhập thì ra trang đăng
+      nhập; đăng nhập bằng tài khoản admin thì thấy trang **In nhãn tranh**, tài khoản khác thì trang 404.
 - [ ] Mở một tranh, vd. `/artworks/n6c2go`: thấy tên tranh ở đầu, có mục **Nhìn kỹ hơn** và nút **Tranh tiếp**;
       không còn khung mã QR.
 - [ ] Dán link một tranh, vd. `https://trien-lam-tranh-thcs.vercel.app/artworks/n6c2go`, vào Zalo hoặc Messenger:

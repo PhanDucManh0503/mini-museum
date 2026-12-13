@@ -107,6 +107,8 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   ngang, mỗi nhãn có khu, số thứ tự treo, tên tranh, người vẽ, chất liệu, mã QR và địa chỉ gõ tay. Theo hướng dẫn nhãn
   của MGNSW và Smithsonian: chữ in tối thiểu 16–18 pt, không in nghiêng, QR nằm cạnh chữ và không lấn chữ. Trang báo
   khi `NEXT_PUBLIC_SITE_URL` chưa đặt. Cần: D2 trước khi in thật.
+  - 13/12/2026: chuyển vào khu quản trị, `/admin/labels` (mục "In nhãn"), chỉ tài khoản admin mở được như các trang
+    admin khác; `/labels` cũ chuyển sang đó. Mã QR từng tranh vẫn tải được ở trang tranh và `/api/artworks/<mã>/qr`.
   - Còn: in thử trên giấy A4, quét bằng 2 loại điện thoại khác nhau.
 - [x] **P1.12. Trang tác phẩm cho người quét QR:** người xem đang đứng trước tranh thật, nên trên điện thoại nhãn
   (tên, người vẽ, chất liệu) đứng đầu. Sau đó là nút "Xem trong phòng 3D" (mở thẳng trước bức tranh,
@@ -124,7 +126,7 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Sau đó: nút phát thuyết minh dính đáy màn hình khi có file âm thanh; "Tranh khác của bạn này" khi có tên người
     vẽ; thả tim (dùng kênh Supabase đã có).
 - [x] **P1.6.** `sitemap.xml` (`src/app/sitemap.ts`: trang chính và mọi tác phẩm, kèm ảnh), `robots.txt` (chặn
-  `/labels`, `/lab/`, `/api/`), favicon riêng (`src/app/icon.svg`: tòa bảo tàng trên nền màu nhấn, kèm
+  `/admin` (gồm cả trang in nhãn), `/lab/`, `/api/`), favicon riêng (`src/app/icon.svg`: tòa bảo tàng trên nền màu nhấn, kèm
   `favicon.ico` và `apple-icon.png` do `npm run images` tạo); đã xóa ảnh mặc định của Next.js trong `public/`.
 - [x] **P1.7. Cài Playwright và viết test cho luồng chính** (`e2e/`, chạy `npm run test:e2e`, trên máy tính và
   điện thoại Pixel 7):
@@ -174,7 +176,7 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     `catalog.ts`); tiêu đề tab trình duyệt đổi theo ngôn ngữ (`src/lib/i18n/titles.ts`, thêm trang mới thì thêm tên
     vào đó).
   - Không dịch: tên tranh, mô tả và lời thuyết minh chưa có bản dịch, ghi âm của học sinh; nội dung trang dành cho ban
-    tổ chức (`/labels`, `/lab/process`); phần tài khoản P2 (`/login`, `/account`, `/welcome`, `/rules`, `/artists`,
+    tổ chức (`/admin`, `/lab/process`); phần tài khoản P2 (`/login`, `/account`, `/welcome`, `/rules`, `/artists`,
     nút đăng nhập): khi làm thì bọc chữ bằng `<T>` như trên.
 
 ---
