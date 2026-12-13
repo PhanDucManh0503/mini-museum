@@ -2,22 +2,9 @@ import type { Metadata } from "next";
 import { Download } from "lucide-react";
 import { requireAdmin } from "@/lib/admin/access";
 import { dayTime, int, pct, usd, waited } from "@/lib/admin/format";
-import {
-  aiSpentThisMonth,
-  alerts,
-  countShown,
-  DECISIONS,
-  everyDay,
-  monthRows,
-  parsePeriod,
-  PERIODS,
-  periodViews,
-  readDbStats,
-  reviewBands,
-  reviewTime,
-  themeRows,
-  worksWithViews,
-} from "@/lib/admin/stats";
+import { aiSpentThisMonth, everyDay, monthRows, parsePeriod, PERIODS, periodViews, readDbStats } from "@/lib/admin/stats/read";
+import { alerts } from "@/lib/admin/stats/alerts";
+import { countShown, DECISIONS, reviewBands, reviewTime, themeRows, worksWithViews } from "@/lib/admin/stats/report";
 import {
   AI_BUDGET_USD,
   BUDGET_LEGEND,
@@ -28,8 +15,8 @@ import {
   WAIT_HOURS,
   WAIT_LEGEND,
   waitTone,
-} from "@/lib/admin/thresholds";
-import { WORK_STATUSES } from "@/lib/admin/works";
+} from "@/lib/admin/stats/thresholds";
+import { WORK_STATUSES } from "@/lib/admin/works/read";
 import { themeLabel } from "@/lib/artworks/schema";
 import { listArtworks } from "@/lib/artworks/repository";
 import { artworkPath } from "@/lib/site";

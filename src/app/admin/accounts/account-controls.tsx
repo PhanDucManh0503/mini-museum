@@ -1,8 +1,8 @@
 "use client";
 
 import { useActionState, type ReactNode } from "react";
-import { changeAccount, type AccountState } from "@/lib/admin/account-actions";
-import { LOCK_NOTE_MAX } from "@/lib/admin/account-ops";
+import { changeAccount, type AccountState } from "@/lib/admin/accounts/actions";
+import { LOCK_NOTE_MAX } from "@/lib/admin/accounts/form";
 import { DISPLAY_NAME_MAX } from "@/lib/profile/fields";
 
 type Props = {

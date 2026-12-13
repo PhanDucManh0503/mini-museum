@@ -82,7 +82,7 @@ một lần nữa: trang hay Server Action có quên kiểm tra thì học sinh 
   (hiện lại, kèm đường dẫn ảnh công khai mới; tranh phải còn ảnh gốc). Ẩn và gỡ xoá đường dẫn ảnh công khai và lưu lý
   do vào `review_note`. Trạng thái đã đổi thì báo lỗi, nên bấm hai lần chỉ có hiệu lực một lần.
 - `admin_edit_artwork(artwork_id, title, theme, medium, fandom, description)`: sửa thông tin tranh chưa gỡ.
-- Kho `artworks`: admin xoá được file (ẩn và gỡ xoá ảnh công khai, trong `src/lib/admin/manage-work.ts`).
+- Kho `artworks`: admin xoá được file (ẩn và gỡ xoá ảnh công khai, trong `src/lib/admin/works/apply.ts`).
 - Tranh bỏ dở (DB.9): `/api/clean-drafts` dùng khoá bí mật xoá tranh chưa có ảnh gốc sau 24 giờ, xem
   `src/lib/artworks/drafts.ts`.
 
@@ -119,5 +119,5 @@ một lần nữa: trang hay Server Action có quên kiểm tra thì học sinh 
   ghi `audit_log` trong cùng bước. `set_role` chỉ `super_admin` gọi được.
 - `admin_account_for_deletion()`: kiểm tra có được xoá và trả mã các tranh, để máy chủ xoá ảnh công khai; việc xoá
   (ảnh, tài khoản đăng nhập, rồi hồ sơ và tranh theo `on delete cascade`) dùng khoá bí mật, trong
-  `src/lib/admin/manage-account.ts`.
+  `src/lib/admin/accounts/apply.ts`.
 

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { int, num, signedPct, usd } from "@/lib/admin/format";
-import { TONE_COLOR, type Tone } from "@/lib/admin/thresholds";
+import { TONE_COLOR, type Tone } from "@/lib/admin/stats/thresholds";
 import { Sparkline } from "./sparkline";
 
 /** A cell: plain text, a link, a number, a change with its judgement, or money. */

@@ -4,13 +4,13 @@ import { refresh, updateTag } from "next/cache";
 import { ARTWORKS_CACHE_TAG } from "@/lib/artworks/repository";
 import { adminSupabase } from "@/lib/supabase/admin";
 import { serverSupabase } from "@/lib/supabase/server";
-import { currentAdmin } from "./access";
-import { CHANGES_PUBLIC_PAGES, OP_DONE, OP_STALE, readAccountOp, type AccountOpName } from "./account-ops";
-import { manageAccount, type ManageResult } from "./manage-account";
+import { currentAdmin } from "@/lib/admin/access";
+import { CHANGES_PUBLIC_PAGES, OP_DONE, OP_STALE, readAccountOp, type AccountOpName } from "./form";
+import { manageAccount, type ManageResult } from "./apply";
 
 export type AccountState = { error?: string; done?: { op: AccountOpName; message: string } };
 
-/** One change to an account from /admin/accounts (P3.5). See ./manage-account.ts for who may do what. */
+/** One change to an account from /admin/accounts (P3.5). See ./apply.ts for who may do what. */
 export async function changeAccount(_: AccountState, form: FormData): Promise<AccountState> {
   const admin = await currentAdmin();
   if (!admin) return { error: "Chỉ tài khoản admin mới đổi được tài khoản." };

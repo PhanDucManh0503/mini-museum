@@ -1,11 +1,11 @@
 "use client";
 
 import { useActionState, type ReactNode } from "react";
-import { REVIEW_NOTE_MAX } from "@/lib/admin/review";
-import { changeWork, type WorkState } from "@/lib/admin/work-actions";
+import { REVIEW_NOTE_MAX } from "@/lib/admin/review/form";
+import { changeWork, type WorkState } from "@/lib/admin/works/actions";
 import { MEDIUMS, THEMES } from "@/lib/artworks/schema";
 import { DESCRIPTION_MAX, FANDOM_MAX, TITLE_MAX } from "@/lib/artworks/submission";
-import type { AdminWork } from "@/lib/admin/works";
+import type { AdminWork } from "@/lib/admin/works/read";
 
 const SECONDARY =
   "rounded-full border border-ink/15 px-4 py-1.5 text-sm font-semibold transition hover:bg-wall-deep disabled:opacity-60";

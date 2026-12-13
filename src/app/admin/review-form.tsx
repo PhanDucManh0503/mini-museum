@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
-import { reviewArtwork, type ReviewState } from "@/lib/admin/actions";
-import { REVIEW_NOTE_MAX } from "@/lib/admin/review";
+import { reviewArtwork, type ReviewState } from "@/lib/admin/review/actions";
+import { REVIEW_NOTE_MAX } from "@/lib/admin/review/form";
 
 /** The three decisions on one work of the queue (P3.3). The note goes to the student with "needs changes" or a refusal. */
 export function ReviewForm({ artworkId, title }: { artworkId: string; title: string }) {

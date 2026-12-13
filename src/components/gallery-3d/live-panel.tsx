@@ -1,0 +1,302 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
+import { Shuffle, Users } from "lucide-react";
+import { EMOTES, type Emote } from "@/components/gallery-3d/live-visitors";
+import type { GroupRole, GroupStatus } from "@/components/gallery-3d/group-tour";
+import { cleanGroupCode, isGroupCode, newGroupCode } from "@/lib/gallery-3d/group";
+import { T } from "@/components/i18n/t";
+import { useLang, useT } from "@/components/i18n/use-lang";
+import { AVATARS, avatarLabel, avatarThumb, type AvatarId } from "@/lib/gallery-3d/avatars";
+
+/** The panel for visiting together: who else is in the room, emotes, and touring as a group (group-tour.ts). */
+
+/**
+ * Visiting together: how many people are in this room; open it for your name, emotes, and to turn it off.
+ * Turning it off leaves the room's channel, so you neither see others nor are seen.
+ */
+export function LivePanel({
+  on,
+  connected,
+  others,
+  name,
+  avatar,
+  picked,
+  onPick,
+  onToggle,
+  onEmote,
+  group,
+  groupStatus,
+  followers,
+  onGroup,
+}: {
+  on: boolean;
+  connected: boolean;
+  others: number;
+  name: string;
+  /** The character others see this visitor as. */
+  avatar: AvatarId;
+  /** Chosen by the visitor (otherwise given at random). */
+  picked: boolean;
+  onPick: (id: AvatarId | null) => void;
+  onToggle: () => void;
+  onEmote: (emoji: Emote) => boolean;
+  group: GroupRole | null;
+  groupStatus: GroupStatus;
+  followers: number;
+  onGroup: (group: GroupRole | null) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [sent, setSent] = useState<Emote | null>(null);
+  const sentTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(sentTimer.current), []);
+
+  const t = useT();
+  const lang = useLang();
+  const label = group
+    ? groupLabel(group, groupStatus, followers, t)
+    : !on
+    ? t("Đang xem một mình", "Visiting alone")
+    : !connected
+      ? t("Đang kết nối…", "Connecting…")
+      : others === 0
+        ? t("Chỉ có bạn ở khu này", "Only you in this section")
+        : t(`${others + 1} người ở khu này`, `${others + 1} people in this section`);
+  const emote = (emoji: Emote) => {
+    if (!onEmote(emoji)) return;
+    setSent(emoji);
+    clearTimeout(sentTimer.current);
+    sentTimer.current = setTimeout(() => setSent(null), 1500);
+  };
+
+  return (
+    // Above the minimap, which its list can reach down to on short screens.
+    <div className="absolute left-2.5 top-12 z-10 sm:left-4 sm:top-16 [@media(max-height:500px)]:top-12">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-white/85 px-2.5 py-1.5 text-xs font-medium shadow-sm backdrop-blur hover:bg-white sm:px-3 sm:text-sm"
+      >
+        <Users aria-hidden className={`size-4 ${on && connected && others > 0 ? "text-accent" : "text-ink-soft"}`} />
+        {label}
+      </button>
+      {open && (
+        <div className="mt-2 max-h-[calc(100dvh-12rem)] w-[min(86vw,19rem)] overflow-y-auto rounded-2xl bg-white/95 p-3 text-sm shadow-lg backdrop-blur">
+          <p className="text-ink-soft">
+            <T
+              vi="Ai đang mở phòng tranh cùng khu sẽ thấy nhau đi lại."
+              en="Everyone in the same section of the gallery sees each other walk around."
+            />
+            {on && (
+              <>
+                {" "}
+                <T vi="Bạn là" en="You are" /> <span className="font-semibold text-ink">{name}</span>.
+              </>
+            )}
+          </p>
+          {on && (
+            <div className="mt-2 flex items-center gap-2 rounded-xl bg-wall-deep/60 p-1.5">
+              <Image src={avatarThumb(avatar)} alt="" width={44} height={44} className="size-11 shrink-0" unoptimized />
+              <p className="min-w-0 flex-1 text-xs leading-snug text-ink-soft">
+                <T vi="Mọi người thấy bạn là" en="Others see you as" />
+                <br />
+                <span className="font-semibold text-ink">{avatarLabel(avatar, lang)}</span>
+                {!picked && <T vi=" (ngẫu nhiên)" en=" (random)" />}
+              </p>
+              <button
+                type="button"
+                onClick={() => setPicking((v) => !v)}
+                aria-expanded={picking}
+                className="shrink-0 rounded-full bg-white px-2.5 py-1 text-xs font-semibold shadow-sm hover:bg-wall"
+              >
+                {picking ? <T vi="Xong" en="Done" /> : <T vi="Đổi" en="Change" />}
+              </button>
+            </div>
+          )}
+          {on && picking && (
+            <div className="mt-2">
+              <div className="grid grid-cols-5 gap-1" role="radiogroup" aria-label={t("Chọn nhân vật", "Choose a character")}>
+                {AVATARS.map((a) => (
+                  <button
+                    key={a.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={picked && a.id === avatar}
+                    aria-label={avatarLabel(a.id, lang)}
+                    title={avatarLabel(a.id, lang)}
+                    onClick={() => onPick(a.id)}
+                    className={`rounded-lg p-0.5 hover:bg-wall-deep ${picked && a.id === avatar ? "bg-accent-soft ring-2 ring-accent" : ""}`}
+                  >
+                    <Image src={avatarThumb(a.id)} alt="" width={44} height={44} className="size-11" unoptimized />
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => onPick(null)}
+                aria-pressed={!picked}
+                className={`mt-1.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold hover:bg-wall-deep ${!picked ? "bg-accent-soft" : ""}`}
+              >
+                <Shuffle aria-hidden className="size-3.5" /> <T vi="Để máy chọn ngẫu nhiên" en="Pick one at random" />
+              </button>
+            </div>
+          )}
+          {on && (
+            <div className="mt-2 flex items-center gap-1" role="group" aria-label={t("Gửi biểu cảm cho mọi người", "Send a reaction to everyone")}>
+              {EMOTES.map((e) => (
+                <button
+                  key={e}
+                  type="button"
+                  onClick={() => emote(e)}
+                  disabled={!connected}
+                  aria-label={t(`Gửi ${e}`, `Send ${e}`)}
+                  className="rounded-full p-1.5 text-xl leading-none hover:bg-wall-deep disabled:opacity-40"
+                >
+                  {e}
+                </button>
+              ))}
+              {sent && <span className="ml-1 text-xs text-ink-soft">{t(`Đã gửi ${sent}`, `Sent ${sent}`)}</span>}
+            </div>
+          )}
+          <label className="mt-2 flex cursor-pointer items-center gap-2 text-ink-soft">
+            <input type="checkbox" checked={on} onChange={onToggle} className="size-4 accent-accent" />
+            <T vi="Tham quan cùng mọi người" en="Visit together with others" />
+          </label>
+          <GroupSection group={group} status={groupStatus} followers={followers} onGroup={onGroup} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function groupLabel(group: GroupRole, status: GroupStatus, followers: number, t: (vi: string, en: string) => string) {
+  if (group.kind === "lead") {
+    return t(`Nhóm ${group.code} · ${followers} người theo`, `Group ${group.code} · ${followers} following`);
+  }
+  if (status === "no-leader") return t("Nhóm đã kết thúc", "The group has ended");
+  if (status === "connecting") return t(`Đang vào nhóm ${group.code}…`, `Joining group ${group.code}…`);
+  return t(`Đang theo nhóm ${group.code}`, `Following group ${group.code}`);
+}
+
+/**
+ * Visiting as a group (3D.13): lead one (and read its code out to the class), or type a code to follow. The code box
+ * takes digits only and is never shown to anyone else.
+ */
+function GroupSection({
+  group,
+  status,
+  followers,
+  onGroup,
+}: {
+  group: GroupRole | null;
+  status: GroupStatus;
+  followers: number;
+  onGroup: (group: GroupRole | null) => void;
+}) {
+  const t = useT();
+  const [typed, setTyped] = useState("");
+  const button = "rounded-full px-3 py-1 text-xs font-semibold";
+
+  return (
+    <div className="mt-3 border-t border-ink/10 pt-2.5">
+      <p className="font-semibold">
+        <T vi="Tham quan theo nhóm" en="Visit as a group" />
+      </p>
+      {!group && (
+        <>
+          <p className="mt-0.5 text-xs text-ink-soft">
+            <T
+              vi="Một người dẫn (thường là thầy cô), cả nhóm cùng sang phòng, tới tranh và nghe thuyết minh."
+              en="One person leads (usually the teacher); the whole group moves to the same rooms and works and hears the same narration."
+            />
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => onGroup({ kind: "lead", code: newGroupCode(secureRandom) })}
+              className={`${button} bg-accent text-white hover:bg-accent/90`}
+            >
+              <T vi="Dẫn nhóm" en="Lead a group" />
+            </button>
+            <form
+              className="flex items-center gap-1"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (isGroupCode(typed)) onGroup({ kind: "follow", code: typed });
+              }}
+            >
+              <input
+                value={typed}
+                onChange={(e) => setTyped(cleanGroupCode(e.target.value))}
+                inputMode="numeric"
+                autoComplete="off"
+                aria-label={t("Mã nhóm", "Group code")}
+                placeholder={t("Mã nhóm", "Code")}
+                className="w-20 rounded-full border border-ink/15 bg-white px-2.5 py-1 text-[16px] tabular-nums sm:text-xs"
+              />
+              <button
+                type="submit"
+                disabled={!isGroupCode(typed)}
+                className={`${button} bg-ink text-white hover:bg-ink/85 disabled:opacity-40`}
+              >
+                <T vi="Vào nhóm" en="Join" />
+              </button>
+            </form>
+          </div>
+        </>
+      )}
+      {group?.kind === "lead" && (
+        <>
+          <p className="mt-1 text-xs text-ink-soft">
+            <T vi="Đọc mã này cho cả nhóm:" en="Read this code out to the group:" />
+          </p>
+          <p className="font-display text-3xl font-bold tracking-[0.2em] tabular-nums">{group.code}</p>
+          <p className="text-xs text-ink-soft">
+            <T
+              vi={`${followers} người đang theo. Bạn sang phòng, tới tranh hay bật thuyết minh thì cả nhóm làm theo.`}
+              en={`${followers} following. When you change rooms, go to a work or play its narration, the group does too.`}
+            />
+          </p>
+          <button
+            type="button"
+            onClick={() => onGroup(null)}
+            className={`${button} mt-2 border border-ink/15 hover:bg-wall-deep`}
+          >
+            <T vi="Kết thúc nhóm" en="End the group" />
+          </button>
+        </>
+      )}
+      {group?.kind === "follow" && (
+        <>
+          <p className="mt-0.5 text-xs text-ink-soft">
+            {status === "no-leader" ? (
+              <T
+                vi="Không còn nghe thấy người dẫn. Bạn có thể rời nhóm và tự tham quan tiếp."
+                en="The leader can no longer be heard. Leave the group to carry on by yourself."
+              />
+            ) : (
+              <T
+                vi={`Bạn đang theo nhóm ${group.code}: phòng, tranh và thuyết minh đổi theo người dẫn.`}
+                en={`You are following group ${group.code}: rooms, works and narration follow the leader.`}
+              />
+            )}
+          </p>
+          <button
+            type="button"
+            onClick={() => onGroup(null)}
+            className={`${button} mt-2 border border-ink/15 hover:bg-wall-deep`}
+          >
+            <T vi="Rời nhóm, tự tham quan" en="Leave, visit by myself" />
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
+function secureRandom(): number {
+  return crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
+}

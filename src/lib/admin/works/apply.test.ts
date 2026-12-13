@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { describe, expect, it, vi } from "vitest";
-import { manageWork } from "./manage-work";
+import { manageWork } from "./apply";
 
 const artworkId = "10000000-0000-4000-8000-000000000001";
 

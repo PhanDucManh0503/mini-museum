@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { submissionSchema } from "@/lib/artworks/submission";
-import { REVIEW_NOTE_MAX } from "./review";
+import { REVIEW_NOTE_MAX } from "@/lib/admin/review/form";
 
 /**
  * What an admin can do to a posted work on /admin/artworks (P3.4). The database checks again who may and from which

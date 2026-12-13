@@ -1,4 +1,4 @@
-import type { Tone } from "@/lib/admin/thresholds";
+import type { Tone } from "@/lib/admin/stats/thresholds";
 
 /** What a mark shows on hover or focus: its name, then one "label · value" line per number. */
 export type Tip = {

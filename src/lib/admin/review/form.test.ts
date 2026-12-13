@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { isAdmin } from "./access";
-import { REVIEW_NOTE_MAX, reviewSchema } from "./review";
+import { isAdmin } from "@/lib/admin/access";
+import { REVIEW_NOTE_MAX, reviewSchema } from "./form";
 
 const artworkId = "10000000-0000-4000-8000-000000000001";
 

@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { ArrowRight, CircleCheck, CircleMinus, OctagonX, Star, TriangleExclamationPoint } from "lucide-react";
 import { int, shortDay } from "@/lib/admin/format";
-import type { Alert } from "@/lib/admin/stats";
-import { SERIES, TONE_COLOR, type Tone } from "@/lib/admin/thresholds";
+import type { Alert } from "@/lib/admin/stats/alerts";
+import { SERIES, TONE_COLOR, type Tone } from "@/lib/admin/stats/thresholds";
 import { Sparkline } from "./sparkline";
 import { MARKS_FADE, tipAttr, type Tip } from "./tip";
 import { TipLayer } from "./tip-layer";

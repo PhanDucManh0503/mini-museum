@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { publishPictures, type Pictures } from "./pictures";
-import type { Decision } from "./review";
+import { publishPictures, type Pictures } from "@/lib/admin/pictures/publish";
+import type { Decision } from "./form";
 
 /**
  * Carries out an admin's decision (P3.3) with a Supabase client acting as that admin: the database checks again that

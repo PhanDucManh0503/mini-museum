@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { describe, expect, it, vi } from "vitest";
-import { loadNotes, noteOf, runReviewCheck, type ReviewChecker } from "./ai-review";
+import { loadNotes, noteOf, runReviewCheck, type ReviewChecker } from "./ai";
 
 const artworkId = "10000000-0000-4000-8000-000000000001";
 const suggestion = { theme: "game" as const, medium: "chi-mau" as const, title: "Furina", fandom: "Genshin Impact" };

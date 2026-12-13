@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { currentAdmin } from "@/lib/admin/access";
-import { runReviewCheck, type ReviewCheckResult } from "@/lib/admin/ai-review";
+import { runReviewCheck, type ReviewCheckResult } from "@/lib/admin/review/ai";
 import { aiProvider, checkForReview } from "@/lib/ai";
 import { serverSupabase } from "@/lib/supabase/server";
 

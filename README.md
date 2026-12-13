@@ -65,15 +65,19 @@ src/app/                  Trang (App Router)
   api/admin/ai-check      AI xem một tranh trong hàng chờ duyệt (chỉ admin)
   api/admin/stats-xlsx    Thống kê dạng file Excel (chỉ admin)
   api/views               Đếm lượt mở trang một bức tranh (chỉ trên bản Production)
-src/components/           Thành phần giao diện; gallery-3d/ là phòng 3D (three.js qua React Three Fiber)
+src/components/           Thành phần giao diện; gallery-3d/ là phòng 3D (three.js qua React Three Fiber), mỗi phần
+                          một file: phòng, tranh, nhân vật, camera (docs/ARCHITECTURE.md)
 src/lib/artworks/         Dữ liệu tranh
   catalog.json            Danh sách tranh (sửa tay được: tên, người vẽ, mô tả…)
   schema.ts               Kiểu dữ liệu và kiểm tra (zod)
   repository.ts           Mọi trang đọc dữ liệu qua đây
   published.ts            Tranh học sinh đăng đã được duyệt, đọc từ Supabase
   collections.ts          Chia khu lớn thành phòng nhỏ theo bộ sưu tập
-src/lib/admin/            Kiểm tra quyền admin, duyệt tranh (tạo ảnh công khai, AI gắn cờ), quản lý tranh, tài khoản,
-                          số liệu dashboard (stats.ts), ngưỡng tô màu (thresholds.ts), cách viết số và ngày (format.ts)
+src/lib/admin/            Khu quản trị: access.ts kiểm tra quyền, format.ts cách viết số và ngày; mỗi việc một thư mục
+  review/                 Duyệt tranh, AI gắn cờ (actions, form, apply, read: docs/ARCHITECTURE.md)
+  works/, accounts/       Quản lý tranh đã đăng, quản lý tài khoản (cùng bốn file như trên)
+  pictures/               Tạo ảnh công khai từ ảnh gốc khi duyệt hoặc hiện lại tranh
+  stats/                  Số liệu dashboard, việc cần làm, ngưỡng tô màu, file Excel
 src/lib/ai/                Gọi AI ở máy chủ: gợi ý khu, chất liệu, tên tranh và gắn cờ cần xem kỹ (Gemini hoặc Claude)
 src/lib/gallery-3d/       Bố trí phòng 3D (sảnh, khu, phòng nhỏ, lối vòm)
 src/lib/i18n/             Giao diện tiếng Việt / tiếng Anh; <T>, useT() và nút đổi ngôn ngữ ở src/components/i18n/

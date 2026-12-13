@@ -1,4 +1,4 @@
-import { SERIES } from "@/lib/admin/thresholds";
+import { SERIES } from "@/lib/admin/stats/thresholds";
 
 /** A small line of the period, the last point marked: the shape, not the numbers (those are in the card). */
 export function Sparkline({ values, width = 160, height = 32 }: { values: number[]; width?: number; height?: number }) {

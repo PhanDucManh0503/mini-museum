@@ -1,48 +1,34 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { Canvas } from "@react-three/fiber";
-import { useProgress } from "@react-three/drei";
 import {
   ArrowLeft,
   ArrowRight,
-  Headphones,
   Info,
   Layers,
   MapPin,
   Maximize,
   Minimize,
-  Pause,
-  Play,
-  Shuffle,
-  Square,
-  Users,
   Volume2,
   VolumeX,
   X,
   ZoomOut,
 } from "lucide-react";
-import { splitSentences, useVoice } from "@/components/speech";
-import { useNarrator, type Segment } from "@/components/gallery-3d/narrator";
+import { useVoice } from "@/components/speech";
+import { useNarrator } from "@/components/gallery-3d/narrator";
 import { useFullscreen } from "@/components/gallery-3d/fullscreen";
 import { ExhibitionMap, Minimap } from "@/components/gallery-3d/exhibition-map";
-import { EMOTES, useLiveVisitors, type Emote, type Pose } from "@/components/gallery-3d/live-visitors";
-import { useGroupTour, type GroupRole, type GroupStatus } from "@/components/gallery-3d/group-tour";
-import { cleanGroupCode, isGroupCode, newGroupCode, type GroupState } from "@/lib/gallery-3d/group";
-import {
-  GalleryScene,
-  useHoverCursorReset,
-  type ProcessPlay,
-  type SpawnRequest,
-  type WalkRequest,
-} from "@/components/gallery-3d/scene";
+import { useLiveVisitors, type Pose } from "@/components/gallery-3d/live-visitors";
+import { useGroupTour, type GroupRole } from "@/components/gallery-3d/group-tour";
+import type { GroupState } from "@/lib/gallery-3d/group";
+import { GalleryScene, useHoverCursorReset } from "@/components/gallery-3d/scene";
+import type { ProcessPlay, SpawnRequest, WalkRequest } from "@/components/gallery-3d/scene-types";
 import type { PublicArtwork } from "@/lib/artworks/schema";
-import { ANONYMOUS_ARTIST, mediumText, themeText } from "@/lib/artworks/schema";
+import { themeText } from "@/lib/artworks/schema";
 import { T } from "@/components/i18n/t";
 import { useLang, useT } from "@/components/i18n/use-lang";
-import type { Lang } from "@/lib/i18n/lang";
 import { localName } from "@/lib/i18n/names";
 import {
   arrivalPoint,
@@ -52,16 +38,16 @@ import {
   stepBack,
   PHONE_STEP_BACK,
   type Door,
-  type PlacedArtwork,
-  type RoomLayout,
   type RoomId,
+  type RoomLayout,
 } from "@/lib/gallery-3d/layout";
 import { demoEntries, demoSize } from "@/lib/gallery-3d/demo";
 import { BASE_FOV } from "@/lib/gallery-3d/zoom";
-import { AVATARS, avatarLabel, avatarThumb, type AvatarId } from "@/lib/gallery-3d/avatars";
 import { paintingInFront } from "@/lib/gallery-3d/facing";
-import { totalMs } from "@/lib/process/timeline";
 import { artworkPath } from "@/lib/site";
+import { ControlButton, ListenButton, LoadingOverlay } from "@/components/gallery-3d/controls";
+import { LivePanel } from "@/components/gallery-3d/live-panel";
+import { narrationScript } from "@/components/gallery-3d/narration-script";
 
 export type Gallery3DEntry = { artwork: PublicArtwork; note?: string; noteEn?: string };
 
@@ -70,67 +56,6 @@ const LIVE_OFF_KEY = "mm-live-off";
 
 /** How often to check which painting the visitor is standing at. */
 const FACING_CHECK_MS = 300;
-
-/**
- * What the speaker button under a painting plays: an introduction, the drawing process if there is one (played on
- * the wall, `playProcess`), then the commentary or the student's words. Tour notes are left out: they are written
- * as stops of the web tour (/tour).
- *
- * In English (the interface's language) the student's words are spoken only when the work has an English
- * translation (`narrationEn`, `descriptionEn`); a recording by the artist is still played, said to be in Vietnamese.
- */
-function narrationScript({ artwork, note }: PlacedArtwork, playProcess: () => void, lang: Lang): Segment[] {
-  const en = lang === "en";
-  const anonymous = artwork.artistName === ANONYMOUS_ARTIST;
-  const sentences: string[] = [];
-  if (en) {
-    sentences.push(anonymous ? `This is ${artwork.title}.` : `This is ${artwork.title}, by ${artwork.artistName}.`);
-    if (artwork.medium) sentences.push(`It is drawn in ${mediumText(artwork.medium).en.toLowerCase()}.`);
-  } else {
-    sentences.push(
-      anonymous ? `Đây là bức tranh ${artwork.title}.` : `Đây là bức tranh ${artwork.title}, của bạn ${artwork.artistName}.`,
-    );
-    // Notes often name the medium already ("vẽ bằng màu nước"); only say it when they don't.
-    const medium = artwork.medium && mediumText(artwork.medium).vi.toLowerCase();
-    if (medium && !note?.toLowerCase().includes(medium)) sentences.push(`Tranh vẽ bằng ${medium}.`);
-  }
-  const segments: Segment[] = sentences.map((text) => ({ text }));
-
-  if (artwork.processFrames) {
-    segments.push({
-      text: en
-        ? "Let's watch it being drawn step by step, from the first lines to the finished work."
-        : "Cùng xem bức tranh được vẽ qua từng bước, từ nét chì tới lúc hoàn thành.",
-      onStart: playProcess,
-      // Stay on this line until the reveal on the wall has finished.
-      minMs: totalMs(artwork.processFrames.length) + 300,
-    });
-  }
-
-  const narration = en ? artwork.narrationEn : artwork.narration;
-  const description = en ? artwork.descriptionEn : artwork.description;
-  if (artwork.audioUrl && !(en && narration)) {
-    const fallback = en
-      ? "The artist's own words, in Vietnamese."
-      : anonymous
-        ? "Lời giới thiệu của người vẽ."
-        : `Lời giới thiệu của bạn ${artwork.artistName}.`;
-    segments.push({ text: (en ? undefined : artwork.narration) ?? fallback, audioUrl: artwork.audioUrl });
-  } else if (narration) {
-    segments.push(...splitSentences(narration).map((text) => ({ text })));
-  } else if (description) {
-    const [first, ...rest] = splitSentences(description);
-    const lead = en
-      ? anonymous
-        ? "The artist says"
-        : `${artwork.artistName} says`
-      : anonymous
-        ? "Người vẽ chia sẻ"
-        : `Bạn ${artwork.artistName} chia sẻ`;
-    segments.push({ text: `${lead}: ${first}` }, ...rest.map((text) => ({ text })));
-  }
-  return segments;
-}
 
 export default function Gallery3D({ entries: realEntries }: { entries: Gallery3DEntry[] }) {
   // ?demo=300 on the dev server: a made-up big exhibition, to try sub-rooms (lib/gallery-3d/demo.ts).
@@ -829,383 +754,6 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
       <p className="pointer-events-none absolute bottom-1 right-2 hidden text-[10px] text-white/50 lg:block">
         <T vi="Mô hình 3D" en="3D models" />: Polyfork (polyfork.dev), CC BY 4.0
       </p>
-    </div>
-  );
-}
-
-/**
- * Visiting together: how many people are in this room; open it for your name, emotes, and to turn it off.
- * Turning it off leaves the room's channel, so you neither see others nor are seen.
- */
-function LivePanel({
-  on,
-  connected,
-  others,
-  name,
-  avatar,
-  picked,
-  onPick,
-  onToggle,
-  onEmote,
-  group,
-  groupStatus,
-  followers,
-  onGroup,
-}: {
-  on: boolean;
-  connected: boolean;
-  others: number;
-  name: string;
-  /** The character others see this visitor as. */
-  avatar: AvatarId;
-  /** Chosen by the visitor (otherwise given at random). */
-  picked: boolean;
-  onPick: (id: AvatarId | null) => void;
-  onToggle: () => void;
-  onEmote: (emoji: Emote) => boolean;
-  group: GroupRole | null;
-  groupStatus: GroupStatus;
-  followers: number;
-  onGroup: (group: GroupRole | null) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [picking, setPicking] = useState(false);
-  const [sent, setSent] = useState<Emote | null>(null);
-  const sentTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(sentTimer.current), []);
-
-  const t = useT();
-  const lang = useLang();
-  const label = group
-    ? groupLabel(group, groupStatus, followers, t)
-    : !on
-    ? t("Đang xem một mình", "Visiting alone")
-    : !connected
-      ? t("Đang kết nối…", "Connecting…")
-      : others === 0
-        ? t("Chỉ có bạn ở khu này", "Only you in this section")
-        : t(`${others + 1} người ở khu này`, `${others + 1} people in this section`);
-  const emote = (emoji: Emote) => {
-    if (!onEmote(emoji)) return;
-    setSent(emoji);
-    clearTimeout(sentTimer.current);
-    sentTimer.current = setTimeout(() => setSent(null), 1500);
-  };
-
-  return (
-    // Above the minimap, which its list can reach down to on short screens.
-    <div className="absolute left-2.5 top-12 z-10 sm:left-4 sm:top-16 [@media(max-height:500px)]:top-12">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-white/85 px-2.5 py-1.5 text-xs font-medium shadow-sm backdrop-blur hover:bg-white sm:px-3 sm:text-sm"
-      >
-        <Users aria-hidden className={`size-4 ${on && connected && others > 0 ? "text-accent" : "text-ink-soft"}`} />
-        {label}
-      </button>
-      {open && (
-        <div className="mt-2 max-h-[calc(100dvh-12rem)] w-[min(86vw,19rem)] overflow-y-auto rounded-2xl bg-white/95 p-3 text-sm shadow-lg backdrop-blur">
-          <p className="text-ink-soft">
-            <T
-              vi="Ai đang mở phòng tranh cùng khu sẽ thấy nhau đi lại."
-              en="Everyone in the same section of the gallery sees each other walk around."
-            />
-            {on && (
-              <>
-                {" "}
-                <T vi="Bạn là" en="You are" /> <span className="font-semibold text-ink">{name}</span>.
-              </>
-            )}
-          </p>
-          {on && (
-            <div className="mt-2 flex items-center gap-2 rounded-xl bg-wall-deep/60 p-1.5">
-              <Image src={avatarThumb(avatar)} alt="" width={44} height={44} className="size-11 shrink-0" unoptimized />
-              <p className="min-w-0 flex-1 text-xs leading-snug text-ink-soft">
-                <T vi="Mọi người thấy bạn là" en="Others see you as" />
-                <br />
-                <span className="font-semibold text-ink">{avatarLabel(avatar, lang)}</span>
-                {!picked && <T vi=" (ngẫu nhiên)" en=" (random)" />}
-              </p>
-              <button
-                type="button"
-                onClick={() => setPicking((v) => !v)}
-                aria-expanded={picking}
-                className="shrink-0 rounded-full bg-white px-2.5 py-1 text-xs font-semibold shadow-sm hover:bg-wall"
-              >
-                {picking ? <T vi="Xong" en="Done" /> : <T vi="Đổi" en="Change" />}
-              </button>
-            </div>
-          )}
-          {on && picking && (
-            <div className="mt-2">
-              <div className="grid grid-cols-5 gap-1" role="radiogroup" aria-label={t("Chọn nhân vật", "Choose a character")}>
-                {AVATARS.map((a) => (
-                  <button
-                    key={a.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={picked && a.id === avatar}
-                    aria-label={avatarLabel(a.id, lang)}
-                    title={avatarLabel(a.id, lang)}
-                    onClick={() => onPick(a.id)}
-                    className={`rounded-lg p-0.5 hover:bg-wall-deep ${picked && a.id === avatar ? "bg-accent-soft ring-2 ring-accent" : ""}`}
-                  >
-                    <Image src={avatarThumb(a.id)} alt="" width={44} height={44} className="size-11" unoptimized />
-                  </button>
-                ))}
-              </div>
-              <button
-                type="button"
-                onClick={() => onPick(null)}
-                aria-pressed={!picked}
-                className={`mt-1.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold hover:bg-wall-deep ${!picked ? "bg-accent-soft" : ""}`}
-              >
-                <Shuffle aria-hidden className="size-3.5" /> <T vi="Để máy chọn ngẫu nhiên" en="Pick one at random" />
-              </button>
-            </div>
-          )}
-          {on && (
-            <div className="mt-2 flex items-center gap-1" role="group" aria-label={t("Gửi biểu cảm cho mọi người", "Send a reaction to everyone")}>
-              {EMOTES.map((e) => (
-                <button
-                  key={e}
-                  type="button"
-                  onClick={() => emote(e)}
-                  disabled={!connected}
-                  aria-label={t(`Gửi ${e}`, `Send ${e}`)}
-                  className="rounded-full p-1.5 text-xl leading-none hover:bg-wall-deep disabled:opacity-40"
-                >
-                  {e}
-                </button>
-              ))}
-              {sent && <span className="ml-1 text-xs text-ink-soft">{t(`Đã gửi ${sent}`, `Sent ${sent}`)}</span>}
-            </div>
-          )}
-          <label className="mt-2 flex cursor-pointer items-center gap-2 text-ink-soft">
-            <input type="checkbox" checked={on} onChange={onToggle} className="size-4 accent-accent" />
-            <T vi="Tham quan cùng mọi người" en="Visit together with others" />
-          </label>
-          <GroupSection group={group} status={groupStatus} followers={followers} onGroup={onGroup} />
-        </div>
-      )}
-    </div>
-  );
-}
-
-function groupLabel(group: GroupRole, status: GroupStatus, followers: number, t: (vi: string, en: string) => string) {
-  if (group.kind === "lead") {
-    return t(`Nhóm ${group.code} · ${followers} người theo`, `Group ${group.code} · ${followers} following`);
-  }
-  if (status === "no-leader") return t("Nhóm đã kết thúc", "The group has ended");
-  if (status === "connecting") return t(`Đang vào nhóm ${group.code}…`, `Joining group ${group.code}…`);
-  return t(`Đang theo nhóm ${group.code}`, `Following group ${group.code}`);
-}
-
-/**
- * Visiting as a group (3D.13): lead one (and read its code out to the class), or type a code to follow. The code box
- * takes digits only and is never shown to anyone else.
- */
-function GroupSection({
-  group,
-  status,
-  followers,
-  onGroup,
-}: {
-  group: GroupRole | null;
-  status: GroupStatus;
-  followers: number;
-  onGroup: (group: GroupRole | null) => void;
-}) {
-  const t = useT();
-  const [typed, setTyped] = useState("");
-  const button = "rounded-full px-3 py-1 text-xs font-semibold";
-
-  return (
-    <div className="mt-3 border-t border-ink/10 pt-2.5">
-      <p className="font-semibold">
-        <T vi="Tham quan theo nhóm" en="Visit as a group" />
-      </p>
-      {!group && (
-        <>
-          <p className="mt-0.5 text-xs text-ink-soft">
-            <T
-              vi="Một người dẫn (thường là thầy cô), cả nhóm cùng sang phòng, tới tranh và nghe thuyết minh."
-              en="One person leads (usually the teacher); the whole group moves to the same rooms and works and hears the same narration."
-            />
-          </p>
-          <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => onGroup({ kind: "lead", code: newGroupCode(secureRandom) })}
-              className={`${button} bg-accent text-white hover:bg-accent/90`}
-            >
-              <T vi="Dẫn nhóm" en="Lead a group" />
-            </button>
-            <form
-              className="flex items-center gap-1"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (isGroupCode(typed)) onGroup({ kind: "follow", code: typed });
-              }}
-            >
-              <input
-                value={typed}
-                onChange={(e) => setTyped(cleanGroupCode(e.target.value))}
-                inputMode="numeric"
-                autoComplete="off"
-                aria-label={t("Mã nhóm", "Group code")}
-                placeholder={t("Mã nhóm", "Code")}
-                className="w-20 rounded-full border border-ink/15 bg-white px-2.5 py-1 text-[16px] tabular-nums sm:text-xs"
-              />
-              <button
-                type="submit"
-                disabled={!isGroupCode(typed)}
-                className={`${button} bg-ink text-white hover:bg-ink/85 disabled:opacity-40`}
-              >
-                <T vi="Vào nhóm" en="Join" />
-              </button>
-            </form>
-          </div>
-        </>
-      )}
-      {group?.kind === "lead" && (
-        <>
-          <p className="mt-1 text-xs text-ink-soft">
-            <T vi="Đọc mã này cho cả nhóm:" en="Read this code out to the group:" />
-          </p>
-          <p className="font-display text-3xl font-bold tracking-[0.2em] tabular-nums">{group.code}</p>
-          <p className="text-xs text-ink-soft">
-            <T
-              vi={`${followers} người đang theo. Bạn sang phòng, tới tranh hay bật thuyết minh thì cả nhóm làm theo.`}
-              en={`${followers} following. When you change rooms, go to a work or play its narration, the group does too.`}
-            />
-          </p>
-          <button
-            type="button"
-            onClick={() => onGroup(null)}
-            className={`${button} mt-2 border border-ink/15 hover:bg-wall-deep`}
-          >
-            <T vi="Kết thúc nhóm" en="End the group" />
-          </button>
-        </>
-      )}
-      {group?.kind === "follow" && (
-        <>
-          <p className="mt-0.5 text-xs text-ink-soft">
-            {status === "no-leader" ? (
-              <T
-                vi="Không còn nghe thấy người dẫn. Bạn có thể rời nhóm và tự tham quan tiếp."
-                en="The leader can no longer be heard. Leave the group to carry on by yourself."
-              />
-            ) : (
-              <T
-                vi={`Bạn đang theo nhóm ${group.code}: phòng, tranh và thuyết minh đổi theo người dẫn.`}
-                en={`You are following group ${group.code}: rooms, works and narration follow the leader.`}
-              />
-            )}
-          </p>
-          <button
-            type="button"
-            onClick={() => onGroup(null)}
-            className={`${button} mt-2 border border-ink/15 hover:bg-wall-deep`}
-          >
-            <T vi="Rời nhóm, tự tham quan" en="Leave, visit by myself" />
-          </button>
-        </>
-      )}
-    </div>
-  );
-}
-
-function secureRandom(): number {
-  return crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
-}
-
-/** Starts or stops a painting's narration. */
-function ListenButton({
-  playing,
-  onClick,
-  paused,
-  onPause,
-}: {
-  playing: boolean;
-  onClick: () => void;
-  paused: boolean;
-  /** Pauses or resumes it; shown while it plays. */
-  onPause: () => void;
-}) {
-  return (
-    <>
-      <button
-        type="button"
-        onClick={onClick}
-        className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-[13px] font-semibold text-white hover:bg-accent/90 sm:text-sm"
-      >
-        {playing ? <Square aria-hidden className="size-4" /> : <Headphones aria-hidden className="size-4" />}
-        {playing ? <T vi="Dừng nghe" en="Stop" /> : <T vi="Nghe thuyết minh" en="Listen" />}
-      </button>
-      {playing && (
-        <button
-          type="button"
-          onClick={onPause}
-          aria-pressed={paused}
-          className="inline-flex items-center gap-1.5 rounded-full border border-accent/40 px-3 py-1 text-[13px] font-semibold text-accent hover:bg-accent-soft sm:text-sm"
-        >
-          {paused ? <Play aria-hidden className="size-4" /> : <Pause aria-hidden className="size-4" />}
-          {paused ? <T vi="Tiếp tục" en="Resume" /> : <T vi="Tạm dừng" en="Pause" />}
-        </button>
-      )}
-    </>
-  );
-}
-
-/** A round control; the text label shows on wider screens, and is always the accessible name. */
-function ControlButton({
-  label,
-  onClick,
-  iconOnly = false,
-  children,
-}: {
-  label: string;
-  onClick: () => void;
-  iconOnly?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label}
-      title={label}
-      className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-sm font-semibold hover:bg-wall-deep sm:px-3 sm:py-2"
-    >
-      {children}
-      {!iconOnly && <span className="hidden lg:inline">{label}</span>}
-    </button>
-  );
-}
-
-/**
- * Covers the room until the first view has loaded. Only once: later loads (another room's paintings, the background
- * fetch of the next room) happen behind the room, and each painting appears as soon as its image arrives.
- */
-function LoadingOverlay({ onDone }: { onDone: () => void }) {
-  const { active, progress, total } = useProgress();
-  const done = total > 0 && !active;
-  useEffect(() => {
-    if (done) onDone();
-  }, [done, onDone]);
-  if (done) return null;
-  return (
-    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-wall">
-      <p className="font-display text-lg font-semibold">
-        <T vi="Đang mở cửa phòng tranh…" en="Opening the gallery…" />
-      </p>
-      <div className="h-2 w-56 overflow-hidden rounded-full bg-wall-deep">
-        <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${Math.round(progress)}%` }} />
-      </div>
-      <p className="text-sm tabular-nums text-ink-soft">{Math.round(progress)}%</p>
     </div>
   );
 }

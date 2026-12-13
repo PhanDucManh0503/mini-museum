@@ -10,8 +10,9 @@ import {
   parseAccountView,
   viewCounts,
   type Account,
-} from "@/lib/admin/accounts";
+} from "@/lib/admin/accounts/read";
 import { avatarOf } from "@/lib/profile/fields";
+import { day } from "@/lib/admin/format";
 import { AdminNav } from "../admin-nav";
 import { AccountControls } from "./account-controls";
 
@@ -75,8 +76,6 @@ const STATUS = {
 
 const ROLE = { student: null, admin: "Admin", super_admin: "Quyền cao nhất" } as const;
 
-const JOINED = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeZone: "Asia/Ho_Chi_Minh" });
-
 function AccountCard({ account: a, isMe }: { account: Account; isMe: boolean }) {
   const status = STATUS[a.status];
   return (
@@ -96,7 +95,7 @@ function AccountCard({ account: a, isMe }: { account: Account; isMe: boolean }) 
             <dt className="text-ink-soft">Google</dt>
             <dd className="break-all">{[a.googleName, a.email].filter(Boolean).join(" · ") || "Không rõ"}</dd>
             <dt className="text-ink-soft">Tham gia</dt>
-            <dd>{JOINED.format(new Date(a.createdAt))}</dd>
+            <dd>{day(a.createdAt)}</dd>
             <dt className="text-ink-soft">Tranh đã gửi</dt>
             <dd className="tabular-nums">
               {a.works}

@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { describe, expect, it, vi } from "vitest";
-import { decide } from "./decide";
+import { decide } from "./apply";
 
 const artworkId = "10000000-0000-4000-8000-000000000001";
 type Work = { code: string; status: string; original_path: string | null; image_version: number };

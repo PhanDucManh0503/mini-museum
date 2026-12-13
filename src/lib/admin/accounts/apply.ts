@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { PUBLIC_BUCKET } from "@/lib/artworks/published";
 import { listFiles } from "@/lib/supabase/storage";
-import type { AccountOp } from "./account-ops";
+import type { AccountOp } from "./form";
 
 /**
  * Carries out an admin's change to an account (P3.5). `asAdmin` acts as the signed-in admin: every change is one call

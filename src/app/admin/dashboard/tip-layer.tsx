@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { TONE_COLOR } from "@/lib/admin/thresholds";
+import { TONE_COLOR } from "@/lib/admin/stats/thresholds";
 import type { Tip } from "./tip";
 
 /**

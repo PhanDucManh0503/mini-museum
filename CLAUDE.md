@@ -1,6 +1,7 @@
 # Mini Museum: quy ước dự án
 
-Đọc cho cả người và AI agent. Cách chạy và cấu trúc thư mục: [README.md](README.md). Việc cần làm: [docs/PLAN.md](docs/PLAN.md).
+Đọc cho cả người và AI agent. Cách chạy và cấu trúc thư mục: [README.md](README.md). Code chia lớp thế nào và
+đặt code mới ở đâu: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Việc cần làm: [docs/PLAN.md](docs/PLAN.md).
 
 ## Ngôn ngữ
 

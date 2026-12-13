@@ -1,0 +1,84 @@
+import { usd, waited } from "@/lib/admin/format";
+import { aiSpentThisMonth, type DbStats } from "./read";
+import { AI_BUDGET_USD, budgetTone, TONE_ORDER, WAIT_HOURS, waitTone, type Tone } from "./thresholds";
+
+// ─── what needs doing: on /admin and at the top of /admin/stats ──────────────────────────────────────────────────────
+
+export type Alert = {
+  id: string;
+  tone: Tone;
+  /** What is wrong, with its number. */
+  title: string;
+  /** How bad, against which target. */
+  detail: string;
+  /** Where to deal with it. */
+  href: string;
+  action: string;
+};
+
+/** What an admin should deal with, worst first. Empty when nothing is waiting. */
+export function alerts(stats: DbStats): Alert[] {
+  const list: Alert[] = [];
+  const { works, accounts, profiles } = stats.waiting;
+
+  if (works.count > 0) {
+    const oldest = hoursSince(works.oldest, stats.now);
+    const late = works.over_48h;
+    list.push({
+      id: "works",
+      tone: waitTone(oldest),
+      title:
+        late > 0 ? `${late}/${works.count} tranh chờ duyệt quá ${WAIT_HOURS.bad} giờ` : `${works.count} tranh chờ duyệt`,
+      detail: `Tranh chờ lâu nhất: ${waited(oldest ?? 0)}. Mục tiêu: trả lời trong 2 ngày.`,
+      href: "/admin#queue",
+      action: "Duyệt tranh",
+    });
+  }
+  if (works.flagged > 0) {
+    list.push({
+      id: "flagged",
+      tone: "mid",
+      title: `${works.flagged} tranh AI gắn cờ cần xem kỹ`,
+      detail: "Trong số tranh đang chờ duyệt; lý do ghi ở từng tranh.",
+      href: "/admin#queue",
+      action: "Xem tranh",
+    });
+  }
+  if (accounts.count > 0) {
+    const oldest = hoursSince(accounts.oldest, stats.now);
+    list.push({
+      id: "accounts",
+      tone: waitTone(oldest),
+      title: `${accounts.count} tài khoản chờ xác nhận`,
+      detail: `Chờ lâu nhất: ${waited(oldest ?? 0)}. Chưa xác nhận thì học sinh chưa đăng tranh được.`,
+      href: "/admin/accounts?xem=cho-xac-nhan",
+      action: "Xác nhận",
+    });
+  }
+  if (profiles > 0) {
+    list.push({
+      id: "profiles",
+      tone: "mid",
+      title: `${profiles} tên hoặc giới thiệu mới chờ duyệt`,
+      detail: "Trong lúc chờ, trang hồ sơ vẫn hiện tên và giới thiệu cũ.",
+      href: "/admin/accounts?xem=cho-duyet-ho-so",
+      action: "Duyệt",
+    });
+  }
+  const spent = aiSpentThisMonth(stats);
+  if (budgetTone(spent) !== "good") {
+    list.push({
+      id: "ai-budget",
+      tone: budgetTone(spent),
+      title: `Chi phí AI tháng này ${usd(spent)}`,
+      detail: `${Math.round((spent / AI_BUDGET_USD) * 100)}% ngân sách ${AI_BUDGET_USD} USD/tháng.`,
+      href: "/admin/stats#overview",
+      action: "Xem chi phí",
+    });
+  }
+  return list.sort((a, b) => TONE_ORDER.indexOf(a.tone) - TONE_ORDER.indexOf(b.tone));
+}
+
+function hoursSince(from: string | null, now: string): number | null {
+  return from ? (new Date(now).getTime() - new Date(from).getTime()) / 3_600_000 : null;
+}

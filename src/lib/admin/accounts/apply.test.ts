@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { manageAccount } from "./manage-account";
+import { manageAccount } from "./apply";
 
 const accountId = "10000000-0000-4000-8000-00000000000b";
 const adminId = "10000000-0000-4000-8000-00000000000a";

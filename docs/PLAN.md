@@ -323,14 +323,14 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     `artwork_views` một số cho mỗi tranh mỗi ngày; không lưu gì về người xem. Chỉ đếm trên bản Production
     (`VERCEL_ENV=production`) và chỉ tranh đang triển lãm; cần `SUPABASE_SECRET_KEY`. Phòng 3D chưa đếm.
   - Số liệu cộng trong `admin_stats()` (chỉ admin gọi được). Đã thử trên Postgres chạy tạm; unit test trong
-    `src/lib/admin/stats.test.ts` (cả file Excel, mở lại bằng openpyxl); xem giao diện bằng dữ liệu giả. Cần chạy lại
+    `src/lib/admin/stats/stats.test.ts` (cả file Excel, mở lại bằng openpyxl); xem giao diện bằng dữ liệu giả. Cần chạy lại
     `supabase/schema.sql`.
   - Bố cục dashboard (13/12/2026), theo thứ tự đọc của báo cáo: **Việc cần làm** (tranh chờ duyệt, tranh AI gắn cờ,
     tài khoản và hồ sơ chờ, ngân sách AI; việc trễ nhất trước, mỗi việc một nút đi tới chỗ xử lý) › **Tổng quan** (thẻ
     số kèm so với kỳ trước) › **Xu hướng** (lượt xem theo ngày, từng khu kèm đường nhỏ) › **Quy trình duyệt** (mất bao
     lâu từ lúc gửi tới lúc có quyết định, kết quả, theo tháng) › **Từng bức tranh**. Chọn kỳ 7 / 30 / 90 ngày
     (`?ky=`), so với kỳ dài bằng nó ngay trước đó. Trang `/admin` dùng lại phần "Việc cần làm" và bốn thẻ số.
-  - Ngưỡng tô màu nằm ở `src/lib/admin/thresholds.ts` (chú giải đọc từ cùng chỗ): chờ duyệt dưới 24 giờ là kịp, 24–48
+  - Ngưỡng tô màu nằm ở `src/lib/admin/stats/thresholds.ts` (chú giải đọc từ cùng chỗ): chờ duyệt dưới 24 giờ là kịp, 24–48
     giờ sắp trễ, từ 48 giờ trễ (mục tiêu trả lời trong 2 ngày); chi phí AI dưới 80% ngân sách 5 USD/tháng là ổn;
     so kỳ trước tăng từ +25% / +10% đến +25% / −10% đến +10% / giảm từ −10%, kỳ trước dưới 10 thì không so. Đỏ, vàng,
     xanh, tím chỉ dùng cho mức đánh giá; số lượng vẽ màu chàm. Biểu đồ có chú thích khi rê chuột, chạm hoặc dùng bàn
@@ -394,7 +394,7 @@ Giá và tên model đổi nhanh: xem lại trang giá trước khi làm. Chất
     (`checkForReview()` trong `src/lib/ai/`), rồi lưu vào bảng `artwork_checks` (chỉ admin đọc; học sinh không thấy).
     Mỗi ảnh chỉ gọi một lần; học sinh gửi ảnh mới thì xem lại. Tối đa 2 lần/tranh và 300 lần/ngày mỗi máy chủ.
   - AI chưa bật (không có `GEMINI_API_KEY` hay `ANTHROPIC_API_KEY`) thì hàng chờ như trước. Đã thử SQL trên Postgres
-    chạy tạm, unit test trong `src/lib/admin/ai-review.test.ts`, xem giao diện bằng dữ liệu giả. Chưa thử với tài
+    chạy tạm, unit test trong `src/lib/admin/review/ai.test.ts`, xem giao diện bằng dữ liệu giả. Chưa thử với tài
     khoản và khoá AI thật: cần chạy lại `supabase/schema.sql`.
 - [ ] **P4.4. Bộ ảnh kiểm thử cho AI** (khoảng 30–50 ảnh đã biết đáp án) để đo AI đoán chủ đề và gắn cờ đúng bao nhiêu phần trăm trước khi bật cho người dùng thật. Cần: P4.2, P4.3.
   - Có sẵn: 37 tranh đã nhập từ Drive, đáp án thể loại và chất liệu lấy từ thư mục (`catalog.json`).

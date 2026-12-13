@@ -1,6 +1,7 @@
 import { currentAdmin } from "@/lib/admin/access";
-import { readDbStats, statsSheets } from "@/lib/admin/stats";
-import { makeXlsx } from "@/lib/admin/xlsx";
+import { readDbStats } from "@/lib/admin/stats/read";
+import { statsSheets } from "@/lib/admin/stats/sheets";
+import { makeXlsx } from "@/lib/admin/stats/xlsx";
 import { listArtworks } from "@/lib/artworks/repository";
 import { serverSupabase } from "@/lib/supabase/server";
 

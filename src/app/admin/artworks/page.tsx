@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/admin/access";
-import { loadWorks, parseWorkSearch, parseWorkStatus, WORK_STATUSES, type AdminWork } from "@/lib/admin/works";
+import { loadWorks, parseWorkSearch, parseWorkStatus, WORK_STATUSES, type AdminWork } from "@/lib/admin/works/read";
 import { mediumLabel, themeLabel } from "@/lib/artworks/schema";
+import { day } from "@/lib/admin/format";
 import { AdminNav } from "../admin-nav";
 import { WorkControls } from "./work-controls";
 
@@ -88,7 +89,6 @@ export default async function WorksPage({
 }
 
 const STATUS_LABEL = Object.fromEntries(WORK_STATUSES.map((s) => [s.id, s.label]));
-const SENT = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeZone: "Asia/Ho_Chi_Minh" });
 
 function WorkCard({ work: w }: { work: AdminWork }) {
   return (
@@ -123,7 +123,7 @@ function WorkCard({ work: w }: { work: AdminWork }) {
           {w.submittedAt && (
             <>
               <dt className="text-ink-soft">Gửi</dt>
-              <dd>{SENT.format(new Date(w.submittedAt))}</dd>
+              <dd>{day(w.submittedAt)}</dd>
             </>
           )}
           {w.reviewNote && (

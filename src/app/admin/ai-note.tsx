@@ -2,7 +2,7 @@
 
 import { Sparkles, TriangleExclamationPoint } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { AiNote } from "@/lib/admin/ai-review";
+import type { AiNote } from "@/lib/admin/review/ai";
 import { mediumLabel, themeLabel, type ThemeId } from "@/lib/artworks/schema";
 
 /**

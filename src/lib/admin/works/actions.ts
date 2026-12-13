@@ -3,13 +3,13 @@
 import { refresh, updateTag } from "next/cache";
 import { ARTWORKS_CACHE_TAG } from "@/lib/artworks/repository";
 import { serverSupabase } from "@/lib/supabase/server";
-import { currentAdmin } from "./access";
-import { manageWork, type WorkResult } from "./manage-work";
-import { readWorkOp, WORK_DONE, WORK_STALE, type WorkOpName } from "./work-ops";
+import { currentAdmin } from "@/lib/admin/access";
+import { manageWork, type WorkResult } from "./apply";
+import { readWorkOp, WORK_DONE, WORK_STALE, type WorkOpName } from "./form";
 
 export type WorkState = { error?: string; done?: { op: WorkOpName; code: string; message: string } };
 
-/** One change to a posted work from /admin/artworks (P3.4). See ./manage-work.ts. */
+/** One change to a posted work from /admin/artworks (P3.4). See ./apply.ts. */
 export async function changeWork(_: WorkState, form: FormData): Promise<WorkState> {
   if (!(await currentAdmin())) return { error: "Chỉ tài khoản admin mới đổi được tranh." };
   const read = readWorkOp(form);

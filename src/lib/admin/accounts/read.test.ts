@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountsInView, parseAccountView, viewCounts, type Account } from "./accounts";
+import { accountsInView, parseAccountView, viewCounts, type Account } from "./read";
 
 function account(name: string, overrides: Partial<Account> = {}): Account {
   return {

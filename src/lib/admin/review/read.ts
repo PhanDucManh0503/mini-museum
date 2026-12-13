@@ -1,5 +1,5 @@
 import { serverSupabase } from "@/lib/supabase/server";
-import { loadNotes, type AiNote } from "./ai-review";
+import { loadNotes, type AiNote } from "./ai";
 import type { MediumId, ThemeId } from "@/lib/artworks/schema";
 
 /**

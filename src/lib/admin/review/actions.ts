@@ -3,9 +3,9 @@
 import { refresh, updateTag } from "next/cache";
 import { ARTWORKS_CACHE_TAG } from "@/lib/artworks/repository";
 import { serverSupabase } from "@/lib/supabase/server";
-import { currentAdmin } from "./access";
-import { decide, type DecideResult } from "./decide";
-import { DONE_MESSAGE, reviewSchema, type Decision } from "./review";
+import { currentAdmin } from "@/lib/admin/access";
+import { decide, type DecideResult } from "./apply";
+import { DONE_MESSAGE, reviewSchema, type Decision } from "./form";
 
 export type ReviewState = { error?: string; done?: { code: string; decision: Decision; message: string } };
 
@@ -13,7 +13,7 @@ const NOT_ADMIN = "Chỉ tài khoản admin mới duyệt được tranh.";
 
 /**
  * An admin's decision on a work waiting for review (P3.3), from the queue on /admin. Runs as the admin, with their
- * own session, never the secret key: see ./decide.ts.
+ * own session, never the secret key: see ./apply.ts.
  */
 export async function reviewArtwork(_: ReviewState, form: FormData): Promise<ReviewState> {
   if (!(await currentAdmin())) return { error: NOT_ADMIN };

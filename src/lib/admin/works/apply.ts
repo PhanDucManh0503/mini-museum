@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { PUBLIC_BUCKET } from "@/lib/artworks/published";
 import { listFiles } from "@/lib/supabase/storage";
-import { publishPictures } from "./pictures";
-import type { WorkOp } from "./work-ops";
+import { publishPictures } from "@/lib/admin/pictures/publish";
+import type { WorkOp } from "./form";
 
 /**
  * Carries out an admin's change to a posted work (P3.4), as that admin (docs/IMAGE-STORAGE.md, "Vòng đời"):
