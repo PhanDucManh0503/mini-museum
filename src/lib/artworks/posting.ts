@@ -1,0 +1,45 @@
+import "server-only";
+import { getCurrentProfile, type Profile } from "@/lib/auth/session";
+import { adminSupabase } from "@/lib/supabase/admin";
+import { makeThumbnail, thumbPath } from "./thumbnail";
+
+/** What posting (actions.ts, P2.4) and editing (edit-actions.ts, P2.6) share. Server only. */
+
+export const ORIGINALS_BUCKET = "originals";
+export const TRY_LATER = "Chưa gửi được, em thử lại sau ít phút nhé.";
+
+export type AdminClient = NonNullable<ReturnType<typeof adminSupabase>>;
+
+/**
+ * The student only sees TRY_LATER; the real reason goes to the server log (the `npm run dev` terminal, Vercel's
+ * logs). Only the step and Supabase's error: no ids, paths or form text, which could identify a child.
+ */
+export function failed(step: string, error?: { message: string; code?: string } | null): { error: string } {
+  console.error(`[submit] ${step} failed`, error ? `${error.code ?? ""} ${error.message}`.trim() : "");
+  return { error: TRY_LATER };
+}
+
+/** The account may post or edit only once a teacher has confirmed it (D5). */
+export async function poster(): Promise<{ profile: Profile } | { error: string }> {
+  const profile = await getCurrentProfile();
+  if (!profile) return { error: "Em cần đăng nhập lại rồi gửi tranh." };
+  if (profile.status === "pending") return { error: "Tài khoản của em đang chờ giáo viên xác nhận nên chưa đăng được tranh." };
+  if (profile.status === "locked") return { error: "Tài khoản đang bị khoá nên chưa đăng được tranh." };
+  return { profile };
+}
+
+/**
+ * Makes the small picture for "Tác phẩm của tôi" (P2.5) next to `originalPath`, replacing any earlier one. Not worth
+ * failing a submission over: the list then shows "no preview".
+ */
+export async function storeThumbnail(admin: AdminClient, originalPath: string, bytes: Uint8Array): Promise<void> {
+  try {
+    const thumb = await makeThumbnail(bytes);
+    const { error } = await admin.storage
+      .from(ORIGINALS_BUCKET)
+      .upload(thumbPath(originalPath), thumb, { contentType: "image/webp", upsert: true });
+    if (error) failed("thumbnail: upload", error);
+  } catch (e) {
+    failed("thumbnail: make", e instanceof Error ? e : null);
+  }
+}

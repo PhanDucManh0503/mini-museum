@@ -149,6 +149,23 @@ export type MyArtwork = {
 const THUMB_LINK_SECONDS = 60 * 60;
 
 /**
+ * Short-lived links to small pictures in the private originals bucket, by path. Only call it with paths of rows the
+ * student's own session returned. A missing file (a work sent before thumbnails existed) gets no link.
+ */
+async function signThumbnails(paths: string[]): Promise<Map<string, string>> {
+  const links = new Map<string, string>();
+  if (paths.length === 0) return links;
+  // Loaded here, not at the top: admin.ts is server-only, and modules that import this file for its public reads
+  // (and their unit tests) must not pull the secret key client in.
+  const { adminSupabase } = await import("@/lib/supabase/admin");
+  const admin = adminSupabase();
+  if (!admin) return links;
+  const signed = await admin.storage.from("originals").createSignedUrls(paths, THUMB_LINK_SECONDS);
+  for (const s of signed.data ?? []) if (s.path && s.signedUrl && !s.error) links.set(s.path, s.signedUrl);
+  return links;
+}
+
+/**
  * The signed-in student's works, newest first: every status, without abandoned drafts. Read with the student's own
  * session, so row level security returns only their rows even if this query were wrong; the owner filter stays for
  * when admins can read more (P3). The small pictures live in the private originals bucket: the server signs a
@@ -169,16 +186,7 @@ export async function listMyArtworks(): Promise<MyArtwork[]> {
 
   const rows = data.filter((r) => isArtworkRowStatus(r.status) && r.original_path);
   const paths = rows.map((r) => thumbPath(r.original_path as string));
-  const links = new Map<string, string>();
-  // Loaded here, not at the top: admin.ts is server-only, and modules that import this file for its public reads
-  // (and their unit tests) must not pull the secret key client in.
-  const { adminSupabase } = await import("@/lib/supabase/admin");
-  const admin = adminSupabase();
-  if (admin && paths.length > 0) {
-    const signed = await admin.storage.from("originals").createSignedUrls(paths, THUMB_LINK_SECONDS);
-    // A missing file (a work sent before thumbnails existed) comes back with its own error and no link.
-    for (const s of signed.data ?? []) if (s.path && s.signedUrl && !s.error) links.set(s.path, s.signedUrl);
-  }
+  const links = await signThumbnails(paths);
 
   return rows.map((r, i) => ({
     code: r.code,
@@ -189,6 +197,44 @@ export async function listMyArtworks(): Promise<MyArtwork[]> {
     submittedAt: r.submitted_at as string,
     thumbUrl: links.get(paths[i]) ?? null,
   }));
+}
+
+/** One of the signed-in student's works with everything its edit form needs (P2.6). */
+export type MyArtworkDetails = MyArtwork & {
+  medium: MediumId | null;
+  fandom: string | null;
+  description: string | null;
+};
+
+/** The signed-in student's work with this code, or null if there is none of theirs. Same rules as listMyArtworks. */
+export async function getMyArtwork(code: string): Promise<MyArtworkDetails | null> {
+  const userId = await getCurrentUserId();
+  const supabase = await serverSupabase();
+  if (!userId || !supabase) return null;
+  const { data: r, error } = await supabase
+    .from("artworks")
+    .select("code, title, theme, medium, fandom, description, status, review_note, submitted_at, original_path")
+    .eq("owner_id", userId)
+    .eq("code", code)
+    .not("submitted_at", "is", null)
+    .maybeSingle();
+  if (error) throw new Error(`Could not read own artwork: ${error.message}`);
+  if (!r || !r.original_path || !isArtworkRowStatus(r.status)) return null;
+
+  const path = thumbPath(r.original_path);
+  const links = await signThumbnails([path]);
+  return {
+    code: r.code,
+    title: r.title,
+    theme: r.theme,
+    medium: r.medium,
+    fandom: r.fandom,
+    description: r.description,
+    status: r.status,
+    reviewNote: r.review_note,
+    submittedAt: r.submitted_at,
+    thumbUrl: links.get(path) ?? null,
+  };
 }
 
 /**

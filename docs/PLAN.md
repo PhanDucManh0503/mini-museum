@@ -264,11 +264,14 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
 - [x] **P2.5. Trang "Tác phẩm của tôi":** xem trạng thái (chờ duyệt / đã duyệt / cần sửa / bị từ chối, kèm lý do). Cần: P2.4.
   - Đã làm: `/account/artworks` (link ở `/account` và sau khi gửi tranh): ảnh nhỏ, tên, khu, ngày gửi, mã, nhãn trạng thái, lời nhắn của giáo viên (`review_note`), link "Xem trong triển lãm" khi đã duyệt. Đọc bằng `listMyArtworks()` trong `repository.ts` qua phiên của học sinh (RLS), không cache. Ảnh nhỏ `thumb.webp` (480 px) tạo lúc gửi tranh, xem bằng link tạm 1 giờ do máy chủ ký; kho `originals` vẫn đóng với học sinh. Không đổi `schema.sql`.
   - Đã thử (13/12/2026): danh sách hiện đủ tranh, mới nhất trên cùng; tranh gửi sau P2.5 có ảnh nhỏ, tranh gửi trước hiện "Chưa có ảnh xem trước".
-- [ ] **P2.6. Sửa thông tin tác phẩm:** mã và QR giữ nguyên; sửa tác phẩm đã duyệt thì quay lại chờ duyệt. Cần: P2.5.
+- [ ] **P2.6** · _PhanDucManh0503_ · **Sửa thông tin tác phẩm:** mã và QR giữ nguyên; sửa tác phẩm đã duyệt thì quay lại chờ duyệt. Cần: P2.5.
+  - Chốt (13/12/2026): P2.6 làm tranh `pending` (sửa, vẫn chờ duyệt, giữ chỗ trong hàng chờ) và `changes_requested` (sửa rồi gửi lại: thành `pending`, `submitted_at` = lúc gửi lại, tính vào 10 tranh/ngày, `review_note` giữ tới lần duyệt sau). Tranh đã duyệt tách sang P2.11, vì quay về chờ duyệt thì tranh biến khỏi triển lãm và QR đã in báo không tìm thấy. `rejected`, `hidden`, `removed` không sửa được.
+  - Đã có code (chờ thử tay): `/account/artworks/<mã>/edit` (nút "Sửa" / "Sửa và gửi lại" trong "Tác phẩm của tôi"), `src/lib/artworks/edit-actions.ts`, quy tắc trong `editing.ts`. Ảnh mới không bắt buộc; nếu có thì tên mới (`original-<ngẫu nhiên>`), kiểm tra bằng `sharp`, lưu xong mới xoá ảnh cũ. Lưu chỉ khi tranh vẫn ở trạng thái học sinh đã thấy (giáo viên duyệt cùng lúc thì học sinh được báo). Mã sai định dạng trả 404 qua `src/proxy.ts`.
 - [ ] **P2.7. Yêu cầu xóa tác phẩm:** nút gửi yêu cầu và lưu yêu cầu (admin xử lý ở P3.4). Cần: P2.5.
 - [ ] **P2.8. Báo cáo nội dung:** nút "Báo cáo" trên trang tác phẩm, lưu vào bảng `reports`.
 - [ ] **P2.9. Chống spam:** giới hạn số lần đăng tranh (vd. 10/ngày/tài khoản) và số lần gửi báo cáo; viết thành hàm dùng chung cho P2.4 và P2.8.
 - [ ] **P2.10. Test Playwright:** đăng nhập → đăng tranh → thấy trạng thái chờ duyệt → người xem không thấy tranh đó. Cần: P2.4.
+- [ ] **P2.11. Sửa tranh đã duyệt:** bản đang trưng bày giữ nguyên (QR đã in vẫn mở được) tới khi admin duyệt phần sửa, giống tên và giới thiệu ở P2.3. Cần chỗ lưu phần sửa đang chờ (cột hoặc bảng) và sửa hàng chờ duyệt, `review_artwork` (P3.3): đề xuất trong DATABASE.md và thống nhất với người làm P3 trước khi code. Trong lúc chưa có, giáo viên sửa giúp ở `/admin/artworks`. Cần: P2.6.
 
 ---
 

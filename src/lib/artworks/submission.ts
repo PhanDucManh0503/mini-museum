@@ -70,8 +70,8 @@ const descriptionSchema = z
 
 const emptyToUndefined = (s: string) => (s === "" ? undefined : s);
 
-/** The form's text fields and the picture's type and size, before anything is written. */
-export const submissionSchema = z.object({
+/** What the student writes about a work: the same when posting (P2.4) and editing (P2.6). */
+export const artworkDetailsSchema = z.object({
   title: titleSchema,
   theme: z.enum(THEMES.map((t) => t.id) as [ThemeId, ...ThemeId[]], { error: "Em hãy chọn khu trưng bày." }),
   medium: z
@@ -81,7 +81,11 @@ export const submissionSchema = z.object({
     .pipe(MediumIdSchema.optional()),
   fandom: fandomSchema.optional().transform((s) => (s === undefined ? undefined : emptyToUndefined(s))),
   description: descriptionSchema.optional().transform((s) => (s === undefined ? undefined : emptyToUndefined(s))),
-  confirmOwnWork: z.literal("on", { error: "Em cần xác nhận em là người vẽ bức tranh này." }),
+});
+export type ArtworkDetails = z.output<typeof artworkDetailsSchema>;
+
+/** The picture's type and size, as the browser reports them after shrinking it. */
+export const imageFileSchema = z.object({
   imageType: z.enum(Object.keys(IMAGE_TYPES) as [ImageType, ...ImageType[]], {
     error: "Chỉ nhận ảnh JPG, PNG hoặc WebP.",
   }),
@@ -91,6 +95,11 @@ export const submissionSchema = z.object({
     .positive("Em chưa chọn ảnh.")
     .max(MAX_UPLOAD_BYTES, `Ảnh lớn quá (tối đa ${MAX_UPLOAD_BYTES / 1024 / 1024} MB).`),
 });
+
+/** Posting: the details, the student's confirmation that they drew it, and a picture. */
+export const submissionSchema = artworkDetailsSchema
+  .extend({ confirmOwnWork: z.literal("on", { error: "Em cần xác nhận em là người vẽ bức tranh này." }) })
+  .extend(imageFileSchema.shape);
 export type Submission = z.output<typeof submissionSchema>;
 
 /** Where a work's uploaded picture lives in the originals bucket. Only the server decides it. */

@@ -1,0 +1,200 @@
+"use client";
+
+import imageCompression from "browser-image-compression";
+import { useEffect, useState } from "react";
+import { MEDIUMS, THEMES } from "@/lib/artworks/schema";
+import { DESCRIPTION_MAX, FANDOM_MAX, IMAGE_TYPES, MAX_IMAGE_SIDE, TITLE_MAX } from "@/lib/artworks/submission";
+
+/** The fields a student fills in about a drawing, shared by posting (P2.4) and editing (P2.6). */
+
+export type ArtworkDefaults = {
+  title: string;
+  theme: string;
+  medium: string;
+  fandom: string;
+  description: string;
+};
+
+const EMPTY: ArtworkDefaults = { title: "", theme: "", medium: "", fandom: "", description: "" };
+
+/** The text fields' names, to read them from the form. */
+export const DETAIL_FIELDS = ["title", "theme", "medium", "fandom", "description"] as const;
+
+/** Shrinks the picked picture to MAX_IMAGE_SIDE before upload. */
+export function shrinkImage(file: File): Promise<File> {
+  // On the main thread: the web worker would load the library from a CDN. A few seconds on a phone at most.
+  return imageCompression(file, { maxWidthOrHeight: MAX_IMAGE_SIDE, maxSizeMB: 5, useWebWorker: false });
+}
+
+export function isAcceptedImage(file: File): boolean {
+  return file.type in IMAGE_TYPES;
+}
+
+export function ArtworkFields({
+  fandoms,
+  defaults = EMPTY,
+  currentImage,
+}: {
+  fandoms: string[];
+  defaults?: ArtworkDefaults;
+  /** When editing: the small picture of the current one. The picture field is then optional. */
+  currentImage?: { url: string | null };
+}) {
+  const [preview, setPreview] = useState<string | null>(null);
+  const [description, setDescription] = useState(defaults.description);
+  const editing = currentImage !== undefined;
+
+  // Free the preview's memory when it changes or the form goes away.
+  useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
+
+  function pick(file: File | undefined) {
+    setPreview(file && isAcceptedImage(file) ? URL.createObjectURL(file) : null);
+  }
+
+  return (
+    <>
+      <div>
+        <label htmlFor="image" className="block font-semibold">
+          {editing ? (
+            <>
+              Ảnh mới <span className="font-normal text-ink-soft">(bỏ trống để giữ ảnh cũ)</span>
+            </>
+          ) : (
+            "Ảnh bức tranh"
+          )}
+        </label>
+        <p id="image-hint" className="mt-1 text-sm text-ink-soft">
+          Chụp hoặc scan cả bức tranh, thẳng và đủ sáng. Ảnh JPG, PNG hoặc WebP. Đừng để lộ tên, lớp, trường hay mặt
+          người thật trong ảnh.
+        </p>
+        {editing && !preview && (
+          <div className="mt-3 size-32 overflow-hidden rounded-lg border border-ink/10 bg-wall-deep">
+            {currentImage.url ? (
+              // eslint-disable-next-line @next/next/no-img-element -- private signed link, valid an hour
+              <img src={currentImage.url} alt="Ảnh hiện tại" className="size-full object-cover" />
+            ) : (
+              <span className="flex size-full items-center justify-center p-2 text-center text-xs text-ink-soft">
+                Chưa có ảnh xem trước
+              </span>
+            )}
+          </div>
+        )}
+        <input
+          id="image"
+          name="image"
+          type="file"
+          required={!editing}
+          accept={Object.keys(IMAGE_TYPES).join(",")}
+          onChange={(e) => pick(e.target.files?.[0])}
+          aria-describedby="image-hint"
+          className="mt-2 block w-full text-sm file:mr-3 file:rounded-full file:border-0 file:bg-wall-deep file:px-4 file:py-2 file:font-semibold"
+        />
+        {preview && (
+          // eslint-disable-next-line @next/next/no-img-element -- a local file the student just picked, not yet uploaded
+          <img src={preview} alt="Ảnh em vừa chọn" className="mt-3 max-h-72 rounded-lg border border-ink/10" />
+        )}
+      </div>
+
+      <div>
+        <label htmlFor="title" className="block font-semibold">
+          Tên tranh
+        </label>
+        <input
+          id="title"
+          name="title"
+          required
+          maxLength={TITLE_MAX}
+          autoComplete="off"
+          defaultValue={defaults.title}
+          className="mt-2 w-full rounded-lg border border-ink/20 bg-white px-4 py-3 text-base"
+        />
+      </div>
+
+      <fieldset>
+        <legend className="font-semibold">Khu trưng bày</legend>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {THEMES.map((t) => (
+            <label key={t.id} className="cursor-pointer">
+              <input
+                type="radio"
+                name="theme"
+                value={t.id}
+                required
+                defaultChecked={defaults.theme === t.id}
+                className="peer sr-only"
+              />
+              <span className="block rounded-full border-2 border-ink/10 px-4 py-2 text-sm peer-checked:border-accent peer-checked:font-semibold peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-accent">
+                {t.label}
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <div>
+        <label htmlFor="medium" className="block font-semibold">
+          Vẽ bằng <span className="font-normal text-ink-soft">(không bắt buộc)</span>
+        </label>
+        <select
+          id="medium"
+          name="medium"
+          defaultValue={defaults.medium}
+          className="mt-2 w-full rounded-lg border border-ink/20 bg-white px-4 py-3 text-base"
+        >
+          <option value="">Không chọn</option>
+          {MEDIUMS.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.label}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div>
+        <label htmlFor="fandom" className="block font-semibold">
+          Nhân vật từ <span className="font-normal text-ink-soft">(không bắt buộc)</span>
+        </label>
+        <p id="fandom-hint" className="mt-1 text-sm text-ink-soft">
+          Tên game, anime hay truyện có nhân vật em vẽ. Chọn tên có sẵn nếu đúng, để tranh vào chung bộ sưu tập.
+        </p>
+        <input
+          id="fandom"
+          name="fandom"
+          list="fandom-list"
+          maxLength={FANDOM_MAX}
+          autoComplete="off"
+          defaultValue={defaults.fandom}
+          aria-describedby="fandom-hint"
+          className="mt-2 w-full rounded-lg border border-ink/20 bg-white px-4 py-3 text-base"
+        />
+        <datalist id="fandom-list">
+          {fandoms.map((f) => (
+            <option key={f} value={f} />
+          ))}
+        </datalist>
+      </div>
+
+      <div>
+        <label htmlFor="description" className="block font-semibold">
+          Giới thiệu bức tranh <span className="font-normal text-ink-soft">(không bắt buộc)</span>
+        </label>
+        <p id="description-hint" className="mt-1 text-sm text-ink-soft">
+          Em vẽ gì, vẽ trong bao lâu, thích nhất chỗ nào. Không ghi email, số điện thoại hay đường link.
+        </p>
+        <textarea
+          id="description"
+          name="description"
+          rows={4}
+          maxLength={DESCRIPTION_MAX}
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          aria-describedby="description-hint description-count"
+          className="mt-2 w-full rounded-lg border border-ink/20 bg-white px-4 py-3 text-base"
+        />
+        <p id="description-count" className="mt-1 text-right text-xs text-ink-soft">
+          {description.length}/{DESCRIPTION_MAX}
+        </p>
+      </div>
+    </>
+  );
+}
