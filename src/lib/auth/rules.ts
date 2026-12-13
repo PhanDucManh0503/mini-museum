@@ -5,7 +5,7 @@
  * (profile pictures in P2.3, AI in P4…), update it here and change RULES_VERSION: each profile records the
  * version its owner accepted.
  */
-export const RULES_VERSION = "2026-12-12-draft-2";
+export const RULES_VERSION = "2026-12-13-draft-3";
 
 /** True until a teacher has approved the text (docs/PLAN.md P2.2): the page then says it is a draft. */
 export const RULES_DRAFT = true;
@@ -113,6 +113,7 @@ export const RULE_SECTIONS: readonly RuleSection[] = [
     title: "Xin xoá tài khoản và tranh",
     blocks: [
       "Em hoặc bố mẹ em có thể xin xoá tranh, hoặc xoá cả tài khoản, bất cứ lúc nào: báo cho giáo viên mỹ thuật hoặc gửi email tới địa chỉ liên hệ bên dưới.",
+      "Với từng bức tranh, em tự làm được ở trang \"Tác phẩm của tôi\": tranh chưa được trưng bày thì em xoá ngay; tranh đang trưng bày thì em bấm \"Xin gỡ tranh\" và giáo viên sẽ gỡ. Không cần nói lý do. Tài khoản bị khoá vẫn làm được.",
       "Khi tài khoản bị xoá, tên hiển thị, thông tin đăng nhập và tranh của em cũng bị xoá khỏi Mini Museum. Mã QR đã in của tranh sẽ không còn mở ra tranh đó.",
     ],
   },

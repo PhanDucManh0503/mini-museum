@@ -144,6 +144,8 @@ export type MyArtwork = {
   submittedAt: string;
   /** A link to the small picture, valid for an hour; null when there is none (works sent before P2.5). */
   thumbUrl: string | null;
+  /** When the student asked a teacher to take it down (P2.7), or null. */
+  removalRequestedAt: string | null;
 };
 
 const THUMB_LINK_SECONDS = 60 * 60;
@@ -177,7 +179,7 @@ export async function listMyArtworks(): Promise<MyArtwork[]> {
   if (!userId || !supabase) return [];
   const { data, error } = await supabase
     .from("artworks")
-    .select("code, title, theme, status, review_note, submitted_at, original_path")
+    .select("code, title, theme, status, review_note, submitted_at, original_path, removal_requested_at")
     .eq("owner_id", userId)
     .not("submitted_at", "is", null)
     .order("submitted_at", { ascending: false })
@@ -196,6 +198,7 @@ export async function listMyArtworks(): Promise<MyArtwork[]> {
     reviewNote: r.review_note,
     submittedAt: r.submitted_at as string,
     thumbUrl: links.get(paths[i]) ?? null,
+    removalRequestedAt: r.removal_requested_at,
   }));
 }
 
@@ -213,7 +216,8 @@ export async function getMyArtwork(code: string): Promise<MyArtworkDetails | nul
   if (!userId || !supabase) return null;
   const { data: r, error } = await supabase
     .from("artworks")
-    .select("code, title, theme, medium, fandom, description, status, review_note, submitted_at, original_path")
+    // One string literal, so supabase-js can type the row from it.
+    .select("code, title, theme, medium, fandom, description, status, review_note, submitted_at, original_path, removal_requested_at")
     .eq("owner_id", userId)
     .eq("code", code)
     .not("submitted_at", "is", null)
@@ -234,6 +238,7 @@ export async function getMyArtwork(code: string): Promise<MyArtworkDetails | nul
     reviewNote: r.review_note,
     submittedAt: r.submitted_at,
     thumbUrl: links.get(path) ?? null,
+    removalRequestedAt: r.removal_requested_at,
   };
 }
 
