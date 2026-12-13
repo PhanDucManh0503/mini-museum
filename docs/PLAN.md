@@ -666,6 +666,18 @@ Phòng tranh 3D để người xem dạo quanh như đi triển lãm thật. Th�
   - Máy tính, Android, iPad: toàn màn hình thật của trình duyệt, chỉ phòng 3D.
   - iPhone: Safari chỉ cho video toàn màn hình, nên phòng 3D phủ kín trang, che cả thanh menu của web; thanh địa chỉ
     của Safari vẫn còn. Muốn kín hẳn thì thêm web vào Màn hình chính (chưa làm, cần web app manifest).
+- [x] **3D.19** · _nhantrnh_ · **Thấy nhân vật của chính mình:** trước đây camera là mắt nhân vật nên người xem không
+  biết mình trông thế nào, dù người khác thấy mình.
+  - Đã làm (13/12/2026): nút hình người ở thanh dưới (máy tính thêm phím V) đổi sang **nhìn từ sau lưng**: camera
+    đứng sau, chếch phải và cao hơn nhân vật, nhân vật đi/đứng theo người xem; gần tường hay góc phòng thì camera tự
+    lại gần, không xuyên tường (`src/lib/gallery-3d/follow-camera.ts`, có unit test). Máy nhớ lựa chọn. Bấm lại để
+    nhìn bằng mắt như cũ.
+  - Bấm "Đổi" nhân vật trong nút "N người đang xem khu này" thì có ô xem trước nhân vật 3D xoay tròn, đứng rồi đi.
+    Ô nhân vật hiện cả khi đã tắt "Tham quan cùng mọi người" (vẫn là nhân vật khi nhìn từ sau lưng).
+  - Nhãn nút đổi cho khỏi hiểu lầm với các nhân vật đứng sẵn trong phòng: "Chưa có ai khác đang xem khu này",
+    "N người đang xem khu này", "Không hiện người xem khác"; bảng ghi rõ người thật có tên trên đầu, nhân vật không
+    tên là người mẫu của phòng tranh.
+  - Còn: thử trên điện thoại thật (thêm một nhân vật phải vẽ mỗi khung hình).
 
 ---
 

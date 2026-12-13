@@ -5,10 +5,17 @@ import { EYE_HEIGHT, type Door, type RoomLayout } from "@/lib/gallery-3d/layout"
 import type { Pose } from "@/components/gallery-3d/live-visitors";
 import { ZOOMED_ABOVE, fovForZoom, pinchZoom, wheelZoom } from "@/lib/gallery-3d/zoom";
 import { pushOut, stepToward } from "@/lib/gallery-3d/obstacles";
+import { FOLLOW, followSpot } from "@/lib/gallery-3d/follow-camera";
 import { pinch, PINCH_SETTLE_MS } from "@/components/gallery-3d/pointer";
 import type { SpawnRequest, WalkRequest } from "@/components/gallery-3d/scene-types";
 
-/** The visitor's eyes: walking, looking, zooming, gliding to a spot or a painting, and going through doors. */
+/**
+ * The visitor's eyes: walking, looking, zooming, gliding to a spot or a painting, and going through doors. Or, in the
+ * view from behind (3D.19), a camera following the visitor's character (SelfFigure in figures.tsx).
+ */
+
+/** Through the visitor's eyes, or from behind their character. */
+export type CameraView = "eyes" | "behind";
 
 /** How close to the walkable edge in front of a doorway counts as walking into it. */
 const DOOR_ZONE_M = 0.3;
@@ -48,6 +55,7 @@ export function CameraRig({
   poseRef,
   zoomReset,
   onZoomedChange,
+  view = "eyes",
 }: {
   room: RoomLayout;
   walkTo: WalkRequest | null;
@@ -56,6 +64,7 @@ export function CameraRig({
   poseRef?: RefObject<Pose | null>;
   zoomReset: number;
   onZoomedChange: (zoomed: boolean) => void;
+  view?: CameraView;
 }) {
   const { camera, gl } = useThree();
   const look = useRef({ yaw: room.start.yaw, pitch: 0 });
@@ -71,6 +80,11 @@ export function CameraRig({
   const zoom = useRef({ target: 1, current: 1, reported: false });
   const keys = useRef(new Set<string>());
   const drag = useRef({ active: false, x: 0, y: 0 });
+  /** Where the camera stands in the view from behind (eased toward its spot); null puts it there at once. */
+  const behind = useRef<{ x: number; z: number } | null>(null);
+  useEffect(() => {
+    behind.current = null;
+  }, [view]);
 
   // Must run before the walk effect: entering a room and walking to a painting there can arrive together. Layout
   // effects, so no frame sees the new room with the old position (a deferred effect let a follower of a group, moved
@@ -79,6 +93,7 @@ export function CameraRig({
     if (!spawn) return;
     pos.current.set(spawn.x, spawn.z);
     look.current = { yaw: spawn.yaw, pitch: 0 };
+    behind.current = null;
     goal.current = null;
     doorsArmed.current = true;
     zoom.current.target = 1;
@@ -292,8 +307,19 @@ export function CameraRig({
       }
     }
 
-    camera.position.set(p.x, EYE_HEIGHT, p.y);
-    camera.rotation.set(l.pitch, l.yaw, 0, "YXZ");
+    if (view === "behind") {
+      const spot = followSpot({ x: p.x, z: p.y }, l.yaw, b);
+      // Eased, so the camera glides in and out where the room ends instead of jumping.
+      const c = (behind.current ??= { ...spot });
+      const k = 1 - Math.exp(-10 * dt);
+      c.x += (spot.x - c.x) * k;
+      c.z += (spot.z - c.z) * k;
+      camera.position.set(c.x, FOLLOW.height, c.z);
+      camera.rotation.set(l.pitch + FOLLOW.pitch, l.yaw, 0, "YXZ");
+    } else {
+      camera.position.set(p.x, EYE_HEIGHT, p.y);
+      camera.rotation.set(l.pitch, l.yaw, 0, "YXZ");
+    }
 
     // Ease the zoom toward where the fingers or the wheel left it; touch the projection only while it changes.
     const zm = zoom.current;

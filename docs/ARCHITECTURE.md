@@ -98,8 +98,9 @@ con số không nằm trong số liệu hay câu hỏi thì không hiện (`grou
 |---|---|
 | `gallery-3d.tsx` | Trang phòng 3D: trạng thái, thanh điều khiển, thuyết minh, bản đồ |
 | `scene.tsx` | Một phòng và mọi thứ trong đó |
-| `room.tsx`, `painting.tsx`, `figures.tsx` | Tường, sàn, cửa, đồ đạc; tranh trên tường; nhân vật và người xem khác |
-| `camera-rig.tsx` | Mắt người xem: đi, nhìn, phóng to, qua cửa |
+| `room.tsx`, `painting.tsx`, `figures.tsx` | Tường, sàn, cửa, đồ đạc; tranh trên tường; nhân vật, người xem khác và nhân vật của chính mình |
+| `camera-rig.tsx` | Mắt người xem: đi, nhìn, phóng to, qua cửa; hoặc nhìn từ sau lưng (vị trí camera tính ở `src/lib/gallery-3d/follow-camera.ts`) |
+| `avatar-preview.tsx` | Nhân vật xoay tròn trong bảng chọn nhân vật |
 | `palettes.ts`, `canvas-textures.ts`, `pointer.ts` | Màu từng phòng; chữ và hình vẽ lên canvas; phân biệt chạm với kéo |
 | `scene-types.ts` | Những gì trang gửi cho cảnh (đi tới đâu, xuất hiện ở đâu, người xem khác) |
 | `live-panel.tsx`, `controls.tsx`, `narration-script.ts` | Bảng xem cùng nhau; các nút; lời thuyết minh |
