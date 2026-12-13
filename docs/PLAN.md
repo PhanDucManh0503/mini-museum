@@ -265,10 +265,22 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Đã làm: `/account/artworks` (link ở `/account` và sau khi gửi tranh): ảnh nhỏ, tên, khu, ngày gửi, mã, nhãn trạng thái, lời nhắn của giáo viên (`review_note`), link "Xem trong triển lãm" khi đã duyệt. Đọc bằng `listMyArtworks()` trong `repository.ts` qua phiên của học sinh (RLS), không cache. Ảnh nhỏ `thumb.webp` (480 px) tạo lúc gửi tranh, xem bằng link tạm 1 giờ do máy chủ ký; kho `originals` vẫn đóng với học sinh. Không đổi `schema.sql`.
   - Đã thử (13/12/2026): danh sách hiện đủ tranh, mới nhất trên cùng; tranh gửi sau P2.5 có ảnh nhỏ, tranh gửi trước hiện "Chưa có ảnh xem trước".
 - [ ] **P2.6. Sửa thông tin tác phẩm:** mã và QR giữ nguyên; sửa tác phẩm đã duyệt thì quay lại chờ duyệt. Cần: P2.5.
+  - Ghi chú (13/12/2026): kiểm tra form dùng lại được `src/lib/admin/works/form.ts` (`readWorkOp`, cùng giới hạn với
+    form đăng tranh).
 - [ ] **P2.7. Yêu cầu xóa tác phẩm:** nút gửi yêu cầu và lưu yêu cầu (admin xử lý ở P3.4). Cần: P2.5.
+  - Ghi chú (13/12/2026): nút ở `/account/artworks`; lưu yêu cầu bằng bảng hoặc cột mới trong `schema.sql` và một hàm
+    `security definer` chỉ cho chủ tranh gửi. Chốt tên bảng/cột và hàm đọc danh sách với nhantrnh, người làm phần admin
+    (mục "Yêu cầu xoá" ở `/admin/artworks`, dùng lại "Gỡ hẳn" `admin_set_artwork_status`). Việc này đang chặn phần còn
+    lại của P3.4.
 - [ ] **P2.8. Báo cáo nội dung:** nút "Báo cáo" trên trang tác phẩm, lưu vào bảng `reports`.
+  - Ghi chú (13/12/2026): bảng `reports` chưa có trong `schema.sql`. Lý do chọn trong danh sách cố định (không cho gõ
+    chữ tự do, như phòng 3D). Chốt các cột với nhantrnh, người làm P3.8. Việc này đang chặn P3.8.
 - [ ] **P2.9. Chống spam:** giới hạn số lần đăng tranh (vd. 10/ngày/tài khoản) và số lần gửi báo cáo; viết thành hàm dùng chung cho P2.4 và P2.8.
+  - Ghi chú (13/12/2026): phần đăng tranh đã có (`checkSubmissionLimit` trong `src/lib/limits.ts`); mở rộng file này
+    cho báo cáo. Người báo cáo có thể chưa đăng nhập, nên cần giới hạn không dựa vào tài khoản.
 - [ ] **P2.10. Test Playwright:** đăng nhập → đăng tranh → thấy trạng thái chờ duyệt → người xem không thấy tranh đó. Cần: P2.4.
+  - Ghi chú (13/12/2026): CI chưa có Supabase thật. Cần chọn: chạy Supabase cục bộ trong CI, hay test này chỉ chạy trên
+    máy dev. P3.10 (admin duyệt → tranh hiện ở triển lãm) cần cùng hạ tầng.
 
 ---
 
@@ -431,6 +443,11 @@ Giá và tên model đổi nhanh: xem lại trang giá trước khi làm. Chất
     Vercel; nếu trả phí thì đặt giới hạn chi tiêu hằng tháng trong trang quản lý. Lưu chi phí vào database khi có DB
     (lần xem trong hàng chờ duyệt đã lưu ở `artwork_checks.cost_usd`, P4.3).
 - [ ] **P4.2. Đề xuất chủ đề khi đăng tranh.** Cần: P4.1, P2.4.
+  - Ghi chú (13/12/2026): hàm đã có, `checkUpload(userId, input)` trong `src/lib/ai/index.ts` (gợi ý khu, chất liệu,
+    tên, nhân vật, cờ "cần xem kỹ"; 20 lần/học sinh/ngày; không có khoá hay gọi lỗi thì trả `null`). Còn: gọi nó trong
+    `src/lib/artworks/actions.ts` sau khi kiểm tra ảnh, hiện gợi ý trong form. Nên lưu kết quả vào `artwork_checks` để
+    hàng chờ duyệt không gọi AI lần nữa (`admin_save_artwork_check` chỉ cho admin: lưu bằng khoá bí mật ở máy chủ hoặc
+    thêm hàm riêng).
   - AI xem ảnh và gợi ý chủ đề ngay trong form đăng tranh; học sinh/admin sửa được trước khi lưu.
   - Kết quả AI được kiểm tra bằng Zod, lỗi thì bỏ qua (không chặn việc đăng).
 - [x] **P4.3** · _nhantrnh_ · **Hỗ trợ kiểm duyệt.** Cần: P4.1, P3.3.
@@ -531,6 +548,9 @@ Phòng tranh 3D để người xem dạo quanh như đi triển lãm thật. Th�
 - [x] **3D.3. Ảnh tranh riêng cho 3D:** `textureUrl`, bản 1024 px (WebP, 3,9 MB cho 37 tranh) do script nhập ảnh tạo; phòng 3D không tải ảnh 2000 px nữa. Khi có kho ảnh (DB.4) thì thành `texture.webp`.
 - [x] **3D.5. Thuyết minh khi tự dạo (ngoài tour):** đứng trước một bức tranh (đúng phòng, nhìn về phía tranh, không xa quá chỗ đứng xem 2 m) thì hiện thẻ "Trước mặt bạn" có nút "Nghe thuyết minh"; khung thông tin tranh cũng có nút này. Dưới khung mỗi bức tranh trong phòng có nút loa "Nghe" (bấm lại thành "Dừng"); bấm từ xa thì đi tới tranh rồi nghe. Người xem tự chọn nghe, không tự phát. Lời đọc như trong tour nhưng bỏ lời dẫn viết riêng cho tour; quay đi hay đi chỗ khác thì dừng. (`src/lib/gallery-3d/facing.ts`)
 - [ ] **3D.7. Học sinh tự thu âm giới thiệu tranh của mình** ngay trong form đăng tranh (P2.4): ghi âm trên trình duyệt, nghe lại, gửi kèm tranh, admin duyệt cùng tranh.
+  - Ghi chú (13/12/2026): cột `artworks.audio_path` đã chừa sẵn. File nên vào kho riêng tư cùng ảnh gốc, duyệt xong
+    mới công khai (như ảnh). Ghi âm trên trình duyệt: Chrome ra `webm`, Safari ra `mp4`. Thuyết minh admin đặt ở
+    `/admin/narration` (P3.7) vẫn thay được bản của học sinh.
 - [x] **3D.8** · _nhantrnh_ · **Giọng đọc AI tiếng Việt cho tranh không có bản thu âm:** tạo file âm thanh một lần khi tác phẩm được duyệt, lưu lại để phát; giáo viên/admin nghe thử trước khi bật.
   - Đã làm (13/12/2026): ở `/admin/narration` (P3.7) có ô "Giọng đọc AI": chọn một trong 4 giọng (ấm áp, nhẹ nhàng,
     rõ ràng, vui tươi), bấm tạo thì AI đọc lời tiếng Việt đang viết thành file MP3 (`gemini-3.8-flash-tts`,
@@ -701,6 +721,8 @@ Học sinh chụp vài ảnh trong lúc vẽ (2–6 ảnh, từ nét chì tới 
 - [ ] **QV.3. Form đăng tranh (P2.4) có mục "Ảnh quá trình vẽ"** (không bắt buộc): học sinh chọn ảnh, bấm 4 góc, "Tự căn khớp", xem trước; trình duyệt tải lên ảnh đã nắn. Cần: P2.4.
 - [ ] **QV.4. Lưu trữ:** ảnh đã nắn trong Supabase Storage, thứ tự các bước trong cơ sở dữ liệu. Cần: DB.3, DB.4.
 - [ ] **QV.5. Admin xem quá trình vẽ khi duyệt tranh** (P3.2), dùng làm bằng chứng tự vẽ.
+  - Ghi chú (13/12/2026): QV.3 và QV.4 thuộc form đăng tranh (PhanDucManh0503); xong QV.4 thì nhantrnh làm QV.5. Công cụ
+    bấm 4 góc và nắn ảnh đã có: `src/components/process/quad-editor.tsx`, thử ở `/lab/process`.
 - [ ] **QV.6. Hướng dẫn chụp** ngay trong form: chụp thẳng từ trên xuống, đủ cả tờ giấy, cùng một chỗ sáng, không đèn flash (ảnh chụp kiểu này thì căn gần như tự động).
 - [ ] **QV.7. Thử trên điện thoại thật:** bấm 4 góc bằng tay, thời gian nắn ảnh, xuất video trên iPhone (Safari) và Android.
 
