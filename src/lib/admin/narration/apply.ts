@@ -23,6 +23,24 @@ export async function startAudioUpload(
   return { path, token: data.token };
 }
 
+/**
+ * Keeps audio the server made (the AI voice, 3D.8) at a new path of the work's, as the admin. Like an upload, it is
+ * not the work's until the commentary is saved with its path.
+ */
+export async function storeAudio(
+  supabase: Pick<SupabaseClient, "storage">,
+  code: string,
+  audio: { bytes: Uint8Array; type: string },
+  id: string = crypto.randomUUID(),
+): Promise<{ path: string } | { error: string }> {
+  const path = audioPath(code, audio.type, id);
+  const { error } = await supabase.storage
+    .from(NARRATION_BUCKET)
+    .upload(path, audio.bytes, { contentType: audio.type, upsert: false });
+  if (error) return { error: error.message };
+  return { path };
+}
+
 export type SaveNarrationResult =
   | { ok: true; savedAt: string | null; replacedAudio: string | null }
   | { ok: false; reason: "not_allowed" }

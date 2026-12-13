@@ -22,7 +22,8 @@ chủ, trong `src/lib/supabase/admin.ts`.
 
 Phần AI (gợi ý chủ đề, gắn cờ "cần xem kỹ", đoạn tóm tắt trên trang thống kê, trợ lý của admin) chỉ bật khi có
 `GEMINI_API_KEY` (dùng trước, có gói miễn phí) hoặc `ANTHROPIC_API_KEY`. Khóa chỉ nằm ở máy chủ, không có tiền tố
-`NEXT_PUBLIC_`; không có khóa thì web chạy như cũ, chỉ không có gợi ý, đoạn tóm tắt và trợ lý.
+`NEXT_PUBLIC_`; không có khóa thì web chạy như cũ, chỉ không có gợi ý, đoạn tóm tắt và trợ lý. Giọng đọc AI ở
+`/admin/narration` (3D.8) chỉ chạy với `GEMINI_API_KEY`: Claude không đọc thành tiếng.
 
 Mở bằng điện thoại cùng Wi-Fi: `http://<IP máy tính>:3000`. Mã QR tạo trên máy dev trỏ về đúng địa chỉ đó.
 
@@ -86,7 +87,7 @@ src/lib/admin/            Khu quản trị: access.ts kiểm tra quyền, format
   stats/                  Số liệu dashboard, việc cần làm, ngưỡng tô màu, file Excel, tóm tắt bằng lời
   assistant/              Số liệu trợ lý hỏi đáp được đọc, và kiểm tra câu trả lời của AI
 src/lib/ai/                Gọi AI ở máy chủ: gợi ý khu, chất liệu, tên tranh, gắn cờ cần xem kỹ, tóm tắt thống kê, trả
-                          lời câu hỏi của admin (Gemini hoặc Claude)
+                          lời câu hỏi của admin (Gemini hoặc Claude); đọc thuyết minh thành giọng nói (Gemini)
 src/lib/gallery-3d/       Bố trí phòng 3D (sảnh, khu, phòng nhỏ, lối vòm)
 src/lib/i18n/             Giao diện tiếng Việt / tiếng Anh; <T>, useT() và nút đổi ngôn ngữ ở src/components/i18n/
 public/artworks/          Ảnh tranh: <mã>.webp (hiển thị), tex/ (phòng 3D), share/ (xem trước khi chia sẻ link)

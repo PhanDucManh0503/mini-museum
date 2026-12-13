@@ -77,7 +77,8 @@ chạy task trên từng dịch vụ và đọc câu trả lời giống nhau: b
 phí vẫn ghi. `index.ts` (`server-only`) chọn dịch vụ theo khoá có trên máy chủ, giới hạn số lần gọi và ghi log chi
 phí. Thêm tính năng AI mới: viết prompt và task, gọi qua `geminiJson`/`claudeJson`, thêm một hàm trong `index.ts`.
 Chữ AI viết ra cho admin có con số thì kiểm tra bằng `onlyNumbersFrom` (`src/lib/admin/grounded.ts`): số nào không có
-trong dữ liệu đã gửi thì không hiện.
+trong dữ liệu đã gửi thì không hiện. Riêng giọng đọc (`voice.ts`, 3D.8) không trả JSON: gọi model đọc thành tiếng của
+Gemini qua Interactions API, nhận file MP3, và chỉ chạy khi có `GEMINI_API_KEY`.
 
 ## Trợ lý của admin (P4.7)
 

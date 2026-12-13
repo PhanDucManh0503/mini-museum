@@ -1,11 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Pause, Trash2, Upload, Volume2 } from "lucide-react";
+import { Pause, Sparkles, Trash2, Upload, Volume2 } from "lucide-react";
 import { useSpeechSupported, utteranceIn } from "@/components/speech";
-import { saveNarrationAction, startAudioUploadAction, type NarrationState } from "@/lib/admin/narration/actions";
+import {
+  makeAiVoiceAction,
+  saveNarrationAction,
+  startAudioUploadAction,
+  type NarrationState,
+} from "@/lib/admin/narration/actions";
 import { audioFileProblem, NARRATION_MAX } from "@/lib/admin/narration/form";
 import type { NarrationEditor as Editor, NarrationFields } from "@/lib/admin/narration/read";
+import { VOICES, type VoiceId } from "@/lib/ai/providers";
 import { NARRATION_BUCKET } from "@/lib/artworks/buckets";
 import { browserSupabase } from "@/lib/supabase/browser";
 
@@ -18,20 +24,30 @@ const SMALL =
  * One work's commentary (P3.7). Keeps the last save's message while the fields below start over from what the server
  * now has: after a save the page reloads its data, and `base` changes with it.
  */
-export function NarrationEditor({ editor }: { editor: Editor }) {
+export function NarrationEditor({ editor, voiceOn }: { editor: Editor; voiceOn: boolean }) {
   const [message, setMessage] = useState<NarrationState>({});
-  return <Fields key={editor.base} editor={editor} message={message} onMessage={setMessage} />;
+  return <Fields key={editor.base} editor={editor} voiceOn={voiceOn} message={message} onMessage={setMessage} />;
 }
 
-/** The recording the commentary will have: the one saved, a file picked and not uploaded yet, or none. */
-type Audio = { kind: "saved"; path: string; url: string } | { kind: "new"; file: File; url: string } | null;
+/**
+ * The recording the commentary will have: the one saved, a file picked and not uploaded yet, the AI voice made for
+ * these words (already in storage, 3D.8), or none.
+ */
+type Audio =
+  | { kind: "saved"; path: string; url: string }
+  | { kind: "new"; file: File; url: string }
+  | { kind: "ai"; path: string; url: string; text: string; voice: VoiceId }
+  | null;
 
 function Fields({
   editor,
+  voiceOn,
   message,
   onMessage,
 }: {
   editor: Editor;
+  /** The AI voice can be made on this site (a Gemini key is set). */
+  voiceOn: boolean;
   message: NarrationState;
   onMessage: (m: NarrationState) => void;
 }) {
@@ -41,12 +57,28 @@ function Fields({
   const [audio, setAudio] = useState<Audio>(savedAudio(current));
   const [fileProblem, setFileProblem] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [voicing, startVoicing] = useTransition();
+  const [voice, setVoice] = useState<VoiceId>(VOICES[0].id);
+  const [voiceProblem, setVoiceProblem] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const busy = pending || voicing;
 
   const dirty =
     narration.trim() !== current.narration.trim() ||
     narrationEn.trim() !== current.narrationEn.trim() ||
     (audio?.kind === "saved" ? audio.path : audio ? "new" : "") !== current.audioPath;
+
+  const makeVoice = () =>
+    startVoicing(async () => {
+      setVoiceProblem(null);
+      const replacing = audio?.kind === "ai" ? audio.path : "";
+      const made = await makeAiVoiceAction(editor.work.code, narration, voice, replacing).catch(() => ({
+        error: "Mất kết nối với máy chủ, thử lại sau.",
+      }));
+      if ("error" in made) return setVoiceProblem(made.error);
+      setFileProblem(null);
+      setAudio({ kind: "ai", path: made.path, url: made.url, text: narration.trim(), voice });
+    });
 
   useEffect(() => {
     if (!dirty) return;
@@ -72,7 +104,7 @@ function Fields({
   const save = (reset: boolean) =>
     startTransition(async () => {
       onMessage({});
-      let audioPath = audio?.kind === "saved" ? audio.path : "";
+      let audioPath = audio?.kind === "saved" || audio?.kind === "ai" ? audio.path : "";
       if (!reset && audio?.kind === "new") {
         const uploaded = await upload(editor.work.code, audio.file);
         if ("error" in uploaded) return onMessage({ error: uploaded.error });
@@ -115,18 +147,26 @@ function Fields({
             <p className="mb-2 text-xs text-ink-soft">
               {audio.kind === "new"
                 ? `File mới: ${audio.file.name}. Nghe thử; bấm "Lưu thuyết minh" thì file mới được tải lên.`
-                : "File đang dùng."}
+                : audio.kind === "ai"
+                  ? `Giọng đọc AI (${voiceLabel(audio.voice)}). Nghe thử; bấm "Lưu thuyết minh" thì người xem nghe ` +
+                    "giọng này."
+                  : "File đang dùng."}
             </p>
+            {audio.kind === "ai" && audio.text !== narration.trim() && (
+              <p className="mb-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                Lời tiếng Việt đã sửa sau khi tạo giọng đọc: giọng đọc này vẫn đọc lời cũ. Tạo lại nếu cần.
+              </p>
+            )}
             <audio controls preload="metadata" src={audio.url} className="w-full" aria-label="Nghe thử file ghi âm" />
             <div className="mt-2 flex flex-wrap gap-2">
-              <button type="button" className={SMALL} onClick={() => fileInput.current?.click()} disabled={pending}>
+              <button type="button" className={SMALL} onClick={() => fileInput.current?.click()} disabled={busy}>
                 <Upload aria-hidden className="size-3.5" /> Chọn file khác
               </button>
-              <button type="button" className={SMALL} onClick={() => setAudio(null)} disabled={pending}>
+              <button type="button" className={SMALL} onClick={() => setAudio(null)} disabled={busy}>
                 <Trash2 aria-hidden className="size-3.5" /> Bỏ file ghi âm
               </button>
-              {audio.kind === "new" && current.audioPath && (
-                <button type="button" className={SMALL} onClick={() => setAudio(savedAudio(current))} disabled={pending}>
+              {audio.kind !== "saved" && current.audioPath && (
+                <button type="button" className={SMALL} onClick={() => setAudio(savedAudio(current))} disabled={busy}>
                   Giữ file cũ
                 </button>
               )}
@@ -134,11 +174,11 @@ function Fields({
           </div>
         ) : (
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <button type="button" className={SMALL} onClick={() => fileInput.current?.click()} disabled={pending}>
+            <button type="button" className={SMALL} onClick={() => fileInput.current?.click()} disabled={busy}>
               <Upload aria-hidden className="size-3.5" /> Chọn file ghi âm
             </button>
             {current.audioPath && (
-              <button type="button" className={SMALL} onClick={() => setAudio(savedAudio(current))} disabled={pending}>
+              <button type="button" className={SMALL} onClick={() => setAudio(savedAudio(current))} disabled={busy}>
                 Giữ file cũ
               </button>
             )}
@@ -158,6 +198,15 @@ function Fields({
             {fileProblem}
           </p>
         )}
+        <AiVoice
+          on={voiceOn}
+          voice={voice}
+          onVoice={setVoice}
+          canMake={Boolean(narration.trim()) && !busy}
+          voicing={voicing}
+          problem={voiceProblem}
+          onMake={makeVoice}
+        />
       </section>
 
       <section aria-labelledby="narration-text">
@@ -205,7 +254,7 @@ function Fields({
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="submit"
-            disabled={pending || !dirty}
+            disabled={busy || !dirty}
             className="rounded-full bg-accent px-5 py-2 font-semibold text-white transition hover:opacity-90 disabled:opacity-50"
           >
             {pending ? "Đang lưu…" : "Lưu thuyết minh"}
@@ -213,7 +262,7 @@ function Fields({
           {editor.own && (
             <button
               type="button"
-              disabled={pending}
+              disabled={busy}
               onClick={() => {
                 if (window.confirm("Bỏ thuyết minh sửa ở đây và dùng lại thuyết minh gốc của tranh?")) save(true);
               }}
@@ -226,6 +275,76 @@ function Fields({
         </div>
       </div>
     </form>
+  );
+}
+
+const voiceLabel = (id: VoiceId) => VOICES.find((v) => v.id === id)?.label.toLowerCase() ?? id;
+
+/** Makes the AI voice (3D.8) from the Vietnamese words below, for the admin to hear before saving it. */
+function AiVoice({
+  on,
+  voice,
+  onVoice,
+  canMake,
+  voicing,
+  problem,
+  onMake,
+}: {
+  on: boolean;
+  voice: VoiceId;
+  onVoice: (v: VoiceId) => void;
+  canMake: boolean;
+  voicing: boolean;
+  problem: string | null;
+  onMake: () => void;
+}) {
+  return (
+    <div className="mt-4 rounded-2xl border border-dashed border-ink/20 p-3">
+      <p className="flex items-center gap-2 text-sm font-semibold">
+        <Sparkles aria-hidden className="size-4" /> Giọng đọc AI
+      </p>
+      {on ? (
+        <>
+          <p className="mt-1 text-xs text-ink-soft">
+            Không có bản ghi âm thì cho AI đọc lời tiếng Việt bên dưới thành file. Nghe thử trước, chưa lưu thì người
+            xem chưa nghe thấy.
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <label className="text-xs">
+              Giọng{" "}
+              <select
+                value={voice}
+                onChange={(e) => onVoice(e.target.value as VoiceId)}
+                disabled={voicing}
+                className="ml-1 rounded-full border border-ink/15 bg-white px-2 py-1 text-xs"
+              >
+                {VOICES.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button type="button" className={SMALL} onClick={onMake} disabled={!canMake}>
+              <Sparkles aria-hidden className="size-3.5" />
+              {voicing ? "AI đang đọc…" : "Tạo giọng đọc AI"}
+            </button>
+          </div>
+          {voicing && (
+            <p role="status" className="mt-2 text-xs text-ink-soft">
+              Lời dài thì mất khoảng nửa phút đến một phút.
+            </p>
+          )}
+          {problem && (
+            <p role="alert" className="mt-2 rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">
+              {problem}
+            </p>
+          )}
+        </>
+      ) : (
+        <p className="mt-1 text-xs text-ink-soft">Chưa bật trên trang này: cần khóa Gemini (GEMINI_API_KEY).</p>
+      )}
+    </div>
   );
 }
 

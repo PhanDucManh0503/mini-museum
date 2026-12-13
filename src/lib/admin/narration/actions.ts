@@ -2,12 +2,14 @@
 
 import { refresh, updateTag } from "next/cache";
 import { currentAdmin } from "@/lib/admin/access";
-import { fetchNarrations } from "@/lib/artworks/narrations";
+import { isVoice } from "@/lib/ai/providers";
+import { speakNarration } from "@/lib/ai";
+import { fetchNarrations, narrationAudioUrl } from "@/lib/artworks/narrations";
 import { ARTWORKS_CACHE_TAG } from "@/lib/artworks/repository";
 import { ArtworkCodeSchema } from "@/lib/artworks/schema";
-import { serverSupabase } from "@/lib/supabase/server";
-import { deleteAudio, saveNarration, startAudioUpload } from "./apply";
-import { audioFileProblem, readNarrationForm } from "./form";
+import { serverSupabase, supabaseConfig } from "@/lib/supabase/server";
+import { deleteAudio, saveNarration, startAudioUpload, storeAudio } from "./apply";
+import { audioFileProblem, isAudioPathOf, NARRATION_MAX, readNarrationForm } from "./form";
 
 const NOT_ADMIN = "Chỉ tài khoản admin mới sửa được thuyết minh.";
 
@@ -31,6 +33,55 @@ export async function startAudioUploadAction(
     return { error: "Chưa tải file lên được, thử lại sau ít phút." };
   }
   return started;
+}
+
+/**
+ * The AI voice reading the Vietnamese commentary (3D.8), kept as a new file of the work's for the admin to hear. Like
+ * a picked file it is the work's only once saved. `replacing` is the voice made just before and not saved: it is
+ * deleted, so trying several voices leaves one file behind at most.
+ */
+export async function makeAiVoiceAction(
+  code: unknown,
+  text: unknown,
+  voice: unknown,
+  replacing: unknown,
+): Promise<{ path: string; url: string } | { error: string }> {
+  const admin = await currentAdmin();
+  if (!admin) return { error: NOT_ADMIN };
+  const work = ArtworkCodeSchema.safeParse(code);
+  if (!work.success) return { error: "Mã tranh không đúng, tải lại trang." };
+  const words = typeof text === "string" ? text.trim() : "";
+  if (!words) return { error: "Viết lời thuyết minh tiếng Việt trước, AI đọc lời đó." };
+  if (words.length > NARRATION_MAX) return { error: `Lời thuyết minh dài quá ${NARRATION_MAX} ký tự.` };
+  if (!isVoice(voice)) return { error: "Chọn lại giọng đọc." };
+  const supabase = await serverSupabase();
+  const config = supabaseConfig();
+  if (!supabase || !config) return { error: "Chưa tạo được giọng đọc, thử lại sau ít phút." };
+
+  const spoken = await speakNarration(admin.id, words, voice);
+  if (spoken === "over-limit") return { error: "Hôm nay đã tạo nhiều giọng đọc rồi, mai thử tiếp nhé." };
+  if (!spoken) return { error: "Chưa tạo được giọng đọc (AI chưa bật hoặc đang bận), thử lại sau ít phút." };
+  if (!spoken.ok) {
+    return {
+      error:
+        spoken.error === "refused"
+          ? "AI không đọc lời này. Xem lại lời thuyết minh."
+          : "AI trả về file không dùng được, thử lại.",
+    };
+  }
+  const problem = audioFileProblem({ type: spoken.type, size: spoken.audio.length });
+  if (problem) return { error: "Lời dài quá nên file giọng đọc vượt 10 MB: chia ngắn lời thuyết minh." };
+  const stored = await storeAudio(supabase, work.data, { bytes: spoken.audio, type: spoken.type });
+  if ("error" in stored) {
+    console.error("[narration] could not keep the AI voice", stored.error);
+    return { error: "Chưa lưu được file giọng đọc, thử lại sau ít phút." };
+  }
+
+  if (typeof replacing === "string" && replacing !== stored.path && isAudioPathOf(work.data, replacing)) {
+    const kept = (await fetchNarrations(work.data)).get(work.data)?.audioPath;
+    if (replacing !== kept) await deleteAudio(supabase, [replacing]);
+  }
+  return { path: stored.path, url: narrationAudioUrl(config.url, stored.path) };
 }
 
 export type NarrationState = { error?: string; saved?: string; base?: string };
@@ -57,7 +108,9 @@ export async function saveNarrationAction(form: FormData): Promise<NarrationStat
           "rồi tải lại trang để sửa tiếp trên bản mới.",
       };
     }
-    if (result.reason === "no_file") return { error: "File ghi âm chưa tải lên xong, chọn lại file rồi lưu." };
+    if (result.reason === "no_file") {
+      return { error: "File ghi âm chưa có trong kho: chọn lại file hoặc tạo lại giọng đọc AI, rồi lưu." };
+    }
     if (result.reason === "invalid") return { error: "Thuyết minh có chỗ chưa hợp lệ, kiểm tra lại." };
     console.error("[narration] save failed", result.error);
     return { error: "Chưa lưu được, thử lại sau ít phút." };

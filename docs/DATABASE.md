@@ -148,3 +148,6 @@ một lần nữa: trang hay Server Action có quên kiểm tra thì học sinh 
   đã có trong kho (lỗi P0002 nếu chưa), ghi một dòng `audit_log` (`save_narration`). `base` chống ghi đè như tour;
   `reset` xoá dòng để dùng lại thuyết minh gốc. Trả về `{saved_at, replaced_audio}`: file mà lần lưu này bỏ đi, để máy
   chủ xoá khỏi kho.
+- Giọng đọc AI (3D.8) cũng là một file trong kho này: máy chủ nhận MP3 từ Gemini rồi tự tải lên (bằng phiên của admin)
+  vào một tên mới của tranh, admin nghe thử, bấm lưu thì đường dẫn đi qua `admin_save_narration` như file tự tải lên.
+  Không cần bảng hay cột mới.

@@ -8,6 +8,8 @@ import { CallLimiter } from "./limits";
 import type { AiProvider } from "./providers";
 import { answerWithClaude, answerWithGemini, type AssistantRequest, type AssistantResult } from "./admin-assistant";
 import { summarizeWithClaude, summarizeWithGemini, type SummaryRequest, type SummaryResult } from "./stats-summary";
+import type { VoiceId } from "./providers";
+import { speakWithGemini, type VoiceResult } from "./voice";
 
 export type { ArtworkCheck, ArtworkSuggestion, CheckInput, ReviewFlag } from "./artwork-check";
 export type { SummaryRequest } from "./stats-summary";
@@ -100,6 +102,39 @@ export async function askAssistant(
     (client) => answerWithGemini(client, request),
     (client) => answerWithClaude(client, request),
   );
+}
+
+/** The AI voice (3D.8) needs Gemini: Claude has no text-to-speech. */
+export function voiceAvailable(): boolean {
+  return Boolean(process.env.GEMINI_API_KEY);
+}
+
+/** An admin voices a few works at a sitting and may try a voice or two; the caps stop a runaway. */
+const voicesPerAdmin = new CallLimiter(40, 24 * 60 * 60 * 1000);
+const voicesPerDay = new CallLimiter(150, 24 * 60 * 60 * 1000);
+let voiceClient: GoogleGenAI | undefined;
+
+/**
+ * A work's commentary read aloud (3D.8): "over-limit" when this admin or the server has made enough today, null when
+ * there is no Gemini key or the call failed.
+ */
+export async function speakNarration(
+  adminId: string,
+  text: string,
+  voice: VoiceId,
+): Promise<VoiceResult | "over-limit" | null> {
+  if (!voiceAvailable()) return null;
+  if (!voicesPerAdmin.take(adminId) || !voicesPerDay.take("all")) return "over-limit";
+  try {
+    // The speech models answer on the v1beta Interactions API (the SDK's default is v1).
+    voiceClient ??= new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY, httpOptions: { apiVersion: "v1beta" } });
+    const result = await speakWithGemini(voiceClient, text, voice);
+    console.info(JSON.stringify({ ai: "narration-voice", provider: "gemini", ok: result.ok, costUsd: result.costUsd }));
+    return result;
+  } catch (error) {
+    console.error(JSON.stringify({ ai: "narration-voice", provider: "gemini", error: String(error) }));
+    return null;
+  }
 }
 
 /**

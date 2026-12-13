@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { deleteAudio, saveNarration, startAudioUpload } from "./apply";
+import { deleteAudio, saveNarration, startAudioUpload, storeAudio } from "./apply";
 import type { NarrationForm } from "./form";
 
 const narration: NarrationForm = {
@@ -29,12 +29,18 @@ const storageClient = (answer: { data: unknown; error: { message: string } | nul
     void paths;
     return answer;
   });
+  const upload = vi.fn(async (path: string, bytes: Uint8Array, options: Record<string, unknown>) => {
+    void path;
+    void bytes;
+    void options;
+    return answer;
+  });
   const from = vi.fn((bucket: string) => {
     void bucket;
-    return { createSignedUploadUrl, remove };
+    return { createSignedUploadUrl, remove, upload };
   });
   const client = { storage: { from } } as unknown as Parameters<typeof deleteAudio>[0];
-  return { from, createSignedUploadUrl, remove, client };
+  return { from, createSignedUploadUrl, remove, upload, client };
 };
 
 describe("saving a commentary", () => {
@@ -100,6 +106,22 @@ describe("audio files", () => {
     expect(await startAudioUpload(storage.client, "abc123", "audio/mpeg")).toEqual({
       error: "new row violates row-level security policy",
     });
+  });
+
+  it("keeps audio the server made at a new path of the work's, never over another file", async () => {
+    const storage = storageClient({ data: { path: "abc123/9a.mp3" }, error: null });
+    const bytes = new Uint8Array([1, 2, 3]);
+    expect(await storeAudio(storage.client, "abc123", { bytes, type: "audio/mpeg" }, "9A")).toEqual({
+      path: "abc123/9a.mp3",
+    });
+    expect(storage.from).toHaveBeenCalledWith("narrations");
+    expect(storage.upload).toHaveBeenCalledWith("abc123/9a.mp3", bytes, { contentType: "audio/mpeg", upsert: false });
+  });
+
+  it("reports audio that could not be kept", async () => {
+    const storage = storageClient({ data: null, error: { message: "row-level security" } });
+    const audio = { bytes: new Uint8Array([1]), type: "audio/wav" };
+    expect(await storeAudio(storage.client, "abc123", audio)).toEqual({ error: "row-level security" });
   });
 
   it("deletes files no commentary uses, and does nothing for none", async () => {

@@ -510,7 +510,19 @@ Phòng tranh 3D để người xem dạo quanh như đi triển lãm thật. Th�
 - [x] **3D.3. Ảnh tranh riêng cho 3D:** `textureUrl`, bản 1024 px (WebP, 3,9 MB cho 37 tranh) do script nhập ảnh tạo; phòng 3D không tải ảnh 2000 px nữa. Khi có kho ảnh (DB.4) thì thành `texture.webp`.
 - [x] **3D.5. Thuyết minh khi tự dạo (ngoài tour):** đứng trước một bức tranh (đúng phòng, nhìn về phía tranh, không xa quá chỗ đứng xem 2 m) thì hiện thẻ "Trước mặt bạn" có nút "Nghe thuyết minh"; khung thông tin tranh cũng có nút này. Dưới khung mỗi bức tranh trong phòng có nút loa "Nghe" (bấm lại thành "Dừng"); bấm từ xa thì đi tới tranh rồi nghe. Người xem tự chọn nghe, không tự phát. Lời đọc như trong tour nhưng bỏ lời dẫn viết riêng cho tour; quay đi hay đi chỗ khác thì dừng. (`src/lib/gallery-3d/facing.ts`)
 - [ ] **3D.7. Học sinh tự thu âm giới thiệu tranh của mình** ngay trong form đăng tranh (P2.4): ghi âm trên trình duyệt, nghe lại, gửi kèm tranh, admin duyệt cùng tranh.
-- [ ] **3D.8. Giọng đọc AI tiếng Việt cho tranh không có bản thu âm:** tạo file âm thanh một lần khi tác phẩm được duyệt, lưu lại để phát; giáo viên/admin nghe thử trước khi bật.
+- [x] **3D.8** · _nhantrnh_ · **Giọng đọc AI tiếng Việt cho tranh không có bản thu âm:** tạo file âm thanh một lần khi tác phẩm được duyệt, lưu lại để phát; giáo viên/admin nghe thử trước khi bật.
+  - Đã làm (13/12/2026): ở `/admin/narration` (P3.7) có ô "Giọng đọc AI": chọn một trong 4 giọng (ấm áp, nhẹ nhàng,
+    rõ ràng, vui tươi), bấm tạo thì AI đọc lời tiếng Việt đang viết thành file MP3 (`gemini-3.8-flash-tts`,
+    `src/lib/ai/voice.ts`). File vào kho `narrations` dưới một tên mới, admin nghe thử, bấm "Lưu thuyết minh" thì người
+    xem mới nghe thấy (trang tranh, tour, phòng 3D). Tạo lại giọng khác thì file vừa tạo trước đó bị xoá; sửa lời sau
+    khi tạo thì trang nhắc tạo lại.
+  - Khác kế hoạch: không tự tạo khi duyệt tranh mà để admin bấm cho từng tranh. Vì admin phải nghe thử trước khi bật,
+    và không tốn tiền cho tranh chưa cần giọng đọc.
+  - Chi phí: khoảng $0.007 cho 30 giây đọc (giá giới thiệu đến 31/12/2026, sau đó gấp đôi); mỗi admin tối đa 40 lần,
+    cả trang 150 lần mỗi ngày. Chỉ chạy với `GEMINI_API_KEY`.
+  - Chưa thử với khóa thật: cần thêm khóa rồi tạo thử vài tranh, nghe chất lượng tiếng Việt và so với hai phương án
+    khác trong bảng chọn model (VieNeu-TTS, FPT.AI). Gói miễn phí của Gemini cho Google dùng lời gửi lên (D6); lời
+    thuyết minh vốn công khai nên ít rủi ro hơn ảnh.
 - [x] **3D.9. Không đi xuyên đồ vật:** chặn va chạm với ghế, bục tượng, nhân vật.
   - Đã làm (12/12/2026): vị trí ghế, chậu cây, bục tượng và hai nhân vật đứng ở sảnh nằm trong `layout.ts` (trước ở
     `scene.tsx`), mỗi thứ là một ô trên sàn theo kích thước đo từ mô hình. Đi bằng phím thì trượt dọc theo đồ vật; bấm

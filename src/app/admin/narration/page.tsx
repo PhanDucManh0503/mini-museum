@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { requireAdmin } from "@/lib/admin/access";
 import { loadNarrationEditor, loadNarrationList } from "@/lib/admin/narration/read";
+import { voiceAvailable } from "@/lib/ai";
 import { ArtworkCodeSchema } from "@/lib/artworks/schema";
 import { artworkPath } from "@/lib/site";
 import { AdminNav } from "../admin-nav";
@@ -51,7 +52,7 @@ export default async function NarrationPage({ searchParams }: { searchParams: Pr
               </p>
             </div>
           </div>
-          <NarrationEditor editor={editor} />
+          <NarrationEditor editor={editor} voiceOn={voiceAvailable()} />
         </>
       ) : (
         <>
