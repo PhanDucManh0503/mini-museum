@@ -1,4 +1,5 @@
 import "server-only";
+import { randomInt } from "node:crypto";
 import { getCurrentProfile, type Profile } from "@/lib/auth/session";
 import { adminSupabase } from "@/lib/supabase/admin";
 import { makeThumbnail, thumbPath } from "./thumbnail";
@@ -17,6 +18,15 @@ export type AdminClient = NonNullable<ReturnType<typeof adminSupabase>>;
 export function failed(step: string, error?: { message: string; code?: string } | null): { error: string } {
   console.error(`[submit] ${step} failed`, error ? `${error.code ?? ""} ${error.message}`.trim() : "");
   return { error: TRY_LATER };
+}
+
+const TOKEN_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
+
+/** 12 random letters or digits for a new file name, so a file in use is never written over. */
+export function randomToken(): string {
+  let token = "";
+  for (let i = 0; i < 12; i++) token += TOKEN_ALPHABET[randomInt(TOKEN_ALPHABET.length)];
+  return token;
 }
 
 /** The account may post or edit only once a teacher has confirmed it (D5). */

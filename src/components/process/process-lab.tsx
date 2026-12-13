@@ -129,7 +129,7 @@ export function ProcessLab({ steps: initial, title }: { steps: ProcessStep[]; ti
     if (urls.length !== frames.length) return;
     setError(null);
     try {
-      const imgs = await Promise.all(urls.map(loadImage));
+      const imgs = await Promise.all(urls.map((u) => loadImage(u)));
       const onProgress = (p: number) =>
         setBusy(`${kind === "video" ? "Đang quay video" : "Đang tạo GIF"}… ${Math.round(p * 100)}%`);
       if (kind === "video") {

@@ -21,6 +21,7 @@ function row(overrides: Partial<PublishedRow> = {}): PublishedRow {
     texture_path: "abc123/v1/texture.webp",
     share_path: "abc123/v1/share.jpg",
     approved_at: "2026-12-13T08:00:00+00:00",
+    process_steps: null,
     ...overrides,
   };
 }
@@ -62,6 +63,17 @@ describe("readPublishedRows", () => {
         },
       },
     ]);
+  });
+
+  it("plays the process photos, then the picture itself, when some were published (QV.4)", () => {
+    const { works } = readPublishedRows([row({ process_steps: 2 })], URL);
+    const base = `${URL}/storage/v1/object/public/artworks/abc123/v1`;
+    expect(works[0].artwork.processFrames).toEqual([
+      `${base}/process-1.webp`,
+      `${base}/process-2.webp`,
+      `${base}/display.webp`,
+    ]);
+    expect(readPublishedRows([row({ process_steps: 0 })], URL).works[0].artwork.processFrames).toBeUndefined();
   });
 
   it("keeps only the code and status of hidden and removed works", () => {

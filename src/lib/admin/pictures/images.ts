@@ -55,3 +55,11 @@ export function publicImagePaths(code: string, version: number) {
   const dir = `${code}/v${version}`;
   return { display: `${dir}/display.webp`, texture: `${dir}/texture.webp`, share: `${dir}/share.jpg` };
 }
+
+/**
+ * A process photo for the public site: the aligned frame (src/lib/artworks/process.ts) at exactly the size of
+ * `display.webp`, so the step-by-step reveal lines up with the picture whatever rounding either side did.
+ */
+export async function makeProcessImage(frame: Uint8Array, width: number, height: number): Promise<Buffer> {
+  return sharp(frame).rotate().resize({ width, height, fit: "fill" }).webp({ quality: 82 }).toBuffer();
+}

@@ -5,7 +5,7 @@ bảng như vậy. Liên quan: DB.2–DB.5 trong [PLAN.md](PLAN.md), luồng ả
 
 - Đã có, xem mục dưới: `artworks` (P2.4), `audit_log` (P3.3), `artwork_checks` (P4.3), `artwork_views` (P3.9),
   `tours` (P3.6), `narrations` (P3.7). `profiles` (P2.1–P2.3): chú thích trong `schema.sql`.
-- Chưa làm: `reports` (P2.8), `artwork_process_frames` (QV.4).
+  `reports` (P2.8). Ảnh quá trình vẽ: cột `process_paths` của `artworks` (QV.4).
 
 ## Bảng `artworks` (P2.4)
 
@@ -29,6 +29,7 @@ trang và phòng 3D không phải sửa. Kiểu có `?`: có thể trống.
 | `review_note` | text?, ≤ 300 | lý do từ chối hoặc lời nhắn yêu cầu sửa; học sinh thấy ở P2.5 | (không có) |
 | `original_path` | text? | ảnh gốc trong `originals`. **Trống = học sinh chưa tải ảnh xong** (tranh bỏ dở) | (không có) |
 | `image_width`, `image_height` | int? | kích thước ảnh gốc, máy chủ đọc từ chính file | `imageWidth`, `imageHeight` |
+| `process_paths` | text[]?, 1–5 phần tử | ảnh quá trình vẽ trong `originals`, theo thứ tự bước; bước cuối là ảnh tranh, không lưu ở đây. Duyệt thì tạo `process-k.webp` cạnh `display.webp` (QV.4). Thay ảnh tranh thì xoá (khung không còn khớp) | `processFrames` |
 | `image_version` | int, mặc định 0 | `n` trong `artworks/{code}/v{n}/`, tăng mỗi lần thay ảnh (IMAGE-STORAGE.md) | (không có) |
 | `display_path`, `texture_path`, `share_path` | text? | ảnh công khai, chỉ có khi `approved` (tạo lúc duyệt, P3.3) | `imageUrl`, `textureUrl`, `shareImageUrl` qua `publicImageUrl()` |
 | `removal_requested_at` | timestamptz? | học sinh xin gỡ tranh đang trưng bày hoặc đang ẩn (P2.7); admin gỡ ở `/admin/artworks` | (không có) |
@@ -36,7 +37,9 @@ trang và phòng 3D không phải sửa. Kiểu có `?`: có thể trống.
 | `submitted_at` | timestamptz? | lúc tải ảnh xong; giới hạn 10 tranh/ngày đếm theo cột này | |
 | `approved_at`, `approved_by` | timestamptz, uuid → `profiles.id` | | `createdAt` (trang công khai dùng `approved_at`) |
 
-Ảnh quá trình vẽ: bảng riêng `artwork_process_frames` (QV.4), không thuộc P2.4.
+Ảnh quá trình vẽ (QV.4): cột mảng, không bảng riêng, vì luôn đọc, ghi và xoá cùng tranh và tối đa 5 ảnh.
+`list_public_artworks()` chỉ trả số bước (`process_steps`) khi tranh đang trưng bày; đường dẫn công khai suy ra từ
+`display_path`.
 
 ### Ai đọc, ai ghi
 

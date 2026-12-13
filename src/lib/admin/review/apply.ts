@@ -27,9 +27,15 @@ export async function decide(
   if (decision === "approve") {
     const { data: work, error } = await supabase
       .from("artworks")
-      .select("code, status, original_path, image_version")
+      .select("code, status, original_path, image_version, process_paths")
       .eq("id", artworkId)
-      .maybeSingle<{ code: string; status: string; original_path: string | null; image_version: number }>();
+      .maybeSingle<{
+        code: string;
+        status: string;
+        original_path: string | null;
+        image_version: number;
+        process_paths: string[] | null;
+      }>();
     if (error) return failed("find work", error);
     if (!work || work.status !== "pending" || !work.original_path) return { ok: false, reason: "not_waiting" };
 

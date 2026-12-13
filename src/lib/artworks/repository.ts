@@ -154,7 +154,7 @@ const THUMB_LINK_SECONDS = 60 * 60;
  * Short-lived links to small pictures in the private originals bucket, by path. Only call it with paths of rows the
  * student's own session returned. A missing file (a work sent before thumbnails existed) gets no link.
  */
-async function signThumbnails(paths: string[]): Promise<Map<string, string>> {
+async function signPrivateLinks(paths: string[]): Promise<Map<string, string>> {
   const links = new Map<string, string>();
   if (paths.length === 0) return links;
   // Loaded here, not at the top: admin.ts is server-only, and modules that import this file for its public reads
@@ -188,7 +188,7 @@ export async function listMyArtworks(): Promise<MyArtwork[]> {
 
   const rows = data.filter((r) => isArtworkRowStatus(r.status) && r.original_path);
   const paths = rows.map((r) => thumbPath(r.original_path as string));
-  const links = await signThumbnails(paths);
+  const links = await signPrivateLinks(paths);
 
   return rows.map((r, i) => ({
     code: r.code,
@@ -207,6 +207,10 @@ export type MyArtworkDetails = MyArtwork & {
   medium: MediumId | null;
   fandom: string | null;
   description: string | null;
+  /** The picture itself, as a short-lived private link: new process photos are aligned to it in the browser (QV.3). */
+  original: { url: string; width: number; height: number } | null;
+  /** The process photos it has now, in order, as short-lived private links (QV.3). */
+  processUrls: string[];
 };
 
 /** The signed-in student's work with this code, or null if there is none of theirs. Same rules as listMyArtworks. */
@@ -217,7 +221,9 @@ export async function getMyArtwork(code: string): Promise<MyArtworkDetails | nul
   const { data: r, error } = await supabase
     .from("artworks")
     // One string literal, so supabase-js can type the row from it.
-    .select("code, title, theme, medium, fandom, description, status, review_note, submitted_at, original_path, removal_requested_at")
+    .select(
+      "code, title, theme, medium, fandom, description, status, review_note, submitted_at, original_path, removal_requested_at, image_width, image_height, process_paths",
+    )
     .eq("owner_id", userId)
     .eq("code", code)
     .not("submitted_at", "is", null)
@@ -226,7 +232,9 @@ export async function getMyArtwork(code: string): Promise<MyArtworkDetails | nul
   if (!r || !r.original_path || !isArtworkRowStatus(r.status)) return null;
 
   const path = thumbPath(r.original_path);
-  const links = await signThumbnails([path]);
+  const frames: string[] = r.process_paths ?? [];
+  const links = await signPrivateLinks([path, r.original_path, ...frames]);
+  const originalUrl = links.get(r.original_path);
   return {
     code: r.code,
     title: r.title,
@@ -239,6 +247,11 @@ export async function getMyArtwork(code: string): Promise<MyArtworkDetails | nul
     submittedAt: r.submitted_at,
     thumbUrl: links.get(path) ?? null,
     removalRequestedAt: r.removal_requested_at,
+    original:
+      originalUrl && r.image_width && r.image_height
+        ? { url: originalUrl, width: r.image_width, height: r.image_height }
+        : null,
+    processUrls: frames.map((p) => links.get(p)).filter((u): u is string => Boolean(u)),
   };
 }
 

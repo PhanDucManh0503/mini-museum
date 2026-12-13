@@ -64,6 +64,8 @@ export default async function EditArtworkPage({ params }: PageProps<"/account/ar
             resubmits={work.status === "changes_requested"}
             fandoms={await listFandoms()}
             currentImageUrl={work.thumbUrl}
+            original={work.original && { url: work.original.url }}
+            processUrls={work.processUrls}
             defaults={{
               title: work.title,
               theme: work.theme,

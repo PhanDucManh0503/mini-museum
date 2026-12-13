@@ -3,26 +3,31 @@
 import { z } from "zod";
 import { checkSubmissionLimit } from "@/lib/limits";
 import { adminSupabase } from "@/lib/supabase/admin";
+import { listFiles } from "@/lib/supabase/storage";
 import { checkImage } from "./check-image";
 import { newArtworkCode } from "./codes";
 import { ORIGINALS_BUCKET as BUCKET, failed, poster, storeThumbnail, type AdminClient } from "./posting";
-import { thumbPath } from "./thumbnail";
+import { MAX_PROCESS_PHOTOS, processCountSchema } from "./process";
+import { checkProcessUploads, processUploadLinks, type UploadLink } from "./process-uploads";
 import { IMAGE_TYPES, originalPath, submissionSchema, type ImageType } from "./submission";
 
 /**
  * Posting a drawing (P2.4), in two steps so the picture goes straight from the browser to storage, not through
  * Vercel (which caps a request at about 4.5 MB). See docs/IMAGE-STORAGE.md, "Luồng: học sinh đăng tranh".
  *
- * 1. startSubmission: checks the account, the form and the daily limit, writes a pending row and returns a signed
- *    link that can upload one file, to one path the server chose.
- * 2. The browser uploads the picture with that link.
- * 3. finishSubmission: opens the file, checks it, and records it. Only then does the work count as sent.
+ * 1. startSubmission: checks the account, the form and the daily limit, writes a pending row and returns signed
+ *    links that can each upload one file, to one path the server chose: the picture, and the aligned photos of the
+ *    drawing's process if the student added some (QV.3, process.ts).
+ * 2. The browser uploads the files with those links.
+ * 3. finishSubmission: opens the files, checks them, and records them. Only then does the work count as sent.
  *
  * Both write with the secret key (students cannot write to `artworks`), so every check happens here first.
  * AI checks (src/lib/ai) are not called on students' drawings until D6 is decided and the rules page says so.
  */
 
-export type StartResult = { error: string } | { artworkId: string; path: string; token: string };
+export type StartResult =
+  | { error: string }
+  | { artworkId: string; path: string; token: string; process: UploadLink[] };
 export type FinishResult = { error: string } | { code: string };
 
 export async function startSubmission(fields: Record<string, string>): Promise<StartResult> {
@@ -33,6 +38,8 @@ export async function startSubmission(fields: Record<string, string>): Promise<S
   const parsed = submissionSchema.safeParse(fields);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const { title, theme, medium, fandom, description, imageType } = parsed.data;
+  const processCount = processCountSchema.safeParse(fields.processCount ?? "0");
+  if (!processCount.success) return { error: processCount.error.issues[0].message };
 
   const admin = adminSupabase();
   if (!admin) return failed("start: SUPABASE_SECRET_KEY is not set");
@@ -57,10 +64,10 @@ export async function startSubmission(fields: Record<string, string>): Promise<S
     artworkId = draft.id;
     const { error } = await admin.from("artworks").update(details).eq("id", artworkId);
     if (error) return failed("start: update draft", error);
-    // A file that arrived but was never checked may sit there, maybe of another type: start clean.
-    const originals = (Object.keys(IMAGE_TYPES) as ImageType[]).map((t) => originalPath(profile.id, artworkId, t));
-    const leftovers = [...originals, thumbPath(originals[0])];
-    await admin.storage.from(BUCKET).remove(leftovers);
+    // Files that arrived but were never checked may sit there (a picture maybe of another type, process photos):
+    // nothing uses a draft's files, so start clean.
+    const listed = await listFiles(admin, BUCKET, `${profile.id}/${artworkId}`);
+    if ("files" in listed && listed.files.length > 0) await admin.storage.from(BUCKET).remove(listed.files);
   } else {
     const created = await insertWithNewCode(admin, { ...details, owner_id: profile.id });
     if ("error" in created) return created;
@@ -71,7 +78,9 @@ export async function startSubmission(fields: Record<string, string>): Promise<S
   const path = originalPath(profile.id, artworkId, imageType);
   const { data, error } = await admin.storage.from(BUCKET).createSignedUploadUrl(path, { upsert: true });
   if (error || !data) return failed("start: signed upload link", error);
-  return { artworkId, path, token: data.token };
+  const process = await processUploadLinks(admin, profile.id, artworkId, processCount.data);
+  if ("error" in process) return process;
+  return { artworkId, path, token: data.token, process: process.links };
 }
 
 /** Inserts a pending work with a fresh code, trying again if the code is taken. */
@@ -96,15 +105,21 @@ async function insertWithNewCode(
 const finishSchema = z.object({
   artworkId: z.uuid(),
   imageType: z.enum(Object.keys(IMAGE_TYPES) as [ImageType, ...ImageType[]]),
+  processPaths: z.array(z.string()).max(MAX_PROCESS_PHOTOS),
 });
 
-export async function finishSubmission(artworkId: string, imageType: string): Promise<FinishResult> {
+/** `processPaths`: the frames' paths startSubmission gave, in the order the student set. */
+export async function finishSubmission(
+  artworkId: string,
+  imageType: string,
+  processPaths: string[] = [],
+): Promise<FinishResult> {
   const who = await poster();
   if ("error" in who) return who;
   const { profile } = who;
 
-  const parsed = finishSchema.safeParse({ artworkId, imageType });
-  if (!parsed.success) return failed("finish: bad artworkId or imageType");
+  const parsed = finishSchema.safeParse({ artworkId, imageType, processPaths });
+  if (!parsed.success) return failed("finish: bad artworkId, imageType or processPaths");
   const admin = adminSupabase();
   if (!admin) return failed("finish: SUPABASE_SECRET_KEY is not set");
 
@@ -138,6 +153,9 @@ export async function finishSubmission(artworkId: string, imageType: string): Pr
     return { error: check.message };
   }
 
+  const frames = await checkProcessUploads(admin, profile.id, work.id, parsed.data.processPaths, check);
+  if (!frames.ok) return { error: frames.error };
+
   await storeThumbnail(admin, path, bytes);
 
   const { error: updateError } = await admin
@@ -146,6 +164,7 @@ export async function finishSubmission(artworkId: string, imageType: string): Pr
       original_path: path,
       image_width: check.width,
       image_height: check.height,
+      process_paths: parsed.data.processPaths.length > 0 ? parsed.data.processPaths : null,
       submitted_at: new Date().toISOString(),
     })
     .eq("id", work.id)

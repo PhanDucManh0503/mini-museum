@@ -1,7 +1,7 @@
 "use client";
 
 import imageCompression from "browser-image-compression";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { MEDIUMS, THEMES } from "@/lib/artworks/schema";
 import { DESCRIPTION_MAX, FANDOM_MAX, IMAGE_TYPES, MAX_IMAGE_SIDE, TITLE_MAX } from "@/lib/artworks/submission";
 
@@ -34,11 +34,17 @@ export function ArtworkFields({
   fandoms,
   defaults = EMPTY,
   currentImage,
+  onImageChange,
+  children,
 }: {
   fandoms: string[];
   defaults?: ArtworkDefaults;
   /** When editing: the small picture of the current one. The picture field is then optional. */
   currentImage?: { url: string | null };
+  /** The picture the student picked, or null when none (or not a picture we accept). */
+  onImageChange?: (file: File | null) => void;
+  /** Shown right after the picture: the process photos (QV.3), which are aligned to it. */
+  children?: ReactNode;
 }) {
   const [preview, setPreview] = useState<string | null>(null);
   const [description, setDescription] = useState(defaults.description);
@@ -48,7 +54,9 @@ export function ArtworkFields({
   useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
 
   function pick(file: File | undefined) {
-    setPreview(file && isAcceptedImage(file) ? URL.createObjectURL(file) : null);
+    const accepted = file && isAcceptedImage(file) ? file : null;
+    setPreview(accepted && URL.createObjectURL(accepted));
+    onImageChange?.(accepted);
   }
 
   return (
@@ -94,6 +102,8 @@ export function ArtworkFields({
           <img src={preview} alt="Ảnh em vừa chọn" className="mt-3 max-h-72 rounded-lg border border-ink/10" />
         )}
       </div>
+
+      {children}
 
       <div>
         <label htmlFor="title" className="block font-semibold">

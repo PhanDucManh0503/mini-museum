@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { finishSubmission, startSubmission } from "@/lib/artworks/actions";
 import { submissionSchema } from "@/lib/artworks/submission";
 import { browserSupabase } from "@/lib/supabase/browser";
 import { ArtworkFields, DETAIL_FIELDS, isAcceptedImage, shrinkImage } from "../artwork-fields";
+import { ProcessPhotos, uploadFrames, type ProcessPhotosHandle, type ProcessPicture } from "../process-photos";
 
 type Step = "idle" | "compressing" | "uploading" | "checking";
 
@@ -22,6 +23,8 @@ export function SubmitForm({ fandoms }: { fandoms: string[] }) {
   const [sentCode, setSentCode] = useState<string | null>(null);
   // A new key empties the form, its preview and its counters for the next drawing.
   const [round, setRound] = useState(0);
+  const [picture, setPicture] = useState<ProcessPicture | null>(null);
+  const process = useRef<ProcessPhotosHandle>(null);
   const busy = step !== "idle";
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -39,13 +42,20 @@ export function SubmitForm({ fandoms }: { fandoms: string[] }) {
     // The text first, so a typo is reported before waiting for the picture. The server checks everything again.
     const early = submissionSchema.safeParse({ ...fields, imageType: picked.type, imageBytes: "1" });
     if (!early.success) return setError(early.error.issues[0].message);
+    if (process.current?.busy()) return setError("Ảnh quá trình vẽ đang được căn, em đợi một chút nhé.");
+    const frames = process.current?.frames() ?? [];
 
     try {
       setStep("compressing");
       const file = await shrinkImage(picked);
 
       setStep("uploading");
-      const started = await startSubmission({ ...fields, imageType: file.type, imageBytes: String(file.size) });
+      const started = await startSubmission({
+        ...fields,
+        imageType: file.type,
+        imageBytes: String(file.size),
+        processCount: String(frames.length),
+      });
       if ("error" in started) return setError(started.error);
       const supabase = browserSupabase();
       if (!supabase) return setError("Chưa gửi được, em thử lại sau ít phút nhé.");
@@ -53,9 +63,17 @@ export function SubmitForm({ fandoms }: { fandoms: string[] }) {
         .from("originals")
         .uploadToSignedUrl(started.path, started.token, file, { contentType: file.type });
       if (upload.error) return setError("Ảnh chưa tải lên được. Em kiểm tra mạng rồi gửi lại nhé.");
+      const storage = supabase.storage.from("originals");
+      if (!(await uploadFrames(storage, started.process, frames))) {
+        return setError("Ảnh quá trình vẽ chưa tải lên được. Em kiểm tra mạng rồi gửi lại nhé.");
+      }
 
       setStep("checking");
-      const finished = await finishSubmission(started.artworkId, file.type);
+      const finished = await finishSubmission(
+        started.artworkId,
+        file.type,
+        started.process.map((p) => p.path),
+      );
       if ("error" in finished) return setError(finished.error);
       setSentCode(finished.code);
     } catch {
@@ -67,6 +85,7 @@ export function SubmitForm({ fandoms }: { fandoms: string[] }) {
 
   function another() {
     setRound((r) => r + 1);
+    setPicture(null);
     setSentCode(null);
   }
 
@@ -98,7 +117,9 @@ export function SubmitForm({ fandoms }: { fandoms: string[] }) {
 
   return (
     <form key={round} onSubmit={submit} className="mt-8 space-y-8" aria-busy={busy}>
-      <ArtworkFields fandoms={fandoms} />
+      <ArtworkFields fandoms={fandoms} onImageChange={(file) => setPicture(file && { file })}>
+        <ProcessPhotos picture={picture} ref={process} />
+      </ArtworkFields>
 
       <label className="flex items-start gap-3">
         <input type="checkbox" name="confirmOwnWork" required className="mt-1 size-5 shrink-0 accent-accent" />

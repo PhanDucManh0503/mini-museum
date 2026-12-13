@@ -215,13 +215,13 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Đã có (13/12/2026): RLS cho cả 7 bảng; học sinh chỉ đọc tranh của mình, không ghi thẳng vào bảng nào; mọi thay đổi
     của admin qua hàm kiểm tra lại `is_admin()`. Đã thử từng phần trên Postgres chạy tạm; chưa có test tự động trên CI.
 - [ ] **DB.4. Kho ảnh (Supabase Storage).** Thiết kế và các luồng: [IMAGE-STORAGE.md](IMAGE-STORAGE.md). Cần: DB.1.
-  - 3 kho: `originals` riêng tư (ảnh gốc, ảnh chờ duyệt; biết link cũng không mở được), `artworks` và `process` công
-    khai (chỉ ảnh đã duyệt). Duyệt thì tạo ảnh WebP (2000 px cho trang, 1024 px cho phòng 3D) vào kho công khai; ẩn/gỡ
+  - 3 kho: `originals` riêng tư (ảnh gốc, ảnh chờ duyệt; biết link cũng không mở được), `artworks` công khai (chỉ
+    ảnh đã duyệt, cả ảnh quá trình vẽ). Duyệt thì tạo ảnh WebP (2000 px cho trang, 1024 px cho phòng 3D) vào kho công khai; ẩn/gỡ
     thì xoá ảnh công khai.
   - Cơ sở dữ liệu chỉ lưu đường dẫn trong kho; `publicImageUrl()` tạo link. Google Drive chỉ để thầy cô gom tranh gốc,
     nhập sang kho bằng script (DB.6); web không đọc ảnh thẳng từ Drive.
   - Đã có (13/12/2026): kho `originals` (P2.4), `artworks` (P3.3), thêm kho `narrations` cho file thuyết minh (P3.7).
-    Còn: kho `process` (QV.4).
+    Ảnh quá trình vẽ (QV.4) nằm trong `artworks`, không cần kho riêng.
 - [ ] **DB.5. Chuyển `repository.ts` sang đọc Supabase**, giữ nguyên tên và tham số các hàm. Trang và API không cần
   sửa. Cần: DB.2, DB.3.
   - Phần đầu (13/12/2026, cùng P3.3): `repository.ts` gộp tranh trong `catalog.json` với tranh học sinh đã duyệt, đọc

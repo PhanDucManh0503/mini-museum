@@ -3,7 +3,7 @@
 --
 -- So far: profiles (P2.1–P2.3), artworks with its private storage bucket (P2.4), and the admin side: review,
 -- audit_log, public pictures, works, accounts (P3.1–P3.5), AI review help (P4.3), statistics (P3.9), tours (P3.6)
--- narrations (P3.7), removal requests (P2.7) and reports from visitors (P2.8).
+-- narrations (P3.7), removal requests (P2.7), reports from visitors (P2.8) and process photos (QV.3, QV.4).
 
 -- ─── profiles ────────────────────────────────────────────────────────────────────────────────────────────
 -- One row per signed-in person, created at the welcome step once they have picked a display name and
@@ -139,6 +139,14 @@ create table if not exists public.artworks (
 -- The daily limit counts a student's recent submissions; the draft lookup finds their unfinished one.
 create index if not exists artworks_owner_submitted on public.artworks (owner_id, submitted_at);
 
+-- Photos taken while drawing (QV.3, QV.4), aligned in the browser to the same frame as the picture and uploaded next to
+-- it: originals/{owner_id}/{id}/process-<k>-<random>.jpg, in order, the finished picture being the step after the
+-- last (src/lib/artworks/process.ts). Null when there are none. One array rather than a table of steps: the steps are
+-- always read and replaced together, in the same write as the picture they were aligned to. Approving a work makes
+-- public copies next to its other pictures ({code}/v{n}/process-<k>.webp, src/lib/admin/pictures/publish.ts).
+alter table public.artworks add column if not exists process_paths text[]
+  check (cardinality(process_paths) between 1 and 5);
+
 alter table public.artworks enable row level security;
 
 -- Signed-in people read their own works (P2.5), nothing else. Visitors read approved works through the server
@@ -260,12 +268,15 @@ grant execute on function public.review_artwork(uuid, text, text, int, text, tex
 -- until DB.6), through this function only. Approved works with what the page shows; hidden and removed ones with
 -- their code and status only, so their old link shows a notice without giving anything away. Works of an account
 -- that is not active (locked, or never confirmed) are left out, like its public profile. The artist is the
--- owner's current display name, and their public code links to /artists/<code>.
+-- owner's current display name, and their public code links to /artists/<code>. process_steps: how many process
+-- photos were published with the pictures, as {display_path's folder}/process-<k>.webp (QV.4).
+-- `drop` first: a function's returned columns cannot be changed in place, and process_steps came later.
+drop function if exists public.list_public_artworks();
 create or replace function public.list_public_artworks()
 returns table (
   code text, status text, title text, theme text, medium text, fandom text, description text, narration text,
   artist_name text, artist_code text, image_width int, image_height int, display_path text, texture_path text,
-  share_path text, approved_at timestamptz
+  share_path text, approved_at timestamptz, process_steps int
 )
 language sql stable security definer set search_path = '' as $$
   select a.code, a.status,
@@ -275,7 +286,8 @@ language sql stable security definer set search_path = '' as $$
     case when shown then p.public_code end,
     case when shown then a.image_width end, case when shown then a.image_height end,
     case when shown then a.display_path end, case when shown then a.texture_path end,
-    case when shown then a.share_path end, case when shown then a.approved_at end
+    case when shown then a.share_path end, case when shown then a.approved_at end,
+    case when shown then cardinality(a.process_paths) end
   from public.artworks a
   left join public.profiles p on p.id = a.owner_id
   cross join lateral (select a.status = 'approved' and a.display_path is not null as shown) s

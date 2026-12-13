@@ -6,6 +6,7 @@
  * who is signed in and holds nothing a visitor may not see.
  */
 import { anonSupabase, supabaseConfig } from "@/lib/supabase/server";
+import { publicProcessPath } from "./process";
 import { ArtworkCodeSchema, ArtworkSchema, type Artwork } from "./schema";
 
 /** The public bucket of approved pictures (supabase/schema.sql, "storage: public pictures"). */
@@ -29,6 +30,8 @@ export type PublishedRow = {
   texture_path: string | null;
   share_path: string | null;
   approved_at: string | null;
+  /** How many process photos were published with the pictures (QV.4); null or 0 for none. */
+  process_steps: number | null;
 };
 
 export type Published = {
@@ -41,6 +44,17 @@ export type Published = {
 /** The link of a file in the public bucket. */
 export function publicImageUrl(supabaseUrl: string, path: string): string {
   return `${supabaseUrl.replace(/\/+$/, "")}/storage/v1/object/public/${PUBLIC_BUCKET}/${path}`;
+}
+
+/** The process photos' links, then the picture itself as the last step; undefined when there are none. */
+function processFrames(row: PublishedRow, supabaseUrl: string): string[] | undefined {
+  const steps = row.process_steps ?? 0;
+  if (steps < 1 || !row.display_path) return undefined;
+  const display = row.display_path;
+  const photos = Array.from({ length: steps }, (_, i) =>
+    publicImageUrl(supabaseUrl, publicProcessPath(display, i + 1)),
+  );
+  return [...photos, publicImageUrl(supabaseUrl, display)];
 }
 
 /** Rows as the site's artworks. A row that does not fit the schema is left out (and logged), never shown half. */
@@ -66,6 +80,7 @@ export function readPublishedRows(rows: PublishedRow[], supabaseUrl: string): Pu
       imageHeight: row.image_height,
       textureUrl: row.texture_path ? publicImageUrl(supabaseUrl, row.texture_path) : undefined,
       shareImageUrl: row.share_path ? publicImageUrl(supabaseUrl, row.share_path) : undefined,
+      processFrames: processFrames(row, supabaseUrl),
       status: "approved",
       createdAt: row.approved_at && new Date(row.approved_at).toISOString(),
     });

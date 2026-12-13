@@ -3,9 +3,11 @@ import { GIFEncoder, applyPalette, quantize } from "gifenc";
 import { toGray, type Gray } from "./homography";
 import { END_HOLD_MS, FADE_MS, HOLD_MS, frameAt, totalMs } from "./timeline";
 
-export function loadImage(src: string): Promise<HTMLImageElement> {
+/** `crossOrigin`: for a picture on another site (a storage link) whose pixels are read, which then needs CORS. */
+export function loadImage(src: string, crossOrigin = false): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
+    if (crossOrigin) img.crossOrigin = "anonymous";
     img.decoding = "async";
     img.onload = () => resolve(img);
     img.onerror = () => reject(new Error(`Không tải được ảnh ${src}`));
@@ -48,6 +50,20 @@ export function imageGray(img: HTMLImageElement, scale: number): Gray {
   const gray = toGray(ctx.getImageData(0, 0, w, h));
   byScale.set(scale, gray);
   return gray;
+}
+
+/**
+ * `img` redrawn at exactly `width`×`height` (a JPEG in memory), for aligning: a phone photo is far bigger than the
+ * frames made from it, and reading all its pixels would be slow on a phone. Its `src` is a blob link: revoke it
+ * (URL.revokeObjectURL) once the image is no longer shown.
+ */
+export async function resizedImage(img: HTMLImageElement, width: number, height: number): Promise<HTMLImageElement> {
+  const { c, ctx } = canvas(width, height);
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(img, 0, 0, width, height);
+  const blob = await new Promise<Blob | null>((resolve) => c.toBlob(resolve, "image/jpeg", 0.92));
+  if (!blob) throw new Error("Trình duyệt không xử lý được ảnh này.");
+  return loadImage(URL.createObjectURL(blob));
 }
 
 export function imageDataToUrl(data: ImageData, quality = 0.9): string {
