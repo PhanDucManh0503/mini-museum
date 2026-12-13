@@ -5,6 +5,7 @@ const LINKS = [
   { href: "/admin/artworks", label: "Tranh" },
   { href: "/admin/accounts", label: "Tài khoản" },
   { href: "/admin/tour", label: "Tour" },
+  { href: "/admin/narration", label: "Thuyết minh" },
   { href: "/admin/stats", label: "Thống kê" },
   { href: "/admin/assistant", label: "Trợ lý" },
 ] as const;

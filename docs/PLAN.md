@@ -174,23 +174,33 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
 ## Cơ sở dữ liệu (làm trước giai đoạn 2)
 
 - [ ] **DB.1. Tạo project Supabase**, lưu khóa vào `.env.local` và biến môi trường trên Vercel. Không commit khóa. Cần: D1.
-- [ ] **DB.2. Viết `supabase/schema.sql`** (đang trống). Nên ngồi chốt sơ đồ bảng cùng nhau trước khi viết. Sơ đồ và lý do: [DATABASE.md](DATABASE.md) (bảng `artworks` đang chờ duyệt, cho P2.4). Các bảng:
+  - Đã có (12/2026): project đang dùng để phát triển, khóa trong `.env.local`. Còn: chốt D1 (tài khoản chung của
+    nhóm hay trường) và đặt khóa trên Vercel khi deploy (P1.9).
+- [ ] **DB.2. Viết `supabase/schema.sql`**. Nên ngồi chốt sơ đồ bảng cùng nhau trước khi viết. Sơ đồ và lý do: [DATABASE.md](DATABASE.md) (bảng `artworks` đang chờ duyệt, cho P2.4). Các bảng:
   - `profiles`: id (= tài khoản đăng nhập), tên hiển thị, ảnh đại diện, giới thiệu ngắn, vai trò (`student` / `admin` / `super_admin`, xem D5), trạng thái (chờ xác nhận / hoạt động / bị khóa) và lý do khóa.
   - `artworks`: mã 6 ký tự, chủ nhân, tên tranh, chủ đề, mô tả, thuyết minh, file âm thanh, ảnh, kích thước ảnh, trạng thái, lý do từ chối, thời gian tạo/duyệt.
   - `tours`, `tour_stops`: tour và thứ tự các điểm dừng.
   - `reports`: báo cáo nội dung từ người xem.
   - `artwork_views`: đếm lượt xem (phục vụ thống kê).
   - `audit_log`: ai duyệt/ẩn/xóa gì, lúc nào.
+  - Đã có (13/12/2026) trong `supabase/schema.sql`: `profiles`, `artworks`, `audit_log`, `artwork_checks` (P4.3),
+    `artwork_views` (P3.9), `tours` (P3.6: điểm dừng là một mảng JSON, không tách `tour_stops`, lý do ở DATABASE.md),
+    `narrations` (P3.7). Còn: `reports` (P2.8).
 - [ ] **DB.3. Phân quyền ngay trong cơ sở dữ liệu (Row Level Security).** Cần: DB.2.
   - Người xem chỉ đọc được tác phẩm đã duyệt.
   - Học sinh chỉ thấy và sửa hồ sơ, tác phẩm của chính mình.
   - Chỉ admin duyệt/ẩn/xóa tác phẩm, sửa tour, đổi vai trò, khóa tài khoản, đọc báo cáo và nhật ký.
   - Xong khi: có test chứng minh học sinh A không đọc/sửa được tác phẩm chờ duyệt của học sinh B.
+  - Đã có (13/12/2026): bật RLS cho cả 7 bảng; học sinh chỉ đọc tranh của mình, không ghi thẳng vào bảng nào; mọi thay
+    đổi của admin đi qua hàm kiểm tra lại `is_admin()`. Đã thử từng phần trên Postgres chạy tạm, chưa có test tự động
+    chạy trên CI.
 - [ ] **DB.4. Kho ảnh (Supabase Storage).** Thiết kế và các luồng: [IMAGE-STORAGE.md](IMAGE-STORAGE.md). Cần: DB.1.
   - 3 kho: `originals` riêng tư (ảnh gốc, ảnh chờ duyệt; người ngoài không mở được kể cả khi biết link), `artworks` và `process` công khai (chỉ ảnh đã duyệt).
   - Khi duyệt thì tạo ảnh WebP (2000 px cho trang, 1024 px cho phòng 3D) vào kho công khai; ẩn/gỡ thì xoá ảnh công khai.
   - Cơ sở dữ liệu chỉ lưu đường dẫn trong kho; một hàm `publicImageUrl()` tạo link.
   - Google Drive chỉ dùng để thầy cô gom tranh gốc, nhập sang kho bằng script (DB.6); web không đọc ảnh thẳng từ Drive.
+  - Đã có (13/12/2026): kho `originals` (P2.4), `artworks` (P3.3) và thêm kho `narrations` cho file thuyết minh
+    (P3.7). Còn: kho `process` (QV.4).
 - [ ] **DB.5. Chuyển `repository.ts` sang đọc Supabase**, giữ nguyên tên và tham số các hàm. Trang và API không cần sửa. Cần: DB.2, DB.3.
   - Phần đầu (13/12/2026, cùng P3.3): `repository.ts` gộp tranh trong `catalog.json` với tranh học sinh đăng đã được
     duyệt, đọc qua `list_public_artworks()` (khóa công khai, chỉ trả cột người xem được thấy; tranh ẩn hoặc gỡ chỉ có
@@ -319,7 +329,19 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     Chưa lưu lần nào (hoặc chưa chạy lại `supabase/schema.sql`) thì trang web dùng tour trong `catalog.ts`. Đã thử SQL
     trên Postgres chạy tạm; unit test trong `src/lib/admin/tour/` và `src/lib/artworks/tours.test.ts`; xem giao diện
     bằng tour mặc định. Cần chạy lại `supabase/schema.sql`.
-- [ ] **P3.7. Quản lý thuyết minh:** tải file âm thanh lên cho một tác phẩm, hoặc tạo bằng công cụ đọc văn bản rồi nghe thử trước khi lưu. Cần: P3.1.
+- [x] **P3.7** · _nhantrnh_ · **Quản lý thuyết minh:** tải file âm thanh lên cho một tác phẩm, hoặc tạo bằng công cụ đọc văn bản rồi nghe thử trước khi lưu. Cần: P3.1.
+  - Đã làm (13/12/2026): trang `/admin/narration` (mục "Thuyết minh" trong menu quản trị) liệt kê mọi tranh đang
+    triển lãm, cả 37 tranh của `catalog.json` lẫn tranh học sinh đăng, tranh chưa có thuyết minh xếp đầu, kèm ô tìm.
+    Mở một tranh (`?ma=<mã>`) để viết lời thuyết minh tiếng Việt và tiếng Anh, nghe thử bằng giọng đọc của trình duyệt
+    (đúng thứ người xem nghe khi tranh không có file), chọn file ghi âm (MP3, M4A, AAC, OGG, WEBM, WAV, tối đa 10 MB)
+    và nghe thử ngay trên máy trước khi lưu. Bấm lưu thì file mới tải thẳng lên kho `narrations` qua link ký sẵn, rồi
+    lưu cả thuyết minh một lần qua `admin_save_narration()`; file cũ bị thay thì xoá. Hai admin cùng sửa thì người lưu
+    sau được báo, không ghi đè. Có nút dùng lại thuyết minh gốc của tranh.
+  - Thuyết minh lưu ở bảng `narrations`, mỗi tranh một dòng theo mã, thay cho thuyết minh gốc ở trang tranh, tour và
+    phòng 3D (`src/lib/artworks/narrations.ts`, gộp trong `repository.ts`). Tạo giọng đọc bằng AI thành file là
+    3D.8. Đã thử SQL trên Postgres chạy tạm; unit test trong `src/lib/admin/narration/` và
+    `src/lib/artworks/narrations.test.ts`; xem giao diện với một file thử. Chưa thử tải file thật lên Supabase: cần
+    chạy lại `supabase/schema.sql`.
 - [ ] **P3.8. Xử lý báo cáo nội dung:** xem, ẩn tác phẩm bị báo cáo, đánh dấu đã xử lý. Cần: P2.8, P3.4.
 - [x] **P3.9** · _nhantrnh_ · **Thống kê:** đếm lượt xem, số liệu theo tác phẩm và chủ đề, tác phẩm mới theo tháng; xuất Excel nếu cần. Cần: P3.1.
   - Đã làm (13/12/2026): `/admin/stats` có lượt xem 30 ngày qua (cột theo ngày) và 10 tranh xem nhiều nhất, tranh đang

@@ -3,6 +3,7 @@
  * Two sources until DB.6 moves the first into the database: ./catalog (the works imported from the exhibition's Drive
  * folder) and the works students posted that an admin approved (./published, from Supabase). A code is in one or the
  * other, never both (the server avoids the catalog's codes when it makes one); if it ever were, the catalog wins.
+ * Commentaries admins set on /admin/narration (./narrations, P3.7) replace a work's own, whichever source it is from.
  *
  * Every read is wrapped in "use cache" and tagged "artworks", so approving, hiding or editing a work can
  * refresh pages with revalidateTag("artworks").
@@ -10,6 +11,7 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { ARTWORKS, TOUR } from "./catalog";
 import { collectionSlug } from "./collections";
+import { fetchNarrations, withNarration } from "./narrations";
 import { approvedPublishedCodes, fetchPublished, publishedCodeExists } from "./published";
 import { normalizeForSearch } from "./search";
 import { fetchTour, resolveStops } from "./tours";
@@ -70,7 +72,7 @@ async function collection(): Promise<Collection> {
   cacheTag(ARTWORKS_CACHE_TAG);
   cacheLife("hours");
 
-  const published = await fetchPublished();
+  const [published, narrations] = await Promise.all([fetchPublished(), fetchNarrations()]);
   const inCatalog = new Set(ARTWORKS.map((a) => a.code));
   const result: Collection = { works: catalogApproved(), gone: {}, byArtist: {} };
   for (const a of ARTWORKS) if (a.status === "hidden" || a.status === "removed") result.gone[a.code] = a.status;
@@ -80,6 +82,7 @@ async function collection(): Promise<Collection> {
     if (artistCode) (result.byArtist[artistCode] ??= []).push(artwork.code);
   }
   for (const { code, status } of published.gone) if (!inCatalog.has(code)) result.gone[code] = status;
+  result.works = result.works.map((a) => withNarration(a, narrations.get(a.code)));
   return result;
 }
 

@@ -22,7 +22,7 @@ Một dòng cho mỗi bức tranh: tranh học sinh đăng (P2.4) và, sau DB.6,
 | `medium` | text, có thể trống: 5 chất liệu đang có | | `medium` |
 | `fandom` | text, có thể trống, ≤ 80 | "nhân vật từ" (Genshin Impact…), để gom bộ sưu tập | `fandom` |
 | `description` | text, có thể trống, ≤ 2000 | lời giới thiệu của học sinh | `description` |
-| `narration`, `audio_path` | text, có thể trống | lời thuyết minh và file âm thanh, admin thêm (P1.3, P3.7) | `narration`, `audioUrl` |
+| `narration`, `audio_path` | text, có thể trống | lời thuyết minh học sinh viết; `audio_path` để dành cho bản học sinh tự thu âm (3D.7). Thuyết minh admin sửa nằm ở bảng `narrations` (P3.7) | `narration` |
 | `status` | text, mặc định `pending` | `pending` `changes_requested` `approved` `rejected` `hidden` `removed`. **Thêm `changes_requested`** so với Zod hiện tại (vòng đời trong IMAGE-STORAGE.md) | `status` |
 | `review_note` | text, có thể trống, ≤ 300 | lý do từ chối hoặc lời nhắn khi yêu cầu sửa, học sinh thấy ở P2.5 | (không có) |
 | `original_path` | text, có thể trống | đường dẫn ảnh gốc trong `originals`. **Trống = học sinh chưa tải ảnh xong** (tranh bỏ dở) | (không có) |
@@ -134,3 +134,17 @@ một lần nữa: trang hay Server Action có quên kiểm tra thì học sinh 
   (mã 6 ký tự, lời dẫn tối đa 500 ký tự, mỗi tranh một lần, 1–60 điểm dừng), ghi cả tour và một dòng `audit_log`
   (`save_tour`). `base` là `updated_at` lúc admin mở trang: ai đó đã lưu từ lúc đó thì không ghi gì (lỗi 40001), để hai
   người không ghi đè nhau.
+
+## Thuyết minh (P3.7)
+
+- `narrations`: thuyết minh admin đặt ở `/admin/narration`, mỗi tranh một dòng theo mã (`code`): lời tiếng Việt, tiếng
+  Anh và đường dẫn file âm thanh trong kho `narrations`. Một dòng thay nguyên thuyết minh gốc của tranh (`catalog.json`
+  hoặc học sinh viết); ô trống là không có. Không có dòng thì tranh dùng thuyết minh gốc. Mã không nối với `artworks`,
+  cùng lý do với `tours`. Ai cũng đọc được, trừ cột `updated_by`.
+- Kho `narrations` công khai, tối đa 10 MB mỗi file, chỉ nhận file âm thanh. File tên `{code}/{ngẫu nhiên}.{đuôi}`:
+  mỗi lần tải lên là một tên mới, nên file đã lưu không bao giờ bị ghi đè. Chỉ admin thêm, đọc danh sách và xoá file;
+  admin tải lên qua link ký sẵn do máy chủ tạo bằng phiên của chính admin đó.
+- `admin_save_narration(work_code, narration, narration_en, audio_path, base, reset)`: chỉ admin gọi được. File mới phải
+  đã có trong kho (lỗi P0002 nếu chưa), ghi một dòng `audit_log` (`save_narration`). `base` chống ghi đè như tour;
+  `reset` xoá dòng để dùng lại thuyết minh gốc. Trả về `{saved_at, replaced_audio}`: file mà lần lưu này bỏ đi, để máy
+  chủ xoá khỏi kho.

@@ -6,7 +6,7 @@ Tài liệu thiết kế cho phần ảnh: học sinh tải tranh lên, admin du
 
 - **Ảnh lưu ở Supabase Storage**, cùng chỗ với đăng nhập và cơ sở dữ liệu. Quyền truy cập ảnh viết bằng luật trong cơ sở dữ liệu (RLS), giống quyền của bảng.
 - **Google Drive chỉ là chỗ thầy cô gom và scan tranh gốc.** Ảnh được nhập sang Storage một lần bằng script; web không đọc ảnh thẳng từ Drive (lý do ở [cuối tài liệu](#vì-sao-không-đọc-ảnh-thẳng-từ-google-drive)).
-- **Ba kho (bucket):** `originals` riêng tư (ảnh gốc, ảnh chờ duyệt), `artworks` và `process` công khai (chỉ chứa ảnh đã duyệt).
+- **Ba kho (bucket):** `originals` riêng tư (ảnh gốc, ảnh chờ duyệt), `artworks` và `process` công khai (chỉ chứa ảnh đã duyệt). Thêm kho thứ tư `narrations` công khai cho file thuyết minh admin tải lên (P3.7, xem DATABASE.md).
 - **Học sinh tải ảnh thẳng lên Storage** bằng link tải lên do máy chủ cấp, không đi qua máy chủ Vercel (Vercel giới hạn dữ liệu gửi lên mỗi request khoảng 4,5 MB).
 - **Ảnh công khai được tạo một lần lúc admin duyệt** (WebP, hai cỡ), không tạo lại mỗi lần có người xem.
 - **Cơ sở dữ liệu chỉ lưu đường dẫn trong kho** (vd. `artworks/n6c2go/v1/display.webp`), không lưu link đầy đủ. Đổi sang dịch vụ khác (vd. Cloudflare R2) thì chỉ sửa một hàm tạo link.

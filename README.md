@@ -57,7 +57,8 @@ src/app/                  Trang (App Router)
   labels/                 Trang in nhãn tranh có mã QR (không có trong menu)
   lab/process/            Công cụ căn ảnh chụp từng bước vẽ (thử nghiệm)
   admin/                  Khu quản trị (chỉ tài khoản admin): duyệt tranh; admin/artworks quản lý tranh đã đăng,
-                          admin/accounts quản lý tài khoản, admin/tour sửa tour, admin/stats thống kê,
+                          admin/accounts quản lý tài khoản, admin/tour sửa tour, admin/narration thuyết minh,
+                          admin/stats thống kê,
                           admin/assistant trợ lý hỏi đáp;
                           admin/dashboard là các phần dùng chung của hai dashboard (thẻ số, biểu đồ, bảng sắp xếp
                           được, chú thích khi rê chuột)
@@ -74,11 +75,13 @@ src/lib/artworks/         Dữ liệu tranh
   schema.ts               Kiểu dữ liệu và kiểm tra (zod)
   repository.ts           Mọi trang đọc dữ liệu qua đây
   tours.ts                Tour admin đã lưu (bảng tours); chưa có thì dùng tour trong catalog.ts
+  narrations.ts           Thuyết minh admin đặt (bảng narrations), thay thuyết minh gốc của tranh
   published.ts            Tranh học sinh đăng đã được duyệt, đọc từ Supabase
   collections.ts          Chia khu lớn thành phòng nhỏ theo bộ sưu tập
 src/lib/admin/            Khu quản trị: access.ts kiểm tra quyền, format.ts cách viết số và ngày; mỗi việc một thư mục
   review/                 Duyệt tranh, AI gắn cờ (actions, form, apply, read: docs/ARCHITECTURE.md)
   works/ accounts/ tour/  Quản lý tranh đã đăng, tài khoản, tour (cùng bốn file như trên)
+  narration/              Thuyết minh của từng tranh: lời và file ghi âm (cùng bốn file như trên)
   pictures/               Tạo ảnh công khai từ ảnh gốc khi duyệt hoặc hiện lại tranh
   stats/                  Số liệu dashboard, việc cần làm, ngưỡng tô màu, file Excel, tóm tắt bằng lời
   assistant/              Số liệu trợ lý hỏi đáp được đọc, và kiểm tra câu trả lời của AI

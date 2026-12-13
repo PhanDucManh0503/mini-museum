@@ -27,8 +27,8 @@ Trình duyệt ──► src/app/ (trang, Server Action, route handler)
 
 ## Một việc thay đổi dữ liệu đi qua những file nào
 
-Mỗi việc của admin (`src/lib/admin/review`, `works`, `accounts`, `tour`) chia cùng bốn file, để biết ngay một lỗi nằm
-ở đâu:
+Mỗi việc của admin (`src/lib/admin/review`, `works`, `accounts`, `tour`, `narration`) chia cùng bốn file, để biết
+ngay một lỗi nằm ở đâu:
 
 | File | Làm gì | Có unit test |
 |---|---|---|
@@ -53,7 +53,9 @@ Admin duyệt, ẩn, sửa tranh bằng phiên của chính họ: cơ sở dữ 
 ## Dữ liệu tranh và bộ nhớ đệm
 
 - Trang đọc tranh qua `src/lib/artworks/repository.ts` (cả 37 tranh của `catalog.json` lẫn tranh học sinh đã được
-  duyệt), và tour cũng vậy: tour admin đã lưu (`tours.ts`), chưa có thì tour viết sẵn trong `catalog.ts`. Hàm đọc dùng `"use cache"` với `cacheTag(ARTWORKS_CACHE_TAG)`; action duyệt, ẩn hay sửa tranh gọi
+  duyệt), và tour cũng vậy: tour admin đã lưu (`tours.ts`), chưa có thì tour viết sẵn trong `catalog.ts`. Thuyết minh
+  admin đặt (`narrations.ts`) thay thuyết minh gốc của tranh ngay trong `repository.ts`. Hàm đọc dùng `"use cache"` với
+  `cacheTag(ARTWORKS_CACHE_TAG)`; action duyệt, ẩn hay sửa tranh gọi
   `updateTag(ARTWORKS_CACHE_TAG)` để trang công khai đọc lại.
 - Trang của admin và học sinh đọc theo phiên nên không dùng bộ nhớ đệm.
 - Mã tranh sai phải trả 404 thật: `src/proxy.ts` kiểm tra trước khi trang chạy (xem CLAUDE.md).

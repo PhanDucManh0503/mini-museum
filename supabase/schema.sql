@@ -1,9 +1,9 @@
 -- Mini Museum database schema.
 -- Run in the Supabase dashboard: SQL Editor → New query → paste → Run. Safe to run again.
 --
--- So far: profiles (P2.1–P2.3), artworks with its private storage bucket (P2.4), and the admin side (P3.1–P3.5):
--- review, audit_log, public pictures, works, accounts. The other tables of DB.2
--- (tours, reports, …) come later.
+-- So far: profiles (P2.1–P2.3), artworks with its private storage bucket (P2.4), and the admin side: review,
+-- audit_log, public pictures, works, accounts (P3.1–P3.5), AI review help (P4.3), statistics (P3.9), tours (P3.6)
+-- and narrations (P3.7). Reports (P2.8) come later.
 
 -- ─── profiles ────────────────────────────────────────────────────────────────────────────────────────────
 -- One row per signed-in person, created at the welcome step once they have picked a display name and
@@ -320,15 +320,15 @@ create policy "artworks bucket: admins replace" on storage.objects
 -- sign-in and its files needs it), after admin_account_for_deletion() has checked the caller may.
 
 alter table public.audit_log add column if not exists account_id uuid references public.profiles (id) on delete set null;
--- Every action audit_log records, for this part and the later ones (works P3.4, tours P3.6): one list, so running
--- this file again never checks old rows against a shorter one.
+-- Every action audit_log records, for this part and the later ones (works P3.4, tours P3.6, narrations P3.7): one
+-- list, so running this file again never checks old rows against a shorter one.
 alter table public.audit_log drop constraint if exists audit_log_action_check;
 alter table public.audit_log add constraint audit_log_action_check check (action in (
   'approve', 'request_changes', 'reject',
   'confirm_account', 'lock_account', 'unlock_account', 'rename_account', 'approve_profile', 'reject_profile',
   'set_role', 'delete_account',
   'hide', 'show', 'remove', 'edit_artwork',
-  'save_tour'
+  'save_tour', 'save_narration'
 ));
 
 -- Whether the caller may change this account: an active admin, never on their own account (nobody locks or demotes
@@ -931,3 +931,113 @@ end
 $$;
 revoke all on function public.admin_save_tour(text, text, text, text, text, jsonb, timestamptz) from public;
 grant execute on function public.admin_save_tour(text, text, text, text, text, jsonb, timestamptz) to authenticated;
+
+-- ─── narrations (P3.7) ──────────────────────────────────────────────────────────────────────────────────
+-- What the guide says at a work, as admins set it on /admin/narration: the commentary in Vietnamese and English, and
+-- a recorded audio file, which plays instead of the browser reading the text aloud. One row per work, by its code: the
+-- 37 works of catalog.json are not in this database yet (DB.6), so it is not a foreign key. A row replaces the work's
+-- own commentary whole (an empty field means none); with no row the site uses the work's own (catalog.json, or what
+-- the student wrote). Everyone may read it, except who saved it.
+create table if not exists public.narrations (
+  code text primary key check (code ~ '^[a-z0-9]{6}$'),
+  narration text check (char_length(narration) between 1 and 3000),
+  narration_en text check (char_length(narration_en) between 1 and 3000),
+  -- narrations/{code}/{random}.{ext}: a new name for every file, so a file is never replaced and can be cached.
+  audio_path text check (audio_path ~ ('^' || code || '/[a-z0-9-]{1,64}\.(mp3|m4a|aac|ogg|webm|wav)$')),
+  updated_at timestamptz not null default now(),
+  updated_by uuid references public.profiles (id) on delete set null
+);
+alter table public.narrations enable row level security;
+revoke all on public.narrations from anon, authenticated;
+grant select (code, narration, narration_en, audio_path, updated_at) on public.narrations to anon, authenticated;
+drop policy if exists "narrations: everyone reads" on public.narrations;
+create policy "narrations: everyone reads" on public.narrations for select to anon, authenticated using (true);
+
+-- Public bucket for the audio files. Admins upload through a signed upload link the server makes, as that admin, for
+-- one new path; the policies let admins (and nobody else) add, read and delete here. 10 MB is a few minutes of MP3
+-- and must match MAX_AUDIO_BYTES in src/lib/admin/narration/form.ts, as must the types (AUDIO_TYPES there).
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('narrations', 'narrations', true, 10485760, array[
+  'audio/mpeg', 'audio/mp3', 'audio/mp4', 'audio/x-m4a', 'audio/aac', 'audio/ogg', 'audio/webm',
+  'audio/wav', 'audio/x-wav', 'audio/wave'
+])
+on conflict (id) do update set
+  public = excluded.public,
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "narrations bucket: admins read" on storage.objects;
+create policy "narrations bucket: admins read" on storage.objects
+  for select to authenticated using (bucket_id = 'narrations' and (select public.is_admin()));
+drop policy if exists "narrations bucket: admins add" on storage.objects;
+create policy "narrations bucket: admins add" on storage.objects
+  for insert to authenticated with check (bucket_id = 'narrations' and (select public.is_admin()));
+drop policy if exists "narrations bucket: admins delete" on storage.objects;
+create policy "narrations bucket: admins delete" on storage.objects
+  for delete to authenticated using (bucket_id = 'narrations' and (select public.is_admin()));
+
+-- Saves a work's commentary, by an admin, with its audit_log line (the code in `note`). `reset` deletes the row
+-- instead, so the work's own commentary is used again. `base` is the updated_at the admin's page was opened with
+-- (null when the work had no row): if someone saved in between, nothing is written (40001). A new audio file must
+-- already be in the bucket (P0002 if not). Returns {saved_at, replaced_audio}: the next save's base (null after a
+-- reset), and the audio file this save took off the work, which the server then deletes.
+create or replace function public.admin_save_narration(
+  work_code text,
+  narration text,
+  narration_en text,
+  audio_path text,
+  base timestamptz default null,
+  reset boolean default false
+) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  current_at timestamptz;
+  old_audio text;
+  new_audio text := nullif(btrim(admin_save_narration.audio_path), '');
+  saved_at timestamptz;
+begin
+  if not public.is_admin() then
+    raise exception 'only an admin can change narrations' using errcode = '42501';
+  end if;
+  if coalesce(work_code, '') !~ '^[a-z0-9]{6}$' then
+    raise exception 'not a work code' using errcode = '22023';
+  end if;
+
+  select n.updated_at, n.audio_path into current_at, old_audio
+  from public.narrations n where n.code = work_code for update;
+  if current_at is distinct from admin_save_narration.base then
+    raise exception 'the narration was changed since it was opened' using errcode = '40001';
+  end if;
+
+  if reset then
+    delete from public.narrations n where n.code = work_code;
+    new_audio := null;
+  else
+    if new_audio is distinct from old_audio and new_audio is not null and not exists (
+      select 1 from storage.objects o where o.bucket_id = 'narrations' and o.name = new_audio
+    ) then
+      raise exception 'the audio file is not uploaded' using errcode = 'P0002';
+    end if;
+    insert into public.narrations as n (code, narration, narration_en, audio_path, updated_at, updated_by)
+    values (
+      work_code,
+      nullif(btrim(admin_save_narration.narration), ''),
+      nullif(btrim(admin_save_narration.narration_en), ''),
+      new_audio, now(), (select auth.uid())
+    )
+    on conflict (code) do update set
+      narration = excluded.narration, narration_en = excluded.narration_en, audio_path = excluded.audio_path,
+      updated_at = excluded.updated_at, updated_by = excluded.updated_by
+    returning n.updated_at into saved_at;
+  end if;
+
+  insert into public.audit_log (actor_id, action, note)
+  values ((select auth.uid()), 'save_narration', work_code);
+  return jsonb_build_object(
+    'saved_at', saved_at,
+    'replaced_audio', case when old_audio is distinct from new_audio then old_audio end
+  );
+end
+$$;
+revoke all on function public.admin_save_narration(text, text, text, text, timestamptz, boolean) from public;
+grant execute on function public.admin_save_narration(text, text, text, text, timestamptz, boolean) to authenticated;
