@@ -8,6 +8,8 @@
  *   npm run ai:eval                # Gemini if GEMINI_API_KEY is set (free tier), otherwise Claude
  *   npm run ai:eval -- claude 5    # Claude, first 5 drawings only
  *
+ * A busy model, a rate limit or a slow network is tried again three times (15, 30, 60 s) before the run stops.
+ *
  * Keys are read from .env.local. Only approved drawings are sent: they are already public, so sending them on Gemini's
  * free tier (where Google may use them to improve its products) shows Google nothing the site does not.
  */
@@ -26,10 +28,32 @@ const args = process.argv.slice(2);
 const provider =
   args.find((a) => a === "gemini" || a === "claude") ?? (process.env.GEMINI_API_KEY ? "gemini" : "claude");
 const limit = Number(args.find((a) => /^\d+$/.test(a))) || Infinity;
-const check =
+const callOnce =
   provider === "gemini"
     ? (input: CheckInput) => checkWithGemini(new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY }), input)
     : (input: CheckInput) => checkWithClaude(new Anthropic(), input);
+
+/** Errors that pass by themselves: the network timing out, the model busy (503), too many requests (429), 5xx. */
+function isPassing(error: unknown): boolean {
+  const status = (error as { status?: number }).status;
+  if (status === 429 || (typeof status === "number" && status >= 500)) return true;
+  return error instanceof TypeError && error.message === "fetch failed";
+}
+
+/** One drawing, tried again after 15, 30 and 60 seconds when the error passes by itself; any other error stops. */
+async function check(input: CheckInput) {
+  for (const waitS of [15, 30, 60, 0]) {
+    try {
+      return await callOnce(input);
+    } catch (error) {
+      if (!waitS || !isPassing(error)) throw error;
+      const why = (error as { status?: number }).status ?? "network";
+      console.log(`  (${why}, trying again in ${waitS} s)`);
+      await new Promise((resolve) => setTimeout(resolve, waitS * 1000));
+    }
+  }
+  throw new Error("unreachable");
+}
 // The free tier allows only a few requests a minute: space Gemini calls out instead of hitting the limit.
 const gapMs = provider === "gemini" ? 6000 : 0;
 
