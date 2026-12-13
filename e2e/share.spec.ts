@@ -12,7 +12,7 @@ test("link previews use a JPG that social apps can show", async ({ page }) => {
 
 test("robots.txt and sitemap.xml list the public pages", async ({ request }) => {
   const robots = await (await request.get("/robots.txt")).text();
-  expect(robots).toContain("Disallow: /labels");
+  expect(robots).toContain("Disallow: /admin");
   const sitemap = await (await request.get("/sitemap.xml")).text();
   for (const a of shown) expect(sitemap).toContain(`/artworks/${a.code}</loc>`);
 });

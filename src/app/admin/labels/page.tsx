@@ -1,27 +1,34 @@
 import type { Metadata } from "next";
 import { LabelQr, PrintedAddress, PrintedOriginNotice } from "@/components/label-qr";
 import { PrintButton } from "@/components/print-button";
+import { requireAdmin } from "@/lib/admin/access";
 import { getExhibitionOrder } from "@/lib/artworks/repository";
 import { mediumLabel, themeLabel, type PublicArtwork } from "@/lib/artworks/schema";
+import { AdminNav } from "../admin-nav";
 
 export const metadata: Metadata = {
-  title: "In nhãn tranh",
+  title: "In nhãn tranh · Quản trị",
   robots: { index: false, follow: false },
 };
 
+/** Reads the session and may redirect or answer 404 before anything renders, so the page blocks rather than streams. */
+export const instant = false;
+
 /**
- * Wall labels for the real exhibition, four A6 labels to an A4 landscape sheet. For the organisers: not linked
- * from the site's menus. Following museum label guides (MGNSW, Smithsonian accessible design): text at least
+ * Wall labels for the real exhibition, four A6 labels to an A4 landscape sheet. For the organisers only: admin
+ * accounts, like the rest of /admin (the old address /labels redirects here, see next.config.ts). Following museum label guides (MGNSW, Smithsonian accessible design): text at least
  * 16-18 pt, sans-serif for the details, no italics, dark on white; the QR code sits beside the text and stays
  * secondary to it. The number matches "Tranh số …" on the phone and the 3D gallery's order.
  */
 export default async function LabelsPage() {
+  await requireAdmin("/admin/labels");
   const entries = await getExhibitionOrder();
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 print:m-0 print:max-w-none print:p-0">
       <div className="mb-8 space-y-3 print:hidden">
         <h1 className="font-display text-3xl font-bold">In nhãn tranh</h1>
+        <AdminNav current="/admin/labels" />
         <p className="max-w-2xl text-ink-soft">
           {entries.length} nhãn, 4 nhãn một tờ A4 ngang, cắt ra mỗi nhãn cỡ A6 (14,8 × 10,5 cm). Treo tranh với tâm tranh
           cao khoảng 1,45–1,5 m. Dán nhãn ở phía người xem đi tới trước, cách mép khung 5–10 cm, tâm nhãn cao khoảng

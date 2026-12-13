@@ -1,12 +1,12 @@
 "use server";
 
 import { z } from "zod";
-import { getCurrentProfile, type Profile } from "@/lib/auth/session";
 import { checkSubmissionLimit } from "@/lib/limits";
 import { adminSupabase } from "@/lib/supabase/admin";
 import { checkImage } from "./check-image";
 import { newArtworkCode } from "./codes";
-import { makeThumbnail, thumbPath } from "./thumbnail";
+import { ORIGINALS_BUCKET as BUCKET, failed, poster, storeThumbnail, type AdminClient } from "./posting";
+import { thumbPath } from "./thumbnail";
 import { IMAGE_TYPES, originalPath, submissionSchema, type ImageType } from "./submission";
 
 /**
@@ -22,29 +22,8 @@ import { IMAGE_TYPES, originalPath, submissionSchema, type ImageType } from "./s
  * AI checks (src/lib/ai) are not called on students' drawings until D6 is decided and the rules page says so.
  */
 
-const BUCKET = "originals";
-const TRY_LATER = "Chưa gửi được, em thử lại sau ít phút nhé.";
-
-/**
- * The student only sees TRY_LATER; the real reason goes to the server log (the `npm run dev` terminal, Vercel's
- * logs). Only the step and Supabase's error: no ids, paths or form text, which could identify a child.
- */
-function failed(step: string, error?: { message: string; code?: string } | null): { error: string } {
-  console.error(`[submit] ${step} failed`, error ? `${error.code ?? ""} ${error.message}`.trim() : "");
-  return { error: TRY_LATER };
-}
-
 export type StartResult = { error: string } | { artworkId: string; path: string; token: string };
 export type FinishResult = { error: string } | { code: string };
-
-/** The account may post only once a teacher has confirmed it (D5). */
-async function poster(): Promise<{ profile: Profile } | { error: string }> {
-  const profile = await getCurrentProfile();
-  if (!profile) return { error: "Em cần đăng nhập lại rồi gửi tranh." };
-  if (profile.status === "pending") return { error: "Tài khoản của em đang chờ giáo viên xác nhận nên chưa đăng được tranh." };
-  if (profile.status === "locked") return { error: "Tài khoản đang bị khoá nên chưa đăng được tranh." };
-  return { profile };
-}
 
 export async function startSubmission(fields: Record<string, string>): Promise<StartResult> {
   const who = await poster();
@@ -97,7 +76,7 @@ export async function startSubmission(fields: Record<string, string>): Promise<S
 
 /** Inserts a pending work with a fresh code, trying again if the code is taken. */
 async function insertWithNewCode(
-  admin: NonNullable<ReturnType<typeof adminSupabase>>,
+  admin: AdminClient,
   row: Record<string, string | null>,
 ): Promise<{ id: string } | { error: string }> {
   for (let attempt = 0; attempt < 5; attempt++) {
@@ -159,17 +138,7 @@ export async function finishSubmission(artworkId: string, imageType: string): Pr
     return { error: check.message };
   }
 
-  // The small picture for "Tác phẩm của tôi" (P2.5). Not worth failing the submission over: the list then shows
-  // "no preview" for this work.
-  try {
-    const thumb = await makeThumbnail(bytes);
-    const { error: thumbError } = await admin.storage
-      .from(BUCKET)
-      .upload(thumbPath(path), thumb, { contentType: "image/webp", upsert: true });
-    if (thumbError) failed("finish: upload thumbnail", thumbError);
-  } catch (e) {
-    failed("finish: make thumbnail", e instanceof Error ? e : null);
-  }
+  await storeThumbnail(admin, path, bytes);
 
   const { error: updateError } = await admin
     .from("artworks")

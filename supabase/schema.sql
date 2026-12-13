@@ -3,7 +3,7 @@
 --
 -- So far: profiles (P2.1–P2.3), artworks with its private storage bucket (P2.4), and the admin side: review,
 -- audit_log, public pictures, works, accounts (P3.1–P3.5), AI review help (P4.3), statistics (P3.9), tours (P3.6)
--- and narrations (P3.7), and reports from visitors (P2.8).
+-- narrations (P3.7), removal requests (P2.7) and reports from visitors (P2.8).
 
 -- ─── profiles ────────────────────────────────────────────────────────────────────────────────────────────
 -- One row per signed-in person, created at the welcome step once they have picked a display name and
@@ -1042,6 +1042,42 @@ end
 $$;
 revoke all on function public.admin_save_narration(text, text, text, text, timestamptz, boolean) from public;
 grant execute on function public.admin_save_narration(text, text, text, text, timestamptz, boolean) to authenticated;
+
+-- ─── removal requests (P2.7) ────────────────────────────────────────────────────────────────────────────
+-- A student asks for a work of theirs that is or was on show (approved, hidden) to be taken down; an admin does it
+-- on /admin/artworks with "Gỡ hẳn" (admin_set_artwork_status, P3.4). Works never shown (pending, changes_requested,
+-- rejected) need nobody's approval: the student deletes them from "Tác phẩm của tôi" and the server removes the row
+-- and its files (src/lib/artworks/removal-actions.ts), logged as delete_own_work.
+-- The admin's list: artworks where removal_requested_at is not null and status in ('approved', 'hidden'), oldest
+-- first. Admins already read every work ("artworks: admins read"). No reason is asked: a child, or their parents,
+-- need not explain (the rules page promises removal "bất cứ lúc nào").
+alter table public.artworks add column if not exists removal_requested_at timestamptz;
+create index if not exists artworks_removal_requested on public.artworks (removal_requested_at)
+  where removal_requested_at is not null;
+
+-- Asks for removal, or withdraws the request (cancel). Only the work's owner, whatever their account's status: a
+-- locked account keeps the right to have its drawings taken down. Returns nothing; P0002 if there is nothing to do.
+create or replace function public.request_artwork_removal(work_code text, cancel boolean default false) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  work_id uuid;
+begin
+  if (select auth.uid()) is null then
+    raise exception 'sign in first' using errcode = '42501';
+  end if;
+  update public.artworks a set removal_requested_at = case when cancel then null else now() end
+  where a.code = work_code and a.owner_id = (select auth.uid()) and a.status in ('approved', 'hidden')
+    and (case when cancel then a.removal_requested_at is not null else a.removal_requested_at is null end)
+  returning a.id into work_id;
+  if work_id is null then
+    raise exception 'nothing to change for this work' using errcode = 'P0002';
+  end if;
+  insert into public.audit_log (actor_id, action, artwork_id)
+  values ((select auth.uid()), case when cancel then 'cancel_removal' else 'request_removal' end, work_id);
+end
+$$;
+revoke all on function public.request_artwork_removal(text, boolean) from public;
+grant execute on function public.request_artwork_removal(text, boolean) to authenticated;
 
 -- ─── reports (P2.8) ─────────────────────────────────────────────────────────────────────────────────────
 -- A visitor tells the teachers something is wrong with a work on show, by picking a reason from a fixed list: no

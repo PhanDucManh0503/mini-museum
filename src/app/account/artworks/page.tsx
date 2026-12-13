@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { canEdit } from "@/lib/artworks/editing";
 import { OWNER_STATUS } from "@/lib/artworks/owner-status";
+import { removalKind } from "@/lib/artworks/removal";
 import { listMyArtworks } from "@/lib/artworks/repository";
 import { themeLabel } from "@/lib/artworks/schema";
 import { requireProfile } from "@/lib/auth/session";
+import { RemovalControls } from "./removal-controls";
 
 export const metadata: Metadata = { title: "Tác phẩm của tôi", robots: { index: false } };
 
@@ -20,7 +23,10 @@ const TONE = {
 
 const DATE = new Intl.DateTimeFormat("vi-VN", { day: "numeric", month: "numeric", year: "numeric", timeZone: "Asia/Ho_Chi_Minh" });
 
-/** P2.5: a student's own works and where each stands, with the teacher's note when there is one. */
+/**
+ * P2.5: a student's own works and where each stands, with the teacher's note when there is one. P2.6: edit; P2.7:
+ * delete a work never shown, or ask for one on show to be taken down.
+ */
 export default async function MyArtworksPage() {
   const profile = await requireProfile("/account/artworks");
   const works = await listMyArtworks();
@@ -90,6 +96,18 @@ export default async function MyArtworksPage() {
                       {w.reviewNote}
                     </p>
                   )}
+                  {canPost && canEdit(w.status) && (
+                    <Link
+                      href={`/account/artworks/${w.code}/edit`}
+                      className={
+                        w.status === "changes_requested"
+                          ? "mt-3 inline-block rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white transition hover:bg-accent/90"
+                          : "mt-2 inline-block text-sm font-semibold text-accent underline underline-offset-2"
+                      }
+                    >
+                      {w.status === "changes_requested" ? "Sửa và gửi lại" : "Sửa"}
+                    </Link>
+                  )}
                   {w.status === "approved" && (
                     <Link
                       href={`/artworks/${w.code}`}
@@ -97,6 +115,13 @@ export default async function MyArtworksPage() {
                     >
                       Xem trong triển lãm
                     </Link>
+                  )}
+                  {removalKind(w.status) !== "none" && (
+                    <RemovalControls
+                      code={w.code}
+                      kind={removalKind(w.status) as "delete" | "request"}
+                      requested={w.removalRequestedAt !== null}
+                    />
                   )}
                 </div>
               </li>

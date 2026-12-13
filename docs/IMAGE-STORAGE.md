@@ -1,15 +1,20 @@
 # Lưu trữ và quản lý ảnh
 
-Tài liệu thiết kế cho phần ảnh: học sinh tải tranh lên, admin duyệt, người xem xem tranh (2D, phòng 3D, quá trình vẽ), và nhập ảnh có sẵn từ Google Drive. Liên quan tới các việc DB.2–DB.4, DB.6, P2.4–P2.7, P3.3–P3.4, 3D.3, QV.3–QV.4 trong [PLAN.md](PLAN.md).
+Thiết kế phần ảnh: học sinh tải tranh lên, admin duyệt, người xem xem tranh (2D, phòng 3D, quá trình vẽ), nhập ảnh
+có sẵn từ Google Drive. Việc liên quan trong [PLAN.md](PLAN.md): DB.2–DB.4, DB.6, P2.4–P2.7, P3.3–P3.4, 3D.3, QV.3–QV.4.
 
 ## Tóm tắt quyết định
 
-- **Ảnh lưu ở Supabase Storage**, cùng chỗ với đăng nhập và cơ sở dữ liệu. Quyền truy cập ảnh viết bằng luật trong cơ sở dữ liệu (RLS), giống quyền của bảng.
-- **Google Drive chỉ là chỗ thầy cô gom và scan tranh gốc.** Ảnh được nhập sang Storage một lần bằng script; web không đọc ảnh thẳng từ Drive (lý do ở [cuối tài liệu](#vì-sao-không-đọc-ảnh-thẳng-từ-google-drive)).
-- **Ba kho (bucket):** `originals` riêng tư (ảnh gốc, ảnh chờ duyệt), `artworks` và `process` công khai (chỉ chứa ảnh đã duyệt). Thêm kho thứ tư `narrations` công khai cho file thuyết minh admin tải lên (P3.7, xem DATABASE.md).
-- **Học sinh tải ảnh thẳng lên Storage** bằng link tải lên do máy chủ cấp, không đi qua máy chủ Vercel (Vercel giới hạn dữ liệu gửi lên mỗi request khoảng 4,5 MB).
-- **Ảnh công khai được tạo một lần lúc admin duyệt** (WebP, hai cỡ), không tạo lại mỗi lần có người xem.
-- **Cơ sở dữ liệu chỉ lưu đường dẫn trong kho** (vd. `artworks/n6c2go/v1/display.webp`), không lưu link đầy đủ. Đổi sang dịch vụ khác (vd. Cloudflare R2) thì chỉ sửa một hàm tạo link.
+- **Ảnh lưu ở Supabase Storage**, cạnh đăng nhập và cơ sở dữ liệu; quyền truy cập ảnh viết bằng RLS như quyền của bảng.
+- **Google Drive chỉ là chỗ thầy cô gom và scan tranh gốc.** Script nhập ảnh sang Storage một lần; web không đọc ảnh
+  thẳng từ Drive ([lý do](#vì-sao-không-đọc-ảnh-thẳng-từ-google-drive)).
+- **Kho (bucket):** `originals` riêng tư (ảnh gốc, ảnh chờ duyệt); `artworks`, `process` công khai (chỉ ảnh đã duyệt);
+  thêm `narrations` công khai cho file thuyết minh admin tải lên (P3.7, xem [DATABASE.md](DATABASE.md)).
+- **Học sinh tải ảnh thẳng lên Storage** bằng link tải lên máy chủ cấp, không qua Vercel (Vercel giới hạn dữ liệu gửi
+  lên khoảng 4,5 MB mỗi request).
+- **Ảnh công khai tạo một lần lúc admin duyệt** (WebP, hai cỡ), không tạo lại mỗi lượt xem.
+- **Cơ sở dữ liệu chỉ lưu đường dẫn trong kho** (vd. `artworks/n6c2go/v1/display.webp`), không lưu link đầy đủ; đổi
+  dịch vụ (vd. Cloudflare R2) chỉ sửa một hàm tạo link.
 
 ## Kiến trúc tổng quan
 
@@ -45,9 +50,9 @@ flowchart TB
   GD --> IMP --> ORI & PUB & DB
 ```
 
-- Người xem không bao giờ chạm vào `originals`; học sinh chỉ ghi vào đó bằng link máy chủ cấp, không đọc trực tiếp.
-- Mọi thay đổi (duyệt, ẩn, gỡ) đi qua Next.js trên máy chủ, nơi kiểm tra vai trò admin và ghi `audit_log`.
-- Giai đoạn 4: AI kiểm duyệt (Gemini) đọc ảnh chờ duyệt bằng link xem tạm do máy chủ cấp, không có quyền vào kho.
+- Người xem không bao giờ chạm `originals`; học sinh chỉ ghi vào đó bằng link máy chủ cấp, không đọc trực tiếp.
+- Mọi thay đổi (duyệt, ẩn, gỡ) qua Next.js trên máy chủ: kiểm tra vai trò admin, ghi `audit_log`.
+- Giai đoạn 4: AI kiểm duyệt (Gemini) đọc ảnh chờ duyệt bằng link xem tạm máy chủ cấp, không có quyền vào kho.
 
 ## Sắp xếp file trong Storage
 
@@ -55,6 +60,7 @@ flowchart TB
 originals/                     riêng tư: chỉ chủ tranh (qua máy chủ) và admin
   {owner_id}/{artwork_id}/
     original.jpg               ảnh học sinh tải lên (đã nén trên máy, cạnh dài ≤ 3000 px)
+    original-<ngẫu nhiên>.jpg  ảnh học sinh thay khi sửa tranh (P2.6); ảnh cũ bị xoá
     thumb.webp                 ảnh nhỏ (cạnh dài 480 px) cho trang "Tác phẩm của tôi" (P2.5), tạo lúc gửi
     process-1.jpg … -N.jpg     ảnh quá trình vẽ đã nắn trên trình duyệt (nếu có)
 
@@ -68,8 +74,9 @@ process/                       công khai: quá trình vẽ của tranh đã duy
     1.webp … N.webp            cùng khung với display.webp
 ```
 
-- `{code}` là mã 6 ký tự cố định của tranh (giống link và mã QR); `{artwork_id}` là id nội bộ.
-- **`v{n}` là số phiên bản ảnh.** Admin thay ảnh thì tăng `n` và ghi file mới, không ghi đè file cũ. Nhờ vậy file công khai không bao giờ đổi nội dung, nên CDN và trình duyệt được phép giữ lâu (`Cache-Control: max-age=31536000, immutable`).
+- `{code}`: mã 6 ký tự cố định của tranh (như trong link và mã QR); `{artwork_id}`: id nội bộ.
+- **`v{n}` là phiên bản ảnh:** admin thay ảnh thì tăng `n`, ghi file mới, không ghi đè. File công khai không bao giờ đổi
+  nội dung nên CDN và trình duyệt giữ lâu được (`Cache-Control: max-age=31536000, immutable`).
 - File trong `originals` không bao giờ công khai, kể cả sau khi duyệt: đó là bản để in hoặc tạo lại ảnh công khai.
 
 ### Ai được làm gì
@@ -81,11 +88,13 @@ process/                       công khai: quá trình vẽ của tranh đã duy
 | Admin (qua máy chủ) | đọc bằng link xem tạm (10 phút), xoá | ghi, xoá |
 | Máy chủ (khóa service role, chỉ ở server) | đọc, ghi, xoá | ghi, xoá |
 
-Luật trên `storage.objects` (RLS): `originals` không có luật nào cho học sinh hay người xem, chỉ máy chủ (khoá bí mật) đọc và ghi; học sinh tải lên bằng link máy chủ cấp, xem ảnh nhỏ của tranh mình bằng link xem tạm máy chủ ký (P2.5). `artworks`, `process` đọc công khai, chỉ service role được ghi.
+RLS trên `storage.objects`: `originals` không có luật cho học sinh hay người xem, chỉ máy chủ (khoá bí mật) đọc, ghi;
+học sinh xem ảnh nhỏ tranh mình bằng link xem tạm máy chủ ký (P2.5). `artworks`, `process`: đọc công khai, chỉ service
+role ghi.
 
 ## Dữ liệu liên quan tới ảnh
 
-Bổ sung cho các bảng đã liệt kê ở DB.2 (chỉ ghi các cột về ảnh):
+Chỉ các cột về ảnh, bổ sung cho các bảng ở DB.2:
 
 ```mermaid
 erDiagram
@@ -127,9 +136,10 @@ erDiagram
   }
 ```
 
-`repository.ts` đổi đường dẫn thành link bằng một hàm duy nhất (vd. `publicImageUrl(path)`), nên `PublicArtwork` vẫn có `imageUrl` và `processFrames` như bây giờ; trang và phòng 3D không phải sửa.
+`repository.ts` đổi đường dẫn thành link bằng một hàm duy nhất (vd. `publicImageUrl(path)`): `PublicArtwork` giữ
+`imageUrl`, `processFrames` như hiện tại, trang và phòng 3D không phải sửa.
 
-Trạng thái `changes_requested` ("cần sửa", P2.5) chưa có trong `ArtworkStatusSchema`; thêm vào khi viết DB.2.
+Trạng thái `changes_requested` ("cần sửa", P2.5) chưa có trong `ArtworkStatusSchema`; thêm khi viết DB.2.
 
 ## Vòng đời của một bức tranh
 
@@ -149,9 +159,14 @@ stateDiagram-v2
   removed --> [*]: xoá ảnh gốc sau 30 ngày
 ```
 
-- **Ảnh công khai chỉ tồn tại khi tranh đang `approved`.** Duyệt thì tạo ảnh trong `artworks`, `process`; ẩn hoặc gỡ thì xoá chúng (link ảnh cũ trả 404), còn trang tác phẩm và mã QR vẫn hiện thông báo như bây giờ. Hiện lại thì tạo lại ảnh từ bản gốc.
+- **Ảnh công khai chỉ tồn tại khi tranh `approved`.** Duyệt: tạo ảnh trong `artworks`, `process`. Ẩn hoặc gỡ: xoá chúng
+  (link ảnh cũ trả 404), trang tác phẩm và mã QR vẫn hiện thông báo như hiện tại. Hiện lại: tạo lại ảnh từ bản gốc.
 - Gỡ (`removed`) gồm cả khi admin xử lý yêu cầu xoá của học sinh (P2.7, P3.4).
-- **Học sinh sửa tranh đã duyệt (P2.6):** nếu chỉ sửa chữ thì bản đang hiện giữ nguyên tới khi admin duyệt lại; nếu thay ảnh thì ảnh mới nằm ở `originals`, bản cũ vẫn hiện, duyệt xong mới đổi sang `v{n+1}`. (Cần chốt khi làm P2.6.)
+- **Học sinh sửa tranh (P2.6):** chỉ tranh `pending`, `changes_requested` (gửi lại thành `pending`). Ảnh mới tải lên tên
+  mới `original-<ngẫu nhiên>.<đuôi>`; kiểm tra xong mới thay `original_path` và xoá ảnh cũ. AI (P4.3) và link xem tạm
+  của admin gắn với đường dẫn nên nhận ra ảnh mới. Duyệt xong mới tạo `v{n+1}` như mọi lần duyệt.
+- **Sửa tranh đã duyệt (P2.11, chưa làm):** bản đang hiện giữ nguyên (QR đã in vẫn mở được) tới khi admin duyệt phần
+  sửa; cần chỗ lưu phần sửa đang chờ và sửa hàng chờ duyệt. Tạm thời giáo viên sửa giúp ở `/admin/artworks`.
 
 ## Luồng: học sinh đăng tranh
 
@@ -181,8 +196,8 @@ sequenceDiagram
   APP-->>B: "Đã gửi, đang chờ duyệt"
 ```
 
-- Tranh `pending` mà sau 24 giờ vẫn chưa có file (học sinh tắt máy giữa chừng) thì một lịch dọn dẹp xoá đi (Vercel Cron hoặc `pg_cron`).
-- Trình duyệt tự nén ảnh nên điện thoại 4G tải lên nhanh; máy chủ vẫn kiểm tra lại, không tin trình duyệt.
+- Tranh `pending` sau 24 giờ vẫn chưa có file (học sinh bỏ dở) thì lịch dọn dẹp xoá (Vercel Cron hoặc `pg_cron`).
+- Trình duyệt tự nén ảnh để điện thoại 4G tải lên nhanh; máy chủ vẫn kiểm tra lại, không tin trình duyệt.
 
 ## Luồng: admin duyệt tranh
 
@@ -211,9 +226,10 @@ sequenceDiagram
   APP-->>B: tranh hiện ngay ở /gallery, phòng 3D, tour
 ```
 
-- `updateTag` chỉ dùng được trong Server Action (Next.js 16); nếu làm bằng Route Handler thì dùng `revalidateTag("artworks", { expire: 0 })`.
-- Nếu bước tạo ảnh lỗi giữa chừng thì không đổi trạng thái: tranh vẫn `pending`, admin bấm lại được.
-- Từ chối / yêu cầu sửa: chỉ đổi trạng thái, ghi lý do và `audit_log`; không đụng tới ảnh.
+- `updateTag` chỉ dùng được trong Server Action (Next.js 16); Route Handler thì dùng
+  `revalidateTag("artworks", { expire: 0 })`.
+- Tạo ảnh lỗi giữa chừng thì không đổi trạng thái: tranh vẫn `pending`, admin bấm lại được.
+- Từ chối / yêu cầu sửa: chỉ đổi trạng thái, ghi lý do và `audit_log`; không đụng ảnh.
 
 ## Luồng: người xem tải ảnh
 
@@ -237,7 +253,8 @@ sequenceDiagram
   PUB-->>NX: ảnh (cho phép đọc pixel: CORS, cần cho WebGL và canvas)
 ```
 
-Ảnh 2D đi qua `next/image`, nên Supabase chỉ phải gửi mỗi ảnh một lần cho mỗi cỡ; phần lớn lượt xem lấy từ cache của Vercel. Thêm tên miền ảnh của Supabase vào `images.remotePatterns` trong `next.config.ts`.
+Ảnh 2D qua `next/image` nên Supabase chỉ gửi mỗi ảnh một lần cho mỗi cỡ; phần lớn lượt xem lấy từ cache Vercel. Thêm
+tên miền ảnh Supabase vào `images.remotePatterns` trong `next.config.ts`.
 
 ## Luồng: nhập tranh có sẵn từ Google Drive
 
@@ -253,31 +270,41 @@ flowchart TD
   R --> K[Kiểm tra trên /gallery rồi mới in mã QR]
 ```
 
-Script chạy lại được nhiều lần (bỏ qua ảnh đã nhập, nhận ra nhờ id file Drive lưu trong `audit_log` hoặc một cột riêng).
+Script chạy lại được (bỏ qua ảnh đã nhập, nhận ra nhờ id file Drive lưu trong `audit_log` hoặc một cột riêng).
 
 ### Đang dùng (trước khi có Supabase): `npm run import:drive`
 
 Bản đơn giản của luồng trên, đã chạy cho 37 tranh đầu tiên:
 
-- **Đọc thư mục Drive công khai** (ai có link xem được) qua trang xem thư mục của Drive, không cần API key. Id thư mục lưu trong `src/lib/artworks/catalog.json`. Thư mục rất lớn hoặc thư mục riêng tư thì dùng tài khoản dịch vụ như sơ đồ trên.
-- **Phân loại theo đường dẫn thư mục:** `2D/anime|manga|game/…` và `Chân dung/…` thành khu trưng bày; thư mục con là chất liệu (bút bi xanh, chì màu…) hoặc tên game. Tên tranh tạm lấy từ tên file; file kiểu Zalo (`1796890791427_….jpg`) thành "Chưa đặt tên".
-- **Mã 6 ký tự tính từ id file Drive**, nên chạy lại hay chạy trên máy khác vẫn ra cùng mã, QR đã in không đổi.
-- **Ảnh:** bản gốc tải về `.cache/drive/` (không đưa lên git); từ đó tạo `public/artworks/<mã>.webp` (2000 px) và `public/artworks/tex/<mã>.webp` (1024 px, cho phòng 3D), xoay theo EXIF rồi bỏ toàn bộ EXIF (kể cả GPS).
-- **Sửa tay trong `catalog.json`:** `title`, `artistName`, `description`, `status`, `drive.rotate` (90/180/270 cho ảnh chụp ngang). Chạy lại script không ghi đè các trường này, chỉ thêm file mới. Đổi `rotate` thì chạy `npm run import:drive -- --force` để tạo lại ảnh.
-- **File bỏ qua** (vd. ảnh chụp trùng) ghi vào `ignored` để lần sau không bị thêm lại. File bị xoá khỏi Drive thì script chỉ cảnh báo, không tự gỡ tranh.
-- Ảnh hiển thị đang nằm trong repo (khoảng 17 MB cho 37 tranh). Khi có Supabase (DB.6), script ghi vào Storage thay cho `public/artworks/`.
+- **Đọc thư mục Drive công khai** (ai có link xem được) qua trang xem thư mục của Drive, không cần API key; id thư mục
+  lưu trong `src/lib/artworks/catalog.json`. Thư mục rất lớn hoặc riêng tư thì dùng tài khoản dịch vụ như sơ đồ trên.
+- **Phân loại theo đường dẫn thư mục:** `2D/anime|manga|game/…` và `Chân dung/…` thành khu trưng bày; thư mục con là
+  chất liệu (bút bi xanh, chì màu…) hoặc tên game. Tên tranh tạm lấy từ tên file; file kiểu Zalo
+  (`1796890791427_….jpg`) thành "Chưa đặt tên".
+- **Mã 6 ký tự tính từ id file Drive** nên chạy lại hay chạy máy khác vẫn ra cùng mã, QR đã in không đổi.
+- **Ảnh:** bản gốc tải về `.cache/drive/` (không lên git), từ đó tạo `public/artworks/<mã>.webp` (2000 px) và
+  `public/artworks/tex/<mã>.webp` (1024 px, phòng 3D); xoay theo EXIF rồi bỏ toàn bộ EXIF (kể cả GPS).
+- **Sửa tay trong `catalog.json`:** `title`, `artistName`, `description`, `status`, `drive.rotate` (90/180/270 cho ảnh
+  chụp ngang); chạy lại script không ghi đè các trường này, chỉ thêm file mới. Đổi `rotate` thì chạy
+  `npm run import:drive -- --force` để tạo lại ảnh.
+- **File bỏ qua** (vd. ảnh chụp trùng) ghi vào `ignored` để không bị thêm lại. File bị xoá khỏi Drive: script chỉ cảnh
+  báo, không tự gỡ tranh.
+- Ảnh hiển thị đang nằm trong repo (khoảng 17 MB cho 37 tranh). Có Supabase (DB.6) thì script ghi vào Storage thay cho
+  `public/artworks/`.
 
 ## Vì sao không đọc ảnh thẳng từ Google Drive
 
-1. **Phòng 3D và quá trình vẽ hỏng:** WebGL và canvas cần đọc pixel của ảnh, link ảnh Drive không cho phép (không có CORS).
-2. **Link không ổn định:** kiểu link `drive.google.com/uc?...` không phải API chính thức, Google đã từng đổi cách hoạt động; ảnh nhiều người xem cùng lúc có thể bị chặn "quá nhiều lượt tải", đúng lúc đông người nhất.
+1. **Phòng 3D và quá trình vẽ hỏng:** WebGL và canvas cần đọc pixel, link ảnh Drive không cho (không có CORS).
+2. **Link không ổn định:** link `drive.google.com/uc?...` không phải API chính thức, Google đã từng đổi cách hoạt động;
+   ảnh nhiều người xem cùng lúc có thể bị chặn "quá nhiều lượt tải", đúng lúc đông người nhất.
 3. **Không có ảnh nhiều cỡ:** Drive chỉ trả ảnh gốc vài MB, điện thoại 4G tải chậm.
-4. **Phân quyền không theo web:** quyền Drive tính theo tài khoản Google và link chia sẻ, không theo vai trò học sinh/admin; lỡ chia sẻ "ai có link cũng xem được" là lộ ảnh chờ duyệt của học sinh.
+4. **Phân quyền không theo web:** quyền Drive theo tài khoản Google và link chia sẻ, không theo vai trò học sinh/admin;
+   lỡ chia sẻ "ai có link cũng xem được" là lộ ảnh chờ duyệt.
 5. **Học sinh tải lên phiền:** phải qua Drive API và tài khoản dịch vụ, mọi file dồn vào 15 GB của một tài khoản Google.
 
 ## Dung lượng và chi phí (ước tính)
 
-Số liệu các gói miễn phí hay thay đổi: kiểm tra lại trang giá của Supabase, Vercel, Cloudflare trước khi chốt.
+Số liệu gói miễn phí hay đổi: kiểm tra lại trang giá Supabase, Vercel, Cloudflare trước khi chốt.
 
 | | Ước tính | Ghi chú |
 |---|---|---|
@@ -288,10 +315,11 @@ Số liệu các gói miễn phí hay thay đổi: kiểm tra lại trang giá c
 
 ## Việc cần làm
 
-- DB.2: thêm các cột ảnh, bảng `artwork_process_frames`, trạng thái `changes_requested`.
-- DB.3: luật RLS cho `storage.objects` như bảng "Ai được làm gì".
+- DB.2: thêm cột ảnh, bảng `artwork_process_frames`, trạng thái `changes_requested`.
+- DB.3: RLS cho `storage.objects` theo bảng [Ai được làm gì](#ai-được-làm-gì).
 - DB.4: tạo 3 bucket, hàm `publicImageUrl()`, cấu hình `images.remotePatterns`.
-- DB.6: đổi `scripts/import-drive.mjs` (đang ghi `catalog.json`) sang ghi cơ sở dữ liệu và Storage theo luồng nhập từ Drive.
+- DB.6: đổi `scripts/import-drive.mjs` (đang ghi `catalog.json`) sang ghi cơ sở dữ liệu và Storage theo luồng nhập từ
+  Drive.
 - P2.4, QV.3: luồng đăng tranh (link tải lên, báo đã xong, dọn tranh bỏ dở).
 - P3.3, P3.4: luồng duyệt (tạo WebP bằng `sharp`, `updateTag`), ẩn/gỡ xoá ảnh công khai.
-- 3D.3: phòng 3D đã dùng ảnh 1024 px (`textureUrl`); khi có Storage thì trỏ sang `texture.webp`.
+- 3D.3: phòng 3D đã dùng ảnh 1024 px (`textureUrl`); có Storage thì trỏ sang `texture.webp`.

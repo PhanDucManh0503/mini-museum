@@ -7,6 +7,10 @@ const nextConfig: NextConfig = {
   productionBrowserSourceMaps: false,
   poweredByHeader: false,
   partialPrefetching: true,
+  // The label sheet moved into the admin area (admins only); old bookmarks still find it, after signing in.
+  async redirects() {
+    return [{ source: "/labels", destination: "/admin/labels", permanent: false }];
+  },
   // On Vercel every new (image, width) pair is one paid transformation (5,000 a month on Hobby), so the
   // site uses few widths and keeps the results for a month: about 4 per artwork instead of up to 15.
   images: {

@@ -27,4 +27,6 @@ test("the other admin pages, the AI check and the export are behind the same sig
   await expect(page).toHaveURL(/\/login\?next=%2Fadmin%2Fnarration$/);
   await page.goto("/admin/assistant");
   await expect(page).toHaveURL(/\/login\?next=%2Fadmin%2Fassistant$/);
+  await page.goto("/admin/labels");
+  await expect(page).toHaveURL(/\/login\?next=%2Fadmin%2Flabels$/);
 });
