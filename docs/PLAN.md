@@ -207,8 +207,7 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - `tours`, `tour_stops` (thứ tự điểm dừng); `reports` (báo cáo từ người xem); `artwork_views` (lượt xem, cho thống
     kê); `audit_log` (ai duyệt/ẩn/xóa gì, lúc nào).
   - Đã có (13/12/2026): `profiles`, `artworks`, `audit_log`, `artwork_checks` (P4.3), `artwork_views` (P3.9), `tours`
-    (P3.6: điểm dừng là mảng JSON, không tách `tour_stops`, lý do ở DATABASE.md), `narrations` (P3.7). Còn: `reports`
-    (P2.8).
+    (P3.6: điểm dừng là mảng JSON, không tách `tour_stops`, lý do ở DATABASE.md), `narrations` (P3.7), `reports` (P2.8).
 - [ ] **DB.3. Phân quyền ngay trong cơ sở dữ liệu (Row Level Security).** Cần: DB.2.
   - Người xem chỉ đọc tác phẩm đã duyệt. Học sinh chỉ thấy và sửa hồ sơ, tác phẩm của mình. Chỉ admin duyệt/ẩn/xóa tác
     phẩm, sửa tour, đổi vai trò, khóa tài khoản, đọc báo cáo và nhật ký.
@@ -332,13 +331,28 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     của tôi", hỏi lại một lần.
   - Đã thử (13/12/2026): xoá tranh chờ duyệt → mất dòng, thư mục `originals`, có `delete_own_work`; tranh đã duyệt →
     yêu cầu, huỷ, yêu cầu lại ghi đúng, tranh vẫn trưng bày tới khi admin gỡ; chưa đăng nhập gọi hàm bị từ chối.
-- [ ] **P2.8. Báo cáo nội dung:** nút "Báo cáo" trên trang tác phẩm, lưu vào bảng `reports`.
-  - Ghi chú (13/12/2026): bảng `reports` chưa có trong `schema.sql`. Lý do chọn trong danh sách cố định (không cho gõ
-    chữ tự do, như phòng 3D). Chốt các cột với nhantrnh, người làm P3.8. Việc này đang chặn P3.8.
-- [ ] **P2.9. Chống spam:** giới hạn số lần đăng tranh (vd. 10/ngày/tài khoản) và số lần gửi báo cáo; viết thành hàm
+- [x] **P2.8** · _PhanDucManh0503_ · **Báo cáo nội dung:** nút "Báo cáo" trên trang tác phẩm, lưu vào bảng `reports`.
+  - Ghi chú (13/12/2026): lý do chọn trong danh sách cố định (không cho gõ chữ tự do, như phòng 3D). Chốt các cột
+    với nhantrnh, người làm P3.8.
+  - Đã làm: nút "Báo cáo" (song ngữ) dưới tranh trên `/artworks/<mã>`, hộp thoại chọn 1 trong 5 lý do
+    (`src/lib/reports/reasons.ts`: lộ thông tin cá nhân, không phải tranh tự vẽ, bạo lực/phản cảm, chế giễu/bắt nạt,
+    khác), không có ô gõ chữ, không cần đăng nhập. **Bảng `reports`:** `id`, `code` (không phải khoá ngoại, vì 37
+    tranh còn ở `catalog.json`), `reason`, `count`, `first_at`, `last_at`, `status` (`open` / `resolved`),
+    `resolved_at`, `resolved_by`. Mỗi cặp (mã, lý do) đang `open` chỉ có một dòng, báo lại thì `count` + 1: không lưu
+    gì về người gửi và bảng không phình khi bị spam. Admin đọc thẳng (policy "admins read"); đánh dấu đã xử lý (P3.8)
+    cần một hàm `security definer` bên admin, để nhantrnh viết. Ghi bằng `report_artwork(work_code, reason)`, chỉ
+    `service_role` gọi được, qua Server Action `src/lib/reports/actions.ts` (chỉ tranh đang trưng bày). Trang quy định
+    mục "bao-cao" nói tới nút này.
+  - Đã thử (13/12/2026): báo cáo lưu đúng, báo lại cùng lý do gộp thành `count` + 1, khoá công khai không gọi được
+    hàm ghi.
+- [x] **P2.9. Chống spam:** giới hạn số lần đăng tranh (vd. 10/ngày/tài khoản) và số lần gửi báo cáo; viết thành hàm
   dùng chung cho P2.4 và P2.8.
   - Ghi chú (13/12/2026): phần đăng tranh đã có (`checkSubmissionLimit` trong `src/lib/limits.ts`); mở rộng file này
     cho báo cáo. Người báo cáo có thể chưa đăng nhập, nên cần giới hạn không dựa vào tài khoản.
+  - Đã làm: `checkReportLimit()` trong `src/lib/limits.ts`, 10 báo cáo/giờ cho mỗi địa chỉ mạng, đếm trong bộ nhớ máy
+    chủ bằng mã băm của địa chỉ (không ghi ra đâu, quên khi khởi động lại; trên Vercel mỗi bản chạy đếm riêng). Chặn
+    chính nằm ở bảng: báo lại chỉ tăng `count`. Trình duyệt nhớ tranh đã báo (localStorage) để không gửi lại. Đăng
+    tranh: 10 tranh/24 giờ/tài khoản (P2.4).
 - [ ] **P2.10. Test Playwright:** đăng nhập → đăng tranh → thấy trạng thái chờ duyệt → người xem không thấy tranh đó.
   Cần: P2.4.
 - [ ] **P2.11. Sửa tranh đã duyệt:** bản đang trưng bày giữ nguyên (QR đã in vẫn mở được) tới khi admin duyệt phần sửa,

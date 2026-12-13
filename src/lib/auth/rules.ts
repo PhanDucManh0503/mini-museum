@@ -105,7 +105,8 @@ export const RULE_SECTIONS: readonly RuleSection[] = [
     id: "bao-cao",
     title: "Báo cáo nội dung không phù hợp",
     blocks: [
-      "Nếu em thấy một bức tranh hay tên hiển thị không phù hợp, hoặc thấy thông tin cá nhân của ai đó, em hãy báo cho giáo viên mỹ thuật hoặc gửi email tới địa chỉ liên hệ bên dưới, kèm đường dẫn tới trang đó. Thầy cô sẽ xem và ẩn nội dung nếu cần.",
+      "Dưới mỗi bức tranh có nút \"Báo cáo\": chọn lý do rồi gửi, không cần đăng nhập. Báo cáo không ghi tên hay thông tin gì của người gửi.",
+      "Nếu em thấy một tên hiển thị không phù hợp, hoặc thấy thông tin cá nhân của ai đó, em cũng có thể báo cho giáo viên mỹ thuật hoặc gửi email tới địa chỉ liên hệ bên dưới, kèm đường dẫn tới trang đó. Thầy cô sẽ xem và ẩn nội dung nếu cần.",
     ],
   },
   {

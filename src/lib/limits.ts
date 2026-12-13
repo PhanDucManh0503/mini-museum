@@ -1,9 +1,10 @@
 import "server-only";
+import { createHash } from "node:crypto";
+import { CallLimiter } from "@/lib/ai/limits";
 import { adminSupabase } from "@/lib/supabase/admin";
 
 /**
- * Limits against spam and mistakes (P2.9). For now posting drawings (P2.4); reports (P2.8) will add theirs here.
- * Counted in the database, not in memory: Vercel runs many short-lived copies of the server.
+ * Limits against spam and mistakes (P2.9): posting drawings (P2.4) and sending reports (P2.8).
  */
 
 export const SUBMISSIONS_PER_DAY = 10;
@@ -27,4 +28,22 @@ export async function checkSubmissionLimit(userId: string, now = new Date()): Pr
   return (count ?? 0) < SUBMISSIONS_PER_DAY
     ? { ok: true }
     : { ok: false, message: `Mỗi ngày em đăng được tối đa ${SUBMISSIONS_PER_DAY} tranh. Em quay lại vào ngày mai nhé.` };
+}
+
+// ─── Reports (P2.8) ──────────────────────────────────────────────────────────────────────────────────────────
+// Visitors report without an account, and nothing about them is stored, so this limit cannot be counted in the
+// database. It lives in this server instance's memory, keyed by a hash of the sender's network address that is never
+// written anywhere, and forgets on restart; Vercel's copies each count on their own. It only slows one browser in a
+// loop. The real guard is in the table: a repeated report adds one to an existing row (supabase/schema.sql,
+// "reports"), so no amount of clicking makes it grow.
+
+export const REPORTS_PER_HOUR = 10;
+const reportLimiter = new CallLimiter(REPORTS_PER_HOUR, 60 * 60 * 1000);
+
+/** May this sender report again? `address` is the request's network address, or null when unknown. */
+export function checkReportLimit(address: string | null): LimitResult {
+  const key = createHash("sha256").update(address ?? "unknown").digest("hex");
+  return reportLimiter.take(key)
+    ? { ok: true }
+    : { ok: false, message: "Bạn đã gửi nhiều báo cáo rồi. Bạn thử lại sau ít phút nhé." };
 }
