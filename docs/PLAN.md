@@ -261,7 +261,9 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Xong khi: gửi xong, tác phẩm ở trạng thái chờ duyệt và chưa xuất hiện ở trang công khai.
   - Đã làm: `/account/artworks/new` (chỉ tài khoản `active`; link ở `/account`), hai Server Action trong `src/lib/artworks/actions.ts` (tạo tranh `pending` + link tải lên, rồi mở ảnh bằng `sharp` kiểm tra và ghi nhận), khoá bí mật chỉ ở `src/lib/supabase/admin.ts`, mã mới tránh cả 37 mã trong `catalog.json`. Ảnh: JPG/PNG/WebP, ≤ 10 MB, cạnh dài ≤ 3000 px, cạnh ngắn ≥ 400 px. Chưa gọi AI (`src/lib/ai`) trên tranh học sinh: chờ D6 và trang quy định (P4.2, P4.3). Lỗi phía máy chủ ghi ra log (`[submit] …`), học sinh chỉ thấy "Chưa gửi được".
   - Đã thử (13/12/2026): tài khoản `active` gửi tranh → "Đã gửi tranh, đang chờ giáo viên duyệt" kèm mã; trong bảng là `pending`, có ảnh gốc trong `originals`; `/artworks/<mã>` trả 404, `/gallery` không có tranh; khoá công khai không đọc được bảng `artworks` và kho `originals`.
-- [ ] **P2.5. Trang "Tác phẩm của tôi":** xem trạng thái (chờ duyệt / đã duyệt / cần sửa / bị từ chối, kèm lý do). Cần: P2.4.
+- [x] **P2.5. Trang "Tác phẩm của tôi":** xem trạng thái (chờ duyệt / đã duyệt / cần sửa / bị từ chối, kèm lý do). Cần: P2.4.
+  - Đã làm: `/account/artworks` (link ở `/account` và sau khi gửi tranh): ảnh nhỏ, tên, khu, ngày gửi, mã, nhãn trạng thái, lời nhắn của giáo viên (`review_note`), link "Xem trong triển lãm" khi đã duyệt. Đọc bằng `listMyArtworks()` trong `repository.ts` qua phiên của học sinh (RLS), không cache. Ảnh nhỏ `thumb.webp` (480 px) tạo lúc gửi tranh, xem bằng link tạm 1 giờ do máy chủ ký; kho `originals` vẫn đóng với học sinh. Không đổi `schema.sql`.
+  - Đã thử (13/12/2026): danh sách hiện đủ tranh, mới nhất trên cùng; tranh gửi sau P2.5 có ảnh nhỏ, tranh gửi trước hiện "Chưa có ảnh xem trước".
 - [ ] **P2.6. Sửa thông tin tác phẩm:** mã và QR giữ nguyên; sửa tác phẩm đã duyệt thì quay lại chờ duyệt. Cần: P2.5.
 - [ ] **P2.7. Yêu cầu xóa tác phẩm:** nút gửi yêu cầu và lưu yêu cầu (admin xử lý ở P3.4). Cần: P2.5.
 - [ ] **P2.8. Báo cáo nội dung:** nút "Báo cáo" trên trang tác phẩm, lưu vào bảng `reports`.
