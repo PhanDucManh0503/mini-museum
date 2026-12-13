@@ -192,6 +192,10 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Cơ sở dữ liệu chỉ lưu đường dẫn trong kho; một hàm `publicImageUrl()` tạo link.
   - Google Drive chỉ dùng để thầy cô gom tranh gốc, nhập sang kho bằng script (DB.6); web không đọc ảnh thẳng từ Drive.
 - [ ] **DB.5. Chuyển `repository.ts` sang đọc Supabase**, giữ nguyên tên và tham số các hàm. Trang và API không cần sửa. Cần: DB.2, DB.3.
+  - Phần đầu (13/12/2026, cùng P3.3): `repository.ts` gộp tranh trong `catalog.json` với tranh học sinh đăng đã được
+    duyệt, đọc qua `list_public_artworks()` (khóa công khai, chỉ trả cột người xem được thấy; tranh ẩn hoặc gỡ chỉ có
+    mã và trạng thái) trong `src/lib/artworks/published.ts`. Còn lại: chuyển 37 tranh của catalog vào bảng (DB.6)
+    rồi bỏ `catalog.json`.
 - [ ] **DB.6. Nhập tác phẩm của P1.1 vào cơ sở dữ liệu** ([luồng nhập](IMAGE-STORAGE.md#luồng-nhập-tranh-có-sẵn-từ-google-drive)): đổi `scripts/import-drive.mjs` từ ghi `catalog.json` + `public/artworks/` sang ghi bảng `artworks` + Storage; giữ nguyên mã 6 ký tự đang có để QR đã in vẫn mở được. Cần: P1.1, DB.5.
 - [ ] **DB.7. Sao lưu:** bật sao lưu tự động hoặc lịch xuất dữ liệu định kỳ; thử khôi phục một lần.
 - [ ] **DB.8. Không để project ngủ:** gói miễn phí tự tạm dừng sau 7 ngày không ai truy cập, làm mã QR đã in không mở được. Nâng gói Pro trong thời gian triển lãm hoặc đặt lịch gọi định kỳ.
@@ -247,12 +251,31 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
 
 ## Giai đoạn 3: Khu quản trị
 
-- [ ] **P3.1. Bảo vệ khu `/admin`:** chỉ tài khoản có vai trò `admin` hoặc `super_admin` vào được; kiểm tra ở cả máy chủ và cơ sở dữ liệu, không chỉ ẩn nút trên giao diện. Nên làm đầu tiên trong giai đoạn này.
+- [x] **P3.1** · _nhantrnh_ · **Bảo vệ khu `/admin`:** chỉ tài khoản có vai trò `admin` hoặc `super_admin` vào được; kiểm tra ở cả máy chủ và cơ sở dữ liệu, không chỉ ẩn nút trên giao diện. Nên làm đầu tiên trong giai đoạn này.
   - Xong khi: tài khoản học sinh gọi thẳng API quản trị cũng bị từ chối.
-- [ ] **P3.2. Trang tổng quan:** số tài khoản, số tác phẩm, số đang chờ duyệt, báo cáo chưa xử lý. Cần: P3.1.
-- [ ] **P3.3. Hàng chờ duyệt.** Cần: P3.1.
+  - Đã làm (13/12/2026): trang và Server Action kiểm tra bằng `src/lib/admin/access.ts` (admin hoặc super_admin,
+    tài khoản `active`; người khác thấy 404, chưa đăng nhập thì sang trang đăng nhập). Cơ sở dữ liệu kiểm tra lại bằng
+    `is_admin()` trong `supabase/schema.sql`: admin đọc được mọi hồ sơ và tranh, đọc ảnh gốc, ghi kho ảnh công khai,
+    và chỉ admin gọi được `review_artwork()`. Mọi thao tác của admin chạy bằng phiên đăng nhập của chính họ, không
+    dùng khóa bí mật. Đã thử trên Postgres 16 chạy tạm: học sinh và admin bị khóa gọi `review_artwork()` đều bị từ
+    chối, học sinh không đọc được tranh hay ảnh gốc của người khác, người xem không đọc được bảng nào. Test: unit test
+    trong `src/lib/admin/`, `e2e/admin.spec.ts`.
+- [x] **P3.2** · _nhantrnh_ · **Trang tổng quan:** số tài khoản, số tác phẩm, số đang chờ duyệt, báo cáo chưa xử lý. Cần: P3.1.
+  - Đã làm (13/12/2026): đầu trang `/admin` có số tranh chờ duyệt, tranh đang triển lãm, tài khoản, tài khoản chờ xác
+    nhận, và số tranh đang chờ học sinh sửa. Báo cáo chưa xử lý: thêm khi có bảng `reports` (P2.8).
+- [x] **P3.3** · _nhantrnh_ · **Hàng chờ duyệt.** Cần: P3.1.
   - Xem ảnh lớn và thông tin; ba nút Duyệt / Yêu cầu sửa (kèm lời nhắn) / Từ chối (kèm lý do).
   - Duyệt thì tạo ảnh công khai từ bản gốc, ghi `audit_log`, cập nhật trang công khai ngay (`updateTag("artworks")` trong Server Action). Luồng chi tiết: [IMAGE-STORAGE.md](IMAGE-STORAGE.md#luồng-admin-duyệt-tranh).
+  - Đã làm (13/12/2026): `/admin` liệt kê tranh đã tải ảnh xong, cũ nhất trước, ảnh gốc mở bằng link 10 phút. Duyệt:
+    máy chủ tạo `display.webp` 2000 px, `texture.webp` 1024 px và `share.jpg` 1200×630 vào kho công khai `artworks`
+    (`<mã>/v<n>/`), rồi `review_artwork()` đổi trạng thái và ghi `audit_log` trong một bước (bấm hai lần hay hai admin
+    cùng bấm thì chỉ một lần có hiệu lực). Yêu cầu sửa và từ chối bắt buộc có lời nhắn (≤ 300 ký tự) cho học sinh.
+    Tranh đã duyệt hiện ngay ở triển lãm, phòng 3D, trang tác phẩm và trang hồ sơ của học sinh (DB.5, phần đầu).
+  - **Cần làm trên Supabase trước khi dùng:** chạy lại `supabase/schema.sql` (thêm `is_admin`, `audit_log`,
+    `review_artwork`, `list_public_artworks`, kho `artworks`); cấp quyền admin như ở D5. Chưa chạy: trang vẫn chạy
+    như cũ khi thiếu các hàm này (log ghi "list_public_artworks() is missing").
+  - Chưa thử với tài khoản admin thật (cần bước trên). Khi thử: xem ảnh trong phòng 3D có hiện không (ảnh nằm ở
+    tên miền Supabase, cần CORS; kho công khai của Supabase cho phép mặc định).
 - [ ] **P3.4. Quản lý tác phẩm:** tìm, sửa, ẩn, hiện lại, gỡ, xử lý yêu cầu xóa; mọi thao tác ghi `audit_log`. Cần: P3.1.
 - [ ] **P3.5. Quản lý tài khoản:** xem danh sách, xác nhận tài khoản chờ, đổi tên hiển thị, khóa/mở khóa kèm lý do, cấp/thu quyền admin. Xóa tài khoản phải xác nhận 2 bước. Cần: P3.1.
   - Chỉ `super_admin` cấp/thu quyền `admin` và đụng được tới tài khoản admin; kiểm tra trong một hàm của cơ sở dữ liệu (vd. `set_role`), không chỉ ẩn nút. Mọi lần đổi quyền ghi `audit_log`.

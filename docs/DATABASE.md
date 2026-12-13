@@ -4,7 +4,8 @@ Sơ đồ bảng trong Supabase (Postgres). File chạy thật là [`supabase/sc
 
 - `profiles`: đã có (P2.1, P2.2, P2.3), xem chú thích trong `schema.sql`.
 - `artworks`: đã có (P2.4), mục dưới. Là phần `artworks` của DB.2.
-- `tours`, `tour_stops`, `reports`, `artwork_views`, `audit_log`, `artwork_process_frames`: chưa làm (DB.2, QV.4).
+- `audit_log`: đã có (P3.3), mục "Khu quản trị" dưới.
+- `tours`, `tour_stops`, `reports`, `artwork_views`, `artwork_process_frames`: chưa làm (DB.2, QV.4).
 
 ## Bảng `artworks` (P2.4)
 
@@ -52,3 +53,24 @@ Máy chủ tạo mã ngẫu nhiên và thử lại nếu trùng, với **cả b�
 1. Danh sách cột ở trên, gồm `artist_name` (chỉ cho tranh không có chủ) và trạng thái `changes_requested`.
 2. Xoá tài khoản thì xoá tranh của người đó (`on delete cascade`). File ảnh trong kho không tự xoá theo: P3.5 (xoá tài khoản) phải xoá cả file.
 3. Học sinh không ghi thẳng vào bảng, mọi ghi đi qua máy chủ bằng khoá bí mật.
+
+## Khu quản trị (P3.1–P3.3)
+
+Admin làm mọi việc **bằng phiên đăng nhập của chính mình**, không qua khoá bí mật, để cơ sở dữ liệu tự kiểm tra quyền
+một lần nữa: trang hay Server Action có quên kiểm tra thì học sinh vẫn bị chặn.
+
+- `is_admin()`: đúng khi người gọi có `role` là `admin` hoặc `super_admin` **và** `status = 'active'` (admin bị khoá
+  mất quyền ngay). Dùng trong các luật dưới.
+- Luật đọc thêm cho admin: mọi dòng của `profiles`, `artworks`, `audit_log`; ảnh gốc trong kho `originals`.
+- `review_artwork(artwork_id, decision, note, version, display_path, texture_path, share_path)`: quyết định của admin
+  với một tranh đang `pending` đã có ảnh. `approve` → `approved` (kèm đường dẫn ảnh công khai, `approved_at`,
+  `approved_by`); `request_changes` → `changes_requested`; `reject` → `rejected`; hai cái sau bắt buộc có lời nhắn,
+  lưu vào `review_note`. Ghi một dòng `audit_log` trong cùng bước. Tranh không còn `pending` thì báo lỗi, nên bấm hai
+  lần chỉ có hiệu lực một lần.
+- `audit_log`: `actor_id` (→ `profiles`, `on delete set null`), `action` (`approve` `request_changes` `reject`; ẩn và
+  gỡ thêm ở P3.4), `artwork_id`, `note`, `at`. Không ai sửa hay xoá được từ web.
+- `list_public_artworks()`: thứ người xem thấy của bảng `artworks` (DB.5, phần đầu), gọi bằng khoá công khai. Tranh
+  `approved` có đủ cột trang cần, tên người vẽ là tên hiển thị hiện tại của chủ và mã hồ sơ công khai; tranh `hidden`,
+  `removed` chỉ có mã và trạng thái. Tranh của tài khoản không `active` không hiện, giống trang hồ sơ.
+- Kho `artworks` (công khai): `<mã>/v<n>/display.webp`, `texture.webp`, `share.jpg`; chỉ admin ghi được.
+

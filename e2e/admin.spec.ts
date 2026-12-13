@@ -1,0 +1,10 @@
+import { expect, test } from "@playwright/test";
+
+// Reviewing needs an admin account, which CI does not have: the signed-in steps are checked by hand and by the unit
+// tests of src/lib/admin (P3.10 adds the full flow). What anyone else can reach is checked here.
+
+test("the admin area asks a visitor to sign in first, and comes back after", async ({ page }) => {
+  await page.goto("/admin");
+  await expect(page).toHaveURL(/\/login\?next=%2Fadmin$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Đăng nhập" })).toBeVisible();
+});

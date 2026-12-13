@@ -1,7 +1,8 @@
 /**
  * Data access for artworks. Pages, route handlers and (later) server actions read data only through here.
- * ./catalog (imported from the exhibition's Drive folder) is the source until the database is connected; swapping it for Supabase
- * should only change the bodies of these functions, not their signatures.
+ * Two sources until DB.6 moves the first into the database: ./catalog (the works imported from the exhibition's Drive
+ * folder) and the works students posted that an admin approved (./published, from Supabase). A code is in one or the
+ * other, never both (the server avoids the catalog's codes when it makes one); if it ever were, the catalog wins.
  *
  * Every read is wrapped in "use cache" and tagged "artworks", so approving, hiding or editing a work can
  * refresh pages with revalidateTag("artworks").
@@ -9,6 +10,7 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { ARTWORKS, TOUR } from "./catalog";
 import { collectionSlug } from "./collections";
+import { fetchPublished, publishedCodeExists } from "./published";
 import { normalizeForSearch } from "./search";
 import {
   PublicArtworkSchema,
@@ -47,8 +49,37 @@ function searchMatcher(q: string | undefined): (text: string) => boolean {
   return (text) => normalizeForSearch(text).includes(query);
 }
 
-function approved(): Artwork[] {
+/** The catalog's approved works. The tour is made of these (P3.6 will let it use posted works too). */
+function catalogApproved(): Artwork[] {
   return ARTWORKS.filter((a) => a.status === "approved");
+}
+
+type Collection = {
+  /** Every approved work, from both sources. */
+  works: Artwork[];
+  /** Works that were public: their page shows a notice. */
+  gone: Record<string, "hidden" | "removed">;
+  /** Codes of the posted works, by the public code of the student who drew them. */
+  byArtist: Record<string, string[]>;
+};
+
+/** Both sources put together; the functions below read only this. */
+async function collection(): Promise<Collection> {
+  "use cache";
+  cacheTag(ARTWORKS_CACHE_TAG);
+  cacheLife("hours");
+
+  const published = await fetchPublished();
+  const inCatalog = new Set(ARTWORKS.map((a) => a.code));
+  const result: Collection = { works: catalogApproved(), gone: {}, byArtist: {} };
+  for (const a of ARTWORKS) if (a.status === "hidden" || a.status === "removed") result.gone[a.code] = a.status;
+  for (const { artwork, artistCode } of published.works) {
+    if (inCatalog.has(artwork.code)) continue;
+    result.works.push(artwork);
+    if (artistCode) (result.byArtist[artistCode] ??= []).push(artwork.code);
+  }
+  for (const { code, status } of published.gone) if (!inCatalog.has(code)) result.gone[code] = status;
+  return result;
 }
 
 /** Words a visitor may search for: title, artist, section, medium, the game/anime it comes from, description. */
@@ -70,7 +101,7 @@ export async function listArtworks(
   cacheLife("hours");
 
   const matches = searchMatcher(filter.q);
-  return approved()
+  return (await collection()).works
     .filter((a) => !filter.theme || a.theme === filter.theme)
     .filter((a) => !filter.medium || a.medium === filter.medium)
     .filter((a) => !filter.collection || (a.fandom && collectionSlug(a.fandom) === filter.collection))
@@ -89,20 +120,26 @@ export async function listFandoms(): Promise<string[]> {
   cacheLife("hours");
 
   const counts = new Map<string, number>();
-  for (const a of approved()) if (a.fandom) counts.set(a.fandom, (counts.get(a.fandom) ?? 0) + 1);
+  for (const a of (await collection()).works) if (a.fandom) counts.set(a.fandom, (counts.get(a.fandom) ?? 0) + 1);
   return [...counts].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0], "vi")).map(([name]) => name);
 }
 
 /**
  * A student's approved works, newest first, for their public profile /artists/<publicCode> (P2.3). Looked up by the
- * profile's public code, never by account id, which stays inside the database.
- *
- * Empty for now: works have no owner until students post them (P2.4) and this file reads Supabase (DB.5). The
- * catalog's imported works are by "Ẩn danh"; linking them to accounts, if wanted, is DB.6.
+ * profile's public code, never by account id, which stays inside the database. The catalog's imported works are by
+ * "Ẩn danh" and belong to no account; linking them to accounts, if wanted, is DB.6.
  */
 export async function listArtworksByArtist(publicCode: string): Promise<PublicArtwork[]> {
-  void publicCode;
-  return [];
+  "use cache";
+  cacheTag(ARTWORKS_CACHE_TAG);
+  cacheLife("hours");
+
+  const { works, byArtist } = await collection();
+  const codes = new Set(byArtist[publicCode] ?? []);
+  return works
+    .filter((a) => codes.has(a.code))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .map(toPublic);
 }
 
 /** Pending and rejected works are reported as not found, so their existence is never revealed. */
@@ -111,14 +148,11 @@ export async function getArtworkByCode(code: string): Promise<ArtworkLookup> {
   cacheTag(ARTWORKS_CACHE_TAG);
   cacheLife("hours");
 
-  const artwork = ARTWORKS.find((a) => a.code === code);
-  if (!artwork || artwork.status === "pending" || artwork.status === "rejected") {
-    return { kind: "not_found" };
-  }
-  if (artwork.status === "hidden" || artwork.status === "removed") {
-    return { kind: "unavailable", reason: artwork.status };
-  }
-  return { kind: "found", artwork: toPublic(artwork) };
+  const { works, gone } = await collection();
+  const artwork = works.find((a) => a.code === code);
+  if (artwork) return { kind: "found", artwork: toPublic(artwork) };
+  if (gone[code]) return { kind: "unavailable", reason: gone[code] };
+  return { kind: "not_found" };
 }
 
 /** Codes that have a public page (approved, or hidden/removed showing a notice). Used to prerender pages. */
@@ -127,24 +161,27 @@ export async function listPublicCodes(): Promise<string[]> {
   cacheTag(ARTWORKS_CACHE_TAG);
   cacheLife("hours");
 
-  return ARTWORKS.filter((a) => a.status !== "pending" && a.status !== "rejected").map((a) => a.code);
+  const { works, gone } = await collection();
+  return [...works.map((a) => a.code), ...Object.keys(gone)];
 }
 
 /**
  * Whether a work's page or a tour step exists, for src/proxy.ts. With Cache Components a page's own notFound() runs
  * after the page has started streaming with a 200, so a mistyped code on a printed label would answer 200; the proxy
- * asks here first and answers 404 before anything is sent. Uncached and cheap on purpose: with Supabase (DB.5) each is
- * one lookup by code, never a full read.
+ * asks here first and answers 404 before anything is sent. Uncached and cheap on purpose: a catalog code is answered
+ * from memory, any other is one lookup by code in Supabase, never a full read.
  */
 export async function artworkPageExists(code: string): Promise<boolean> {
-  return ARTWORKS.some((a) => a.code === code && a.status !== "pending" && a.status !== "rejected");
+  const inCatalog = ARTWORKS.find((a) => a.code === code);
+  if (inCatalog) return inCatalog.status !== "pending" && inCatalog.status !== "rejected";
+  return publishedCodeExists(code);
 }
 
 export async function tourStepExists(step: string): Promise<boolean> {
   const n = Number(step);
   if (!/^[1-9]\d*$/.test(step) || n > TOUR.stops.length) return false;
   // Same rule as getTour: stops whose work is no longer approved are skipped.
-  const shown = new Set(approved().map((a) => a.code));
+  const shown = new Set(catalogApproved().map((a) => a.code));
   return TOUR.stops.filter((s) => shown.has(s.code)).length >= n;
 }
 
@@ -180,7 +217,7 @@ export async function getTour(): Promise<{
   cacheTag(ARTWORKS_CACHE_TAG);
   cacheLife("hours");
 
-  const byCode = new Map(approved().map((a) => [a.code, a]));
+  const byCode = new Map(catalogApproved().map((a) => [a.code, a]));
   const stops: TourStop[] = [];
   for (const stop of TOUR.stops) {
     const artwork = byCode.get(stop.code);

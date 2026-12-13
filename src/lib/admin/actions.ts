@@ -1,0 +1,46 @@
+"use server";
+
+import { refresh, updateTag } from "next/cache";
+import { ARTWORKS_CACHE_TAG } from "@/lib/artworks/repository";
+import { serverSupabase } from "@/lib/supabase/server";
+import { currentAdmin } from "./access";
+import { decide, type DecideResult } from "./decide";
+import { DONE_MESSAGE, reviewSchema, type Decision } from "./review";
+
+export type ReviewState = { error?: string; done?: { code: string; decision: Decision; message: string } };
+
+const NOT_ADMIN = "Chỉ tài khoản admin mới duyệt được tranh.";
+
+/**
+ * An admin's decision on a work waiting for review (P3.3), from the queue on /admin. Runs as the admin, with their
+ * own session, never the secret key: see ./decide.ts.
+ */
+export async function reviewArtwork(_: ReviewState, form: FormData): Promise<ReviewState> {
+  if (!(await currentAdmin())) return { error: NOT_ADMIN };
+  const parsed = reviewSchema.safeParse({
+    artworkId: form.get("artworkId"),
+    decision: form.get("decision"),
+    note: form.get("note") ?? undefined,
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+
+  const supabase = await serverSupabase();
+  const result: DecideResult = supabase
+    ? await decide(supabase, parsed.data)
+    : { ok: false, reason: "failed", step: "Supabase is not configured" };
+  if (!result.ok) {
+    if (result.reason === "not_admin") return { error: NOT_ADMIN };
+    if (result.reason === "not_waiting") {
+      return { error: "Tranh này không còn chờ duyệt (có thể admin khác vừa xử lý). Tải lại trang để xem." };
+    }
+    // The admin sees a short message; the reason goes to the server log, without ids or texts.
+    console.error(`[review] ${result.step} failed`, result.error ?? "");
+    return { error: "Chưa lưu được, thử lại sau ít phút." };
+  }
+
+  // Approving puts the work in the exhibition at once; any decision takes it off the queue.
+  const { decision } = parsed.data;
+  if (decision === "approve") updateTag(ARTWORKS_CACHE_TAG);
+  refresh();
+  return { done: { code: result.code, decision, message: DONE_MESSAGE[decision] } };
+}

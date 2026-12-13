@@ -1,7 +1,8 @@
 -- Mini Museum database schema.
 -- Run in the Supabase dashboard: SQL Editor → New query → paste → Run. Safe to run again.
 --
--- So far: profiles (P2.1–P2.3) and artworks with its private storage bucket (P2.4). The other tables of DB.2
+-- So far: profiles (P2.1–P2.3), artworks with its private storage bucket (P2.4), and the admin side (P3.1–P3.3):
+-- review, audit_log, public pictures. The other tables of DB.2
 -- (tours, reports, …) come later.
 
 -- ─── profiles ────────────────────────────────────────────────────────────────────────────────────────────
@@ -160,3 +161,154 @@ on conflict (id) do update set
   public = excluded.public,
   file_size_limit = excluded.file_size_limit,
   allowed_mime_types = excluded.allowed_mime_types;
+
+-- ─── admin (P3.1–P3.3) ───────────────────────────────────────────────────────────────────────────────────
+-- Who is an admin is decided here, from the caller's own session, not by the web page: a student who calls the
+-- database or the admin's Server Actions directly is refused by these checks even if the page check were missing.
+-- A locked or unconfirmed admin account counts as no admin.
+create or replace function public.is_admin() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.profiles p
+    where p.id = (select auth.uid()) and p.role in ('admin', 'super_admin') and p.status = 'active'
+  )
+$$;
+revoke all on function public.is_admin() from public;
+grant execute on function public.is_admin() to authenticated;
+
+-- Admins read every profile and every work (the overview counts, the review queue). Writes still go through the
+-- functions below, never straight into the tables.
+drop policy if exists "profiles: admins read" on public.profiles;
+create policy "profiles: admins read" on public.profiles
+  for select to authenticated using ((select public.is_admin()));
+
+drop policy if exists "artworks: admins read" on public.artworks;
+create policy "artworks: admins read" on public.artworks
+  for select to authenticated using ((select public.is_admin()));
+
+-- Who approved, refused or asked for changes, and when (P3.3; hide and remove come with P3.4). Written only by
+-- review_artwork(); admins read it, nobody edits or deletes it from the site.
+create table if not exists public.audit_log (
+  id bigint generated always as identity primary key,
+  actor_id uuid references public.profiles (id) on delete set null,
+  action text not null check (action in ('approve', 'request_changes', 'reject')),
+  artwork_id uuid references public.artworks (id) on delete set null,
+  note text check (char_length(note) <= 300),
+  at timestamptz not null default now()
+);
+alter table public.audit_log enable row level security;
+revoke all on public.audit_log from anon, authenticated;
+grant select on public.audit_log to authenticated;
+drop policy if exists "audit_log: admins read" on public.audit_log;
+create policy "audit_log: admins read" on public.audit_log
+  for select to authenticated using ((select public.is_admin()));
+
+-- The decision on a work waiting for review, with its log line, in one step. Only a work that is pending and has
+-- its picture can be reviewed, so a double click or two admins at once decide it only once. Approving also records
+-- the public pictures the server has just made from the original (docs/IMAGE-STORAGE.md, "Luồng: admin duyệt tranh").
+-- Returns the work's code.
+create or replace function public.review_artwork(
+  artwork_id uuid,
+  decision text,
+  note text default null,
+  version int default null,
+  display_path text default null,
+  texture_path text default null,
+  share_path text default null
+) returns text
+language plpgsql security definer set search_path = '' as $$
+declare
+  work_code text;
+begin
+  if not public.is_admin() then
+    raise exception 'only an admin can review works' using errcode = '42501';
+  end if;
+  if decision not in ('approve', 'request_changes', 'reject') then
+    raise exception 'unknown decision %', decision using errcode = '22023';
+  end if;
+  if decision <> 'approve' and coalesce(btrim(note), '') = '' then
+    raise exception 'refusing or asking for changes needs a note for the student' using errcode = '22023';
+  end if;
+  if decision = 'approve' and (version is null or display_path is null or texture_path is null) then
+    raise exception 'approving needs the public pictures' using errcode = '22023';
+  end if;
+
+  update public.artworks a set
+    status = case decision when 'approve' then 'approved' when 'reject' then 'rejected' else 'changes_requested' end,
+    review_note = case when decision = 'approve' then null else btrim(note) end,
+    image_version = coalesce(version, a.image_version),
+    display_path = coalesce(review_artwork.display_path, a.display_path),
+    texture_path = coalesce(review_artwork.texture_path, a.texture_path),
+    share_path = coalesce(review_artwork.share_path, a.share_path),
+    approved_at = case when decision = 'approve' then now() else a.approved_at end,
+    approved_by = case when decision = 'approve' then (select auth.uid()) else a.approved_by end
+  where a.id = review_artwork.artwork_id and a.status = 'pending' and a.original_path is not null
+  returning a.code into work_code;
+  if work_code is null then
+    raise exception 'this work is not waiting for review' using errcode = 'P0002';
+  end if;
+
+  insert into public.audit_log (actor_id, action, artwork_id, note)
+  values ((select auth.uid()), decision, review_artwork.artwork_id, nullif(btrim(note), ''));
+  return work_code;
+end
+$$;
+revoke all on function public.review_artwork(uuid, text, text, int, text, text, text) from public;
+grant execute on function public.review_artwork(uuid, text, text, int, text, text, text) to authenticated;
+
+-- What visitors see of the works in this table (DB.5, first part: catalog.json still holds the 37 imported works
+-- until DB.6), through this function only. Approved works with what the page shows; hidden and removed ones with
+-- their code and status only, so their old link shows a notice without giving anything away. Works of an account
+-- that is not active (locked, or never confirmed) are left out, like its public profile. The artist is the
+-- owner's current display name, and their public code links to /artists/<code>.
+create or replace function public.list_public_artworks()
+returns table (
+  code text, status text, title text, theme text, medium text, fandom text, description text, narration text,
+  artist_name text, artist_code text, image_width int, image_height int, display_path text, texture_path text,
+  share_path text, approved_at timestamptz
+)
+language sql stable security definer set search_path = '' as $$
+  select a.code, a.status,
+    case when shown then a.title end, case when shown then a.theme end, case when shown then a.medium end,
+    case when shown then a.fandom end, case when shown then a.description end, case when shown then a.narration end,
+    case when shown then coalesce(p.display_name, a.artist_name, 'Ẩn danh') end,
+    case when shown then p.public_code end,
+    case when shown then a.image_width end, case when shown then a.image_height end,
+    case when shown then a.display_path end, case when shown then a.texture_path end,
+    case when shown then a.share_path end, case when shown then a.approved_at end
+  from public.artworks a
+  left join public.profiles p on p.id = a.owner_id
+  cross join lateral (select a.status = 'approved' and a.display_path is not null as shown) s
+  where a.status in ('approved', 'hidden', 'removed') and (a.owner_id is null or p.status = 'active')
+$$;
+revoke all on function public.list_public_artworks() from public;
+grant execute on function public.list_public_artworks() to anon, authenticated;
+
+-- ─── storage: public pictures ────────────────────────────────────────────────────────────────────────────
+-- Public bucket for approved works only: artworks/{code}/v{n}/display.webp (2000 px), texture.webp (1024 px, 3D room)
+-- and share.jpg (link previews). Made by the server when an admin approves, acting as that admin: the policies below
+-- let admins (and nobody else) write here and read the originals they review. A new version never overwrites an
+-- old one, so the files can be cached for a year.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('artworks', 'artworks', true, 5242880, array['image/webp', 'image/jpeg'])
+on conflict (id) do update set
+  public = excluded.public,
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "originals: admins read" on storage.objects;
+create policy "originals: admins read" on storage.objects
+  for select to authenticated using (bucket_id = 'originals' and (select public.is_admin()));
+
+-- Select and update too: uploading again to the same path (a retry after a failed approval) is an upsert.
+drop policy if exists "artworks bucket: admins read" on storage.objects;
+create policy "artworks bucket: admins read" on storage.objects
+  for select to authenticated using (bucket_id = 'artworks' and (select public.is_admin()));
+drop policy if exists "artworks bucket: admins add" on storage.objects;
+create policy "artworks bucket: admins add" on storage.objects
+  for insert to authenticated with check (bucket_id = 'artworks' and (select public.is_admin()));
+drop policy if exists "artworks bucket: admins replace" on storage.objects;
+create policy "artworks bucket: admins replace" on storage.objects
+  for update to authenticated
+  using (bucket_id = 'artworks' and (select public.is_admin()))
+  with check (bucket_id = 'artworks' and (select public.is_admin()));
