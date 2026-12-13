@@ -5,9 +5,21 @@ test.describe.configure({ timeout: 120_000 });
 // Smaller than a laptop screen: CI draws the room without a GPU, and fewer pixels mean more frames a second.
 test.use({ viewport: { width: 960, height: 540 } });
 
-test("a QR link opens the 3D room in front of that work", async ({ page }) => {
+test("a QR link opens the 3D room in front of that work, seen through the eyes or from behind", async ({ page }) => {
   const errors = await openRoom(page, "?tranh=n6c2go");
   await expect(page.getByRole("heading", { name: "Go Beyond" })).toBeVisible();
+
+  // The view from behind shows the visitor's own character; V or the button switches, and the choice is remembered.
+  const behind = page.getByRole("button", { name: "Nhìn từ sau lưng" });
+  await expect(behind).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.press("v");
+  await expect(behind).toHaveAttribute("aria-pressed", "true");
+  await page.waitForTimeout(1000);
+  await page.reload();
+  await expect(page.getByText("Đang mở cửa phòng tranh…")).toHaveCount(0, { timeout: 90_000 });
+  await expect(page.getByRole("button", { name: "Nhìn từ sau lưng" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Nhìn từ sau lưng" }).click();
+  await expect(page.getByRole("button", { name: "Nhìn từ sau lưng" })).toHaveAttribute("aria-pressed", "false");
   expect(errors).toEqual([]);
 });
 

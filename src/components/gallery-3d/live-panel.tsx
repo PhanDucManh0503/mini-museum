@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { Shuffle, Users } from "lucide-react";
+import { AvatarPreview } from "@/components/gallery-3d/avatar-preview";
 import { EMOTES, type Emote } from "@/components/gallery-3d/live-visitors";
 import type { GroupRole, GroupStatus } from "@/components/gallery-3d/group-tour";
 import { cleanGroupCode, isGroupCode, newGroupCode } from "@/lib/gallery-3d/group";
@@ -58,12 +59,12 @@ export function LivePanel({
   const label = group
     ? groupLabel(group, groupStatus, followers, t)
     : !on
-    ? t("Đang xem một mình", "Visiting alone")
+    ? t("Không hiện người xem khác", "Other visitors hidden")
     : !connected
       ? t("Đang kết nối…", "Connecting…")
       : others === 0
-        ? t("Chỉ có bạn ở khu này", "Only you in this section")
-        : t(`${others + 1} người ở khu này`, `${others + 1} people in this section`);
+        ? t("Chưa có ai khác đang xem khu này", "No one else visiting this section")
+        : t(`${others + 1} người đang xem khu này`, `${others + 1} people visiting this section`);
   const emote = (emoji: Emote) => {
     if (!onEmote(emoji)) return;
     setSent(emoji);
@@ -87,8 +88,8 @@ export function LivePanel({
         <div className="mt-2 max-h-[calc(100dvh-12rem)] w-[min(86vw,19rem)] overflow-y-auto rounded-2xl bg-white/95 p-3 text-sm shadow-lg backdrop-blur">
           <p className="text-ink-soft">
             <T
-              vi="Ai đang mở phòng tranh cùng khu sẽ thấy nhau đi lại."
-              en="Everyone in the same section of the gallery sees each other walk around."
+              vi="Ai đang mở phòng tranh cùng khu sẽ thấy nhau đi lại, có tên trên đầu. Các nhân vật không có tên (đứng xem tranh, đi dạo) là người mẫu của phòng tranh, không phải người thật."
+              en="Everyone in the same section of the gallery sees each other walk around, with a name above their head. The figures without a name (looking at works, strolling) are part of the gallery, not real people."
             />
             {on && (
               <>
@@ -97,27 +98,35 @@ export function LivePanel({
               </>
             )}
           </p>
-          {on && (
-            <div className="mt-2 flex items-center gap-2 rounded-xl bg-wall-deep/60 p-1.5">
-              <Image src={avatarThumb(avatar)} alt="" width={44} height={44} className="size-11 shrink-0" unoptimized />
-              <p className="min-w-0 flex-1 text-xs leading-snug text-ink-soft">
-                <T vi="Mọi người thấy bạn là" en="Others see you as" />
-                <br />
-                <span className="font-semibold text-ink">{avatarLabel(avatar, lang)}</span>
-                {!picked && <T vi=" (ngẫu nhiên)" en=" (random)" />}
-              </p>
-              <button
-                type="button"
-                onClick={() => setPicking((v) => !v)}
-                aria-expanded={picking}
-                className="shrink-0 rounded-full bg-white px-2.5 py-1 text-xs font-semibold shadow-sm hover:bg-wall"
-              >
-                {picking ? <T vi="Xong" en="Done" /> : <T vi="Đổi" en="Change" />}
-              </button>
-            </div>
-          )}
-          {on && picking && (
+          <div className="mt-2 flex items-center gap-2 rounded-xl bg-wall-deep/60 p-1.5">
+            <Image src={avatarThumb(avatar)} alt="" width={44} height={44} className="size-11 shrink-0" unoptimized />
+            <p className="min-w-0 flex-1 text-xs leading-snug text-ink-soft">
+              {on ? <T vi="Mọi người thấy bạn là" en="Others see you as" /> : <T vi="Nhân vật của bạn" en="Your character" />}
+              <br />
+              <span className="font-semibold text-ink">{avatarLabel(avatar, lang)}</span>
+              {!picked && <T vi=" (ngẫu nhiên)" en=" (random)" />}
+            </p>
+            <button
+              type="button"
+              onClick={() => setPicking((v) => !v)}
+              aria-expanded={picking}
+              className="shrink-0 rounded-full bg-white px-2.5 py-1 text-xs font-semibold shadow-sm hover:bg-wall"
+            >
+              {picking ? <T vi="Xong" en="Done" /> : <T vi="Đổi" en="Change" />}
+            </button>
+          </div>
+          {picking && (
             <div className="mt-2">
+              <AvatarPreview
+                avatar={avatar}
+                label={t(`Nhân vật của bạn: ${avatarLabel(avatar, lang)}`, `Your character: ${avatarLabel(avatar, lang)}`)}
+              />
+              <p className="mb-1.5 mt-1 text-[11px] leading-snug text-ink-soft">
+                <T
+                  vi="Muốn thấy mình đi lại trong phòng: bấm nút hình người ở thanh dưới (phím V) để nhìn từ sau lưng."
+                  en="To see yourself walk around the room: press the person button at the bottom (or V) to view from behind."
+                />
+              </p>
               <div className="grid grid-cols-5 gap-1" role="radiogroup" aria-label={t("Chọn nhân vật", "Choose a character")}>
                 {AVATARS.map((a) => (
                   <button
