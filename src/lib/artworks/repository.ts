@@ -10,8 +10,9 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { ARTWORKS, TOUR } from "./catalog";
 import { collectionSlug } from "./collections";
-import { fetchPublished, publishedCodeExists } from "./published";
+import { approvedPublishedCodes, fetchPublished, publishedCodeExists } from "./published";
 import { normalizeForSearch } from "./search";
+import { fetchTour, resolveStops } from "./tours";
 import {
   PublicArtworkSchema,
   mediumLabel,
@@ -49,7 +50,7 @@ function searchMatcher(q: string | undefined): (text: string) => boolean {
   return (text) => normalizeForSearch(text).includes(query);
 }
 
-/** The catalog's approved works. The tour is made of these (P3.6 will let it use posted works too). */
+/** The catalog's approved works. */
 function catalogApproved(): Artwork[] {
   return ARTWORKS.filter((a) => a.status === "approved");
 }
@@ -178,11 +179,19 @@ export async function artworkPageExists(code: string): Promise<boolean> {
 }
 
 export async function tourStepExists(step: string): Promise<boolean> {
+  if (!/^[1-9]\d*$/.test(step)) return false;
   const n = Number(step);
-  if (!/^[1-9]\d*$/.test(step) || n > TOUR.stops.length) return false;
-  // Same rule as getTour: stops whose work is no longer approved are skipped.
+  const { stops } = (await fetchTour())?.tour ?? TOUR;
+  if (n > stops.length) return false;
+  // Same rule as getTour: stops whose work is not on show are skipped. The catalog's works are answered from memory;
+  // the others take one lookup, only when the catalog's alone are too few.
   const shown = new Set(catalogApproved().map((a) => a.code));
-  return TOUR.stops.filter((s) => shown.has(s.code)).length >= n;
+  const counted = (isShown: (code: string) => boolean) => stops.filter((s) => isShown(s.code)).length >= n;
+  if (counted((c) => shown.has(c))) return true;
+  const others = stops.map((s) => s.code).filter((c) => !ARTWORKS.some((a) => a.code === c));
+  if (others.length === 0) return false;
+  const published = await approvedPublishedCodes(others);
+  return counted((c) => shown.has(c) || published.has(c));
 }
 
 export type ExhibitEntry = { number: number; note?: string; noteEn?: string; artwork: PublicArtwork };
@@ -205,7 +214,10 @@ export async function getExhibitionOrder(): Promise<ExhibitEntry[]> {
   ].map((entry, i) => ({ number: i + 1, ...entry }));
 }
 
-/** The guided tour with its stops resolved to approved works. Stops whose work is no longer shown are skipped. */
+/**
+ * The guided tour: the one admins saved on /admin/tour (P3.6), or the default in ./catalog.ts. Its stops may be any
+ * work on show, the catalog's or a student's; stops whose work is no longer shown are skipped.
+ */
 export async function getTour(): Promise<{
   title: string;
   intro?: string;
@@ -217,11 +229,8 @@ export async function getTour(): Promise<{
   cacheTag(ARTWORKS_CACHE_TAG);
   cacheLife("hours");
 
-  const byCode = new Map(catalogApproved().map((a) => [a.code, a]));
-  const stops: TourStop[] = [];
-  for (const stop of TOUR.stops) {
-    const artwork = byCode.get(stop.code);
-    if (artwork) stops.push({ step: stops.length + 1, note: stop.note, noteEn: stop.noteEn, artwork: toPublic(artwork) });
-  }
-  return { title: TOUR.title, intro: TOUR.intro, titleEn: TOUR.titleEn, introEn: TOUR.introEn, stops };
+  const [stored, { works }] = await Promise.all([fetchTour(), collection()]);
+  const tour = stored?.tour ?? TOUR;
+  const stops: TourStop[] = resolveStops(tour, works).map((s) => ({ ...s, artwork: toPublic(s.artwork) }));
+  return { title: tour.title, intro: tour.intro, titleEn: tour.titleEn, introEn: tour.introEn, stops };
 }

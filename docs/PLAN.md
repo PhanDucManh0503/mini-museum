@@ -80,7 +80,7 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Khu trưng bày theo thư mục Drive: Anime, Manga, Game, Chân dung (thay các chủ đề mẫu); thêm lọc theo chất liệu (bút bi xanh, bút bi màu, chì màu, chì than, màu nước) và "nhân vật từ" (tên game).
   - Sửa tên tranh, tên người vẽ, mô tả trực tiếp trong `src/lib/artworks/catalog.json`; chạy lại script không ghi đè các sửa này.
   - Còn: tên người vẽ và đồng ý đăng (D3).
-- [ ] **P1.2. Duyệt tour thật:** đã có bản nháp 10 điểm dừng trong `src/lib/artworks/catalog.ts` (Thu, Hạ, Đông → chì than → anime → game → manga → Go Beyond); giáo viên xem lại thứ tự và lời dẫn. Cần: P1.1.
+- [ ] **P1.2. Duyệt tour thật:** đã có bản nháp 10 điểm dừng trong `src/lib/artworks/catalog.ts` (Thu, Hạ, Đông → chì than → anime → game → manga → Go Beyond); giáo viên xem lại thứ tự và lời dẫn, rồi tự sửa ở `/admin/tour` (P3.6). Cần: P1.1.
 - [ ] **P1.3. Thuyết minh cho tranh lịch sử.** Cần: D4.
   - Viết nội dung, giáo viên duyệt.
   - Thu âm hoặc tạo file âm thanh một lần, lưu thành file (không phụ thuộc giọng đọc của máy người xem).
@@ -311,7 +311,14 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     `super_admin`; khoá thiếu lý do bị từ chối; duyệt giới thiệu rỗng thì xoá giới thiệu cũ; `super_admin` cấp và thu
     quyền admin, admin bị khoá mất quyền ngay. Unit test trong `src/lib/admin/`; e2e: `e2e/admin.spec.ts`.
   - Chưa thử với tài khoản thật: cần chạy lại `supabase/schema.sql` như ở P3.3.
-- [ ] **P3.6. Quản lý tour:** thêm/bớt điểm dừng, kéo thả đổi thứ tự, sửa lời dẫn. Cần: P3.1.
+- [x] **P3.6** · _nhantrnh_ · **Quản lý tour:** thêm/bớt điểm dừng, kéo thả đổi thứ tự, sửa lời dẫn. Cần: P3.1.
+  - Đã làm (13/12/2026): trang `/admin/tour` sửa tên, lời giới thiệu và các điểm dừng (lời dẫn tiếng Việt và tiếng
+    Anh), đổi thứ tự bằng kéo thả hoặc nút lên, xuống (điện thoại, bàn phím), tìm tranh để thêm (cả tranh học sinh đăng,
+    không chỉ 37 tranh của `catalog.json`). Lưu một lần cả tour, qua `admin_save_tour()`; hai admin cùng sửa thì người
+    lưu sau được báo, không ghi đè. Thứ tự tour cũng là số trên nhãn in và thứ tự trong phòng 3D: trang nhắc in lại nhãn.
+    Chưa lưu lần nào (hoặc chưa chạy lại `supabase/schema.sql`) thì trang web dùng tour trong `catalog.ts`. Đã thử SQL
+    trên Postgres chạy tạm; unit test trong `src/lib/admin/tour/` và `src/lib/artworks/tours.test.ts`; xem giao diện
+    bằng tour mặc định. Cần chạy lại `supabase/schema.sql`.
 - [ ] **P3.7. Quản lý thuyết minh:** tải file âm thanh lên cho một tác phẩm, hoặc tạo bằng công cụ đọc văn bản rồi nghe thử trước khi lưu. Cần: P3.1.
 - [ ] **P3.8. Xử lý báo cáo nội dung:** xem, ẩn tác phẩm bị báo cáo, đánh dấu đã xử lý. Cần: P2.8, P3.4.
 - [x] **P3.9** · _nhantrnh_ · **Thống kê:** đếm lượt xem, số liệu theo tác phẩm và chủ đề, tác phẩm mới theo tháng; xuất Excel nếu cần. Cần: P3.1.

@@ -104,6 +104,21 @@ export async function publishedCodeExists(code: string): Promise<boolean> {
   return Array.isArray(data) && data.length > 0;
 }
 
+/** Which of these codes are approved published works: one small lookup, for the tour's steps in src/proxy.ts. */
+export async function approvedPublishedCodes(codes: string[]): Promise<Set<string>> {
+  const valid = codes.filter((c) => ArtworkCodeSchema.safeParse(c).success);
+  const supabase = anonSupabase();
+  if (!supabase || valid.length === 0) return new Set();
+  const { data, error } = await supabase
+    .rpc("list_public_artworks")
+    .select("code")
+    .eq("status", "approved")
+    .in("code", valid);
+  if (error && missingFunction(error)) return new Set();
+  if (error) throw new Error(`Could not look up the tour's works: ${error.message}`);
+  return new Set((Array.isArray(data) ? data : []).map((r: { code: string }) => r.code));
+}
+
 /**
  * PGRST202: the project has not run the P3 part of supabase/schema.sql yet. The site then shows the catalog alone,
  * as before, instead of failing every page.

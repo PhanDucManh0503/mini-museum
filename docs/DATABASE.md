@@ -121,3 +121,16 @@ một lần nữa: trang hay Server Action có quên kiểm tra thì học sinh 
   (ảnh, tài khoản đăng nhập, rồi hồ sơ và tranh theo `on delete cascade`) dùng khoá bí mật, trong
   `src/lib/admin/accounts/apply.ts`.
 
+
+## Tour (P3.6)
+
+- `tours`: mỗi tour một dòng (trang web có một tour, `id = 'main'`): tên, lời giới thiệu (tiếng Việt và tiếng Anh) và
+  `stops`, một mảng JSON `[{code, note, note_en}]` theo thứ tự. Không tách bảng `tour_stops` như dự kiến ở DB.2: tour
+  luôn được đọc và lưu nguyên khối, nên lưu thứ tự mới là một lần ghi, không bao giờ dừng ở danh sách đổi dở. Mã tranh
+  không nối với `artworks` vì 37 tranh nhập từ Drive còn ở `catalog.json` tới DB.6; điểm dừng nào mà tranh không còn
+  triển lãm thì trang web bỏ qua. Ai cũng đọc được (đó là nội dung trang `/tour`), trừ cột `updated_by`. Chưa có dòng
+  nào thì trang web dùng tour viết sẵn trong `src/lib/artworks/catalog.ts`.
+- `admin_save_tour(tour_id, title, intro, title_en, intro_en, stops, base)`: chỉ admin gọi được; kiểm tra từng điểm dừng
+  (mã 6 ký tự, lời dẫn tối đa 500 ký tự, mỗi tranh một lần, 1–60 điểm dừng), ghi cả tour và một dòng `audit_log`
+  (`save_tour`). `base` là `updated_at` lúc admin mở trang: ai đó đã lưu từ lúc đó thì không ghi gì (lỗi 40001), để hai
+  người không ghi đè nhau.

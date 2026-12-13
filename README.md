@@ -57,8 +57,9 @@ src/app/                  Trang (App Router)
   labels/                 Trang in nhãn tranh có mã QR (không có trong menu)
   lab/process/            Công cụ căn ảnh chụp từng bước vẽ (thử nghiệm)
   admin/                  Khu quản trị (chỉ tài khoản admin): duyệt tranh; admin/artworks quản lý tranh đã đăng,
-                          admin/accounts quản lý tài khoản, admin/stats thống kê; admin/dashboard là các
-                          phần dùng chung của hai dashboard (thẻ số, biểu đồ, bảng sắp xếp được, chú thích khi rê chuột)
+                          admin/accounts quản lý tài khoản, admin/tour sửa tour, admin/stats thống kê;
+                          admin/dashboard là các phần dùng chung của hai dashboard (thẻ số, biểu đồ, bảng sắp xếp
+                          được, chú thích khi rê chuột)
   api/artworks/[code]/qr  Ảnh mã QR của một bức tranh
   api/keep-alive          Lịch gọi hằng ngày (vercel.json) để Supabase không tự tạm dừng
   api/clean-drafts        Lịch gọi hằng ngày: xoá tranh bỏ dở (chưa tải xong ảnh sau 24 giờ)
@@ -71,11 +72,12 @@ src/lib/artworks/         Dữ liệu tranh
   catalog.json            Danh sách tranh (sửa tay được: tên, người vẽ, mô tả…)
   schema.ts               Kiểu dữ liệu và kiểm tra (zod)
   repository.ts           Mọi trang đọc dữ liệu qua đây
+  tours.ts                Tour admin đã lưu (bảng tours); chưa có thì dùng tour trong catalog.ts
   published.ts            Tranh học sinh đăng đã được duyệt, đọc từ Supabase
   collections.ts          Chia khu lớn thành phòng nhỏ theo bộ sưu tập
 src/lib/admin/            Khu quản trị: access.ts kiểm tra quyền, format.ts cách viết số và ngày; mỗi việc một thư mục
   review/                 Duyệt tranh, AI gắn cờ (actions, form, apply, read: docs/ARCHITECTURE.md)
-  works/, accounts/       Quản lý tranh đã đăng, quản lý tài khoản (cùng bốn file như trên)
+  works/ accounts/ tour/  Quản lý tranh đã đăng, tài khoản, tour (cùng bốn file như trên)
   pictures/               Tạo ảnh công khai từ ảnh gốc khi duyệt hoặc hiện lại tranh
   stats/                  Số liệu dashboard, việc cần làm, ngưỡng tô màu, file Excel
 src/lib/ai/                Gọi AI ở máy chủ: gợi ý khu, chất liệu, tên tranh và gắn cờ cần xem kỹ (Gemini hoặc Claude)

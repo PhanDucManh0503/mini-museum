@@ -320,12 +320,15 @@ create policy "artworks bucket: admins replace" on storage.objects
 -- sign-in and its files needs it), after admin_account_for_deletion() has checked the caller may.
 
 alter table public.audit_log add column if not exists account_id uuid references public.profiles (id) on delete set null;
+-- Every action audit_log records, for this part and the later ones (works P3.4, tours P3.6): one list, so running
+-- this file again never checks old rows against a shorter one.
 alter table public.audit_log drop constraint if exists audit_log_action_check;
 alter table public.audit_log add constraint audit_log_action_check check (action in (
   'approve', 'request_changes', 'reject',
   'confirm_account', 'lock_account', 'unlock_account', 'rename_account', 'approve_profile', 'reject_profile',
   'set_role', 'delete_account',
-  'hide', 'show', 'remove', 'edit_artwork'
+  'hide', 'show', 'remove', 'edit_artwork',
+  'save_tour'
 ));
 
 -- Whether the caller may change this account: an active admin, never on their own account (nobody locks or demotes
@@ -844,3 +847,87 @@ end
 $$;
 revoke all on function public.admin_stats(int) from public;
 grant execute on function public.admin_stats(int) to authenticated;
+
+-- ─── tours (P3.6) ───────────────────────────────────────────────────────────────────────────────────────
+-- The guided tour (/tour). Its stops also come first in the exhibition's order, so they set the numbers on the
+-- printed labels and the 3D gallery's hanging order. One row per tour (the site has one, 'main'); the stops are one
+-- JSON array [{code, note, note_en}] because the tour is always read and saved whole: a new order is one write, never
+-- a half-moved list. Codes are not foreign keys: the 37 works of catalog.json are not in this database yet (DB.6). A
+-- stop whose work is not on show is skipped when the site reads the tour. With no row the site uses the tour in
+-- src/lib/artworks/catalog.ts. Everyone may read it (it is what /tour shows), except who saved it.
+create table if not exists public.tours (
+  id text primary key check (id ~ '^[a-z0-9-]{1,40}$'),
+  title text not null check (char_length(btrim(title)) between 1 and 120),
+  intro text check (char_length(intro) <= 600),
+  title_en text check (char_length(title_en) <= 120),
+  intro_en text check (char_length(intro_en) <= 600),
+  stops jsonb not null check (jsonb_typeof(stops) = 'array' and jsonb_array_length(stops) between 1 and 60),
+  updated_at timestamptz not null default now(),
+  updated_by uuid references public.profiles (id) on delete set null
+);
+alter table public.tours enable row level security;
+revoke all on public.tours from anon, authenticated;
+grant select (id, title, intro, title_en, intro_en, stops, updated_at) on public.tours to anon, authenticated;
+drop policy if exists "tours: everyone reads" on public.tours;
+create policy "tours: everyone reads" on public.tours for select to anon, authenticated using (true);
+
+-- Saves a whole tour, by an admin, with its audit_log line (the tour's id in `note`). `base` is the updated_at the
+-- admin's page was opened with (null for a tour never saved): if someone saved in between, nothing is written
+-- (40001), so two admins never silently overwrite each other. Each stop is {code, note?, note_en?}, every code once.
+-- Returns the new updated_at, the next save's `base`.
+create or replace function public.admin_save_tour(
+  tour_id text,
+  title text,
+  intro text,
+  title_en text,
+  intro_en text,
+  stops jsonb,
+  base timestamptz default null
+) returns timestamptz
+language plpgsql security definer set search_path = '' as $$
+declare
+  current_at timestamptz;
+  saved_at timestamptz;
+begin
+  if not public.is_admin() then
+    raise exception 'only an admin can change the tour' using errcode = '42501';
+  end if;
+  if jsonb_typeof(admin_save_tour.stops) is distinct from 'array'
+    or jsonb_array_length(admin_save_tour.stops) not between 1 and 60
+    or exists (
+      select 1 from jsonb_array_elements(admin_save_tour.stops) s(v)
+      where jsonb_typeof(s.v) <> 'object'
+        or coalesce(s.v ->> 'code', '') !~ '^[a-z0-9]{6}$'
+        or char_length(coalesce(s.v ->> 'note', '')) > 500
+        or char_length(coalesce(s.v ->> 'note_en', '')) > 500
+        or exists (select 1 from jsonb_object_keys(s.v) k where k not in ('code', 'note', 'note_en'))
+    )
+    or (select count(distinct s.v ->> 'code') from jsonb_array_elements(admin_save_tour.stops) s(v))
+      <> jsonb_array_length(admin_save_tour.stops)
+  then
+    raise exception 'the stops are not valid' using errcode = '22023';
+  end if;
+
+  select t.updated_at into current_at from public.tours t where t.id = admin_save_tour.tour_id for update;
+  if current_at is distinct from admin_save_tour.base then
+    raise exception 'the tour was changed since it was opened' using errcode = '40001';
+  end if;
+
+  insert into public.tours as t (id, title, intro, title_en, intro_en, stops, updated_at, updated_by)
+  values (
+    admin_save_tour.tour_id, btrim(admin_save_tour.title), nullif(btrim(admin_save_tour.intro), ''),
+    nullif(btrim(admin_save_tour.title_en), ''), nullif(btrim(admin_save_tour.intro_en), ''),
+    admin_save_tour.stops, now(), (select auth.uid())
+  )
+  on conflict (id) do update set
+    title = excluded.title, intro = excluded.intro, title_en = excluded.title_en, intro_en = excluded.intro_en,
+    stops = excluded.stops, updated_at = excluded.updated_at, updated_by = excluded.updated_by
+  returning t.updated_at into saved_at;
+
+  insert into public.audit_log (actor_id, action, note)
+  values ((select auth.uid()), 'save_tour', admin_save_tour.tour_id);
+  return saved_at;
+end
+$$;
+revoke all on function public.admin_save_tour(text, text, text, text, text, jsonb, timestamptz) from public;
+grant execute on function public.admin_save_tour(text, text, text, text, text, jsonb, timestamptz) to authenticated;
