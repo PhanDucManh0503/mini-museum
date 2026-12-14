@@ -111,10 +111,11 @@ jobs:
           path: playwright-report/
           retention-days: 7
 
-  # P2.10: a student signs in, posts a drawing and sees it waiting, against a throwaway local Supabase (auth, database,
-  # storage) started here, so the hosted project is never touched. The flows marked needsSupabase in e2e/flows.json.
+  # P2.10: a student signs in, posts a drawing and sees it waiting; P3.10: an admin approves a work, then hides it.
+  # Against a throwaway local Supabase (auth, database, storage) started here, so the hosted project is never touched.
+  # The flows marked needsSupabase in e2e/flows.json.
   posting:
-    name: Posting with Supabase
+    name: Posting and reviewing with Supabase
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -129,7 +130,7 @@ jobs:
         with:
           version: latest
 
-      # Only what posting needs: database, sign-in, REST, storage and the gateway in front of them.
+      # Only what posting and reviewing need: database, sign-in, REST, storage and the gateway in front of them.
       - name: Start Supabase
         run: supabase start -x realtime,studio,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta
 
@@ -172,8 +173,8 @@ jobs:
         if: steps.browsers.outputs.cache-hit == 'true'
         run: npx playwright install-deps chromium
 
-      - name: Posting tests
-        run: npx playwright test posting
+      - name: Posting and reviewing tests
+        run: npx playwright test posting reviewing
         env:
           E2E_SUPABASE: 1
           NEXT_TELEMETRY_DISABLED: 1

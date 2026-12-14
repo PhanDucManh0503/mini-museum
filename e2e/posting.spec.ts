@@ -1,39 +1,9 @@
-import { createServerClient } from "@supabase/ssr";
-import { createClient } from "@supabase/supabase-js";
 import { expect, test } from "@playwright/test";
-import { RULES_VERSION } from "../src/lib/auth/rules";
 import { shown } from "./support";
+import { secretClient, signedInAccount } from "./supabase";
 
 // The whole posting flow with a real sign-in, database and storage (P2.10). Runs only against a local Supabase
-// (E2E_SUPABASE=1, started by CI's "Posting with Supabase" job): never against the hosted project.
-
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const publishable = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
-const secret = process.env.SUPABASE_SECRET_KEY!;
-
-/** A new confirmed student, signed in: the session cookies the site would set after Google sign-in. */
-async function signedInStudent(baseURL: string) {
-  const admin = createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });
-  const email = `e2e-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
-  const password = `pw-${crypto.randomUUID()}`;
-  const created = await admin.auth.admin.createUser({ email, password, email_confirm: true });
-  if (created.error) throw created.error;
-  const id = created.data.user.id;
-  // As /welcome makes it, then confirmed by a teacher (D5).
-  const profile = await admin
-    .from("profiles")
-    .insert({ id, display_name: "Bạn Thử", rules_version: RULES_VERSION, status: "active" });
-  if (profile.error) throw profile.error;
-
-  const cookies: { name: string; value: string }[] = [];
-  const session = createServerClient(url, publishable, {
-    cookies: { getAll: () => cookies, setAll: (set) => void cookies.push(...set) },
-  });
-  const signedIn = await session.auth.signInWithPassword({ email, password });
-  if (signedIn.error) throw signedIn.error;
-  await expect.poll(() => cookies.length).toBeGreaterThan(0);
-  return { admin, cookies: cookies.map(({ name, value }) => ({ name, value, url: baseURL })) };
-}
+// (E2E_SUPABASE=1, started by CI's "Posting and reviewing with Supabase" job): never against the hosted project.
 
 test("a confirmed student posts a straightened drawing; it waits for review and visitors cannot see it", async ({
   page,
@@ -43,7 +13,8 @@ test("a confirmed student posts a straightened drawing; it waits for review and 
 }) => {
   // Signs up, shrinks, uploads and checks a real picture: more than the default 30 s on a CI machine.
   test.setTimeout(120_000);
-  const { admin, cookies } = await signedInStudent(baseURL!);
+  const admin = secretClient();
+  const { cookies } = await signedInAccount(admin, baseURL!);
   await context.addCookies(cookies);
   // Letters only: a long run of digits in a title is refused as a phone number.
   const title = `Tranh thử ${Math.random().toString(36).replace(/[^a-z]/g, "").slice(0, 8)}`;

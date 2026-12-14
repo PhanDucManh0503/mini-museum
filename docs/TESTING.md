@@ -18,10 +18,15 @@ kiểm tra vẫn không lộ dữ liệu. `npm run test:db` nạp `supabase/test
 `schema.sql` vào một database trống rồi chạy file test; CI chạy trên một Postgres riêng, không bao giờ trên project
 thật. Thêm bảng, hàm hay quyền mới trong `schema.sql` thì thêm kiểm tra vào `rls.sql`: cả phía được phép lẫn bị chặn.
 
-**Luồng cần đăng nhập** (P2.10): luồng có `"needsSupabase": true` trong `flows.json` chỉ chạy khi có `E2E_SUPABASE`.
-Job "Posting with Supabase" của CI dựng Supabase tạm (`supabase start`, cấu hình `supabase/config.toml`), nạp
-`schema.sql`, build với khóa của nó rồi chạy các luồng này; test tạo tài khoản học sinh bằng khóa bí mật và đăng nhập
-bằng mật khẩu thay cho Google. Trên máy cần Docker và Supabase CLI; không có thì `npm run test:e2e` bỏ qua chúng.
+**Luồng cần đăng nhập** (P2.10, P3.10): luồng có `"needsSupabase": true` trong `flows.json` (`posting`, `reviewing`)
+chỉ chạy khi có `E2E_SUPABASE`. Job "Posting and reviewing with Supabase" của CI dựng Supabase tạm (`supabase start`,
+cấu hình `supabase/config.toml`), nạp `schema.sql`, build với khóa của nó rồi chạy các luồng này; test tạo tài khoản học
+sinh và admin bằng khóa bí mật (`e2e/supabase.ts`) và đăng nhập bằng mật khẩu thay cho Google. Trên máy cần Docker và
+Supabase CLI; không có thì `npm run test:e2e` bỏ qua chúng. Chạy trên máy giống CI: `supabase start` như trong
+`ci.yml`, nạp `schema.sql`, đặt ba biến Supabase theo `supabase status -o env` (`API_URL`, `ANON_KEY`,
+`SERVICE_ROLE_KEY`), `npm run build`, rồi `CI=1 E2E_SUPABASE=1 npx playwright test posting reviewing`. Chỉ chạy riêng
+hai luồng này: `reviewing` đưa một tranh lên triển lãm vài giây, ảnh của nó ở Supabase trên máy (`127.0.0.1`) mà
+`next/image` không tải, nên luồng khác chạy cùng lúc thấy lỗi 400 trong console.
 
 **Chọn tầng:**
 
