@@ -26,7 +26,7 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
 | Giai đoạn | Nội dung | Trạng thái |
 |---|---|---|
 | 1 | Website triển lãm, mã QR, tour | Gần xong: 37 tranh, tour, nhãn QR, tiếng Anh, bộ màu mới. Còn tên người vẽ và giấy đồng ý (D3), giáo viên duyệt tour (P1.2), thuyết minh lịch sử (D4, P1.3), deploy (P1.9) |
-| DB | Cơ sở dữ liệu Supabase | Gần xong: 8 bảng, RLS, 3 kho ảnh, keep-alive, dọn tranh bỏ dở. Có lệnh chép 37 tranh vào Supabase (DB.6 bước 1). Còn chép trên project thật, bỏ `catalog.json` (DB.5, DB.6 bước 2), sao lưu (DB.7) |
+| DB | Cơ sở dữ liệu Supabase | Gần xong: 8 bảng, RLS, 3 kho ảnh, keep-alive, dọn tranh bỏ dở. Có lệnh chép 37 tranh vào Supabase (DB.6 bước 1). Còn chép trên project thật, bỏ `catalog.json` (DB.5, DB.6 bước 2), thử sao lưu trên project thật (DB.7) |
 | 2 | Tài khoản học sinh, đăng tranh chờ duyệt | Gần xong: đăng nhập, hồ sơ, đăng/sửa tranh (cả tranh đã duyệt, P2.11), căn ảnh, xin gỡ, báo cáo. Còn duyệt bản quy định (P2.2) |
 | 3 | Khu quản trị | Xong: duyệt, tranh đã đăng, tài khoản, tour, thuyết minh, báo cáo, thống kê, trợ lý; test e2e admin duyệt và ẩn tranh (P3.10) |
 | 4 | Tích hợp AI | Xong phần chính: kiểm tranh, gợi ý khi đăng, sửa lời giới thiệu, dịch, giọng đọc, trợ lý. Còn tranh tương tự (P4.8, chưa quyết làm) |
@@ -41,7 +41,7 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
   sinh không gửi được tranh: thiếu cột, hàm mới của P2.11, DB.6, 3D.13, QV.4, 3D.7); rồi `npm run import:supabase` (thử `-- --dry-run` trước) để chép 37
   tranh; trên Vercel đặt `GEMINI_API_KEY`, `CRON_SECRET`, `NEXT_PUBLIC_SITE_URL` cùng các khóa Supabase rồi deploy lại
   (P1.9, DB.8, P4.1); gỡ chặn deploy commit của người khác ([DEPLOY-VERCEL.md](DEPLOY-VERCEL.md)); bật "Require status
-  checks" cho `main` (P1.8); bật sao lưu (DB.7).
+  checks" cho `main` (P1.8); thêm secret `BACKUP_PASSPHRASE` cho sao lưu (DB.7).
 - **Cần giáo viên, nhà trường:** tên người vẽ và giấy đồng ý của phụ huynh (D3, D5); ai duyệt thuyết minh lịch sử (D4,
   rồi P1.3); duyệt tour (P1.2) và bản quy định (P2.2); Gmail giữ vai trò `super_admin` và email liên hệ
   (`CONTACT_EMAIL`, P2.2).
@@ -287,7 +287,12 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Cùng QV.4 (14/12/2026): lệnh chép mang theo ảnh quá trình vẽ của tranh trong catalog (`n6c2go`, 3 ảnh) như khi duyệt:
     `originals/catalog/{code}/process-k.jpg`, `artworks/{code}/v1/process-k.webp`, `process_steps`; bước kiểm cuối báo
     lỗi nếu số bước không khớp.
-- [ ] **DB.7. Sao lưu:** bật sao lưu tự động hoặc lịch xuất dữ liệu định kỳ; thử khôi phục một lần.
+- [ ] **DB.7** · _nhantrnh_ · **Sao lưu:** bật sao lưu tự động hoặc lịch xuất dữ liệu định kỳ; thử khôi phục một lần.
+  - Đã làm (15/12/2026): gói Free không có bản sao lưu tải về, nên dùng workflow `.github/workflows/backup.yml`: 2 giờ
+    sáng mỗi ngày `pg_dump` dữ liệu (`public`, `auth.users`, `auth.identities`), mã hoá gpg (repo công khai), lưu
+    artifact 90 ngày ([cách khôi phục](DATABASE.md#sao-lưu-db7)). Đã thử cả vòng trên Postgres tạm.
+  - Còn: Mạnh thêm secret `BACKUP_PASSPHRASE` (cất thêm một bản ngoài GitHub), bấm chạy một lần, thử khôi phục vào
+    project trống. Ảnh trong Storage chưa được sao lưu.
 - [ ] **DB.8. Không để project ngủ:** gói miễn phí tự tạm dừng sau 7 ngày không ai truy cập, làm mã QR đã in không mở
   được. Nâng gói Pro trong thời gian triển lãm hoặc đặt lịch gọi định kỳ.
   - Đã có (13/12/2026): `vercel.json` đặt lịch Vercel gọi `/api/keep-alive` mỗi ngày (một truy vấn nhỏ
@@ -422,8 +427,8 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     tranh: 10 tranh/24 giờ/tài khoản (P2.4).
 - [x] **P2.10** · _nhantrnh_ · **Test Playwright:** đăng nhập → đăng tranh → thấy trạng thái chờ duyệt → người xem không
   thấy tranh đó. Cần: P2.4.
-  - Đã làm (14/12/2026): `e2e/posting.spec.ts` (luồng `posting`), chạy trong job CI "Posting with Supabase" với Supabase
-    tạm (`supabase start`), không chạm project thật. Tạo học sinh đã xác nhận, đăng nhập bằng mật khẩu, chọn ảnh, căn
+  - Đã làm (14/12/2026): `e2e/posting.spec.ts` (luồng `posting`), chạy trong job CI "Posting and reviewing with
+    Supabase" với Supabase tạm (`supabase start`), không chạm project thật. Tạo học sinh đã xác nhận, đăng nhập bằng mật khẩu, chọn ảnh, căn
     ảnh (P2.12), gửi; kiểm bảng `artworks` (`pending`, ảnh JPEG đã lưu), "Tác phẩm của tôi" hiện "Chờ duyệt", khách mở
     `/artworks/<mã>` bị 404 và `/gallery` không có tranh. Cách dựng: [TESTING.md](TESTING.md).
 - [x] **P2.11** · _nhantrnh_ · **Sửa tranh đã duyệt:** bản đang trưng bày giữ nguyên (QR đã in vẫn mở được) tới khi

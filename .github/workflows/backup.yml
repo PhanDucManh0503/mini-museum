@@ -1,0 +1,69 @@
+# Backs up the real Supabase project's data every night (DB.7): the free plan keeps no backup we can download.
+# See docs/DATABASE.md, "Sao lưu".
+#
+# - Data only (public tables, and auth.users / auth.identities, which profiles point to). The schema comes from
+#   supabase/schema.sql in git. Pictures in Storage are not included.
+# - Encrypted before upload: the repository is public, so anyone signed in to GitHub can download its artifacts, and
+#   the dump holds students' accounts. Kept 90 days (the most GitHub allows for a public repository).
+# - Needs two repository secrets: SUPABASE_DB_URL (Session pooler connection string, as in schema.yml) and
+#   BACKUP_PASSPHRASE (a long random string; without it a backup cannot be opened, so keep a copy outside GitHub).
+#   Without either the job does nothing.
+name: Database backup
+
+on:
+  schedule:
+    # 02:00 in Vietnam.
+    - cron: "0 19 * * *"
+  # Actions → Database backup → Run workflow: back up now (e.g. before a risky change).
+  workflow_dispatch:
+
+concurrency:
+  group: backup-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    name: Back up Supabase data
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - name: Secrets present?
+        id: secret
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::notice::SUPABASE_DB_URL or BACKUP_PASSPHRASE is not set: no backup was made. Add them in Settings → Secrets and variables → Actions."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+            echo "name=supabase-backup-$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Dump and encrypt
+        if: steps.secret.outputs.ok == 'true'
+        run: |
+          set -o pipefail
+          # pg_dump from the postgres:17 image: the runner's own client is older than the project's Postgres.
+          docker run --rm -e PGCONNECT_TIMEOUT=20 postgres:17 \
+            pg_dump "$SUPABASE_DB_URL" --data-only --no-owner --no-privileges \
+            --table='public.*' --table=auth.users --table=auth.identities \
+            | gzip -9 > backup.sql.gz
+          # A dump without the works table means the wrong database or a broken dump: fail so the run shows red.
+          gzip -dc backup.sql.gz | grep -q '^COPY public.artworks '
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 \
+            -o backup.sql.gz.gpg backup.sql.gz <<< "$BACKUP_PASSPHRASE"
+          rm backup.sql.gz
+          echo "Backup: $(du -h backup.sql.gz.gpg | cut -f1)"
+
+      - uses: actions/upload-artifact@v7
+        if: steps.secret.outputs.ok == 'true'
+        with:
+          name: ${{ steps.secret.outputs.name }}
+          path: backup.sql.gz.gpg
+          retention-days: 90
+          if-no-files-found: error

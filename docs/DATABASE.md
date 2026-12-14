@@ -19,6 +19,31 @@ Vì cả file chạy lại mỗi lần, mọi thay đổi phải chạy lại đ
 exists`). Vercel deploy code cùng lúc, nên đổi tên hay xoá cột thì làm hai bước: thêm cái mới và deploy, rồi mới bỏ cái
 cũ. `npm run test:db` (CI chạy trước) bắt lỗi quyền trước khi lên project thật.
 
+## Sao lưu (DB.7)
+
+Gói Free của Supabase không có bản sao lưu tải về được. `.github/workflows/backup.yml` chạy 2 giờ sáng mỗi ngày (giờ
+Việt Nam): `pg_dump` dữ liệu các bảng `public` cùng `auth.users`, `auth.identities` (bảng `profiles` trỏ tới), nén, mã
+hoá bằng gpg rồi lưu thành artifact `supabase-backup-<ngày>`, giữ 90 ngày. Chạy tay: Actions → Database backup → Run
+workflow.
+
+- Chỉ có dữ liệu: cấu trúc bảng lấy từ `schema.sql`. **Ảnh trong Storage không có trong bản sao lưu.**
+- Phải mã hoá vì repo công khai: ai đăng nhập GitHub cũng tải được artifact, mà bản dump có email và tài khoản học
+  sinh.
+- Cần 2 secret của repo: `SUPABASE_DB_URL` (như mục trên) và `BACKUP_PASSPHRASE` (chuỗi ngẫu nhiên dài, vd.
+  `openssl rand -base64 32`). Mất mật khẩu này thì không mở được bản nào: cất thêm một bản ngoài GitHub. Thiếu một trong
+  hai thì workflow bỏ qua.
+
+Khôi phục vào một project trống: chạy `schema.sql` trước, rồi
+
+```sh
+gpg -d backup.sql.gz.gpg | gunzip > backup.sql
+psql "<chuỗi Session pooler của project mới>" -v ON_ERROR_STOP=1 -c "set session_replication_role = replica" -f backup.sql
+```
+
+`session_replication_role = replica` tắt trigger và khoá ngoại trong lúc chép, để thứ tự bảng không làm lỗi. Đã thử cả
+vòng (dump, mã hoá, giải mã, khôi phục vào database mới) trên Postgres tạm dựng từ `schema.sql`; còn thử một lần với
+project thật.
+
 ## Bảng `artworks` (P2.4)
 
 Mỗi tranh một dòng: tranh học sinh đăng (P2.4) và 37 tranh của `catalog.json` khi đã chạy `npm run import:supabase`
