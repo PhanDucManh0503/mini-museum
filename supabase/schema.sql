@@ -3,7 +3,7 @@
 --
 -- So far: profiles (P2.1–P2.3), artworks with its private storage bucket (P2.4), and the admin side: review,
 -- audit_log, public pictures, works, accounts (P3.1–P3.5), AI review help (P4.3), statistics (P3.9), tours (P3.6)
--- narrations (P3.7), removal requests (P2.7), reports from visitors (P2.8) and process photos (QV.3, QV.4).
+-- narrations (P3.7), removal requests (P2.7) and reports from visitors (P2.8), resolved by admins (P3.8).
 
 -- ─── profiles ────────────────────────────────────────────────────────────────────────────────────────────
 -- One row per signed-in person, created at the welcome step once they have picked a display name and
@@ -139,13 +139,20 @@ create table if not exists public.artworks (
 -- The daily limit counts a student's recent submissions; the draft lookup finds their unfinished one.
 create index if not exists artworks_owner_submitted on public.artworks (owner_id, submitted_at);
 
--- Photos taken while drawing (QV.3, QV.4), aligned in the browser to the same frame as the picture and uploaded next to
--- it: originals/{owner_id}/{id}/process-<k>-<random>.jpg, in order, the finished picture being the step after the
--- last (src/lib/artworks/process.ts). Null when there are none. One array rather than a table of steps: the steps are
--- always read and replaced together, in the same write as the picture they were aligned to. Approving a work makes
--- public copies next to its other pictures ({code}/v{n}/process-<k>.webp, src/lib/admin/pictures/publish.ts).
-alter table public.artworks add column if not exists process_paths text[]
-  check (cardinality(process_paths) between 1 and 5);
+-- The English description shown with the EN/VI switch (P1.13). Only the works imported from catalog.json have one so
+-- far (DB.6); students' works show the Vietnamese one.
+alter table public.artworks add column if not exists description_en text check (char_length(description_en) <= 2000);
+-- QV.4: how many drawing-process photos came with the work (0 to 5), taken while drawing and aligned onto the finished
+-- picture by the student's browser. Each is in the originals bucket at {owner}/{artwork}/process-{i}.jpg; once shown,
+-- the public copies sit next to the display picture, in the same version folder: {code}/v{n}/process-{i}.webp.
+alter table public.artworks add column if not exists process_steps smallint not null default 0
+  check (process_steps between 0 and 5);
+-- 3D.7: `audio_path` (above) is the student's own recording about the work, made in the browser while posting: in the
+-- originals bucket at {owner}/{artwork}/voice.{webm|m4a|ogg}, private until the work is shown; then a copy sits next to
+-- the display picture, {code}/v{n}/voice.{ext}. Commentaries admins set on /admin/narration still replace it.
+alter table public.artworks drop constraint if exists artworks_audio_path_voice;
+alter table public.artworks add constraint artworks_audio_path_voice
+  check (audio_path ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}/voice\.(webm|m4a|ogg)$');
 
 alter table public.artworks enable row level security;
 
@@ -162,9 +169,12 @@ create policy "artworks: read own" on public.artworks
 -- Private bucket for uploaded drawings. No policies on storage.objects for it: a student uploads only through a
 -- signed upload link the server makes for one exact path, and only the server (secret key) reads it. The size and
 -- type limits here are a first check; the server opens every file with sharp before accepting it.
--- 10 MB must match MAX_UPLOAD_BYTES in src/lib/artworks/submission.ts.
+-- 10 MB must match MAX_UPLOAD_BYTES in src/lib/artworks/submission.ts. The audio types are the students' recordings
+-- (3D.7, VOICE_TYPES in src/lib/artworks/voice.ts), which the server also opens and checks before accepting.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('originals', 'originals', false, 10485760, array['image/jpeg', 'image/png', 'image/webp'])
+values ('originals', 'originals', false, 10485760, array[
+  'image/jpeg', 'image/png', 'image/webp', 'audio/webm', 'audio/mp4', 'audio/ogg'
+])
 on conflict (id) do update set
   public = excluded.public,
   file_size_limit = excluded.file_size_limit,
@@ -268,15 +278,14 @@ grant execute on function public.review_artwork(uuid, text, text, int, text, tex
 -- until DB.6), through this function only. Approved works with what the page shows; hidden and removed ones with
 -- their code and status only, so their old link shows a notice without giving anything away. Works of an account
 -- that is not active (locked, or never confirmed) are left out, like its public profile. The artist is the
--- owner's current display name, and their public code links to /artists/<code>. process_steps: how many process
--- photos were published with the pictures, as {display_path's folder}/process-<k>.webp (QV.4).
--- `drop` first: a function's returned columns cannot be changed in place, and process_steps came later.
+-- owner's current display name, and their public code links to /artists/<code>. Dropped first: a new column changes
+-- what it returns, which `create or replace` cannot do.
 drop function if exists public.list_public_artworks();
-create or replace function public.list_public_artworks()
+create function public.list_public_artworks()
 returns table (
   code text, status text, title text, theme text, medium text, fandom text, description text, narration text,
   artist_name text, artist_code text, image_width int, image_height int, display_path text, texture_path text,
-  share_path text, approved_at timestamptz, process_steps int
+  share_path text, approved_at timestamptz, description_en text, process_steps smallint, voice_ext text
 )
 language sql stable security definer set search_path = '' as $$
   select a.code, a.status,
@@ -287,7 +296,9 @@ language sql stable security definer set search_path = '' as $$
     case when shown then a.image_width end, case when shown then a.image_height end,
     case when shown then a.display_path end, case when shown then a.texture_path end,
     case when shown then a.share_path end, case when shown then a.approved_at end,
-    case when shown then cardinality(a.process_paths) end
+    case when shown then a.description_en end, case when shown then a.process_steps else 0::smallint end,
+    -- Only the file's extension: the private path holds the owner's id.
+    case when shown then substring(a.audio_path from '\.([a-z0-9]+)$') end
   from public.artworks a
   left join public.profiles p on p.id = a.owner_id
   cross join lateral (select a.status = 'approved' and a.display_path is not null as shown) s
@@ -298,11 +309,12 @@ grant execute on function public.list_public_artworks() to anon, authenticated;
 
 -- ─── storage: public pictures ────────────────────────────────────────────────────────────────────────────
 -- Public bucket for approved works only: artworks/{code}/v{n}/display.webp (2000 px), texture.webp (1024 px, 3D room)
--- and share.jpg (link previews). Made by the server when an admin approves, acting as that admin: the policies below
+-- and share.jpg (link previews), with the drawing-process photos (QV.4) and the student's recording (3D.7) beside them.
+-- Made by the server when an admin approves, acting as that admin: the policies below
 -- let admins (and nobody else) write here and read the originals they review. A new version never overwrites an
 -- old one, so the files can be cached for a year.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('artworks', 'artworks', true, 5242880, array['image/webp', 'image/jpeg'])
+values ('artworks', 'artworks', true, 5242880, array['image/webp', 'image/jpeg', 'audio/webm', 'audio/mp4', 'audio/ogg'])
 on conflict (id) do update set
   public = excluded.public,
   file_size_limit = excluded.file_size_limit,
@@ -325,6 +337,26 @@ create policy "artworks bucket: admins replace" on storage.objects
   using (bucket_id = 'artworks' and (select public.is_admin()))
   with check (bucket_id = 'artworks' and (select public.is_admin()));
 
+-- ─── group tours in the 3D room (3D.13) ──────────────────────────────────────────────────────────────────
+-- A group tour runs on a private Realtime channel `museum:group:<code>`, so Realtime checks these policies on
+-- realtime.messages for each visitor: anyone, signed in or not, may follow (receive, and show up in presence so the
+-- leader sees how many follow); only a teacher (an active admin) may send the tour's state, so a student cannot lead
+-- or steer the class. The 3D room's live visitors stay on public channels and are not affected.
+drop policy if exists "group tours: anyone follows" on realtime.messages;
+create policy "group tours: anyone follows" on realtime.messages
+  for select to anon, authenticated
+  using (realtime.topic() like 'museum:group:%' and realtime.messages.extension in ('broadcast', 'presence'));
+drop policy if exists "group tours: anyone shows up" on realtime.messages;
+create policy "group tours: anyone shows up" on realtime.messages
+  for insert to anon, authenticated
+  with check (realtime.topic() like 'museum:group:%' and realtime.messages.extension = 'presence');
+drop policy if exists "group tours: teachers lead" on realtime.messages;
+create policy "group tours: teachers lead" on realtime.messages
+  for insert to authenticated
+  with check (
+    realtime.topic() like 'museum:group:%' and realtime.messages.extension = 'broadcast' and (select public.is_admin())
+  );
+
 -- ─── accounts (P3.5) ─────────────────────────────────────────────────────────────────────────────────────
 -- Admins confirm, lock and rename accounts and approve name and bio changes (P2.3); only the super_admin makes or
 -- unmakes admins (D5). Every change goes through these functions, which check who is calling, change one account and
@@ -341,7 +373,10 @@ alter table public.audit_log add constraint audit_log_action_check check (action
   'set_role', 'delete_account',
   'hide', 'show', 'remove', 'edit_artwork',
   'save_tour', 'save_narration',
-  'request_removal', 'cancel_removal', 'delete_own_work'
+  'request_removal', 'cancel_removal', 'delete_own_work',
+  'resolve_reports',
+  'approve_edit', 'reject_edit',
+  'import'
 ));
 
 -- Whether the caller may change this account: an active admin, never on their own account (nobody locks or demotes
@@ -645,7 +680,8 @@ drop policy if exists "artwork_checks: admins read" on public.artwork_checks;
 create policy "artwork_checks: admins read" on public.artwork_checks
   for select to authenticated using ((select public.is_admin()));
 
--- Saves one look, by an admin, at a work still waiting for review, for the original it is waiting with.
+-- Saves one look, by an admin, at a work still waiting for review, for the original it is waiting with; or at the new
+-- picture of an edit of a work on show still waiting for review (P2.11).
 create or replace function public.admin_save_artwork_check(
   artwork_id uuid,
   original_path text,
@@ -661,10 +697,16 @@ begin
   if not public.is_admin() then
     raise exception 'only an admin can save checks' using errcode = '42501';
   end if;
+  -- A work waiting for review, or the new picture of an edit waiting for review (P2.11): one row per work, for the
+  -- picture an admin is to decide on now.
   if not exists (
     select 1 from public.artworks a
     where a.id = admin_save_artwork_check.artwork_id and a.status = 'pending'
       and a.original_path = admin_save_artwork_check.original_path
+  ) and not exists (
+    select 1 from public.artwork_edits e join public.artworks a on a.id = e.artwork_id
+    where e.artwork_id = admin_save_artwork_check.artwork_id and e.status = 'pending' and a.status = 'approved'
+      and e.original_path = admin_save_artwork_check.original_path
   ) then
     raise exception 'this work is not waiting for review with that picture' using errcode = 'P0002';
   end if;
@@ -1127,3 +1169,182 @@ language sql security definer set search_path = '' as $$
 $$;
 revoke all on function public.report_artwork(text, text) from public, anon, authenticated;
 grant execute on function public.report_artwork(text, text) to service_role;
+
+-- An admin closes the open reports of one work (P3.8), after hiding it or after deciding it is fine
+-- (src/lib/admin/reports/). Returns how many rows it closed; none open (another admin was first) is P0002. One line in
+-- audit_log, with the code in note: the 37 imported works have no row in artworks to point to.
+create or replace function public.admin_resolve_reports(work_code text) returns int
+language plpgsql security definer set search_path = '' as $$
+declare
+  closed int;
+begin
+  if not public.is_admin() then
+    raise exception 'only an admin can resolve reports' using errcode = '42501';
+  end if;
+  update public.reports set status = 'resolved', resolved_at = now(), resolved_by = (select auth.uid())
+  where code = work_code and status = 'open';
+  get diagnostics closed = row_count;
+  if closed = 0 then
+    raise exception 'no open reports for this work' using errcode = 'P0002';
+  end if;
+  insert into public.audit_log (actor_id, action, artwork_id, note)
+  values (
+    (select auth.uid()),
+    'resolve_reports',
+    (select a.id from public.artworks a where a.code = work_code),
+    work_code
+  );
+  return closed;
+end
+$$;
+revoke all on function public.admin_resolve_reports(text) from public;
+grant execute on function public.admin_resolve_reports(text) to authenticated;
+
+-- ─── edits of works on show (P2.11) ──────────────────────────────────────────────────────────────────────
+-- A student's change to a work that is already approved waits here, so the version on show (and its printed QR code)
+-- stays as it is until an admin accepts the change: then review_artwork_edit() copies it into artworks in one step.
+-- One row per work: a new edit replaces the one waiting. A refused edit stays, with the admin's note, until the
+-- student sends another, so they can read why. Written by the server with the secret key, like artworks (the student
+-- edit form, src/lib/artworks/edit-actions.ts); read by the work's owner and by admins.
+create table if not exists public.artwork_edits (
+  artwork_id uuid primary key references public.artworks (id) on delete cascade,
+  title text not null check (char_length(title) between 1 and 120),
+  theme text not null check (theme in ('anime', 'manga', 'game', 'chan-dung')),
+  medium text check (medium in ('but-bi-xanh', 'but-bi-mau', 'chi-mau', 'chi-than', 'mau-nuoc')),
+  fandom text check (char_length(fandom) between 1 and 80),
+  description text check (char_length(description) <= 2000),
+  -- A new picture, in originals/{owner_id}/{artwork_id}/original-<random>.<ext>; null keeps the current one. Cleared
+  -- when the edit is refused (the server deletes the file).
+  original_path text,
+  image_width int check (image_width > 0),
+  image_height int check (image_height > 0),
+  status text not null default 'pending' check (status in ('pending', 'rejected')),
+  review_note text check (char_length(review_note) <= 300),
+  -- Also the edit's version: an admin's decision names it, so an edit the student replaced meanwhile is not decided.
+  submitted_at timestamptz not null default now(),
+  check ((original_path is null) = (image_width is null) and (original_path is null) = (image_height is null))
+);
+create index if not exists artwork_edits_waiting on public.artwork_edits (submitted_at) where status = 'pending';
+
+alter table public.artwork_edits enable row level security;
+revoke all on public.artwork_edits from anon, authenticated;
+grant select on public.artwork_edits to authenticated;
+
+drop policy if exists "artwork_edits: read own" on public.artwork_edits;
+create policy "artwork_edits: read own" on public.artwork_edits
+  for select to authenticated using (
+    exists (select 1 from public.artworks a where a.id = artwork_id and a.owner_id = (select auth.uid()))
+  );
+drop policy if exists "artwork_edits: admins read" on public.artwork_edits;
+create policy "artwork_edits: admins read" on public.artwork_edits
+  for select to authenticated using ((select public.is_admin()));
+
+-- An admin accepts or refuses the edit waiting for a work on show, named by its submitted_at. Accepting copies the
+-- details into the work and, with a new picture, records it and the public pictures the server has just made from it
+-- (the next version, as approving does); the edit row goes. Refusing needs a note for the student and forgets the new
+-- picture (the server deletes the file). One audit_log line either way. Returns the work's code; P0002 when there is
+-- no such edit waiting, or its work is no longer on show.
+create or replace function public.review_artwork_edit(
+  artwork_id uuid,
+  submitted_at timestamptz,
+  accept boolean,
+  note text default null,
+  version int default null,
+  display_path text default null,
+  texture_path text default null,
+  share_path text default null
+) returns text
+language plpgsql security definer set search_path = '' as $$
+declare
+  e public.artwork_edits%rowtype;
+  work_code text;
+begin
+  if not public.is_admin() then
+    raise exception 'only an admin can review edits' using errcode = '42501';
+  end if;
+  if not accept and coalesce(btrim(note), '') = '' then
+    raise exception 'refusing an edit needs a note for the student' using errcode = '22023';
+  end if;
+
+  select ed.* into e from public.artwork_edits ed
+  join public.artworks a on a.id = ed.artwork_id
+  where ed.artwork_id = review_artwork_edit.artwork_id and ed.status = 'pending'
+    and ed.submitted_at = review_artwork_edit.submitted_at and a.status = 'approved'
+  for update of ed, a;
+  if not found then
+    raise exception 'this edit is not waiting for review' using errcode = 'P0002';
+  end if;
+
+  if accept then
+    if e.original_path is not null and (version is null or display_path is null or texture_path is null) then
+      raise exception 'accepting a new picture needs its public pictures' using errcode = '22023';
+    end if;
+    update public.artworks a set
+      title = e.title, theme = e.theme, medium = e.medium, fandom = e.fandom, description = e.description,
+      original_path = coalesce(e.original_path, a.original_path),
+      image_width = coalesce(e.image_width, a.image_width),
+      image_height = coalesce(e.image_height, a.image_height),
+      image_version = case when e.original_path is null then a.image_version else version end,
+      display_path = case when e.original_path is null then a.display_path else review_artwork_edit.display_path end,
+      texture_path = case when e.original_path is null then a.texture_path else review_artwork_edit.texture_path end,
+      share_path = case when e.original_path is null then a.share_path else review_artwork_edit.share_path end,
+      -- The process photos were aligned onto the old picture (QV.4): a new picture leaves them out.
+      process_steps = case when e.original_path is null then a.process_steps else 0 end
+    where a.id = e.artwork_id
+    returning a.code into work_code;
+    delete from public.artwork_edits ed where ed.artwork_id = e.artwork_id;
+  else
+    update public.artwork_edits ed set
+      status = 'rejected', review_note = left(btrim(note), 300), original_path = null, image_width = null,
+      image_height = null
+    where ed.artwork_id = e.artwork_id;
+    select a.code into work_code from public.artworks a where a.id = e.artwork_id;
+  end if;
+
+  insert into public.audit_log (actor_id, action, artwork_id, note)
+  values (
+    (select auth.uid()),
+    case when accept then 'approve_edit' else 'reject_edit' end,
+    e.artwork_id,
+    nullif(left(btrim(note), 300), '')
+  );
+  return work_code;
+end
+$$;
+revoke all on function public.review_artwork_edit(uuid, timestamptz, boolean, text, int, text, text, text) from public;
+grant execute on function public.review_artwork_edit(uuid, timestamptz, boolean, text, int, text, text, text)
+  to authenticated;
+
+-- The edits waiting for an admin (the second list on /admin), oldest first, each with the version on show beside it
+-- and its artist. Only edits of works still on show: a work hidden or removed meanwhile keeps its edit out of the
+-- list. Admins only.
+create or replace function public.admin_list_edits()
+returns table (
+  artwork_id uuid, code text, submitted_at timestamptz,
+  title text, theme text, medium text, fandom text, description text,
+  original_path text, image_width int, image_height int,
+  current_title text, current_theme text, current_medium text, current_fandom text, current_description text,
+  current_display_path text, current_width int, current_height int,
+  artist_name text, artist_code text
+)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.is_admin() then
+    raise exception 'only an admin can list edits' using errcode = '42501';
+  end if;
+  return query
+  select e.artwork_id, a.code, e.submitted_at,
+    e.title, e.theme, e.medium, e.fandom, e.description,
+    e.original_path, e.image_width, e.image_height,
+    a.title, a.theme, a.medium, a.fandom, a.description,
+    a.display_path, a.image_width, a.image_height,
+    p.display_name, p.public_code
+  from public.artwork_edits e
+  join public.artworks a on a.id = e.artwork_id
+  left join public.profiles p on p.id = a.owner_id
+  where e.status = 'pending' and a.status = 'approved'
+  order by e.submitted_at;
+end
+$$;
+revoke all on function public.admin_list_edits() from public;
+grant execute on function public.admin_list_edits() to authenticated;

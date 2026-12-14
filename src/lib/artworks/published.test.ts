@@ -21,7 +21,7 @@ function row(overrides: Partial<PublishedRow> = {}): PublishedRow {
     texture_path: "abc123/v1/texture.webp",
     share_path: "abc123/v1/share.jpg",
     approved_at: "2026-12-13T08:00:00+00:00",
-    process_steps: null,
+    description_en: null,
     ...overrides,
   };
 }
@@ -65,15 +65,9 @@ describe("readPublishedRows", () => {
     ]);
   });
 
-  it("plays the process photos, then the picture itself, when some were published (QV.4)", () => {
-    const { works } = readPublishedRows([row({ process_steps: 2 })], URL);
-    const base = `${URL}/storage/v1/object/public/artworks/abc123/v1`;
-    expect(works[0].artwork.processFrames).toEqual([
-      `${base}/process-1.webp`,
-      `${base}/process-2.webp`,
-      `${base}/display.webp`,
-    ]);
-    expect(readPublishedRows([row({ process_steps: 0 })], URL).works[0].artwork.processFrames).toBeUndefined();
+  it("carries the English description of an imported work (DB.6)", () => {
+    const { works } = readPublishedRows([row({ artist_code: null, description_en: "Drawn in pencil" })], URL);
+    expect(works[0]).toMatchObject({ artistCode: null, artwork: { descriptionEn: "Drawn in pencil" } });
   });
 
   it("keeps only the code and status of hidden and removed works", () => {
@@ -109,5 +103,23 @@ describe("readPublishedRows", () => {
     expect(works[0].artistCode).toBeNull();
     expect(works[0].artwork.textureUrl).toBeUndefined();
     expect(works[0].artwork.medium).toBeUndefined();
+  });
+
+  it("plays a work's drawing-process photos before its picture, from the same version folder (QV.4)", () => {
+    const [work] = readPublishedRows([row({ process_steps: 2 })], "https://x.supabase.co").works;
+    expect(work.artwork.processFrames).toEqual([
+      "https://x.supabase.co/storage/v1/object/public/artworks/abc123/v1/process-1.webp",
+      "https://x.supabase.co/storage/v1/object/public/artworks/abc123/v1/process-2.webp",
+      "https://x.supabase.co/storage/v1/object/public/artworks/abc123/v1/display.webp",
+    ]);
+    expect(readPublishedRows([row({ process_steps: 0 })], "https://x.supabase.co").works[0].artwork.processFrames)
+      .toBeUndefined();
+  });
+
+  it("plays the student's own recording from the same version folder (3D.7)", () => {
+    const [work] = readPublishedRows([row({ voice_ext: "m4a" })], "https://x.supabase.co").works;
+    expect(work.artwork.audioUrl).toBe("https://x.supabase.co/storage/v1/object/public/artworks/abc123/v1/voice.m4a");
+    expect(readPublishedRows([row({ voice_ext: null })], "https://x.supabase.co").works[0].artwork.audioUrl)
+      .toBeUndefined();
   });
 });

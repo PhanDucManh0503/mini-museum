@@ -5,7 +5,7 @@ import Image from "next/image";
 import { Shuffle, Users } from "lucide-react";
 import { AvatarPreview } from "@/components/gallery-3d/avatar-preview";
 import { EMOTES, type Emote } from "@/components/gallery-3d/live-visitors";
-import type { GroupRole, GroupStatus } from "@/components/gallery-3d/group-tour";
+import { useCanLeadGroups, type GroupRole, type GroupStatus } from "@/components/gallery-3d/group-tour";
 import { cleanGroupCode, isGroupCode, newGroupCode } from "@/lib/gallery-3d/group";
 import { T } from "@/components/i18n/t";
 import { useLang, useT } from "@/components/i18n/use-lang";
@@ -191,8 +191,8 @@ function groupLabel(group: GroupRole, status: GroupStatus, followers: number, t:
 }
 
 /**
- * Visiting as a group (3D.13): lead one (and read its code out to the class), or type a code to follow. The code box
- * takes digits only and is never shown to anyone else.
+ * Visiting as a group (3D.13): a teacher leads one (and reads its code out to the class); anyone types a code to
+ * follow. The code box takes digits only and is never shown to anyone else.
  */
 function GroupSection({
   group,
@@ -206,6 +206,7 @@ function GroupSection({
   onGroup: (group: GroupRole | null) => void;
 }) {
   const t = useT();
+  const canLead = useCanLeadGroups();
   const [typed, setTyped] = useState("");
   const button = "rounded-full px-3 py-1 text-xs font-semibold";
 
@@ -217,19 +218,28 @@ function GroupSection({
       {!group && (
         <>
           <p className="mt-0.5 text-xs text-ink-soft">
-            <T
-              vi="Một người dẫn (thường là thầy cô), cả nhóm cùng sang phòng, tới tranh và nghe thuyết minh."
-              en="One person leads (usually the teacher); the whole group moves to the same rooms and works and hears the same narration."
-            />
+            {canLead ? (
+              <T
+                vi="Thầy cô dẫn, cả nhóm cùng sang phòng, tới tranh và nghe thuyết minh."
+                en="You lead; the whole group moves to the same rooms and works and hears the same narration."
+              />
+            ) : (
+              <T
+                vi="Nhập mã thầy cô đọc để cùng cả nhóm sang phòng, tới tranh và nghe thuyết minh."
+                en="Type the code your teacher reads out to move to the same rooms and works and hear the same narration as the group."
+              />
+            )}
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => onGroup({ kind: "lead", code: newGroupCode(secureRandom) })}
-              className={`${button} bg-accent text-white hover:bg-accent/90`}
-            >
-              <T vi="Dẫn nhóm" en="Lead a group" />
-            </button>
+            {canLead && (
+              <button
+                type="button"
+                onClick={() => onGroup({ kind: "lead", code: newGroupCode(secureRandom) })}
+                className={`${button} bg-accent text-white hover:bg-accent/90`}
+              >
+                <T vi="Dẫn nhóm" en="Lead a group" />
+              </button>
+            )}
             <form
               className="flex items-center gap-1"
               onSubmit={(e) => {

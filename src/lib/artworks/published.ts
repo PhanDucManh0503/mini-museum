@@ -1,13 +1,16 @@
 /**
- * Works posted by students (P2.4) and approved by an admin (P3.3), as visitors see them: the first part of DB.5.
- * The 37 works imported from Drive stay in catalog.json until DB.6; repository.ts puts both together.
+ * The works in the database, as visitors see them (DB.5): those students posted (P2.4) and an admin approved (P3.3),
+ * and the ones imported from catalog.json by `npm run import:supabase` (DB.6). repository.ts puts them together with
+ * catalog.json, whose works still show where the import has not run (a fresh checkout, CI, a project not yet filled).
  *
  * Read as an anonymous visitor through list_public_artworks() in supabase/schema.sql, so the answer never depends on
  * who is signed in and holds nothing a visitor may not see.
  */
 import { anonSupabase, supabaseConfig } from "@/lib/supabase/server";
-import { publicProcessPath } from "./process";
+import { toPageStatus, type PageStatus } from "./page-status";
+import { publicProcessPaths } from "./process";
 import { ArtworkCodeSchema, ArtworkSchema, type Artwork } from "./schema";
+import { publicVoicePathFor } from "./voice";
 
 /** The public bucket of approved pictures (supabase/schema.sql, "storage: public pictures"). */
 export const PUBLIC_BUCKET = "artworks";
@@ -30,8 +33,12 @@ export type PublishedRow = {
   texture_path: string | null;
   share_path: string | null;
   approved_at: string | null;
-  /** How many process photos were published with the pictures (QV.4); null or 0 for none. */
-  process_steps: number | null;
+  /** Missing before schema.sql is run again for DB.6. */
+  description_en?: string | null;
+  /** How many drawing-process photos play before the picture (QV.4); missing before schema.sql is run again. */
+  process_steps?: number | null;
+  /** The type of the student's recording (3D.7: webm, m4a, ogg), null without one; missing before schema.sql is run. */
+  voice_ext?: string | null;
 };
 
 export type Published = {
@@ -44,17 +51,6 @@ export type Published = {
 /** The link of a file in the public bucket. */
 export function publicImageUrl(supabaseUrl: string, path: string): string {
   return `${supabaseUrl.replace(/\/+$/, "")}/storage/v1/object/public/${PUBLIC_BUCKET}/${path}`;
-}
-
-/** The process photos' links, then the picture itself as the last step; undefined when there are none. */
-function processFrames(row: PublishedRow, supabaseUrl: string): string[] | undefined {
-  const steps = row.process_steps ?? 0;
-  if (steps < 1 || !row.display_path) return undefined;
-  const display = row.display_path;
-  const photos = Array.from({ length: steps }, (_, i) =>
-    publicImageUrl(supabaseUrl, publicProcessPath(display, i + 1)),
-  );
-  return [...photos, publicImageUrl(supabaseUrl, display)];
 }
 
 /** Rows as the site's artworks. A row that does not fit the schema is left out (and logged), never shown half. */
@@ -74,13 +70,25 @@ export function readPublishedRows(rows: PublishedRow[], supabaseUrl: string): Pu
       fandom: row.fandom ?? undefined,
       artistName: row.artist_name,
       description: row.description ?? undefined,
+      descriptionEn: row.description_en ?? undefined,
       narration: row.narration ?? undefined,
       imageUrl: row.display_path && publicImageUrl(supabaseUrl, row.display_path),
       imageWidth: row.image_width,
       imageHeight: row.image_height,
       textureUrl: row.texture_path ? publicImageUrl(supabaseUrl, row.texture_path) : undefined,
       shareImageUrl: row.share_path ? publicImageUrl(supabaseUrl, row.share_path) : undefined,
-      processFrames: processFrames(row, supabaseUrl),
+      processFrames:
+        row.display_path && row.process_steps
+          ? [...publicProcessPaths(row.display_path, row.process_steps), row.display_path].map((p) =>
+              publicImageUrl(supabaseUrl, p),
+            )
+          : undefined,
+      // The student's own voice (3D.7): the work page and the 3D room's guide play it, unless an admin's commentary
+      // replaces it (./narrations.ts).
+      audioUrl:
+        row.display_path && row.voice_ext
+          ? publicImageUrl(supabaseUrl, publicVoicePathFor(row.display_path, row.voice_ext))
+          : undefined,
       status: "approved",
       createdAt: row.approved_at && new Date(row.approved_at).toISOString(),
     });
@@ -108,30 +116,38 @@ export async function fetchPublished(): Promise<Published> {
   return readPublishedRows((data ?? []) as PublishedRow[], config.url);
 }
 
-/** Whether a code has a public page among the published works: one small lookup, for src/proxy.ts. */
-export async function publishedCodeExists(code: string): Promise<boolean> {
-  if (!ArtworkCodeSchema.safeParse(code).success) return false;
+/**
+ * What a published work's link opens now (on display, hidden or removed), or null when it has no page: one small
+ * uncached lookup, for src/proxy.ts (see ./page-status.ts).
+ */
+export async function publishedCodeStatus(code: string): Promise<PageStatus | null> {
+  if (!ArtworkCodeSchema.safeParse(code).success) return null;
   const supabase = anonSupabase();
-  if (!supabase) return false;
-  const { data, error } = await supabase.rpc("list_public_artworks").select("code").eq("code", code).limit(1);
-  if (error && missingFunction(error)) return false;
+  if (!supabase) return null;
+  const { data, error } = await supabase.rpc("list_public_artworks").select("code, status").eq("code", code).limit(1);
+  if (error && missingFunction(error)) return null;
   if (error) throw new Error(`Could not look up work ${code}: ${error.message}`);
-  return Array.isArray(data) && data.length > 0;
+  const row = Array.isArray(data) ? (data[0] as { status?: string } | undefined) : undefined;
+  return toPageStatus(row?.status);
 }
 
-/** Which of these codes are approved published works: one small lookup, for the tour's steps in src/proxy.ts. */
-export async function approvedPublishedCodes(codes: string[]): Promise<Set<string>> {
+/**
+ * What each of these codes opens now, for those the database has: one small lookup, for the tour's steps in
+ * src/proxy.ts. A code it does not have is left out (a catalog work not imported yet, or no work at all).
+ */
+export async function publishedStatuses(codes: string[]): Promise<Map<string, PageStatus>> {
+  const statuses = new Map<string, PageStatus>();
   const valid = codes.filter((c) => ArtworkCodeSchema.safeParse(c).success);
   const supabase = anonSupabase();
-  if (!supabase || valid.length === 0) return new Set();
-  const { data, error } = await supabase
-    .rpc("list_public_artworks")
-    .select("code")
-    .eq("status", "approved")
-    .in("code", valid);
-  if (error && missingFunction(error)) return new Set();
+  if (!supabase || valid.length === 0) return statuses;
+  const { data, error } = await supabase.rpc("list_public_artworks").select("code, status").in("code", valid);
+  if (error && missingFunction(error)) return statuses;
   if (error) throw new Error(`Could not look up the tour's works: ${error.message}`);
-  return new Set((Array.isArray(data) ? data : []).map((r: { code: string }) => r.code));
+  for (const r of (Array.isArray(data) ? data : []) as { code: string; status: string }[]) {
+    const status = toPageStatus(r.status);
+    if (status) statuses.set(r.code, status);
+  }
+  return statuses;
 }
 
 /**

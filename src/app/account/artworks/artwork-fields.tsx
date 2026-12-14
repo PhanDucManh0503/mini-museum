@@ -1,9 +1,13 @@
 "use client";
 
 import imageCompression from "browser-image-compression";
-import { useEffect, useState, type ReactNode } from "react";
+import { Crop } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { T } from "@/components/i18n/t";
 import { MEDIUMS, THEMES } from "@/lib/artworks/schema";
 import { DESCRIPTION_MAX, FANDOM_MAX, IMAGE_TYPES, MAX_IMAGE_SIDE, TITLE_MAX } from "@/lib/artworks/submission";
+import { DescriptionHelpBox, PictureSuggestionBox, usePictureSuggestion } from "./ai-help";
+import { Straightener } from "./straighten";
 
 /** The fields a student fills in about a drawing, shared by posting (P2.4) and editing (P2.6). */
 
@@ -34,29 +38,61 @@ export function ArtworkFields({
   fandoms,
   defaults = EMPTY,
   currentImage,
-  onImageChange,
-  children,
+  aiOn = false,
+  onPicture,
 }: {
   fandoms: string[];
   defaults?: ArtworkDefaults;
   /** When editing: the small picture of the current one. The picture field is then optional. */
   currentImage?: { url: string | null };
-  /** The picture the student picked, or null when none (or not a picture we accept). */
-  onImageChange?: (file: File | null) => void;
-  /** Shown right after the picture: the process photos (QV.3), which are aligned to it. */
-  children?: ReactNode;
+  /** The server has an AI key: suggest from the picked picture (P4.2) and help with the introduction (P4.5). */
+  aiOn?: boolean;
+  /** Told the picture the form will send each time it changes (picked, straightened), for the process photos (QV.3). */
+  onPicture?: (file: File | null) => void;
 }) {
   const [preview, setPreview] = useState<string | null>(null);
   const [description, setDescription] = useState(defaults.description);
+  const suggestion = usePictureSuggestion();
   const editing = currentImage !== undefined;
+  const input = useRef<HTMLInputElement>(null);
+  /** The file the student picked, before any straightening; the straightened copy, once made. */
+  const [original, setOriginal] = useState<File | null>(null);
+  const [straightened, setStraightened] = useState(false);
+  const [straightening, setStraightening] = useState(false);
 
   // Free the preview's memory when it changes or the form goes away.
   useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
 
+  function show(file: File | undefined) {
+    setPreview(file ? URL.createObjectURL(file) : null);
+    onPicture?.(file ?? null);
+    if (aiOn) suggestion.pick(file);
+  }
+
   function pick(file: File | undefined) {
-    const accepted = file && isAcceptedImage(file) ? file : null;
-    setPreview(accepted && URL.createObjectURL(accepted));
-    onImageChange?.(accepted);
+    const accepted = file && isAcceptedImage(file) ? file : undefined;
+    setOriginal(accepted ?? null);
+    setStraightened(false);
+    setStraightening(false);
+    show(accepted);
+  }
+
+  /** Puts `file` in the picture field in place of the picked one, so the form sends it. */
+  function use(file: File, isStraightened: boolean) {
+    const field = input.current;
+    if (!field) return;
+    try {
+      const list = new DataTransfer();
+      list.items.add(file);
+      field.files = list.files;
+    } catch {
+      // Old browsers cannot swap the file: the picked one is sent as it is.
+      setStraightening(false);
+      return;
+    }
+    setStraightened(isStraightened);
+    setStraightening(false);
+    show(file);
   }
 
   return (
@@ -88,6 +124,7 @@ export function ArtworkFields({
           </div>
         )}
         <input
+          ref={input}
           id="image"
           name="image"
           type="file"
@@ -97,13 +134,46 @@ export function ArtworkFields({
           aria-describedby="image-hint"
           className="mt-2 block w-full text-sm file:mr-3 file:rounded-full file:border-0 file:bg-wall-deep file:px-4 file:py-2 file:font-semibold"
         />
-        {preview && (
+        {preview && !straightening && (
           // eslint-disable-next-line @next/next/no-img-element -- a local file the student just picked, not yet uploaded
           <img src={preview} alt="Ảnh em vừa chọn" className="mt-3 max-h-72 rounded-lg border border-ink/10" />
         )}
+        {original && !straightening && (
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+            {straightened && (
+              <span className="text-ink-soft">
+                <T vi="Ảnh đã được căn." en="The photo is straightened." />
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => setStraightening(true)}
+              className="inline-flex items-center gap-1 rounded-full border border-ink/15 px-3 py-1 font-semibold transition hover:bg-wall-deep"
+            >
+              <Crop aria-hidden className="size-4" />
+              {straightened ? <T vi="Căn lại" en="Straighten again" /> : <T vi="Căn ảnh" en="Straighten" />}
+            </button>
+            {straightened && (
+              <button
+                type="button"
+                onClick={() => use(original, false)}
+                className="rounded-full border border-ink/15 px-3 py-1 font-semibold transition hover:bg-wall-deep"
+              >
+                <T vi="Dùng ảnh gốc" en="Use the original" />
+              </button>
+            )}
+            {!straightened && (
+              <span className="text-ink-soft">
+                <T vi="Ảnh nghiêng, lệch hay thừa mép bàn? Căn lại cho thẳng." en="Tilted or showing the desk? Straighten it." />
+              </span>
+            )}
+          </div>
+        )}
+        {original && straightening && (
+          <Straightener file={original} onDone={(f) => use(f, true)} onCancel={() => setStraightening(false)} />
+        )}
+        {aiOn && <PictureSuggestionBox state={suggestion.state} look={suggestion.look} />}
       </div>
-
-      {children}
 
       <div>
         <label htmlFor="title" className="block font-semibold">
@@ -204,6 +274,7 @@ export function ArtworkFields({
         <p id="description-count" className="mt-1 text-right text-xs text-ink-soft">
           {description.length}/{DESCRIPTION_MAX}
         </p>
+        {aiOn && <DescriptionHelpBox description={description} setDescription={setDescription} />}
       </div>
     </>
   );

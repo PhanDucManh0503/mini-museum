@@ -1,12 +1,13 @@
 /**
  * Data access for artworks. Pages, route handlers and (later) server actions read data only through here.
- * Two sources until DB.6 moves the first into the database: ./catalog (the works imported from the exhibition's Drive
- * folder) and the works students posted that an admin approved (./published, from Supabase). A code is in one or the
- * other, never both (the server avoids the catalog's codes when it makes one); if it ever were, the catalog wins.
- * Commentaries admins set on /admin/narration (./narrations, P3.7) replace a work's own, whichever source it is from.
+ * Two sources until DB.6 is finished: the database (./published: students' approved works, and the catalog's works
+ * once `npm run import:supabase` has copied them in) and ./catalog (catalog.json, the works imported from the
+ * exhibition's Drive folder). For a code the database has, the database wins; the catalog fills in the rest
+ * (./sources.ts). New codes never clash with the catalog's (./codes.ts). Commentaries admins set on /admin/narration
+ * (./narrations, P3.7) replace a work's own, whichever source it is from.
  *
  * Every public read is wrapped in "use cache" and tagged "artworks", so approving, hiding or editing a work can
- * refresh pages with revalidateTag("artworks"). The one exception is listMyArtworks: a student's own works, read
+ * refresh pages with publicPagesChanged() (./public-pages.ts). The one exception is listMyArtworks: a student's own works, read
  * per request and never cached, so one child's list can never be served to another.
  */
 import { cacheLife, cacheTag } from "next/cache";
@@ -16,8 +17,10 @@ import { ARTWORKS, TOUR } from "./catalog";
 import { collectionSlug } from "./collections";
 import { fetchNarrations, withNarration } from "./narrations";
 import { isArtworkRowStatus, type ArtworkRowStatus } from "./owner-status";
-import { approvedPublishedCodes, fetchPublished, publishedCodeExists } from "./published";
+import { toPageStatus, type PageStatus } from "./page-status";
+import { fetchPublished, publishedCodeStatus, publishedStatuses } from "./published";
 import { normalizeForSearch } from "./search";
+import { mergeSources, type Collection } from "./sources";
 import { thumbPath } from "./thumbnail";
 import { fetchTour, resolveStops } from "./tours";
 import {
@@ -57,36 +60,14 @@ function searchMatcher(q: string | undefined): (text: string) => boolean {
   return (text) => normalizeForSearch(text).includes(query);
 }
 
-/** The catalog's approved works. */
-function catalogApproved(): Artwork[] {
-  return ARTWORKS.filter((a) => a.status === "approved");
-}
-
-type Collection = {
-  /** Every approved work, from both sources. */
-  works: Artwork[];
-  /** Works that were public: their page shows a notice. */
-  gone: Record<string, "hidden" | "removed">;
-  /** Codes of the posted works, by the public code of the student who drew them. */
-  byArtist: Record<string, string[]>;
-};
-
-/** Both sources put together; the functions below read only this. */
+/** Both sources put together (./sources.ts); the functions below read only this. */
 async function collection(): Promise<Collection> {
   "use cache";
   cacheTag(ARTWORKS_CACHE_TAG);
   cacheLife("hours");
 
   const [published, narrations] = await Promise.all([fetchPublished(), fetchNarrations()]);
-  const inCatalog = new Set(ARTWORKS.map((a) => a.code));
-  const result: Collection = { works: catalogApproved(), gone: {}, byArtist: {} };
-  for (const a of ARTWORKS) if (a.status === "hidden" || a.status === "removed") result.gone[a.code] = a.status;
-  for (const { artwork, artistCode } of published.works) {
-    if (inCatalog.has(artwork.code)) continue;
-    result.works.push(artwork);
-    if (artistCode) (result.byArtist[artistCode] ??= []).push(artwork.code);
-  }
-  for (const { code, status } of published.gone) if (!inCatalog.has(code)) result.gone[code] = status;
+  const result = mergeSources(ARTWORKS, published);
   result.works = result.works.map((a) => withNarration(a, narrations.get(a.code)));
   return result;
 }
@@ -146,15 +127,79 @@ export type MyArtwork = {
   thumbUrl: string | null;
   /** When the student asked a teacher to take it down (P2.7), or null. */
   removalRequestedAt: string | null;
+  /** Their edit of a work on show, waiting for an admin or refused (P2.11); null when there is none. */
+  edit: MyEdit | null;
 };
+
+/** A student's edit of a work on show (P2.11), as artwork_edits keeps it. */
+export type MyEdit = {
+  status: "pending" | "rejected";
+  /** The admin's reason, when refused. */
+  reviewNote: string | null;
+  submittedAt: string;
+  title: string;
+  theme: ThemeId;
+  medium: MediumId | null;
+  fandom: string | null;
+  description: string | null;
+  /** Whether it brings a new picture (still waiting: a refused edit's picture is deleted). */
+  newPicture: boolean;
+};
+
+type EditRow = {
+  artwork_id: string;
+  status: string;
+  review_note: string | null;
+  submitted_at: string;
+  title: string;
+  theme: ThemeId;
+  medium: MediumId | null;
+  fandom: string | null;
+  description: string | null;
+  original_path: string | null;
+};
+
+/**
+ * The student's edits of these works (P2.11), by work id, read with their own session: row level security returns
+ * only edits of their own works. Before schema.sql is run again the table is missing: no edits, and the pages work.
+ */
+async function myEdits(supabase: NonNullable<Awaited<ReturnType<typeof serverSupabase>>>, ids: string[]) {
+  const edits = new Map<string, MyEdit>();
+  if (ids.length === 0) return edits;
+  const { data, error } = await supabase
+    .from("artwork_edits")
+    .select("artwork_id, status, review_note, submitted_at, title, theme, medium, fandom, description, original_path")
+    .in("artwork_id", ids)
+    .overrideTypes<EditRow[], { merge: false }>();
+  if (error) {
+    console.error("[my-works] edits unreadable", error.message);
+    return edits;
+  }
+  for (const e of data ?? []) {
+    if (e.status !== "pending" && e.status !== "rejected") continue;
+    edits.set(e.artwork_id, {
+      status: e.status,
+      reviewNote: e.review_note,
+      submittedAt: e.submitted_at,
+      title: e.title,
+      theme: e.theme,
+      medium: e.medium,
+      fandom: e.fandom,
+      description: e.description,
+      newPicture: e.original_path !== null,
+    });
+  }
+  return edits;
+}
 
 const THUMB_LINK_SECONDS = 60 * 60;
 
 /**
- * Short-lived links to small pictures in the private originals bucket, by path. Only call it with paths of rows the
- * student's own session returned. A missing file (a work sent before thumbnails existed) gets no link.
+ * Short-lived links to files in the private originals bucket, by path: small pictures, and the edit form's picture
+ * and recording. Only call it with paths of rows the student's own session returned. A missing file (a work sent
+ * before thumbnails existed) gets no link.
  */
-async function signPrivateLinks(paths: string[]): Promise<Map<string, string>> {
+async function signThumbnails(paths: string[]): Promise<Map<string, string>> {
   const links = new Map<string, string>();
   if (paths.length === 0) return links;
   // Loaded here, not at the top: admin.ts is server-only, and modules that import this file for its public reads
@@ -179,7 +224,7 @@ export async function listMyArtworks(): Promise<MyArtwork[]> {
   if (!userId || !supabase) return [];
   const { data, error } = await supabase
     .from("artworks")
-    .select("code, title, theme, status, review_note, submitted_at, original_path, removal_requested_at")
+    .select("id, code, title, theme, status, review_note, submitted_at, original_path, removal_requested_at")
     .eq("owner_id", userId)
     .not("submitted_at", "is", null)
     .order("submitted_at", { ascending: false })
@@ -188,7 +233,11 @@ export async function listMyArtworks(): Promise<MyArtwork[]> {
 
   const rows = data.filter((r) => isArtworkRowStatus(r.status) && r.original_path);
   const paths = rows.map((r) => thumbPath(r.original_path as string));
-  const links = await signPrivateLinks(paths);
+  const links = await signThumbnails(paths);
+  const edits = await myEdits(
+    supabase,
+    rows.filter((r) => r.status === "approved").map((r) => r.id),
+  );
 
   return rows.map((r, i) => ({
     code: r.code,
@@ -199,6 +248,7 @@ export async function listMyArtworks(): Promise<MyArtwork[]> {
     submittedAt: r.submitted_at as string,
     thumbUrl: links.get(paths[i]) ?? null,
     removalRequestedAt: r.removal_requested_at,
+    edit: edits.get(r.id) ?? null,
   }));
 }
 
@@ -207,10 +257,15 @@ export type MyArtworkDetails = MyArtwork & {
   medium: MediumId | null;
   fandom: string | null;
   description: string | null;
-  /** The picture itself, as a short-lived private link: new process photos are aligned to it in the browser (QV.3). */
-  original: { url: string; width: number; height: number } | null;
-  /** The process photos it has now, in order, as short-lived private links (QV.3). */
-  processUrls: string[];
+  /** Its drawing-process photos (QV.3) and whether it has the student's own recording (3D.7). */
+  processSteps: number;
+  hasVoice: boolean;
+  /**
+   * For a work not on show yet, whose edit can redo them: a short-lived link to the full picture, which new process
+   * photos are aligned onto, and to the recording, to listen to before keeping it. Null for a work on show.
+   */
+  pictureUrl: string | null;
+  voiceUrl: string | null;
 };
 
 /** The signed-in student's work with this code, or null if there is none of theirs. Same rules as listMyArtworks. */
@@ -222,7 +277,7 @@ export async function getMyArtwork(code: string): Promise<MyArtworkDetails | nul
     .from("artworks")
     // One string literal, so supabase-js can type the row from it.
     .select(
-      "code, title, theme, medium, fandom, description, status, review_note, submitted_at, original_path, removal_requested_at, image_width, image_height, process_paths",
+      "id, code, title, theme, medium, fandom, description, status, review_note, submitted_at, original_path, removal_requested_at, process_steps, audio_path",
     )
     .eq("owner_id", userId)
     .eq("code", code)
@@ -232,9 +287,10 @@ export async function getMyArtwork(code: string): Promise<MyArtworkDetails | nul
   if (!r || !r.original_path || !isArtworkRowStatus(r.status)) return null;
 
   const path = thumbPath(r.original_path);
-  const frames: string[] = r.process_paths ?? [];
-  const links = await signPrivateLinks([path, r.original_path, ...frames]);
-  const originalUrl = links.get(r.original_path);
+  const redoes = r.status === "pending" || r.status === "changes_requested";
+  const files = redoes ? [r.original_path, ...(r.audio_path ? [r.audio_path] : [])] : [];
+  const links = await signThumbnails([path, ...files]);
+  const edits = r.status === "approved" ? await myEdits(supabase, [r.id]) : new Map<string, MyEdit>();
   return {
     code: r.code,
     title: r.title,
@@ -247,11 +303,11 @@ export async function getMyArtwork(code: string): Promise<MyArtworkDetails | nul
     submittedAt: r.submitted_at,
     thumbUrl: links.get(path) ?? null,
     removalRequestedAt: r.removal_requested_at,
-    original:
-      originalUrl && r.image_width && r.image_height
-        ? { url: originalUrl, width: r.image_width, height: r.image_height }
-        : null,
-    processUrls: frames.map((p) => links.get(p)).filter((u): u is string => Boolean(u)),
+    edit: edits.get(r.id) ?? null,
+    processSteps: r.process_steps,
+    hasVoice: Boolean(r.audio_path),
+    pictureUrl: redoes ? (links.get(r.original_path) ?? null) : null,
+    voiceUrl: redoes && r.audio_path ? (links.get(r.audio_path) ?? null) : null,
   };
 }
 
@@ -297,31 +353,42 @@ export async function listPublicCodes(): Promise<string[]> {
 }
 
 /**
- * Whether a work's page or a tour step exists, for src/proxy.ts. With Cache Components a page's own notFound() runs
- * after the page has started streaming with a 200, so a mistyped code on a printed label would answer 200; the proxy
- * asks here first and answers 404 before anything is sent. Uncached and cheap on purpose: a catalog code is answered
- * from memory, any other is one lookup by code in Supabase, never a full read.
+ * What a work's link opens, for src/proxy.ts: its page, the notice for a hidden or removed work, or (null) a 404.
+ * With Cache Components a page's own notFound() runs after the page has started streaming with a 200, so a mistyped
+ * code on a printed label would answer 200; and a cached page can still show a work an admin has just hidden (see
+ * ./page-status.ts). So the proxy asks here first, on every request. Uncached and cheap on purpose: one lookup by
+ * code in Supabase, never a full read. As in ./sources.ts, the database wins; a catalog work it does not have (not
+ * imported yet) is answered from memory, and so is one whose lookup fails, so a printed QR code keeps working while
+ * Supabase is down.
  */
-export async function artworkPageExists(code: string): Promise<boolean> {
+export async function artworkPageStatus(code: string): Promise<PageStatus | null> {
   const inCatalog = ARTWORKS.find((a) => a.code === code);
-  if (inCatalog) return inCatalog.status !== "pending" && inCatalog.status !== "rejected";
-  return publishedCodeExists(code);
+  let inDatabase: PageStatus | null;
+  try {
+    inDatabase = await publishedCodeStatus(code);
+  } catch (error) {
+    if (!inCatalog) throw error;
+    console.error(`[artworks] ${code} answered from catalog.json:`, error instanceof Error ? error.message : error);
+    inDatabase = null;
+  }
+  return inDatabase ?? (inCatalog ? toPageStatus(inCatalog.status) : null);
 }
 
+/** Whether a tour step exists, for src/proxy.ts (same reason as artworkPageStatus). */
 export async function tourStepExists(step: string): Promise<boolean> {
   if (!/^[1-9]\d*$/.test(step)) return false;
   const n = Number(step);
   const { stops } = (await fetchTour())?.tour ?? TOUR;
   if (n > stops.length) return false;
-  // Same rule as getTour: stops whose work is not on show are skipped. The catalog's works are answered from memory;
-  // the others take one lookup, only when the catalog's alone are too few.
-  const shown = new Set(catalogApproved().map((a) => a.code));
-  const counted = (isShown: (code: string) => boolean) => stops.filter((s) => isShown(s.code)).length >= n;
-  if (counted((c) => shown.has(c))) return true;
-  const others = stops.map((s) => s.code).filter((c) => !ARTWORKS.some((a) => a.code === c));
-  if (others.length === 0) return false;
-  const published = await approvedPublishedCodes(others);
-  return counted((c) => shown.has(c) || published.has(c));
+  // Same rule as getTour: stops whose work is not on show are skipped. One lookup for the stops' codes; as in
+  // ./sources.ts, the database wins and the catalog answers for codes it does not have.
+  const inDatabase = await publishedStatuses(stops.map((s) => s.code)).catch((error: unknown) => {
+    console.error("[artworks] tour steps answered from catalog.json:", error instanceof Error ? error.message : error);
+    return new Map<string, PageStatus>();
+  });
+  const inCatalog = new Set(ARTWORKS.filter((a) => a.status === "approved").map((a) => a.code));
+  const shown = (code: string) => (inDatabase.has(code) ? inDatabase.get(code) === "approved" : inCatalog.has(code));
+  return stops.filter((s) => shown(s.code)).length >= n;
 }
 
 export type ExhibitEntry = { number: number; note?: string; noteEn?: string; artwork: PublicArtwork };

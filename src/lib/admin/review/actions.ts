@@ -1,7 +1,7 @@
 "use server";
 
-import { refresh, updateTag } from "next/cache";
-import { ARTWORKS_CACHE_TAG } from "@/lib/artworks/repository";
+import { refresh } from "next/cache";
+import { publicPagesChanged } from "@/lib/artworks/public-pages";
 import { serverSupabase } from "@/lib/supabase/server";
 import { currentAdmin } from "@/lib/admin/access";
 import { decide, type DecideResult } from "./apply";
@@ -40,7 +40,7 @@ export async function reviewArtwork(_: ReviewState, form: FormData): Promise<Rev
 
   // Approving puts the work in the exhibition at once; any decision takes it off the queue.
   const { decision } = parsed.data;
-  if (decision === "approve") updateTag(ARTWORKS_CACHE_TAG);
+  if (decision === "approve") publicPagesChanged();
   refresh();
   return { done: { code: result.code, decision, message: DONE_MESSAGE[decision] } };
 }

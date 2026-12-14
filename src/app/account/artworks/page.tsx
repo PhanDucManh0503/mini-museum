@@ -18,14 +18,14 @@ const TONE = {
   wait: "bg-wall-deep text-ink",
   ok: "bg-[#dcefdc] text-[#2f6b33]",
   act: "bg-[#f8edc4] text-[#6e5208]",
-  off: "bg-accent-soft text-accent",
+  off: "bg-danger-soft text-danger",
 } as const;
 
 const DATE = new Intl.DateTimeFormat("vi-VN", { day: "numeric", month: "numeric", year: "numeric", timeZone: "Asia/Ho_Chi_Minh" });
 
 /**
- * P2.5: a student's own works and where each stands, with the teacher's note when there is one. P2.6: edit; P2.7:
- * delete a work never shown, or ask for one on show to be taken down.
+ * P2.5: a student's own works and where each stands, with the teacher's note when there is one. P2.6: edit; P2.11:
+ * where an edit of a work on show stands; P2.7: delete a work never shown, or ask for one on show to be taken down.
  */
 export default async function MyArtworksPage() {
   const profile = await requireProfile("/account/artworks");
@@ -94,6 +94,17 @@ export default async function MyArtworksPage() {
                     <p className="mt-2 rounded-lg bg-wall-deep px-3 py-2 text-sm">
                       <span className="font-semibold">Giáo viên nhắn: </span>
                       {w.reviewNote}
+                    </p>
+                  )}
+                  {w.edit?.status === "pending" && (
+                    <p className="mt-2 rounded-lg bg-wall-deep px-3 py-2 text-sm">
+                      Bản sửa đang chờ giáo viên duyệt. Triển lãm vẫn hiện bản cũ.
+                    </p>
+                  )}
+                  {w.edit?.status === "rejected" && w.edit.reviewNote && (
+                    <p className="mt-2 rounded-lg bg-wall-deep px-3 py-2 text-sm">
+                      <span className="font-semibold">Giáo viên chưa nhận bản sửa: </span>
+                      {w.edit.reviewNote}
                     </p>
                   )}
                   {canPost && canEdit(w.status) && (

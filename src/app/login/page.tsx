@@ -33,7 +33,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       </p>
 
       {error && (
-        <p role="alert" className="mt-6 rounded-lg bg-accent-soft px-4 py-3 text-sm text-accent">
+        <p role="alert" className="mt-6 rounded-lg bg-danger-soft px-4 py-3 text-sm text-danger">
           {error}
         </p>
       )}

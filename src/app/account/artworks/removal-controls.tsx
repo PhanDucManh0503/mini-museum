@@ -43,7 +43,7 @@ export function RemovalControls({
           Huỷ yêu cầu gỡ
         </button>
         {error && (
-          <p role="alert" className="mt-1 text-accent">
+          <p role="alert" className="mt-1 text-danger">
             {error}
           </p>
         )}
@@ -80,7 +80,7 @@ export function RemovalControls({
         </div>
       )}
       {error && (
-        <p role="alert" className="mt-1 text-accent">
+        <p role="alert" className="mt-1 text-danger">
           {error}
         </p>
       )}

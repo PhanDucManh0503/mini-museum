@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { aiProvider } from "@/lib/ai";
 import { listFandoms } from "@/lib/artworks/repository";
 import { requireProfile } from "@/lib/auth/session";
 import { SubmitForm } from "./submit-form";
@@ -26,9 +27,9 @@ export default async function NewArtworkPage() {
       </p>
 
       {profile.status === "active" ? (
-        <SubmitForm fandoms={await listFandoms()} />
+        <SubmitForm fandoms={await listFandoms()} aiOn={aiProvider() !== null} />
       ) : (
-        <p className="mt-8 rounded-lg bg-accent-soft px-4 py-3 text-sm text-accent">
+        <p className="mt-8 rounded-lg bg-danger-soft px-4 py-3 text-sm text-danger">
           {profile.status === "pending"
             ? "Tài khoản của em đang chờ giáo viên xác nhận nên chưa đăng được tranh. Em hãy hỏi giáo viên mỹ thuật nhé."
             : "Tài khoản đang bị khoá nên chưa đăng được tranh."}

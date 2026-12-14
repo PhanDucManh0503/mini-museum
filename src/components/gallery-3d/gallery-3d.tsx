@@ -401,7 +401,7 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
     <div
       ref={rootRef}
       // Covering the page (iPhone, see fullscreen.ts): over the site header, the whole screen.
-      className={`overflow-hidden bg-[#2e2620] ${fullscreen.covering ? "fixed inset-0 z-50" : "relative h-full w-full"}`}
+      className={`overflow-hidden bg-[#20232b] ${fullscreen.covering ? "fixed inset-0 z-50" : "relative h-full w-full"}`}
     >
       <Canvas
         camera={{ fov: BASE_FOV, near: 0.05, far: 100, position: [layout.lobby.start.x, 1.6, layout.lobby.start.z] }}

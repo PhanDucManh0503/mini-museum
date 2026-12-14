@@ -194,7 +194,7 @@ function Fields({
           onChange={(e) => pick(e.target.files?.[0])}
         />
         {fileProblem && (
-          <p role="alert" className="mt-2 rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">
+          <p role="alert" className="mt-2 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">
             {fileProblem}
           </p>
         )}
@@ -242,7 +242,7 @@ function Fields({
 
       <div className="sticky bottom-0 -mx-4 border-t border-ink/10 bg-wall/95 px-4 py-3 backdrop-blur">
         {message.error && (
-          <p role="alert" className="mb-2 rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">
+          <p role="alert" className="mb-2 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">
             {message.error}
           </p>
         )}
@@ -336,7 +336,7 @@ function AiVoice({
             </p>
           )}
           {problem && (
-            <p role="alert" className="mt-2 rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">
+            <p role="alert" className="mt-2 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">
               {problem}
             </p>
           )}

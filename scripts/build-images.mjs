@@ -25,8 +25,8 @@ const APP = path.join(ROOT, "src/app");
 const SHARE_W = 1200;
 const SHARE_H = 630;
 const PAD = 40;
-const WALL = "#f6f1e7";
-const FRAME = "#b08d57";
+const WALL = "#f7f7f5";
+const FRAME = "#2a2d36";
 /** The tour's opening works, in tour order, for the site-wide preview. Kept in step with catalog.ts by hand. */
 const SITE_PREVIEW = ["lkvejq", "swv29f", "ectjcz", "bq4wf1", "ff6bnt"];
 
@@ -138,7 +138,7 @@ if (force || !existsSync(path.join(APP, "favicon.ico"))) {
 if (force || !existsSync(path.join(APP, "apple-icon.png"))) {
   // iOS puts the icon on its own rounded square, so this one fills the whole square.
   const glyph = await sharp(icon, { density: 600 }).resize(180, 180).png().toBuffer();
-  await sharp({ create: { width: 180, height: 180, channels: 4, background: "#9a3b2e" } })
+  await sharp({ create: { width: 180, height: 180, channels: 4, background: "#2747b8" } })
     .composite([{ input: glyph }])
     .png()
     .toFile(path.join(APP, "apple-icon.png"));

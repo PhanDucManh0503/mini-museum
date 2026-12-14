@@ -14,8 +14,8 @@ export const TEXTURE_SIDE = 1024;
 export const SHARE_WIDTH = 1200;
 export const SHARE_HEIGHT = 630;
 const SHARE_PAD = 40;
-const WALL = "#f6f1e7";
-const FRAME = "#b08d57";
+const WALL = "#f7f7f5";
+const FRAME = "#2a2d36";
 
 export type PublicImages = {
   display: Buffer;
@@ -50,16 +50,20 @@ export async function makePublicImages(original: Uint8Array): Promise<PublicImag
   return { display: display.data, texture, share, width: display.info.width, height: display.info.height };
 }
 
+/**
+ * The public copy of a drawing-process photo (QV.4), already aligned onto the finished picture by the student's
+ * browser: fitted like `display`, so its steps play at the display picture's size.
+ */
+export async function makeProcessImage(photo: Uint8Array): Promise<Buffer> {
+  return sharp(photo)
+    .rotate()
+    .resize({ width: DISPLAY_SIDE, height: DISPLAY_SIDE, fit: "inside", withoutEnlargement: true })
+    .webp({ quality: 82 })
+    .toBuffer();
+}
+
 /** Where version `version` of a work's pictures goes in the public bucket: a new version never overwrites an old one. */
 export function publicImagePaths(code: string, version: number) {
   const dir = `${code}/v${version}`;
   return { display: `${dir}/display.webp`, texture: `${dir}/texture.webp`, share: `${dir}/share.jpg` };
-}
-
-/**
- * A process photo for the public site: the aligned frame (src/lib/artworks/process.ts) at exactly the size of
- * `display.webp`, so the step-by-step reveal lines up with the picture whatever rounding either side did.
- */
-export async function makeProcessImage(frame: Uint8Array, width: number, height: number): Promise<Buffer> {
-  return sharp(frame).rotate().resize({ width, height, fit: "fill" }).webp({ quality: 82 }).toBuffer();
 }

@@ -26,8 +26,8 @@ Trình duyệt ──► src/app/ (trang, Server Action, route handler)
 
 ## Một việc thay đổi dữ liệu đi qua những file nào
 
-Mỗi việc admin (`src/lib/admin/review`, `works`, `accounts`, `tour`, `narration`) gồm bốn file; việc mới cùng kiểu theo
-khuôn này:
+Mỗi việc admin (`src/lib/admin/review`, `works`, `accounts`, `tour`, `narration`, `edits`) gồm bốn file; việc mới cùng
+kiểu theo khuôn này:
 
 | File | Làm gì | Unit test |
 |---|---|---|
@@ -50,12 +50,14 @@ Admin duyệt, ẩn, sửa tranh bằng phiên của mình; cơ sở dữ liệu
 
 ## Dữ liệu tranh và bộ nhớ đệm
 
-- Trang đọc qua `src/lib/artworks/repository.ts`: tranh (37 tranh `catalog.json` + tranh học sinh đã duyệt), tour (tour
+- Trang đọc qua `src/lib/artworks/repository.ts`: tranh (Supabase: tranh học sinh đã duyệt và tranh đã chép từ
+  `catalog.json`; `catalog.json` cho mã chưa chép, `sources.ts`), tour (tour
   admin đã lưu, `tours.ts`; chưa có thì tour viết sẵn trong `catalog.ts`), thuyết minh admin đặt (`narrations.ts`, thay
   thuyết minh gốc).
 - Hàm đọc dùng `"use cache"` + `cacheTag(ARTWORKS_CACHE_TAG)`; action duyệt, ẩn, sửa tranh gọi
   `updateTag(ARTWORKS_CACHE_TAG)` để trang công khai đọc lại. Trang admin, học sinh đọc theo phiên, không cache.
-- Mã tranh sai phải trả 404 thật: `src/proxy.ts` kiểm tra trước khi trang chạy (CLAUDE.md).
+- Mã tranh sai phải trả 404 thật: `src/proxy.ts` kiểm tra trước khi trang chạy (CLAUDE.md). Link của tranh đã ẩn
+  hay gỡ cũng do proxy quyết, theo cơ sở dữ liệu ở mỗi request: chuyển sang trang thông báo `/khong-trung-bay`.
 
 ## Thống kê (P3.9)
 
@@ -76,6 +78,9 @@ Excel, tóm tắt luôn khớp. `written.ts`: AI viết ý chính thành một �
 - Tính năng mới: viết prompt và task, gọi qua `geminiJson`/`claudeJson`, thêm một hàm trong `index.ts`.
 - Chữ AI viết cho admin có con số: lọc bằng `onlyNumbersFrom` (`src/lib/admin/grounded.ts`), số không có trong dữ liệu
   đã gửi thì không hiện.
+- AI trong form của học sinh (P4.2, P4.5): Server Action `src/lib/artworks/ai-actions.ts` kiểm tra tài khoản như khi
+  đăng tranh rồi mới gọi; chỉ trả gợi ý, không lưu gì. Form (`src/app/account/artworks/ai-help.tsx`) chỉ điền khi học
+  sinh bấm "Dùng". Bản sửa chính tả khác chữ gốc quá nhiều (không tính dấu) thì bỏ (`keepsTheirWords`).
 - `voice.ts` (giọng đọc, 3D.8) không trả JSON: model đọc thành tiếng của Gemini qua Interactions API trả MP3; chỉ chạy
   khi có `GEMINI_API_KEY`.
 

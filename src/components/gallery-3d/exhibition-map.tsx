@@ -281,13 +281,13 @@ export function Minimap({
         <MapIcon aria-hidden className="size-3.5 shrink-0 text-ink-soft group-hover:text-accent" />
       </span>
       <svg ref={svgRef} viewBox={viewBox(room.start.x)} className="block h-auto w-full" aria-hidden>
-        <rect x={-L / 2} y={-W / 2} width={L} height={W} fill="#f6f1e7" stroke="#5c5246" strokeWidth={wallLine} />
+        <rect x={-L / 2} y={-W / 2} width={L} height={W} fill="#f7f7f5" stroke="#555b6b" strokeWidth={wallLine} />
         {room.items.map((item) => {
           const seg =
             item.wall === "east"
               ? along("east", item.position[2], item.width)
               : along(item.wall, item.position[0], item.width);
-          return <line key={item.artwork.code} {...seg} stroke="#b08d57" strokeWidth={0.9} strokeLinecap="butt" />;
+          return <line key={item.artwork.code} {...seg} stroke="#2a2d36" strokeWidth={0.9} strokeLinecap="butt" />;
         })}
         {room.doors.map((door) => (
           <line
@@ -304,8 +304,8 @@ export function Minimap({
         </g>
         <g ref={youRef}>
           {/* View cone, then the dot. Drawn pointing up (-y), rotated by the camera's yaw. */}
-          <path d="M0 0 L-2.2 -4.2 A4.7 4.7 0 0 1 2.2 -4.2 Z" fill="#9a3b2e" opacity={0.28} />
-          <circle r={0.75} fill="#9a3b2e" stroke="white" strokeWidth={0.3} />
+          <path d="M0 0 L-2.2 -4.2 A4.7 4.7 0 0 1 2.2 -4.2 Z" fill="#2747b8" opacity={0.28} />
+          <circle r={0.75} fill="#2747b8" stroke="white" strokeWidth={0.3} />
         </g>
       </svg>
       {scrolls && (

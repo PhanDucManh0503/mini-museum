@@ -4,19 +4,30 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { reviewArtwork, type ReviewState } from "@/lib/admin/review/actions";
 import { REVIEW_NOTE_MAX } from "@/lib/admin/review/form";
+import { useActionNotice } from "./action-notices";
 
-/** The three decisions on one work of the queue (P3.3). The note goes to the student with "needs changes" or a refusal. */
+/**
+ * The three decisions on one work of the queue (P3.3). The note goes to the student with "needs changes" or a refusal.
+ * A decision takes the work off the queue, and this card with it, so the confirmation also goes to ActionNotices above
+ * the queue (action-notices.tsx).
+ */
 export function ReviewForm({ artworkId, title }: { artworkId: string; title: string }) {
-  const [state, action, pending] = useActionState<ReviewState, FormData>(reviewArtwork, {});
+  const notify = useActionNotice(artworkId);
+  const [state, action, pending] = useActionState<ReviewState, FormData>(async (previous, form) => {
+    const next = await reviewArtwork(previous, form);
+    if (next.done) notify({ title, message: next.done.message, ...pageLink(next.done) });
+    return next;
+  }, {});
   const noteId = `note-${artworkId}`;
 
   if (state.done) {
+    const { href, linkText } = pageLink(state.done);
     return (
       <p role="status" className="mt-4 rounded-lg bg-wall-deep px-4 py-3 text-sm">
         {state.done.message}{" "}
-        {state.done.decision === "approve" && (
-          <Link href={`/artworks/${state.done.code}`} className="font-semibold text-accent underline underline-offset-2">
-            Xem trang tranh
+        {href && (
+          <Link href={href} className="font-semibold text-accent underline underline-offset-2">
+            {linkText}
           </Link>
         )}
       </p>
@@ -38,7 +49,7 @@ export function ReviewForm({ artworkId, title }: { artworkId: string; title: str
         placeholder="Vd. Em chụp lại cho thẳng và đủ sáng nhé."
       />
       {state.error && (
-        <p role="alert" className="mt-2 rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">
+        <p role="alert" className="mt-2 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">
           {state.error}
         </p>
       )}
@@ -73,4 +84,9 @@ export function ReviewForm({ artworkId, title }: { artworkId: string; title: str
       </div>
     </form>
   );
+}
+
+/** An approved work's page, linked from its confirmation. */
+function pageLink(done: NonNullable<ReviewState["done"]>): { href?: string; linkText?: string } {
+  return done.decision === "approve" ? { href: `/artworks/${done.code}`, linkText: "Xem trang tranh" } : {};
 }

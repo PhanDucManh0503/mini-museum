@@ -13,16 +13,20 @@ export default function RulesPage() {
     <div className="mx-auto max-w-2xl px-4 py-12 sm:px-6 sm:py-16">
       <h1 className="font-display text-3xl font-bold sm:text-4xl">Quy định sử dụng và bảo vệ trẻ em</h1>
       {RULES_DRAFT && (
-        <p className="mt-4 rounded-lg bg-accent-soft px-4 py-3 text-sm text-accent">
+        <p className="mt-4 rounded-lg bg-danger-soft px-4 py-3 text-sm text-danger">
           Đây là bản nháp, đang chờ giáo viên duyệt.
         </p>
       )}
 
       <nav aria-label="Mục lục" className="mt-8 rounded-xl border border-ink/10 bg-white/60 p-5">
-        <ol className="list-decimal space-y-1 pl-5 text-sm">
+        <ol className="list-decimal pl-5 text-sm">
           {RULE_SECTIONS.map((s) => (
             <li key={s.id}>
-              <a href={`#${s.id}`} className="text-ink-soft underline-offset-2 hover:text-ink hover:underline">
+              {/* py-1.5 makes each link at least 24px tall, easy to tap on a phone (WCAG 2.5.8, X2). */}
+              <a
+                href={`#${s.id}`}
+                className="inline-block py-1.5 text-ink-soft underline-offset-2 hover:text-ink hover:underline"
+              >
                 {s.title}
               </a>
             </li>

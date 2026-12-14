@@ -129,7 +129,7 @@ export function ProcessLab({ steps: initial, title }: { steps: ProcessStep[]; ti
     if (urls.length !== frames.length) return;
     setError(null);
     try {
-      const imgs = await Promise.all(urls.map((u) => loadImage(u)));
+      const imgs = await Promise.all(urls.map(loadImage));
       const onProgress = (p: number) =>
         setBusy(`${kind === "video" ? "Đang quay video" : "Đang tạo GIF"}… ${Math.round(p * 100)}%`);
       if (kind === "video") {
@@ -157,7 +157,7 @@ export function ProcessLab({ steps: initial, title }: { steps: ProcessStep[]; ti
 
   return (
     <div className="space-y-12">
-      {error && <p className="rounded-xl bg-accent-soft px-4 py-3 text-sm text-accent">{error}</p>}
+      {error && <p className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger">{error}</p>}
 
       <section aria-labelledby="result-heading" className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-10">
         <div>

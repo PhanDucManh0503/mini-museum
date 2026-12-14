@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useLayoutEffect, useState, type FormEvent } from "react";
 import { finishSubmission, startSubmission } from "@/lib/artworks/actions";
+import { PROCESS_TYPE } from "@/lib/artworks/process";
 import { submissionSchema } from "@/lib/artworks/submission";
 import { browserSupabase } from "@/lib/supabase/browser";
 import { ArtworkFields, DETAIL_FIELDS, isAcceptedImage, shrinkImage } from "../artwork-fields";
-import { ProcessPhotos, uploadFrames, type ProcessPhotosHandle, type ProcessPicture } from "../process-photos";
+import { ProcessSteps } from "./process-steps";
+import { VoiceRecorder, type Voice } from "./voice-recorder";
 
 type Step = "idle" | "compressing" | "uploading" | "checking";
 
@@ -17,14 +19,17 @@ const STEP_LABEL: Record<Step, string> = {
   checking: "Đang kiểm tra ảnh…",
 };
 
-export function SubmitForm({ fandoms }: { fandoms: string[] }) {
+export function SubmitForm({ fandoms, aiOn = false }: { fandoms: string[]; aiOn?: boolean }) {
   const [step, setStep] = useState<Step>("idle");
   const [error, setError] = useState<string | null>(null);
   const [sentCode, setSentCode] = useState<string | null>(null);
   // A new key empties the form, its preview and its counters for the next drawing.
   const [round, setRound] = useState(0);
-  const [picture, setPicture] = useState<ProcessPicture | null>(null);
-  const process = useRef<ProcessPhotosHandle>(null);
+  /** The picture the form will send, and the drawing-process photos aligned onto it (QV.3), null while being made. */
+  const [picture, setPicture] = useState<File | null>(null);
+  const [processFrames, setProcessFrames] = useState<Blob[] | null>([]);
+  /** The student's own recording about it (3D.7). */
+  const [voice, setVoice] = useState<Voice>(null);
   const busy = step !== "idle";
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -42,8 +47,10 @@ export function SubmitForm({ fandoms }: { fandoms: string[] }) {
     // The text first, so a typo is reported before waiting for the picture. The server checks everything again.
     const early = submissionSchema.safeParse({ ...fields, imageType: picked.type, imageBytes: "1" });
     if (!early.success) return setError(early.error.issues[0].message);
-    if (process.current?.busy()) return setError("Ảnh quá trình vẽ đang được căn, em đợi một chút nhé.");
-    const frames = process.current?.frames() ?? [];
+    if (processFrames === null) return setError("Ảnh quá trình vẽ đang được nắn, em đợi một chút rồi gửi nhé.");
+    const frames = processFrames;
+    if (voice === "recording") return setError("Em đang thu âm: bấm Dừng thu, nghe lại rồi gửi nhé.");
+    const recording = voice;
 
     try {
       setStep("compressing");
@@ -54,26 +61,29 @@ export function SubmitForm({ fandoms }: { fandoms: string[] }) {
         ...fields,
         imageType: file.type,
         imageBytes: String(file.size),
-        processCount: String(frames.length),
+        processSteps: String(frames.length),
+        ...(recording && { voiceType: recording.type }),
       });
       if ("error" in started) return setError(started.error);
       const supabase = browserSupabase();
       if (!supabase) return setError("Chưa gửi được, em thử lại sau ít phút nhé.");
-      const upload = await supabase.storage
-        .from("originals")
-        .uploadToSignedUrl(started.path, started.token, file, { contentType: file.type });
+      const originals = supabase.storage.from("originals");
+      const upload = await originals.uploadToSignedUrl(started.path, started.token, file, { contentType: file.type });
       if (upload.error) return setError("Ảnh chưa tải lên được. Em kiểm tra mạng rồi gửi lại nhé.");
-      const storage = supabase.storage.from("originals");
-      if (!(await uploadFrames(storage, started.process, frames))) {
-        return setError("Ảnh quá trình vẽ chưa tải lên được. Em kiểm tra mạng rồi gửi lại nhé.");
+      for (const [i, link] of started.process.entries()) {
+        const sent = await originals.uploadToSignedUrl(link.path, link.token, frames[i], { contentType: PROCESS_TYPE });
+        if (sent.error) return setError("Ảnh quá trình vẽ chưa tải lên được. Em kiểm tra mạng rồi gửi lại nhé.");
+      }
+      if (recording && started.voice) {
+        const { voice: link } = started;
+        const sent = await originals.uploadToSignedUrl(link.path, link.token, recording.blob, {
+          contentType: recording.type,
+        });
+        if (sent.error) return setError("Bản ghi âm chưa tải lên được. Em kiểm tra mạng rồi gửi lại nhé.");
       }
 
       setStep("checking");
-      const finished = await finishSubmission(
-        started.artworkId,
-        file.type,
-        started.process.map((p) => p.path),
-      );
+      const finished = await finishSubmission(started.artworkId, file.type, frames.length, recording?.type ?? null);
       if ("error" in finished) return setError(finished.error);
       setSentCode(finished.code);
     } catch {
@@ -85,8 +95,10 @@ export function SubmitForm({ fandoms }: { fandoms: string[] }) {
 
   function another() {
     setRound((r) => r + 1);
-    setPicture(null);
     setSentCode(null);
+    setPicture(null);
+    setProcessFrames([]);
+    setVoice(null);
   }
 
   // Next keeps a page we leave and shows it as it was when we come back (Activity): after sending, coming back to
@@ -124,9 +136,11 @@ export function SubmitForm({ fandoms }: { fandoms: string[] }) {
 
   return (
     <form key={round} onSubmit={submit} className="mt-8 space-y-8" aria-busy={busy}>
-      <ArtworkFields fandoms={fandoms} onImageChange={(file) => setPicture(file && { file })}>
-        <ProcessPhotos picture={picture} ref={process} />
-      </ArtworkFields>
+      <ArtworkFields fandoms={fandoms} aiOn={aiOn} onPicture={setPicture} />
+
+      <ProcessSteps key={round} picture={picture} onChange={setProcessFrames} />
+
+      <VoiceRecorder key={`voice-${round}`} onChange={setVoice} />
 
       <label className="flex items-start gap-3">
         <input type="checkbox" name="confirmOwnWork" required className="mt-1 size-5 shrink-0 accent-accent" />
@@ -140,7 +154,7 @@ export function SubmitForm({ fandoms }: { fandoms: string[] }) {
       </label>
 
       {error && (
-        <p role="alert" className="rounded-lg bg-accent-soft px-4 py-3 text-sm text-accent">
+        <p role="alert" className="rounded-lg bg-danger-soft px-4 py-3 text-sm text-danger">
           {error}
         </p>
       )}

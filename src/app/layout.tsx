@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Be_Vietnam_Pro, Playfair_Display } from "next/font/google";
+import { Be_Vietnam_Pro, Lexend } from "next/font/google";
 import { TitleSync } from "@/components/i18n/title-sync";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { LANG_SCRIPT } from "@/lib/i18n/lang";
@@ -12,10 +12,10 @@ const body = Be_Vietnam_Pro({
   weight: ["400", "500", "600", "700"],
 });
 
-const display = Playfair_Display({
+const display = Lexend({
   variable: "--font-display-face",
   subsets: ["latin", "vietnamese"],
-  weight: ["600", "700"],
+  weight: ["500", "600", "700"],
 });
 
 export const metadata: Metadata = {

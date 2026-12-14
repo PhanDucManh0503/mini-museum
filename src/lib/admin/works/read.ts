@@ -57,6 +57,8 @@ export type AdminWork = {
   /** When the student asked to take it down; only while it is on show or hidden. */
   removalRequestedAt: string | null;
   artist: { displayName: string; publicCode: string } | null;
+  /** For a work with no account (imported from catalog.json, DB.6): the name it is shown under, e.g. "Ẩn danh". */
+  artistName: string | null;
   /** A small picture: the public texture while shown, otherwise a 10-minute link to the original. */
   thumbUrl: string | null;
 };
@@ -75,6 +77,7 @@ type Row = {
   removal_requested_at: string | null;
   original_path: string;
   texture_path: string | null;
+  artist_name: string | null;
   owner: { display_name: string; public_code: string } | null;
 };
 
@@ -118,7 +121,7 @@ export async function loadWorks(
     .from("artworks")
     .select(
       "id, code, title, theme, medium, fandom, description, status, review_note, submitted_at, removal_requested_at, " +
-        "original_path, texture_path, owner:profiles!owner_id(display_name, public_code)",
+        "original_path, texture_path, artist_name, owner:profiles!owner_id(display_name, public_code)",
     )
     .not("original_path", "is", null);
   const removals = view === REMOVAL_VIEW.id && !(search && "code" in search);
@@ -173,6 +176,7 @@ export async function loadWorks(
     submittedAt: r.submitted_at,
     removalRequestedAt: REMOVABLE.includes(r.status) ? r.removal_requested_at : null,
     artist: r.owner ? { displayName: r.owner.display_name, publicCode: r.owner.public_code } : null,
+    artistName: r.artist_name,
     thumbUrl: r.texture_path ? publicImageUrl(config.url, r.texture_path) : (links.get(r.original_path) ?? null),
   }));
   return { works, counts };

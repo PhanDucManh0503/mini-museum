@@ -13,6 +13,7 @@ import {
 } from "@/lib/admin/accounts/read";
 import { avatarOf } from "@/lib/profile/fields";
 import { day } from "@/lib/admin/format";
+import { ActionNotices } from "../action-notices";
 import { AdminNav } from "../admin-nav";
 import { AccountControls } from "./account-controls";
 
@@ -55,15 +56,19 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
         ))}
       </nav>
 
-      {shown.length === 0 ? (
-        <p className="mt-6 text-ink-soft">Không có tài khoản nào ở đây.</p>
-      ) : (
-        <ul className="mt-6 space-y-4">
-          {shown.map((a) => (
-            <AccountCard key={a.id} account={a} isMe={a.id === me.id} />
-          ))}
-        </ul>
-      )}
+      <div className="mt-6">
+        <ActionNotices>
+          {shown.length === 0 ? (
+            <p className="text-ink-soft">Không có tài khoản nào ở đây.</p>
+          ) : (
+            <ul className="space-y-4">
+              {shown.map((a) => (
+                <AccountCard key={a.id} account={a} isMe={a.id === me.id} />
+              ))}
+            </ul>
+          )}
+        </ActionNotices>
+      </div>
     </div>
   );
 }

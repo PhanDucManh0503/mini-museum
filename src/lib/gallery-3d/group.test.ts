@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { cleanGroupCode, isGroupCode, newGroupCode, parseGroupState, pickLeader, sameGroupState } from "./group";
+import {
+  cleanGroupCode,
+  currentLeader,
+  isGroupCode,
+  newGroupCode,
+  parseGroupState,
+  pickLeader,
+  sameGroupState,
+} from "./group";
 
 const rooms = new Set(["lobby", "anime", "game.genshin"]);
 
@@ -61,5 +69,20 @@ describe("helpers", () => {
     expect(sameGroupState(null, a)).toBe(false);
     expect(pickLeader(["b", "a"])).toBe("a");
     expect(pickLeader([])).toBeNull();
+  });
+});
+
+describe("currentLeader", () => {
+  it("follows the sender heard lately, the same one everywhere when two teachers share a code", () => {
+    expect(currentLeader(new Map(), 1000, 12_000)).toBeNull();
+    expect(currentLeader(new Map([["t2", 900]]), 1000, 12_000)).toBe("t2");
+    expect(currentLeader(new Map([["t2", 900], ["t1", 500]]), 1000, 12_000)).toBe("t1");
+  });
+
+  it("moves on from a teacher who has gone quiet", () => {
+    const heard = new Map([["t1", 0], ["t2", 20_000]]);
+    expect(currentLeader(heard, 12_000, 12_000)).toBe("t1");
+    expect(currentLeader(heard, 21_000, 12_000)).toBe("t2");
+    expect(currentLeader(heard, 40_000, 12_000)).toBeNull();
   });
 });

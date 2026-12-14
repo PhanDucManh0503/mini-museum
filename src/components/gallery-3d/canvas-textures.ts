@@ -98,7 +98,7 @@ export function vistaTexture(
   return { texture, art: { cx: VISTA_W / 2, cy: top + fh * 0.55, maxW: fw * 0.42 } };
 }
 
-const ACCENT = "#9a3b2e";
+const ACCENT = "#2747b8";
 const listenTextures: Partial<Record<string, THREE.CanvasTexture>> = {};
 
 /** The speaker button's face: "🔈 Nghe", or "■ Dừng" while playing. Textures shared by every painting. */

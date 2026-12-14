@@ -4,12 +4,14 @@ Bảng trong Supabase (Postgres). File chạy thật: [`supabase/schema.sql`](..
 bảng như vậy. Liên quan: DB.2–DB.5 trong [PLAN.md](PLAN.md), luồng ảnh trong [IMAGE-STORAGE.md](IMAGE-STORAGE.md).
 
 - Đã có, xem mục dưới: `artworks` (P2.4), `audit_log` (P3.3), `artwork_checks` (P4.3), `artwork_views` (P3.9),
-  `tours` (P3.6), `narrations` (P3.7). `profiles` (P2.1–P2.3): chú thích trong `schema.sql`.
-  `reports` (P2.8). Ảnh quá trình vẽ: cột `process_paths` của `artworks` (QV.4).
+  `tours` (P3.6), `narrations` (P3.7), `reports` (P2.8, P3.8), `artwork_edits` (P2.11). `profiles` (P2.1–P2.3): chú
+  thích trong `schema.sql`.
 
 ## Bảng `artworks` (P2.4)
 
-Mỗi tranh một dòng: tranh học sinh đăng (P2.4) và, sau DB.6, 37 tranh của `catalog.json`. Cột khớp `ArtworkSchema`
+Mỗi tranh một dòng: tranh học sinh đăng (P2.4) và 37 tranh của `catalog.json` khi đã chạy `npm run import:supabase`
+(DB.6: không chủ, ảnh gốc ở `originals/catalog/<mã>/`,
+[IMAGE-STORAGE.md](IMAGE-STORAGE.md#chép-sang-supabase-db6-bước-1-npm-run-importsupabase)). Cột khớp `ArtworkSchema`
 (`src/lib/artworks/schema.ts`) và sơ đồ ảnh trong IMAGE-STORAGE.md, để DB.5 đổi `repository.ts` sang đọc bảng này mà
 trang và phòng 3D không phải sửa. Kiểu có `?`: có thể trống.
 
@@ -24,12 +26,14 @@ trang và phòng 3D không phải sửa. Kiểu có `?`: có thể trống.
 | `medium` | text?: 5 chất liệu đang có | | `medium` |
 | `fandom` | text?, ≤ 80 | "nhân vật từ" (Genshin Impact…), để gom bộ sưu tập | `fandom` |
 | `description` | text?, ≤ 2000 | lời giới thiệu của học sinh | `description` |
-| `narration`, `audio_path` | text? | thuyết minh học sinh viết; `audio_path` dành cho bản học sinh tự thu âm (3D.7). Thuyết minh admin sửa: bảng `narrations` (P3.7) | `narration` |
+| `description_en` | text?, ≤ 2000 | lời giới thiệu tiếng Anh; hiện chỉ tranh chép từ `catalog.json` có (DB.6) | `descriptionEn` |
+| `process_steps` | smallint 0–5, mặc định 0 | số ảnh quá trình vẽ (QV.4); ảnh nằm theo quy ước đường dẫn, không lưu đường dẫn ([IMAGE-STORAGE.md](IMAGE-STORAGE.md#sắp-xếp-file-trong-storage)) | `processFrames` |
+| `narration` | text? | thuyết minh học sinh viết. Thuyết minh admin sửa: bảng `narrations` (P3.7) | `narration` |
+| `audio_path` | text? | bản học sinh tự thu âm giới thiệu tranh (3D.7), riêng tư trong `originals`: `{owner}/{id}/voice.{webm,m4a,ogg}` (ràng buộc kiểm đúng dạng). Người xem chỉ nhận đuôi file (`voice_ext` của `list_public_artworks()`, tranh đang trưng bày) | `audioUrl` (bản công khai cạnh `display.webp`); thuyết minh admin đặt thì thay |
 | `status` | text, mặc định `pending` | `pending` `changes_requested` `approved` `rejected` `hidden` `removed`. **Thêm `changes_requested`** so với Zod hiện tại (vòng đời: IMAGE-STORAGE.md) | `status` |
 | `review_note` | text?, ≤ 300 | lý do từ chối hoặc lời nhắn yêu cầu sửa; học sinh thấy ở P2.5 | (không có) |
 | `original_path` | text? | ảnh gốc trong `originals`. **Trống = học sinh chưa tải ảnh xong** (tranh bỏ dở) | (không có) |
 | `image_width`, `image_height` | int? | kích thước ảnh gốc, máy chủ đọc từ chính file | `imageWidth`, `imageHeight` |
-| `process_paths` | text[]?, 1–5 phần tử | ảnh quá trình vẽ trong `originals`, theo thứ tự bước; bước cuối là ảnh tranh, không lưu ở đây. Duyệt thì tạo `process-k.webp` cạnh `display.webp` (QV.4). Thay ảnh tranh thì xoá (khung không còn khớp) | `processFrames` |
 | `image_version` | int, mặc định 0 | `n` trong `artworks/{code}/v{n}/`, tăng mỗi lần thay ảnh (IMAGE-STORAGE.md) | (không có) |
 | `display_path`, `texture_path`, `share_path` | text? | ảnh công khai, chỉ có khi `approved` (tạo lúc duyệt, P3.3) | `imageUrl`, `textureUrl`, `shareImageUrl` qua `publicImageUrl()` |
 | `removal_requested_at` | timestamptz? | học sinh xin gỡ tranh đang trưng bày hoặc đang ẩn (P2.7); admin gỡ ở `/admin/artworks` | (không có) |
@@ -37,9 +41,10 @@ trang và phòng 3D không phải sửa. Kiểu có `?`: có thể trống.
 | `submitted_at` | timestamptz? | lúc tải ảnh xong; giới hạn 10 tranh/ngày đếm theo cột này | |
 | `approved_at`, `approved_by` | timestamptz, uuid → `profiles.id` | | `createdAt` (trang công khai dùng `approved_at`) |
 
-Ảnh quá trình vẽ (QV.4): cột mảng, không bảng riêng, vì luôn đọc, ghi và xoá cùng tranh và tối đa 5 ảnh.
-`list_public_artworks()` chỉ trả số bước (`process_steps`) khi tranh đang trưng bày; đường dẫn công khai suy ra từ
-`display_path`.
+Ảnh quá trình vẽ (QV.4): chỉ một cột đếm `process_steps`, không có bảng riêng. Ảnh đã nắn trên trình duyệt, cùng khung
+với ảnh tranh, nên không cần lưu góc hay kích thước từng bước; thứ tự là số trong tên file. `list_public_artworks()` trả
+`process_steps` của tranh đang trưng bày (tranh ẩn: 0). Học sinh thay ảnh tranh (P2.6) hoặc admin nhận bản sửa có ảnh
+mới (P2.11) thì `process_steps` về 0 và ảnh quá trình cũ bị xoá: chúng được căn theo ảnh cũ.
 
 ### Ai đọc, ai ghi
 
@@ -99,13 +104,46 @@ Action quên kiểm tra thì học sinh vẫn bị chặn.
 - Tranh bỏ dở (DB.9): `/api/clean-drafts` dùng khoá bí mật xoá tranh chưa có ảnh gốc sau 24 giờ
   (`src/lib/artworks/drafts.ts`).
 
+## Báo cáo (P2.8, P3.8)
+
+- `reports`: một dòng cho mỗi cặp (mã tranh, lý do) đang mở, có `count`; không lưu gì về người gửi. Cột và lý do: chú
+  thích trong `schema.sql`. Ghi bằng `report_artwork()` (chỉ khoá bí mật, P2.8); admin đọc thẳng.
+- `admin_resolve_reports(work_code)`: admin đóng mọi báo cáo đang mở của một tranh (`resolved`, `resolved_at`,
+  `resolved_by`), trả số dòng đã đóng; không còn dòng mở thì lỗi P0002. Ghi một dòng `audit_log` `resolve_reports`,
+  mã tranh ở `note` (37 tranh nhập từ Drive chưa có dòng trong `artworks`). Báo lại sau đó thì mở dòng mới.
+- Trang `/admin/reports` (`src/lib/admin/reports/`): ẩn tranh (nếu chọn) bằng `admin_set_artwork_status` như P3.4,
+  rồi mới đóng báo cáo.
+
+## Sửa tranh đang trưng bày (P2.11)
+
+Học sinh sửa tranh `approved` thì bản sửa chờ admin, tranh đang hiện (và QR đã in) giữ nguyên, như tên và giới thiệu
+ở P2.3. Bảng riêng thay vì thêm cột `pending_*` vào `artworks`: bản sửa có đủ năm thông tin và có thể kèm ảnh mới,
+`artworks` giữ đúng bản đang trưng bày, và học sinh đọc được bản sửa của mình mà không thêm quyền gì trên `artworks`.
+
+- `artwork_edits`: một dòng cho mỗi tranh (khoá `artwork_id` → `artworks`, xoá tranh thì xoá theo). `title`, `theme`,
+  `medium`, `fandom`, `description` như `artworks`; `original_path`, `image_width`, `image_height` khi có ảnh mới
+  (trống = giữ ảnh); `status` `pending` hoặc `rejected`; `review_note` (lý do không nhận, ≤ 300); `submitted_at`.
+- **Ghi:** máy chủ bằng khoá bí mật (form sửa tranh, `src/lib/artworks/edit-actions.ts`), như `artworks`. Bản sửa mới
+  thay bản đang chờ và đưa bản bị từ chối về `pending`. Không tính vào giới hạn 10 tranh/ngày (mỗi tranh chỉ một dòng).
+  Học sinh huỷ bản đang chờ thì máy chủ xoá dòng (`cancelEdit`).
+- **Đọc:** chủ tranh (RLS qua `artworks.owner_id`) và admin. Người xem không đọc được.
+- `review_artwork_edit(artwork_id, submitted_at, accept, note, version, display_path, texture_path, share_path)`: admin
+  nhận hoặc không nhận bản sửa đang chờ, gọi tên bằng `submitted_at`, nên bản học sinh vừa thay không bị duyệt nhầm.
+  Nhận: chép thông tin vào `artworks`, có ảnh mới thì kèm đường dẫn ảnh công khai `v{n+1}` máy chủ vừa tạo; xoá dòng.
+  Không nhận: bắt buộc lời nhắn, `status = 'rejected'`, bỏ đường dẫn ảnh mới. Ghi `audit_log` `approve_edit` /
+  `reject_edit`. Tranh đã ẩn hay gỡ thì bản sửa không duyệt được (P0002).
+- `admin_list_edits()`: bản sửa đang chờ của tranh còn trưng bày, cũ nhất trước, kèm bản đang hiện và người vẽ; mục
+  "Bản sửa tranh đang trưng bày" ở `/admin` (`src/lib/admin/edits/`).
+
 ## AI hỗ trợ duyệt (P4.3)
 
-- `artwork_checks`: mỗi tranh chờ duyệt AI đã xem một dòng: `original_path` (ảnh đã xem; ảnh mới thì xem lại),
+- `artwork_checks`: mỗi tranh chờ duyệt (hoặc ảnh mới của bản sửa chờ duyệt, P2.11) AI đã xem một dòng:
+  `original_path` (ảnh đã xem; ảnh mới thì xem lại),
   `outcome` (`ok`; `refused`: bộ lọc an toàn không chịu xem; `unusable`: không đọc được câu trả lời), `needs_review`,
   `reason`, `suggestion` (khu, chất liệu, tên, nhân vật AI đoán), `provider`, `cost_usd`, `checked_at`. Xoá tranh thì
   xoá theo. Chỉ admin đọc; học sinh không đọc được, kể cả tranh của mình.
-- `admin_save_artwork_check()`: admin lưu kết quả cho tranh còn `pending` với đúng ảnh đó; ghi đè lần trước.
+- `admin_save_artwork_check()`: admin lưu kết quả cho tranh còn `pending` với đúng ảnh đó, hoặc cho ảnh mới của bản
+  sửa còn chờ của tranh đang trưng bày; ghi đè lần trước.
 
 ## Thống kê (P3.9)
 
@@ -159,3 +197,14 @@ Action quên kiểm tra thì học sinh vẫn bị chặn.
 - Giọng đọc AI (3D.8) cũng là file trong kho này: máy chủ nhận MP3 từ Gemini, tự tải lên (phiên admin) vào một tên mới
   của tranh; admin nghe thử, bấm lưu thì đường dẫn qua `admin_save_narration` như file tự tải lên. Không cần bảng hay
   cột mới.
+
+## Tour nhóm trong phòng 3D (3D.13)
+
+- Không có bảng: tour nhóm chạy trên kênh Supabase Realtime riêng tư `museum:group:<mã 5 chữ số>`. Kênh riêng tư thì
+  Realtime kiểm chính sách trên `realtime.messages` cho từng người: ai cũng được theo (nhận tin, và có mặt trong
+  presence để người dẫn thấy bao nhiêu người theo), kể cả khách chưa đăng nhập; chỉ giáo viên (admin đang hoạt động,
+  `is_admin()`) được gửi trạng thái tour. Học sinh không dẫn được nhóm, kể cả khi tự gửi tin lên kênh.
+- Người theo chọn người dẫn theo ai gửi tin (chỉ giáo viên gửi được), không theo presence, vì presence ai cũng khai
+  được. Kênh "N người ở khu này" (3D.12) vẫn là kênh công khai, không bị các chính sách này ảnh hưởng.
+- Trình duyệt dùng phiên đăng nhập trong cookie (`src/lib/supabase/browser.ts`), nên kết nối Realtime của giáo viên
+  mang tài khoản của họ.

@@ -3,31 +3,31 @@
 import { z } from "zod";
 import { checkSubmissionLimit } from "@/lib/limits";
 import { adminSupabase } from "@/lib/supabase/admin";
-import { listFiles } from "@/lib/supabase/storage";
 import { checkImage } from "./check-image";
 import { newArtworkCode } from "./codes";
 import { ORIGINALS_BUCKET as BUCKET, failed, poster, storeThumbnail, type AdminClient } from "./posting";
-import { MAX_PROCESS_PHOTOS, processCountSchema } from "./process";
-import { checkProcessUploads, processUploadLinks, type UploadLink } from "./process-uploads";
+import { allProcessPaths, processPath, processStepsSchema, sameShape } from "./process";
+import { thumbPath } from "./thumbnail";
 import { IMAGE_TYPES, originalPath, submissionSchema, type ImageType } from "./submission";
+import { allVoicePaths, checkVoice, voicePath, voiceTypeSchema, type VoiceType } from "./voice";
 
 /**
  * Posting a drawing (P2.4), in two steps so the picture goes straight from the browser to storage, not through
  * Vercel (which caps a request at about 4.5 MB). See docs/IMAGE-STORAGE.md, "Luồng: học sinh đăng tranh".
  *
- * 1. startSubmission: checks the account, the form and the daily limit, writes a pending row and returns signed
- *    links that can each upload one file, to one path the server chose: the picture, and the aligned photos of the
- *    drawing's process if the student added some (QV.3, process.ts).
- * 2. The browser uploads the files with those links.
+ * 1. startSubmission: checks the account, the form and the daily limit, writes a pending row and returns a signed
+ *    link that can upload one file, to one path the server chose; and one more for each drawing-process photo the
+ *    student aligned (QV.3, QV.4; ./process.ts), and one for their own recording about it if they made one (3D.7;
+ *    ./voice.ts).
+ * 2. The browser uploads the picture, and those files, with those links.
  * 3. finishSubmission: opens the files, checks them, and records them. Only then does the work count as sent.
  *
  * Both write with the secret key (students cannot write to `artworks`), so every check happens here first.
- * AI checks (src/lib/ai) are not called on students' drawings until D6 is decided and the rules page says so.
+ * The AI suggestions in the form (P4.2, P4.5) come before this, from ./ai-actions.ts: posting never calls the AI.
  */
 
-export type StartResult =
-  | { error: string }
-  | { artworkId: string; path: string; token: string; process: UploadLink[] };
+type Upload = { path: string; token: string };
+export type StartResult = { error: string } | ({ artworkId: string; process: Upload[]; voice: Upload | null } & Upload);
 export type FinishResult = { error: string } | { code: string };
 
 export async function startSubmission(fields: Record<string, string>): Promise<StartResult> {
@@ -38,8 +38,10 @@ export async function startSubmission(fields: Record<string, string>): Promise<S
   const parsed = submissionSchema.safeParse(fields);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const { title, theme, medium, fandom, description, imageType } = parsed.data;
-  const processCount = processCountSchema.safeParse(fields.processCount ?? "0");
-  if (!processCount.success) return { error: processCount.error.issues[0].message };
+  const steps = processStepsSchema.safeParse(fields.processSteps ?? "0");
+  if (!steps.success) return failed("start: bad processSteps");
+  const voiceType = fields.voiceType ? voiceTypeSchema.safeParse(fields.voiceType) : null;
+  if (voiceType && !voiceType.success) return failed("start: bad voiceType");
 
   const admin = adminSupabase();
   if (!admin) return failed("start: SUPABASE_SECRET_KEY is not set");
@@ -64,10 +66,15 @@ export async function startSubmission(fields: Record<string, string>): Promise<S
     artworkId = draft.id;
     const { error } = await admin.from("artworks").update(details).eq("id", artworkId);
     if (error) return failed("start: update draft", error);
-    // Files that arrived but were never checked may sit there (a picture maybe of another type, process photos):
-    // nothing uses a draft's files, so start clean.
-    const listed = await listFiles(admin, BUCKET, `${profile.id}/${artworkId}`);
-    if ("files" in listed && listed.files.length > 0) await admin.storage.from(BUCKET).remove(listed.files);
+    // A file that arrived but was never checked may sit there, maybe of another type: start clean.
+    const originals = (Object.keys(IMAGE_TYPES) as ImageType[]).map((t) => originalPath(profile.id, artworkId, t));
+    const leftovers = [
+      ...originals,
+      thumbPath(originals[0]),
+      ...allProcessPaths(profile.id, artworkId),
+      ...allVoicePaths(profile.id, artworkId),
+    ];
+    await admin.storage.from(BUCKET).remove(leftovers);
   } else {
     const created = await insertWithNewCode(admin, { ...details, owner_id: profile.id });
     if ("error" in created) return created;
@@ -78,9 +85,21 @@ export async function startSubmission(fields: Record<string, string>): Promise<S
   const path = originalPath(profile.id, artworkId, imageType);
   const { data, error } = await admin.storage.from(BUCKET).createSignedUploadUrl(path, { upsert: true });
   if (error || !data) return failed("start: signed upload link", error);
-  const process = await processUploadLinks(admin, profile.id, artworkId, processCount.data);
-  if ("error" in process) return process;
-  return { artworkId, path, token: data.token, process: process.links };
+  const process: Upload[] = [];
+  for (let step = 1; step <= steps.data; step++) {
+    const stepPath = processPath(profile.id, artworkId, step);
+    const link = await admin.storage.from(BUCKET).createSignedUploadUrl(stepPath, { upsert: true });
+    if (link.error || !link.data) return failed("start: signed upload link for a process photo", link.error);
+    process.push({ path: stepPath, token: link.data.token });
+  }
+  let voice: Upload | null = null;
+  if (voiceType) {
+    const recording = voicePath(profile.id, artworkId, voiceType.data);
+    const link = await admin.storage.from(BUCKET).createSignedUploadUrl(recording, { upsert: true });
+    if (link.error || !link.data) return failed("start: signed upload link for the recording", link.error);
+    voice = { path: recording, token: link.data.token };
+  }
+  return { artworkId, path, token: data.token, process, voice };
 }
 
 /** Inserts a pending work with a fresh code, trying again if the code is taken. */
@@ -105,21 +124,22 @@ async function insertWithNewCode(
 const finishSchema = z.object({
   artworkId: z.uuid(),
   imageType: z.enum(Object.keys(IMAGE_TYPES) as [ImageType, ...ImageType[]]),
-  processPaths: z.array(z.string()).max(MAX_PROCESS_PHOTOS),
+  processSteps: processStepsSchema,
+  voiceType: voiceTypeSchema.nullable(),
 });
 
-/** `processPaths`: the frames' paths startSubmission gave, in the order the student set. */
 export async function finishSubmission(
   artworkId: string,
   imageType: string,
-  processPaths: string[] = [],
+  processSteps = 0,
+  voiceType: string | null = null,
 ): Promise<FinishResult> {
   const who = await poster();
   if ("error" in who) return who;
   const { profile } = who;
 
-  const parsed = finishSchema.safeParse({ artworkId, imageType, processPaths });
-  if (!parsed.success) return failed("finish: bad artworkId, imageType or processPaths");
+  const parsed = finishSchema.safeParse({ artworkId, imageType, processSteps, voiceType });
+  if (!parsed.success) return failed("finish: bad artworkId or imageType");
   const admin = adminSupabase();
   if (!admin) return failed("finish: SUPABASE_SECRET_KEY is not set");
 
@@ -153,8 +173,17 @@ export async function finishSubmission(
     return { error: check.message };
   }
 
-  const frames = await checkProcessUploads(admin, profile.id, work.id, parsed.data.processPaths, check);
-  if (!frames.ok) return { error: frames.error };
+  const steps = await checkProcessPhotos(admin, profile.id, work.id, parsed.data.processSteps, check);
+  if (!steps.ok) {
+    await admin.storage.from(BUCKET).remove(allProcessPaths(profile.id, work.id));
+    return { error: "Ảnh quá trình vẽ chưa tải lên được, em gửi lại nhé." };
+  }
+
+  const voice = parsed.data.voiceType ? await checkRecording(admin, profile.id, work.id, parsed.data.voiceType) : null;
+  if (voice && !voice.ok) {
+    await admin.storage.from(BUCKET).remove(allVoicePaths(profile.id, work.id));
+    return { error: voice.message };
+  }
 
   await storeThumbnail(admin, path, bytes);
 
@@ -164,7 +193,8 @@ export async function finishSubmission(
       original_path: path,
       image_width: check.width,
       image_height: check.height,
-      process_paths: parsed.data.processPaths.length > 0 ? parsed.data.processPaths : null,
+      process_steps: parsed.data.processSteps,
+      audio_path: voice ? voice.path : null,
       submitted_at: new Date().toISOString(),
     })
     .eq("id", work.id)
@@ -172,4 +202,44 @@ export async function finishSubmission(
   if (updateError) return failed("finish: record upload", updateError);
   // Nothing public changes: the work is pending, and only approving it (P3.3) refreshes the exhibition.
   return { code: work.code };
+}
+
+/**
+ * Each drawing-process photo the browser said it sent (QV.4): there, a picture checkImage accepts, and of the
+ * finished picture's shape, since its steps play on top of it.
+ */
+async function checkProcessPhotos(
+  admin: AdminClient,
+  ownerId: string,
+  artworkId: string,
+  steps: number,
+  picture: { width: number; height: number },
+): Promise<{ ok: boolean }> {
+  for (let step = 1; step <= steps; step++) {
+    const { data: file, error } = await admin.storage.from(BUCKET).download(processPath(ownerId, artworkId, step));
+    if (error || !file) {
+      failed("finish: download a process photo", error);
+      return { ok: false };
+    }
+    const check = await checkImage(new Uint8Array(await file.arrayBuffer()), "image/jpeg");
+    if (!check.ok || !sameShape(check, picture)) return { ok: false };
+  }
+  return { ok: true };
+}
+
+/** The recording the browser said it sent (3D.7): there, and a recording of that type by its first bytes and size. */
+async function checkRecording(
+  admin: AdminClient,
+  ownerId: string,
+  artworkId: string,
+  type: VoiceType,
+): Promise<{ ok: true; path: string } | { ok: false; message: string }> {
+  const path = voicePath(ownerId, artworkId, type);
+  const { data: file, error } = await admin.storage.from(BUCKET).download(path);
+  if (error || !file) {
+    failed("finish: download the recording", error);
+    return { ok: false, message: "Bản ghi âm chưa tải lên được, em gửi lại nhé." };
+  }
+  const check = checkVoice(new Uint8Array(await file.arrayBuffer()), type);
+  return check.ok ? { ok: true, path } : check;
 }

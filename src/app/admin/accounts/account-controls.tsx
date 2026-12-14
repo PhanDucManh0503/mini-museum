@@ -4,6 +4,7 @@ import { useActionState, type ReactNode } from "react";
 import { changeAccount, type AccountState } from "@/lib/admin/accounts/actions";
 import { LOCK_NOTE_MAX } from "@/lib/admin/accounts/form";
 import { DISPLAY_NAME_MAX } from "@/lib/profile/fields";
+import { useActionNotice } from "../action-notices";
 
 type Props = {
   accountId: string;
@@ -22,10 +23,17 @@ const FIELD = "mt-1 w-full rounded-lg border border-ink/20 bg-white px-3 py-2 te
 
 /**
  * The changes an admin can make to one account (P3.5). Each button is its own small form; anything that needs words
- * (a lock reason, a new name) or care (roles, deleting) opens first, so one stray click changes nothing.
+ * (a lock reason, a new name) or care (roles, deleting) opens first, so one stray click changes nothing. A change that
+ * takes the account out of the tab shown (confirming one in "Chờ xác nhận", deleting) takes this card with it, so the
+ * confirmation also goes to ActionNotices above the list (../action-notices.tsx).
  */
 export function AccountControls({ accountId, displayName, status, role, hasChanges, canSetRole }: Props) {
-  const [state, action, pending] = useActionState<AccountState, FormData>(changeAccount, {});
+  const notify = useActionNotice(accountId);
+  const [state, action, pending] = useActionState<AccountState, FormData>(async (previous, form) => {
+    const next = await changeAccount(previous, form);
+    if (next.done) notify({ title: displayName, message: next.done.message });
+    return next;
+  }, {});
 
   return (
     <div className="mt-4">
@@ -35,7 +43,7 @@ export function AccountControls({ accountId, displayName, status, role, hasChang
         </p>
       )}
       {state.error && (
-        <p role="alert" className="mb-3 rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">
+        <p role="alert" className="mb-3 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">
           {state.error}
         </p>
       )}

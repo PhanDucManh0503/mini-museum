@@ -1,4 +1,5 @@
 import { usd, waited } from "@/lib/admin/format";
+import type { OpenReports } from "@/lib/admin/reports/group";
 import { aiSpentThisMonth, type DbStats } from "./read";
 import { AI_BUDGET_USD, budgetTone, TONE_ORDER, WAIT_HOURS, waitTone, type Tone } from "./thresholds";
 
@@ -19,8 +20,14 @@ export type Alert = {
 /** Removal requests still waiting (P2.7), read apart from the statistics: see readRemovalRequests. */
 export type RemovalRequests = { count: number; oldest: string | null } | null;
 
+/** Edits of works on show waiting for an admin (P2.11): see readWaitingEdits. */
+export type WaitingEdits = { count: number; oldest: string | null } | null;
+
+/** What waits outside admin_stats(), each read on its own; null when it could not be read. */
+export type OtherWaiting = { removals?: RemovalRequests; reports?: OpenReports | null; edits?: WaitingEdits };
+
 /** What an admin should deal with, worst first. Empty when nothing is waiting. */
-export function alerts(stats: DbStats, removals: RemovalRequests = null): Alert[] {
+export function alerts(stats: DbStats, { removals = null, reports = null, edits = null }: OtherWaiting = {}): Alert[] {
   const list: Alert[] = [];
   const { works, accounts, profiles } = stats.waiting;
 
@@ -45,6 +52,35 @@ export function alerts(stats: DbStats, removals: RemovalRequests = null): Alert[
       detail: "Trong số tranh đang chờ duyệt; lý do ghi ở từng tranh.",
       href: "/admin#queue",
       action: "Xem tranh",
+    });
+  }
+  if (reports && reports.works > 0) {
+    const oldest = hoursSince(reports.oldest, stats.now);
+    list.push({
+      id: "reports",
+      // A child's details, bullying or unsuitable content: the same day, whatever the wait.
+      tone: reports.serious > 0 ? "bad" : waitTone(oldest),
+      title:
+        reports.serious > 0
+          ? `${reports.works} tranh bị báo cáo, ${reports.serious} cần xem ngay`
+          : `${reports.works} tranh bị báo cáo`,
+      detail:
+        reports.serious > 0
+          ? "Có báo cáo về thông tin cá nhân, bắt nạt hoặc nội dung không phù hợp."
+          : `Báo cáo cũ nhất: ${waited(oldest ?? 0)}.`,
+      href: "/admin/reports",
+      action: "Xem báo cáo",
+    });
+  }
+  if (edits && edits.count > 0) {
+    const oldest = hoursSince(edits.oldest, stats.now);
+    list.push({
+      id: "edits",
+      tone: waitTone(oldest),
+      title: `${edits.count} bản sửa tranh đang trưng bày chờ duyệt`,
+      detail: `Chờ lâu nhất: ${waited(oldest ?? 0)}. Triển lãm vẫn hiện bản cũ tới khi duyệt.`,
+      href: "/admin#edits",
+      action: "Xem bản sửa",
     });
   }
   if (removals && removals.count > 0) {

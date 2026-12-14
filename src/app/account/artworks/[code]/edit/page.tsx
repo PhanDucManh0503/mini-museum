@@ -1,32 +1,37 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { aiProvider } from "@/lib/ai";
 import { canEdit } from "@/lib/artworks/editing";
 import { OWNER_STATUS } from "@/lib/artworks/owner-status";
 import { getMyArtwork, listFandoms } from "@/lib/artworks/repository";
 import { requireProfile } from "@/lib/auth/session";
+import { CancelEdit } from "./cancel-edit";
 import { EditForm } from "./edit-form";
 
 export const metadata: Metadata = { title: "Sửa tranh", robots: { index: false } };
+
+const DATE = new Intl.DateTimeFormat("vi-VN", { day: "numeric", month: "numeric", year: "numeric", timeZone: "Asia/Ho_Chi_Minh" });
 
 /** Reads the session and may redirect before anything renders, so the page blocks rather than streams. */
 export const instant = false;
 
 /**
- * P2.6: a student edits a work that is waiting for review or that a teacher asked them to change. A code that is not
- * a code is a 404 from src/proxy.ts; a work that is not theirs, or cannot be edited, gets an explanation here.
+ * P2.6: a student edits a work that is waiting for review or that a teacher asked them to change, its process photos
+ * and recording too (QV.3, 3D.7). P2.11: or one on show, whose edit waits for a teacher while the exhibition keeps the
+ * version on show; the form starts from the edit they last sent, if any, which they can also cancel. A code that is
+ * not a code is a 404 from src/proxy.ts; a work that is not theirs, or cannot be edited, gets an explanation here.
  */
 export default async function EditArtworkPage({ params }: PageProps<"/account/artworks/[code]/edit">) {
   const { code } = await params;
   const profile = await requireProfile(`/account/artworks/${code}/edit`);
   const work = await getMyArtwork(code);
+  // A work on show: start from the edit last sent (waiting, or refused so the student can fix it), else from the work.
+  const edit = work?.status === "approved" ? work.edit : null;
 
   let refusal: string | null = null;
   if (!work) refusal = "Em không có bức tranh nào với mã này.";
   else if (!canEdit(work.status)) {
-    refusal =
-      work.status === "approved"
-        ? "Tranh đã được duyệt và đang trưng bày nên em chưa tự sửa được. Muốn sửa gì, em nhờ giáo viên mỹ thuật nhé."
-        : `Tranh này đang ở trạng thái "${OWNER_STATUS[work.status].label}" nên không sửa được nữa.`;
+    refusal = `Tranh này đang ở trạng thái "${OWNER_STATUS[work.status].label}" nên không sửa được nữa.`;
   } else if (profile.status !== "active") {
     refusal =
       profile.status === "locked"
@@ -44,15 +49,31 @@ export default async function EditArtworkPage({ params }: PageProps<"/account/ar
       <h1 className="mt-3 font-display text-3xl font-bold">Sửa tranh</h1>
 
       {refusal || !work ? (
-        <p className="mt-8 rounded-lg bg-accent-soft px-4 py-3 text-sm text-accent">{refusal}</p>
+        <p className="mt-8 rounded-lg bg-danger-soft px-4 py-3 text-sm text-danger">{refusal}</p>
       ) : (
         <>
           <p className="mt-3 text-ink-soft">
             Mã tranh <span className="font-mono">{work.code}</span> giữ nguyên, nên link và mã QR của tranh không đổi.
-            {work.status === "changes_requested"
-              ? " Sửa xong, tranh được gửi lại để giáo viên duyệt."
-              : " Tranh vẫn chờ giáo viên duyệt như trước."}
+            {work.status === "approved"
+              ? " Tranh đang trưng bày: bản sửa của em chờ giáo viên duyệt, trong lúc đó triển lãm vẫn hiện bản cũ."
+              : work.status === "changes_requested"
+                ? " Sửa xong, tranh được gửi lại để giáo viên duyệt."
+                : " Tranh vẫn chờ giáo viên duyệt như trước."}
           </p>
+          {edit?.status === "pending" && (
+            <p className="mt-4 rounded-lg bg-wall-deep px-4 py-3 text-sm">
+              Em đã gửi một bản sửa ngày {DATE.format(new Date(edit.submittedAt))}, đang chờ giáo viên duyệt. Gửi lần nữa
+              thì bản mới thay bản đó.
+              {edit.newPicture && " Bản đó có ảnh mới: không chọn ảnh khác thì giữ ảnh ấy."}
+            </p>
+          )}
+          {work.status === "approved" && <CancelEdit code={work.code} waiting={edit?.status === "pending"} />}
+          {edit?.status === "rejected" && edit.reviewNote && (
+            <p className="mt-4 rounded-lg bg-wall-deep px-4 py-3 text-sm">
+              <span className="font-semibold">Giáo viên chưa nhận bản sửa trước: </span>
+              {edit.reviewNote}
+            </p>
+          )}
           {work.status === "changes_requested" && work.reviewNote && (
             <p className="mt-4 rounded-lg bg-wall-deep px-4 py-3 text-sm">
               <span className="font-semibold">Giáo viên nhắn: </span>
@@ -60,18 +81,25 @@ export default async function EditArtworkPage({ params }: PageProps<"/account/ar
             </p>
           )}
           <EditForm
+            // Starts again from the work once the edit it showed is cancelled (CancelEdit).
+            key={edit?.status === "pending" ? edit.submittedAt : "work"}
             code={work.code}
-            resubmits={work.status === "changes_requested"}
+            mode={work.status === "approved" ? "propose" : work.status === "changes_requested" ? "resubmit" : "save"}
             fandoms={await listFandoms()}
             currentImageUrl={work.thumbUrl}
-            original={work.original && { url: work.original.url }}
-            processUrls={work.processUrls}
+            extras={{
+              processSteps: work.processSteps,
+              hasVoice: work.hasVoice,
+              pictureUrl: work.pictureUrl,
+              voiceUrl: work.voiceUrl,
+            }}
+            aiOn={aiProvider() !== null}
             defaults={{
-              title: work.title,
-              theme: work.theme,
-              medium: work.medium ?? "",
-              fandom: work.fandom ?? "",
-              description: work.description ?? "",
+              title: (edit ?? work).title,
+              theme: (edit ?? work).theme,
+              medium: (edit ?? work).medium ?? "",
+              fandom: (edit ?? work).fandom ?? "",
+              description: (edit ?? work).description ?? "",
             }}
           />
         </>
