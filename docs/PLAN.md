@@ -922,13 +922,13 @@ vẽ.
 
 ### Còn lại
 
-- [ ] **QV.3. Form đăng tranh (P2.4) có mục "Ảnh quá trình vẽ"** (không bắt buộc): học sinh chọn ảnh, bấm 4 góc, "Tự
+- [ ] **QV.3** · _nhantrnh_ · **Form đăng tranh (P2.4) có mục "Ảnh quá trình vẽ"** (không bắt buộc): học sinh chọn ảnh, bấm 4 góc, "Tự
   căn khớp", xem trước; trình duyệt tải lên ảnh đã nắn. Cần: P2.4.
-- [ ] **QV.4. Lưu trữ:** ảnh đã nắn trong Supabase Storage, thứ tự các bước trong cơ sở dữ liệu. Cần: DB.3, DB.4.
+- [ ] **QV.4** · _nhantrnh_ · **Lưu trữ:** ảnh đã nắn trong Supabase Storage, thứ tự các bước trong cơ sở dữ liệu. Cần: DB.3, DB.4.
 - [ ] **QV.5. Admin xem quá trình vẽ khi duyệt tranh** (P3.2), dùng làm bằng chứng tự vẽ.
   - Ghi chú (13/12/2026): QV.3 và QV.4 thuộc form đăng tranh (PhanDucManh0503); xong QV.4 thì nhantrnh làm QV.5. Công
     cụ bấm 4 góc và nắn ảnh đã có: `src/components/process/quad-editor.tsx`, thử ở `/lab/process`.
-- [ ] **QV.6. Hướng dẫn chụp** ngay trong form: chụp thẳng từ trên xuống, đủ cả tờ giấy, cùng một chỗ sáng, không đèn
+- [ ] **QV.6** · _nhantrnh_ · **Hướng dẫn chụp** ngay trong form: chụp thẳng từ trên xuống, đủ cả tờ giấy, cùng một chỗ sáng, không đèn
   flash (chụp kiểu này thì căn gần như tự động).
 - [ ] **QV.7. Thử trên điện thoại thật:** bấm 4 góc bằng tay, thời gian nắn ảnh, xuất video trên iPhone (Safari) và
   Android.
