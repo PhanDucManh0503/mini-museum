@@ -113,7 +113,7 @@ export default async function MyArtworksPage() {
                       className={
                         w.status === "changes_requested"
                           ? "mt-3 inline-block rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white transition hover:bg-accent/90"
-                          : "mt-2 inline-block text-sm font-semibold text-accent underline underline-offset-2"
+                          : "mt-2 mr-4 inline-block text-sm font-semibold text-accent underline underline-offset-2"
                       }
                     >
                       {w.status === "changes_requested" ? "Sửa và gửi lại" : "Sửa"}
