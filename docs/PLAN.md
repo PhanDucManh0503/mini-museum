@@ -786,9 +786,15 @@ vẽ.
 
 ### Còn lại
 
-- [ ] **QV.3. Form đăng tranh (P2.4) có mục "Ảnh quá trình vẽ"** (không bắt buộc): học sinh chọn ảnh, bấm 4 góc, "Tự
+- [x] **QV.3. Form đăng tranh (P2.4) có mục "Ảnh quá trình vẽ"** (không bắt buộc): học sinh chọn ảnh, bấm 4 góc, "Tự
   căn khớp", xem trước; trình duyệt tải lên ảnh đã nắn. Cần: P2.4.
-- [ ] **QV.4. Lưu trữ:** ảnh đã nắn trong Supabase Storage, thứ tự các bước trong cơ sở dữ liệu. Cần: DB.3, DB.4.
+  - Đã làm (14/12/2026): cả form đăng và form sửa (P2.6), tối đa 5 ảnh. Mỗi ảnh tự căn khớp ngay khi chọn, sửa 4 góc
+    nếu cần, đổi thứ tự, xem trước cả quá trình. Form sửa: giữ, làm lại hoặc xoá ảnh cũ; thay ảnh tranh thì bỏ ảnh cũ
+    (không còn khớp khung). Sửa thêm: sau khi lưu, mở lại form sửa ra form mới (trước chỉ sửa được một lần).
+- [x] **QV.4. Lưu trữ:** ảnh đã nắn trong Supabase Storage, thứ tự các bước trong cơ sở dữ liệu. Cần: DB.3, DB.4.
+  - Đã làm (14/12/2026): ảnh JPEG trong `originals` cạnh ảnh tranh, cột `artworks.process_paths` giữ thứ tự; máy chủ
+    kiểm tra định dạng và kích thước. Duyệt thì tạo `process-k.webp` cạnh `display.webp`, nên ẩn, gỡ, xoá tài khoản tự
+    xoá theo. Trang tác phẩm và phòng 3D đọc qua `list_public_artworks()` (`process_steps`).
 - [ ] **QV.5. Admin xem quá trình vẽ khi duyệt tranh** (P3.2), dùng làm bằng chứng tự vẽ.
   - Ghi chú (13/12/2026): QV.3 và QV.4 thuộc form đăng tranh (PhanDucManh0503); xong QV.4 thì nhantrnh làm QV.5. Công
     cụ bấm 4 góc và nắn ảnh đã có: `src/components/process/quad-editor.tsx`, thử ở `/lab/process`.
