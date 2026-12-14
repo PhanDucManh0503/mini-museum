@@ -107,26 +107,29 @@ export default async function MyArtworksPage() {
                       {w.edit.reviewNote}
                     </p>
                   )}
-                  {canPost && canEdit(w.status) && (
-                    <Link
-                      href={`/account/artworks/${w.code}/edit`}
-                      className={
-                        w.status === "changes_requested"
-                          ? "mt-3 inline-block rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white transition hover:bg-accent/90"
-                          : "mt-2 inline-block text-sm font-semibold text-accent underline underline-offset-2"
-                      }
-                    >
-                      {w.status === "changes_requested" ? "Sửa và gửi lại" : "Sửa"}
-                    </Link>
-                  )}
-                  {w.status === "approved" && (
-                    <Link
-                      href={`/artworks/${w.code}`}
-                      className="mt-2 inline-block text-sm font-semibold text-accent underline underline-offset-2"
-                    >
-                      Xem trong triển lãm
-                    </Link>
-                  )}
+                  {/* Side by side with a gap: an approved work has both links, which otherwise run together. */}
+                  <div className="flex flex-wrap items-baseline gap-x-4">
+                    {canPost && canEdit(w.status) && (
+                      <Link
+                        href={`/account/artworks/${w.code}/edit`}
+                        className={
+                          w.status === "changes_requested"
+                            ? "mt-3 inline-block rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white transition hover:bg-accent/90"
+                            : "mt-2 inline-block text-sm font-semibold text-accent underline underline-offset-2"
+                        }
+                      >
+                        {w.status === "changes_requested" ? "Sửa và gửi lại" : "Sửa"}
+                      </Link>
+                    )}
+                    {w.status === "approved" && (
+                      <Link
+                        href={`/artworks/${w.code}`}
+                        className="mt-2 inline-block text-sm font-semibold text-accent underline underline-offset-2"
+                      >
+                        Xem trong triển lãm
+                      </Link>
+                    )}
+                  </div>
                   {removalKind(w.status) !== "none" && (
                     <RemovalControls
                       code={w.code}
