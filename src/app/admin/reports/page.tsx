@@ -4,6 +4,7 @@ import { requireAdmin } from "@/lib/admin/access";
 import { dayTime, int } from "@/lib/admin/format";
 import { loadReportedWorks, type ReportedWorkEntry } from "@/lib/admin/reports/read";
 import { AdminNav } from "../admin-nav";
+import { ActionNotices } from "../action-notices";
 import { ResolveForm } from "./resolve-form";
 
 export const metadata: Metadata = { title: "Báo cáo · Quản trị", robots: { index: false } };
@@ -31,19 +32,23 @@ export default async function ReportsPage() {
         báo lại thì báo cáo mở lại.
       </p>
 
-      {!readable ? (
-        <p role="alert" className="mt-6 rounded-lg bg-amber-50 p-4 text-sm text-amber-900">
-          Chưa đọc được báo cáo (cần chạy lại <code>supabase/schema.sql</code>).
-        </p>
-      ) : works.length === 0 ? (
-        <p className="mt-6 text-ink-soft">Không có báo cáo nào đang chờ.</p>
-      ) : (
-        <ol className="mt-6 space-y-4">
-          {works.map((w) => (
-            <ReportCard key={w.code} entry={w} />
-          ))}
-        </ol>
-      )}
+      <div className="mt-6">
+        <ActionNotices>
+          {!readable ? (
+            <p role="alert" className="rounded-lg bg-amber-50 p-4 text-sm text-amber-900">
+              Chưa đọc được báo cáo (cần chạy lại <code>supabase/schema.sql</code>).
+            </p>
+          ) : works.length === 0 ? (
+            <p className="text-ink-soft">Không có báo cáo nào đang chờ.</p>
+          ) : (
+            <ol className="space-y-4">
+              {works.map((w) => (
+                <ReportCard key={w.code} entry={w} />
+              ))}
+            </ol>
+          )}
+        </ActionNotices>
+      </div>
     </div>
   );
 }
@@ -125,7 +130,12 @@ function ReportCard({ entry: w }: { entry: ReportedWorkEntry }) {
             <code>catalog.json</code> (cho tới DB.6), rồi đánh dấu đã xử lý ở đây.
           </p>
         )}
-        <ResolveForm code={w.code} artworkId={w.work.artworkId} canHide={!imported && w.work.status === "approved"} />
+        <ResolveForm
+          code={w.code}
+          title={w.work.title ?? w.code}
+          artworkId={w.work.artworkId}
+          canHide={!imported && w.work.status === "approved"}
+        />
       </div>
     </li>
   );

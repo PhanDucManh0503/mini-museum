@@ -106,3 +106,44 @@ test("an admin approves a waiting work, which joins the exhibition; hidden, its 
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(onGallery).toHaveCount(0);
 });
+
+test("confirming an account and closing a work's reports: each confirmation stays after its card leaves the list", async ({
+  page,
+  context,
+  baseURL,
+}, testInfo) => {
+  const db = secretClient();
+  const admin = await signedInAccount(db, baseURL!, { role: "admin", displayName: "Cô Duyệt" });
+  // Letters only: a long run of digits in a name is refused as a phone number.
+  const name = `Bạn Chờ ${Math.random().toString(36).replace(/[^a-z]/g, "").slice(0, 8)}`;
+  const waiting = await signedInAccount(db, baseURL!, { status: "pending", displayName: name });
+  // One open report per work and reason: each project reports its own work, after closing what earlier runs left.
+  const reported = shown[testInfo.project.name === "phone" ? 1 : 0];
+  const closed = await db.from("reports").update({ status: "resolved" }).eq("code", reported.code).eq("status", "open");
+  if (closed.error) throw closed.error;
+  const report = await db.from("reports").insert({ code: reported.code, reason: "other" });
+  if (report.error) throw report.error;
+  await context.addCookies(admin.cookies);
+
+  // "Chờ xác nhận", the tab /admin/accounts opens on: confirming takes the account out of it.
+  await page.goto("/admin/accounts");
+  const account = page.getByRole("listitem").filter({ hasText: name });
+  await account.getByRole("button", { name: "Xác nhận" }).click();
+  await expect(account).toHaveCount(0, { timeout: 30_000 });
+  await expect(page.getByRole("status").getByRole("listitem").filter({ hasText: name })).toContainText("Đã xác nhận");
+  const confirmed = await db.from("profiles").select("status").eq("id", waiting.id).single();
+  expect(confirmed.data).toEqual({ status: "active" });
+
+  // Closed reports leave /admin/reports, which lists only open ones.
+  await page.goto("/admin/reports");
+  // Found by the link to its page: a short title such as "Ana" could match other text.
+  const card = page
+    .getByRole("listitem")
+    .filter({ has: page.locator(`a[href="/artworks/${reported.code}"]`) })
+    .filter({ has: page.getByRole("button", { name: "Đánh dấu đã xử lý" }) });
+  await card.getByRole("button", { name: "Đánh dấu đã xử lý" }).click();
+  await expect(card).toHaveCount(0, { timeout: 30_000 });
+  await expect(page.getByRole("status").getByRole("listitem").filter({ hasText: reported.title })).toContainText(
+    "Đã đánh dấu báo cáo đã xử lý.",
+  );
+});

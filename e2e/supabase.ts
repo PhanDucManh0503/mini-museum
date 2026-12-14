@@ -16,23 +16,27 @@ export function secretClient(): SupabaseClient {
 }
 
 /**
- * A new confirmed account (D5), signed in: its profile id and the session cookies the site would set after Google
- * sign-in, for `context.addCookies`.
+ * A new account, confirmed unless `status` says otherwise (D5), signed in: its profile id and the session cookies the
+ * site would set after Google sign-in, for `context.addCookies`.
  */
 export async function signedInAccount(
   db: SupabaseClient,
   baseURL: string,
-  { role = "student", displayName = "Bạn Thử" }: { role?: "student" | "admin"; displayName?: string } = {},
+  {
+    role = "student",
+    status = "active",
+    displayName = "Bạn Thử",
+  }: { role?: "student" | "admin"; status?: "pending" | "active"; displayName?: string } = {},
 ) {
   const email = `e2e-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
   const password = `pw-${crypto.randomUUID()}`;
   const created = await db.auth.admin.createUser({ email, password, email_confirm: true });
   if (created.error) throw created.error;
   const id = created.data.user.id;
-  // As /welcome makes it, then confirmed by a teacher; an admin is a confirmed account given the role (D5).
+  // As /welcome makes it (pending), then confirmed by a teacher; an admin is a confirmed account given the role (D5).
   const profile = await db
     .from("profiles")
-    .insert({ id, display_name: displayName, rules_version: RULES_VERSION, status: "active", role });
+    .insert({ id, display_name: displayName, rules_version: RULES_VERSION, status, role });
   if (profile.error) throw profile.error;
 
   const cookies: { name: string; value: string }[] = [];

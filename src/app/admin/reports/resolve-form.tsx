@@ -3,15 +3,32 @@
 import { useActionState } from "react";
 import { REVIEW_NOTE_MAX } from "@/lib/admin/review/form";
 import { resolveReports, type ResolveState } from "@/lib/admin/reports/actions";
+import { useActionNotice } from "../action-notices";
 
 const FIELD = "mt-1 w-full rounded-lg border border-ink/20 bg-white px-3 py-2 text-sm";
 
 /**
  * Closes one work's reports (P3.8). For a posted work on show, the admin may hide it in the same step; the reason is
- * optional and the student may see it, as on /admin/artworks.
+ * optional and the student may see it, as on /admin/artworks. Closed reports leave the list, and this card with it, so
+ * the confirmation also goes to ActionNotices above the list (../action-notices.tsx).
  */
-export function ResolveForm({ code, artworkId, canHide }: { code: string; artworkId: string | null; canHide: boolean }) {
-  const [state, action, pending] = useActionState<ResolveState, FormData>(resolveReports, {});
+export function ResolveForm({
+  code,
+  title,
+  artworkId,
+  canHide,
+}: {
+  code: string;
+  title: string;
+  artworkId: string | null;
+  canHide: boolean;
+}) {
+  const notify = useActionNotice(code);
+  const [state, action, pending] = useActionState<ResolveState, FormData>(async (previous, form) => {
+    const next = await resolveReports(previous, form);
+    if (next.done) notify({ title, message: next.done });
+    return next;
+  }, {});
 
   if (state.done) {
     return (

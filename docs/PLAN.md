@@ -536,9 +536,11 @@ unit test trong `src/lib/admin/`, e2e `e2e/admin.spec.ts`. **Chưa thử với t
     tranh của nó. Bỏ test tranh ẩn đọc từ `catalog.json` trong `not-found` (luôn skip). Đã thử làm hỏng: bỏ
     `updateTag` khi duyệt thì test báo lỗi ở bước `/gallery`.
   - Test tìm ra: bấm Duyệt xong, thẻ tranh rời hàng chờ (trang `refresh()`) nên dòng "Đã duyệt: tranh đã lên triển
-    lãm. Xem trang tranh" không bao giờ hiện. Đã sửa (14/12/2026): xác nhận hiện phía trên hàng chờ, kèm tên tranh
-    (`src/app/admin/action-notices.tsx`, giữ 5 dòng mới nhất); form báo ngay khi action trả về, không chờ thẻ vẽ lại.
-    Test kiểm dòng xác nhận và link "Xem trang tranh".
+    lãm. Xem trang tranh" không bao giờ hiện. Đã sửa (14/12/2026): thẻ còn trên trang thì tự hiện xác nhận; thẻ đã rời
+    danh sách thì xác nhận hiện phía trên danh sách, kèm tên tranh hay tài khoản (`src/app/admin/action-notices.tsx`,
+    quy tắc và unit test ở `src/lib/admin/notices.ts`, giữ 5 dòng mới nhất). Áp dụng cho hàng chờ duyệt, `/admin/reports`
+    (báo cáo đã đóng rời danh sách) và `/admin/accounts` (vd. xác nhận tài khoản ở "Chờ xác nhận", xoá tài khoản).
+    Luồng `reviewing` có thêm test xác nhận tài khoản và đóng báo cáo.
 
 ---
 
