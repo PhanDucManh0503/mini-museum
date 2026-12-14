@@ -21,10 +21,37 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
 3. Cần một hàm mà việc khác đang làm: thống nhất tên hàm và kiểu dữ liệu trước, tạm dùng dữ liệu mẫu, không ngồi chờ.
 4. Họp nhanh mỗi tuần (15 phút): xong gì, kẹt gì, tuần tới nhận việc nào; cập nhật file này.
 
-**Tiến độ chung**
+**Tiến độ chung** (14/12/2026)
 
 | Giai đoạn | Nội dung | Trạng thái |
 |---|---|---|
+| 1 | Website triển lãm, mã QR, tour | Gần xong: 37 tranh, tour, nhãn QR, tiếng Anh, bộ màu mới. Còn tên người vẽ và giấy đồng ý (D3), giáo viên duyệt tour (P1.2), thuyết minh lịch sử (D4, P1.3), deploy (P1.9) |
+| DB | Cơ sở dữ liệu Supabase | Gần xong: 8 bảng, RLS, 3 kho ảnh, keep-alive, dọn tranh bỏ dở. Còn test RLS tự động (DB.3), chuyển 37 tranh khỏi `catalog.json` (DB.5, DB.6), sao lưu (DB.7) |
+| 2 | Tài khoản học sinh, đăng tranh chờ duyệt | Gần xong: đăng nhập, hồ sơ, đăng/sửa tranh, căn ảnh, xin gỡ, báo cáo. Còn duyệt bản quy định (P2.2), test e2e có đăng nhập (P2.10), sửa tranh đã duyệt (P2.11) |
+| 3 | Khu quản trị | Xong phần chính: duyệt, tranh đã đăng, tài khoản, tour, thuyết minh, báo cáo, thống kê, trợ lý. Còn test e2e có đăng nhập (P3.10) |
+| 4 | Tích hợp AI | Xong phần chính: kiểm tranh, gợi ý khi đăng, sửa lời giới thiệu, dịch, giọng đọc, trợ lý. Còn tranh tương tự (P4.8, chưa quyết làm) |
+| 5 | Thử nghiệm với học sinh | Chưa bắt đầu: cần deploy (P1.9) và bản quy định đã duyệt (P2.2) |
+| 3D | Phòng tranh 3D | Xong bản dùng được: sảnh và 4 khu, tham quan nhiều người, tour nhóm. Còn đo và thử trên điện thoại thật (3D.1, 3D.2), học sinh tự thu âm (3D.7) |
+| QV | Quá trình vẽ | Đã có trong triển lãm (1 tranh). Còn mục ảnh quá trình trong form đăng tranh và lưu trữ (QV.3–QV.5) |
+
+**Còn lại** (14/12/2026). Chi tiết ở từng mục bên dưới.
+
+- **Việc tay của Mạnh (giữ Supabase, Vercel):** chạy lại `supabase/schema.sql` (có hàm mới của P3.8); trên Vercel đặt
+  `GEMINI_API_KEY`, `CRON_SECRET`, `NEXT_PUBLIC_SITE_URL` cùng các khóa Supabase rồi deploy lại (P1.9, DB.8, P4.1);
+  gỡ chặn deploy commit của người khác ([DEPLOY-VERCEL.md](DEPLOY-VERCEL.md)); bật "Require status checks" cho `main`
+  (P1.8); bật sao lưu (DB.7).
+- **Cần giáo viên, nhà trường:** tên người vẽ và giấy đồng ý của phụ huynh (D3, D5); ai duyệt thuyết minh lịch sử (D4,
+  rồi P1.3); duyệt tour (P1.2) và bản quy định (P2.2); Gmail giữ vai trò `super_admin` và email liên hệ
+  (`CONTACT_EMAIL`, P2.2).
+- **Thử bằng tay:** dán link vào Zalo, Facebook (P1.4); in nhãn A4 và quét QR (P1.5); điện thoại thật cho trang web,
+  phòng 3D, căn ảnh (P1.10, 3D.2, QV.7).
+- **Việc code còn mở:** test RLS tự động (DB.3); test e2e đăng nhập → đăng tranh → duyệt (P2.10, P3.10); sửa tranh đã
+  duyệt mà bản cũ vẫn trưng bày (P2.11); chuyển 37 tranh vào Supabase (DB.5, DB.6); ảnh quá trình vẽ trong form
+  (QV.3–QV.5); học sinh tự thu âm (3D.7); tranh tương tự (P4.8, chưa quyết làm); `/rules` link mục lục quá nhỏ trên
+  điện thoại (X2).
+- **Sau đó:** thử nghiệm với một lớp (P5).
+
+---|---|---|
 | 1 | Website triển lãm, mã QR, tour | Đang làm: đã có 37 tranh thật từ Drive; còn tên người vẽ, đồng ý đăng (D3), duyệt tour, deploy |
 | DB | Cơ sở dữ liệu Supabase | Chưa bắt đầu |
 | 2 | Tài khoản học sinh, đăng tranh chờ duyệt | Chưa bắt đầu |
@@ -213,11 +240,10 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
 
 ## Cơ sở dữ liệu (làm trước giai đoạn 2)
 
-- [ ] **DB.1. Tạo project Supabase**, lưu khóa vào `.env.local` và biến môi trường trên Vercel. Không commit khóa.
+- [x] **DB.1. Tạo project Supabase**, lưu khóa vào `.env.local` và biến môi trường trên Vercel. Không commit khóa.
   Cần: D1.
-  - Đã có (12/2026): project để phát triển, khóa trong `.env.local`. Còn: chốt D1 (tài khoản chung của nhóm hay
-    trường), đặt khóa trên Vercel khi deploy (P1.9).
-- [ ] **DB.2. Viết `supabase/schema.sql`**. Nên chốt sơ đồ bảng cùng nhau trước khi viết. Sơ đồ và lý do:
+  - Đã có (12/2026): project, khóa trong `.env.local`; D1 đã chốt (Mạnh giữ). Đặt khóa trên Vercel: cùng P1.9.
+- [x] **DB.2. Viết `supabase/schema.sql`**. Nên chốt sơ đồ bảng cùng nhau trước khi viết. Sơ đồ và lý do:
   [DATABASE.md](DATABASE.md) (bảng `artworks` đang chờ duyệt, cho P2.4). Các bảng:
   - `profiles`: id (= tài khoản đăng nhập), tên hiển thị, ảnh đại diện, giới thiệu ngắn, vai trò (`student` / `admin`
     / `super_admin`, xem D5), trạng thái (chờ xác nhận / hoạt động / bị khóa) và lý do khóa.
@@ -233,14 +259,14 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Xong khi: có test chứng minh học sinh A không đọc/sửa được tác phẩm chờ duyệt của học sinh B.
   - Đã có (13/12/2026): RLS cho cả 7 bảng; học sinh chỉ đọc tranh của mình, không ghi thẳng vào bảng nào; mọi thay đổi
     của admin qua hàm kiểm tra lại `is_admin()`. Đã thử từng phần trên Postgres chạy tạm; chưa có test tự động trên CI.
-- [ ] **DB.4. Kho ảnh (Supabase Storage).** Thiết kế và các luồng: [IMAGE-STORAGE.md](IMAGE-STORAGE.md). Cần: DB.1.
+- [x] **DB.4. Kho ảnh (Supabase Storage).** Thiết kế và các luồng: [IMAGE-STORAGE.md](IMAGE-STORAGE.md). Cần: DB.1.
   - 3 kho: `originals` riêng tư (ảnh gốc, ảnh chờ duyệt; biết link cũng không mở được), `artworks` và `process` công
     khai (chỉ ảnh đã duyệt). Duyệt thì tạo ảnh WebP (2000 px cho trang, 1024 px cho phòng 3D) vào kho công khai; ẩn/gỡ
     thì xoá ảnh công khai.
   - Cơ sở dữ liệu chỉ lưu đường dẫn trong kho; `publicImageUrl()` tạo link. Google Drive chỉ để thầy cô gom tranh gốc,
     nhập sang kho bằng script (DB.6); web không đọc ảnh thẳng từ Drive.
   - Đã có (13/12/2026): kho `originals` (P2.4), `artworks` (P3.3), thêm kho `narrations` cho file thuyết minh (P3.7).
-    Còn: kho `process` (QV.4).
+    Kho `process` làm cùng QV.4.
 - [ ] **DB.5. Chuyển `repository.ts` sang đọc Supabase**, giữ nguyên tên và tham số các hàm. Trang và API không cần
   sửa. Cần: DB.2, DB.3.
   - Phần đầu (13/12/2026, cùng P3.3): `repository.ts` gộp tranh trong `catalog.json` với tranh học sinh đã duyệt, đọc
@@ -543,12 +569,13 @@ mỗi việc đều thử trên tranh thật trước khi chốt.
 | Làm đẹp ảnh chụp bằng model sửa ảnh (Nano Banana 3, FLUX.2) | Không dùng lên tranh | Model vẽ lại cả nét và màu; chỉnh sáng, nắn thẳng bằng xử lý ảnh thông thường |
 | Hướng dẫn viên trò chuyện bằng giọng nói (Gemini Live, OpenAI Realtime) | Không làm | Học sinh nói chuyện với AI trả lời tự do, giọng các em bị ghi lại; dùng file thuyết minh tạo sẵn |
 
-- [ ] **P4.1. Kết nối dịch vụ AI** (theo bảng chọn model ở trên) trong `src/lib/ai/`. Khóa API chỉ nằm ở máy chủ. Đặt
+- [x] **P4.1. Kết nối dịch vụ AI** (theo bảng chọn model ở trên) trong `src/lib/ai/`. Khóa API chỉ nằm ở máy chủ. Đặt
   giới hạn số lần gọi và theo dõi chi phí hằng tháng. Cần: D6.
   - Đã có code (12/12/2026): `checkUpload()` (xem P4.2). Có `GEMINI_API_KEY` thì dùng Gemini 3.5 Flash-Lite (gói miễn
     phí), không thì Claude Haiku 5.5 (`ANTHROPIC_API_KEY`); mỗi lần gọi ghi chi phí vào log.
-  - Còn: chốt D6 và D1 (ai giữ tài khoản AI) trước khi thêm khóa vào Vercel (đã có khóa Gemini chạy được, xem D6); nếu trả phí thì đặt giới hạn chi tiêu hằng tháng trong trang quản lý. Lưu chi phí vào database (lần xem
-    trong hàng chờ duyệt đã lưu ở `artwork_checks.cost_usd`, P4.3).
+  - D6 và D1 đã chốt (13/12/2026): Gemini miễn phí, Mạnh giữ khóa. Chi phí lần xem trong hàng chờ duyệt lưu ở
+    `artwork_checks.cost_usd` (P4.3); chi phí AI có trên `/admin/stats`. Còn: Mạnh thêm `GEMINI_API_KEY` vào Vercel
+    (cùng P1.9).
 - [x] **P4.2** · _nhantrnh_ · **Đề xuất chủ đề khi đăng tranh.** Cần: P4.1, P2.4.
   - AI xem ảnh và gợi ý chủ đề ngay trong form đăng tranh; học sinh/admin sửa được trước khi lưu. Kết quả kiểm bằng
     Zod, lỗi thì bỏ qua (không chặn việc đăng).
