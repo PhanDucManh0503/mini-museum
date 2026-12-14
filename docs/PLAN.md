@@ -407,7 +407,7 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     tạm (`supabase start`), không chạm project thật. Tạo học sinh đã xác nhận, đăng nhập bằng mật khẩu, chọn ảnh, căn
     ảnh (P2.12), gửi; kiểm bảng `artworks` (`pending`, ảnh JPEG đã lưu), "Tác phẩm của tôi" hiện "Chờ duyệt", khách mở
     `/artworks/<mã>` bị 404 và `/gallery` không có tranh. Cách dựng: [TESTING.md](TESTING.md).
-- [ ] **P2.11. Sửa tranh đã duyệt:** bản đang trưng bày giữ nguyên (QR đã in vẫn mở được) tới khi admin duyệt phần sửa,
+- [ ] **P2.11** · _nhantrnh_ · **Sửa tranh đã duyệt:** bản đang trưng bày giữ nguyên (QR đã in vẫn mở được) tới khi admin duyệt phần sửa,
   giống tên và giới thiệu ở P2.3. Cần chỗ lưu phần sửa đang chờ (cột hoặc bảng) và sửa hàng chờ duyệt,
   `review_artwork` (P3.3): đề xuất trong DATABASE.md và thống nhất với người làm P3 trước khi code. Trong lúc chưa có,
   giáo viên sửa giúp ở `/admin/artworks`. Cần: P2.6.
