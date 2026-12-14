@@ -6,8 +6,9 @@ import { MEDIUMS, THEMES, type MediumId, type ThemeId } from "@/lib/artworks/sch
 
 /**
  * AI help for the review queue (P4.3): a look at each waiting work saying whether an admin should check it closely,
- * and why. It only suggests: the admin still decides, and nothing is approved or refused by it. Results are kept in
- * artwork_checks (supabase/schema.sql), one per work and picture, so each picture costs one call.
+ * and why; and at the new picture of each waiting edit of a work on show (P2.11). It only suggests: the admin still
+ * decides, and nothing is approved or refused by it. Results are kept in artwork_checks (supabase/schema.sql), one per
+ * work and picture, so each picture costs one call.
  */
 
 /** What the queue shows from one look. */
@@ -22,8 +23,9 @@ export type AiNote =
 /** The same size the upload check and `npm run ai:eval` send: enough to judge, and cheap. */
 export const REVIEW_IMAGE_SIDE = 1024;
 
+/** `key` names what is looked at, for the per-work limit: a waiting work, or a waiting edit of one (`edit:` + id). */
 export type ReviewChecker = (
-  artworkId: string,
+  key: string,
   input: CheckInput,
 ) => Promise<{ provider: AiProvider; result: ArtworkCheck } | null>;
 
@@ -84,21 +86,44 @@ export async function loadNotes(
 }
 
 type WorkRow = { status: string; title: string; description: string | null; original_path: string | null };
+type EditRow = { title: string; description: string | null; original_path: string | null };
 
-/** Looks at one waiting work with the AI and keeps the result. `supabase` is the admin's own session. */
-export async function runReviewCheck(
-  supabase: SupabaseClient,
+/** What an admin is to decide on for this work now: the work waiting for review, or the waiting edit's new picture. */
+export async function reviewTarget(
+  supabase: Pick<SupabaseClient, "from">,
   artworkId: string,
-  check: ReviewChecker,
-): Promise<ReviewCheckResult> {
+): Promise<{ key: string; title: string; description: string | null; originalPath: string } | null> {
   const { data: work, error } = await supabase
     .from("artworks")
     .select("status, title, description, original_path")
     .eq("id", artworkId)
     .maybeSingle<WorkRow>();
   if (error) console.error("[ai-review] could not read the work", error.message);
-  if (!work || work.status !== "pending" || !work.original_path) return { ok: false, reason: "stale" };
-  const originalPath = work.original_path;
+  if (work?.status === "pending" && work.original_path) {
+    return { key: artworkId, title: work.title, description: work.description, originalPath: work.original_path };
+  }
+  if (work?.status !== "approved") return null;
+  const { data: edit, error: editError } = await supabase
+    .from("artwork_edits")
+    .select("title, description, original_path")
+    .eq("artwork_id", artworkId)
+    .eq("status", "pending")
+    .maybeSingle<EditRow>();
+  if (editError) console.error("[ai-review] could not read the edit", editError.message);
+  // An edit that keeps the picture has nothing new for the AI to look at.
+  if (!edit?.original_path) return null;
+  return { key: `edit:${artworkId}`, title: edit.title, description: edit.description, originalPath: edit.original_path };
+}
+
+/** Looks at one waiting work, or waiting edit, with the AI and keeps the result. `supabase` is the admin's session. */
+export async function runReviewCheck(
+  supabase: SupabaseClient,
+  artworkId: string,
+  check: ReviewChecker,
+): Promise<ReviewCheckResult> {
+  const work = await reviewTarget(supabase, artworkId);
+  if (!work) return { ok: false, reason: "stale" };
+  const { originalPath } = work;
 
   const { data: file, error: downloadError } = await supabase.storage.from("originals").download(originalPath);
   if (downloadError || !file) {
@@ -118,7 +143,7 @@ export async function runReviewCheck(
     return { ok: false, reason: "no_picture" };
   }
 
-  const looked = await check(artworkId, {
+  const looked = await check(work.key, {
     image: { data: image, mediaType: "image/webp" },
     title: work.title,
     description: work.description ?? undefined,

@@ -46,10 +46,10 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
   rồi P1.3); duyệt tour (P1.2) và bản quy định (P2.2); Gmail giữ vai trò `super_admin` và email liên hệ
   (`CONTACT_EMAIL`, P2.2).
 - **Thử bằng tay:** dán link vào Zalo, Facebook (P1.4); in nhãn A4 và quét QR (P1.5); điện thoại thật cho trang web,
-  phòng 3D, căn ảnh (P1.10, 3D.2, QV.7).
-- **Việc code còn mở:** bỏ `catalog.json` sau khi đã chép tranh trên project thật (DB.5, DB.6 bước 2); AI xem ảnh mới
-  của bản sửa (P2.11); đổi ảnh quá trình vẽ và bản thu âm của tranh đang trưng bày (QV.3, 3D.7); tranh tương tự (P4.8,
-  chưa quyết làm).
+  phòng 3D, căn ảnh, thu âm (P1.10, 3D.2, QV.7); tham quan và tour nhóm với cả lớp cùng lúc (3D.12, 3D.13).
+- **Việc code còn mở:** bỏ `catalog.json` sau khi đã chép tranh trên project thật (DB.5, DB.6 bước 2); đổi ảnh quá
+  trình vẽ và bản thu âm của tranh đang trưng bày (QV.3, 3D.7; nên chờ lớp thử nghiệm xem có cần không); tranh tương tự
+  (P4.8, chưa quyết làm).
 - **Sau đó:** thử nghiệm với một lớp (P5).
 
 ---
@@ -432,8 +432,12 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Học sinh tự huỷ bản sửa đang chờ (14/12/2026): nút "Huỷ bản sửa" ở trang sửa tranh (`cancelEdit`), hỏi lại một
     lần; xoá dòng `artwork_edits` đúng bản học sinh thấy (theo `submitted_at`) và ảnh mới của nó; form quay về bản đang
     trưng bày. e2e `reviewing`: gửi, huỷ, gửi lại.
-  - Chưa có: AI xem ảnh mới của bản sửa (P4.3 chỉ xem tranh chờ duyệt); bản sửa của tranh đang trưng bày chưa đổi được
-    ảnh quá trình vẽ và bản thu âm (form ghi rõ).
+  - AI xem ảnh mới của bản sửa (14/12/2026): bản sửa có ảnh mới trên `/admin` có ô AI như tranh chờ duyệt (P4.3), xem
+    ảnh mới với tên và giới thiệu của bản sửa; lưu ở `artwork_checks` cho đúng ảnh đó. Giới hạn riêng mỗi bản sửa (2
+    lần/ngày), nên học sinh gửi ảnh mới liên tục không tốn thêm. Test: unit test `src/lib/admin/review/ai.test.ts`,
+    `test:db` (lưu được cho ảnh mới của bản sửa, không cho ảnh đang trưng bày hay bản sửa giữ ảnh). CI không có khoá
+    AI nên e2e không xem phần này; chưa thử với khoá AI thật.
+  - Chưa có: bản sửa của tranh đang trưng bày chưa đổi được ảnh quá trình vẽ và bản thu âm (form ghi rõ).
 - [x] **P2.12** · _nhantrnh_ · **Căn ảnh trước khi gửi.** Ảnh chụp tranh thường nghiêng, méo phối cảnh hoặc thừa mép
   bàn. Cần: P2.4.
   - Đã làm (14/12/2026): nút "Căn ảnh" dưới ảnh vừa chọn trong form đăng và sửa tranh (`straighten.tsx` trong
@@ -779,9 +783,8 @@ trợ 3D vẫn dùng bản 2D.
     giả của Chrome rồi kiểm file đã lưu, e2e `reviewing` admin có trình phát, duyệt xong file công khai tải được.
   - Form sửa tranh (14/12/2026): tranh chưa trưng bày nghe lại, thu bản mới hoặc bỏ bản thu; tranh đang trưng bày
     chưa đổi được (bản sửa chờ admin chỉ có chữ và ảnh). e2e `posting` thu bản mới khi sửa rồi kiểm file đã thay.
-  - Chưa có: AI không nghe bản thu âm, giáo viên phải tự nghe. Bản
-    WebM của Chrome không ghi độ dài nên thanh tua chỉ biết độ dài sau khi phát hết (vẫn phát bình thường). Chưa thử
-    trên iPhone (Safari ghi MP4): cần làm cùng 3D.2.
+  - Chưa có: AI không nghe bản thu âm, giáo viên phải tự nghe. Bản WebM của Chrome không ghi độ dài nên thanh tua chỉ
+    biết độ dài sau khi phát hết (vẫn phát bình thường). Chưa thử trên iPhone (Safari ghi MP4): cần làm cùng 3D.2.
 - [x] **3D.8** · _nhantrnh_ · **Giọng đọc AI tiếng Việt cho tranh không có bản thu âm:** tạo file âm thanh một lần khi
   tác phẩm được duyệt, lưu lại để phát; giáo viên/admin nghe thử trước khi bật.
   - Đã làm (13/12/2026): ô "Giọng đọc AI" ở `/admin/narration` (P3.7): chọn 1 trong 4 giọng (ấm áp, nhẹ nhàng, rõ ràng,

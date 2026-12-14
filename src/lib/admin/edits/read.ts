@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { publicImageUrl } from "@/lib/artworks/published";
 import type { MediumId, ThemeId } from "@/lib/artworks/schema";
 import { serverSupabase, supabaseConfig } from "@/lib/supabase/server";
+import { loadNotes, type AiNote } from "../review/ai";
 
 /**
  * Edits of works on show waiting for an admin (P2.11), the second list on /admin, read as the signed-in admin through
@@ -28,6 +29,8 @@ export type EditItem = {
   proposed: EditDetails;
   /** The edit's new picture, through a link that works for 10 minutes; absent when the edit keeps the picture. */
   newPicture: { url: string | null; width: number; height: number } | null;
+  /** The AI's kept look at the new picture (P4.3), if it has looked at this one. */
+  aiNote: AiNote | null;
 };
 
 type Row = {
@@ -88,6 +91,10 @@ export async function loadEditQueue(): Promise<EditItem[]> {
     if (error) console.error("[edits] picture links failed", error.message);
     for (const l of data ?? []) if (l.path && l.signedUrl && !l.error) links.set(l.path, l.signedUrl);
   }
+  const notes = await loadNotes(
+    supabase,
+    rows.flatMap((r) => (r.original_path ? [{ id: r.artwork_id, originalPath: r.original_path }] : [])),
+  );
 
   return rows.map((r) => ({
     artworkId: r.artwork_id,
@@ -109,5 +116,6 @@ export async function loadEditQueue(): Promise<EditItem[]> {
       r.original_path && r.image_width && r.image_height
         ? { url: links.get(r.original_path) ?? null, width: r.image_width, height: r.image_height }
         : null,
+    aiNote: notes.get(r.artwork_id) ?? null,
   }));
 }

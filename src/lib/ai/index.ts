@@ -70,7 +70,11 @@ export async function helpWithDescription(
   return answer?.result ?? null;
 }
 
-/** A work is looked at once per picture; a second try covers a failed call, and the cap a page stuck reloading. */
+/**
+ * A work is looked at once per picture; a second try covers a failed call, and the cap a page stuck reloading. A
+ * waiting edit of a work on show has its own key (src/lib/admin/review/ai.ts): new pictures sent again and again get
+ * no more looks a day.
+ */
 const reviewChecksPerWork = new CallLimiter(2, 24 * 60 * 60 * 1000);
 const reviewChecksPerDay = new CallLimiter(300, 24 * 60 * 60 * 1000);
 

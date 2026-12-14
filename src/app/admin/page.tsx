@@ -100,7 +100,7 @@ export default async function AdminPage() {
           ) : (
             <ol className="mt-4 space-y-6">
               {edits.map((item) => (
-                <EditCard key={item.artworkId} item={item} now={now} />
+                <EditCard key={item.artworkId} item={item} aiOn={aiOn} now={now} />
               ))}
             </ol>
           )}
@@ -270,7 +270,7 @@ function changes(before: EditDetails, after: EditDetails): { label: string; befo
     .map((k) => ({ label: k, before: b[k] || "(trống)", after: a[k] || "(trống)" }));
 }
 
-function EditCard({ item, now }: { item: EditItem; now: string }) {
+function EditCard({ item, aiOn, now }: { item: EditItem; aiOn: boolean; now: string }) {
   const hours = (new Date(now).getTime() - new Date(item.submittedAt).getTime()) / 3_600_000;
   const changed = changes(item.current, item.proposed);
   const picture = (label: string, url: string | null, width: number | null, height: number | null, alt: string) => (
@@ -310,6 +310,10 @@ function EditCard({ item, now }: { item: EditItem; now: string }) {
             item.newPicture.height,
             item.proposed.title,
           )}
+        {/* The AI looks at a new picture as at a work waiting for review (P4.3); an edit without one has nothing new. */}
+        {item.newPicture && (
+          <AiNoteBox artworkId={item.artworkId} kept={item.aiNote} canAsk={aiOn} chosenTheme={item.proposed.theme} />
+        )}
       </div>
       <div>
         <h3 className="font-display text-lg font-semibold">{item.proposed.title}</h3>

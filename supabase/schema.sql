@@ -680,7 +680,8 @@ drop policy if exists "artwork_checks: admins read" on public.artwork_checks;
 create policy "artwork_checks: admins read" on public.artwork_checks
   for select to authenticated using ((select public.is_admin()));
 
--- Saves one look, by an admin, at a work still waiting for review, for the original it is waiting with.
+-- Saves one look, by an admin, at a work still waiting for review, for the original it is waiting with; or at the new
+-- picture of an edit of a work on show still waiting for review (P2.11).
 create or replace function public.admin_save_artwork_check(
   artwork_id uuid,
   original_path text,
@@ -696,10 +697,16 @@ begin
   if not public.is_admin() then
     raise exception 'only an admin can save checks' using errcode = '42501';
   end if;
+  -- A work waiting for review, or the new picture of an edit waiting for review (P2.11): one row per work, for the
+  -- picture an admin is to decide on now.
   if not exists (
     select 1 from public.artworks a
     where a.id = admin_save_artwork_check.artwork_id and a.status = 'pending'
       and a.original_path = admin_save_artwork_check.original_path
+  ) and not exists (
+    select 1 from public.artwork_edits e join public.artworks a on a.id = e.artwork_id
+    where e.artwork_id = admin_save_artwork_check.artwork_id and e.status = 'pending' and a.status = 'approved'
+      and e.original_path = admin_save_artwork_check.original_path
   ) then
     raise exception 'this work is not waiting for review with that picture' using errcode = 'P0002';
   end if;

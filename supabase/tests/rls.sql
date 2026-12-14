@@ -259,6 +259,24 @@ select test.eq((select count(*) from public.artwork_edits), 2, 'an admin reads e
 select test.eq((select count(*) from public.admin_list_edits()), 1, 'an admin lists edits of works still on show');
 select test.yes((select code = 'two003' and title = 'Của Hai, bản sửa' and current_title = 'Của Hai, đã duyệt'
   and artist_code = 'stud02' from public.admin_list_edits()), 'an edit is listed beside the version on show');
+select public.admin_save_artwork_check('10000000-0000-0000-0000-000000000003', 'a2/3/original-aaaaaaaaaaaa.jpg', 'ok',
+  true, 'Ảnh mới khác hẳn', null, 'gemini', 0);
+select test.yes((select needs_review and original_path = 'a2/3/original-aaaaaaaaaaaa.jpg' from public.artwork_checks
+  where artwork_id = '10000000-0000-0000-0000-000000000003'), 'an admin keeps the AI''s look at an edit''s new picture');
+do $$
+begin
+  perform public.admin_save_artwork_check('10000000-0000-0000-0000-000000000003', 'a2/3/original.jpg', 'ok', false,
+    null, null, 'gemini', 0);
+  raise exception 'FAIL: an admin saved a check for a work on show''s own picture';
+exception when no_data_found then null;
+end $$;
+do $$
+begin
+  perform public.admin_save_artwork_check('10000000-0000-0000-0000-000000000004', 'a2/4/original.jpg', 'ok', false,
+    null, null, 'gemini', 0);
+  raise exception 'FAIL: an admin saved a check for an edit without a new picture';
+exception when no_data_found then null;
+end $$;
 do $$
 begin
   perform public.review_artwork_edit('10000000-0000-0000-0000-000000000003', '2026-12-14 09:00:00+00', false, 'x');

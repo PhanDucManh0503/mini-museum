@@ -5,11 +5,12 @@ import { loadNotes, noteOf, runReviewCheck, type ReviewChecker } from "./ai";
 const artworkId = "10000000-0000-4000-8000-000000000001";
 const suggestion = { theme: "game" as const, medium: "chi-mau" as const, title: "Furina", fandom: "Genshin Impact" };
 
-/** A fake admin session: one work, its original, and what saving answers. */
+/** A fake admin session: one work, maybe its waiting edit, its original, and what saving answers. */
 async function fakeAdmin({
   work = { status: "pending", title: "Furina", description: "Vẽ tặng bạn", original_path: "u/1/original.png" } as
     | Record<string, unknown>
     | null,
+  edit = null as Record<string, unknown> | null,
   saveError = null as { code: string; message: string } | null,
 } = {}) {
   const original = await sharp({ create: { width: 2400, height: 1600, channels: 3, background: "#3366aa" } })
@@ -21,7 +22,11 @@ async function fakeAdmin({
     return { data: null, error: saveError };
   });
   const client = {
-    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: work, error: null }) }) }) }),
+    from: (table: string) => {
+      const row = table === "artwork_edits" ? edit : work;
+      const query = { eq: () => query, maybeSingle: async () => ({ data: row, error: null }) };
+      return { select: () => query };
+    },
     storage: {
       from: () => ({ download: async () => ({ data: new Blob([new Uint8Array(original)]), error: null }) }),
     },
@@ -79,13 +84,36 @@ describe("runReviewCheck", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("looks only at works still waiting for review", async () => {
+  it("looks only at works still waiting for review, or at a new picture an edit waits with", async () => {
     const check = vi.fn(answers(null));
-    for (const work of [null, { status: "approved", title: "X", description: null, original_path: "u/1/o.png" }]) {
-      const { client } = await fakeAdmin({ work });
+    const approved = { status: "approved", title: "X", description: null, original_path: "u/1/o.png" };
+    for (const [work, edit] of [
+      [null, null],
+      [approved, null],
+      // An edit that keeps the picture: nothing new to look at.
+      [approved, { title: "Y", description: null, original_path: null }],
+      [{ ...approved, status: "hidden" }, { title: "Y", description: null, original_path: "u/1/original-x.png" }],
+    ]) {
+      const { client } = await fakeAdmin({ work, edit });
       expect(await runReviewCheck(client, artworkId, check)).toEqual({ ok: false, reason: "stale" });
     }
     expect(check).not.toHaveBeenCalled();
+  });
+
+  it("looks at the new picture of an edit of a work on show, with the edit's words (P2.11)", async () => {
+    const { client, rpc } = await fakeAdmin({
+      work: { status: "approved", title: "Furina", description: null, original_path: "u/1/original.png" },
+      edit: { title: "Furina mới", description: "Vẽ lại", original_path: "u/1/original-abc123def456.png" },
+    });
+    const check = vi.fn(
+      answers({ provider: "gemini", result: { ok: true, suggestion, flag: { needsReview: false }, costUsd: 0 } }),
+    );
+    expect(await runReviewCheck(client, artworkId, check)).toEqual({ ok: true, note: { state: "fine", suggestion } });
+    const [key, input] = check.mock.calls[0];
+    // Its own limit: a student swapping pictures on show gets no more looks a day than a waiting work.
+    expect(key).toBe(`edit:${artworkId}`);
+    expect(input).toMatchObject({ title: "Furina mới", description: "Vẽ lại" });
+    expect(rpc.mock.calls[0][1]).toMatchObject({ artwork_id: artworkId, original_path: "u/1/original-abc123def456.png" });
   });
 
   it("answers stale when the work was decided while the AI was looking", async () => {

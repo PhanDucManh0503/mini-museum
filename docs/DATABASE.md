@@ -137,11 +137,13 @@ Học sinh sửa tranh `approved` thì bản sửa chờ admin, tranh đang hi�
 
 ## AI hỗ trợ duyệt (P4.3)
 
-- `artwork_checks`: mỗi tranh chờ duyệt AI đã xem một dòng: `original_path` (ảnh đã xem; ảnh mới thì xem lại),
+- `artwork_checks`: mỗi tranh chờ duyệt (hoặc ảnh mới của bản sửa chờ duyệt, P2.11) AI đã xem một dòng:
+  `original_path` (ảnh đã xem; ảnh mới thì xem lại),
   `outcome` (`ok`; `refused`: bộ lọc an toàn không chịu xem; `unusable`: không đọc được câu trả lời), `needs_review`,
   `reason`, `suggestion` (khu, chất liệu, tên, nhân vật AI đoán), `provider`, `cost_usd`, `checked_at`. Xoá tranh thì
   xoá theo. Chỉ admin đọc; học sinh không đọc được, kể cả tranh của mình.
-- `admin_save_artwork_check()`: admin lưu kết quả cho tranh còn `pending` với đúng ảnh đó; ghi đè lần trước.
+- `admin_save_artwork_check()`: admin lưu kết quả cho tranh còn `pending` với đúng ảnh đó, hoặc cho ảnh mới của bản
+  sửa còn chờ của tranh đang trưng bày; ghi đè lần trước.
 
 ## Thống kê (P3.9)
 

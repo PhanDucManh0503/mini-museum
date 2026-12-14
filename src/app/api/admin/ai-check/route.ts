@@ -10,8 +10,8 @@ const BodySchema = z.object({ artworkId: z.uuid() });
 const running = new Map<string, Promise<ReviewCheckResult>>();
 
 /**
- * POST /api/admin/ai-check {artworkId}: the AI looks at one work waiting for review (P4.3) and the answer is kept.
- * Called by the review queue for works it has no answer for. A route rather than a Server Action: Server Actions from
+ * POST /api/admin/ai-check {artworkId}: the AI looks at one work waiting for review (P4.3), or at the new picture of a
+ * waiting edit of one on show (P2.11), and the answer is kept. Called by /admin for those it has no answer for. A route rather than a Server Action: Server Actions from
  * one page run one at a time, so the admin's own decisions would wait behind the AI.
  */
 export async function POST(request: Request) {
