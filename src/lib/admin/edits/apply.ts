@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { publishPictures, type Pictures } from "@/lib/admin/pictures/publish";
 import { processPaths, publicProcessPaths } from "@/lib/artworks/process";
 import { PUBLIC_BUCKET } from "@/lib/artworks/published";
+import { publicVoicePath } from "@/lib/artworks/voice";
 import type { EditReview } from "./form";
 
 /**
@@ -42,6 +43,7 @@ type WorkRow = {
   texture_path: string | null;
   share_path: string | null;
   process_steps: number;
+  audio_path: string | null;
 };
 
 export async function decideEdit(
@@ -56,7 +58,7 @@ export async function decideEdit(
       .maybeSingle<EditRow>(),
     supabase
       .from("artworks")
-      .select("code, status, original_path, image_version, display_path, texture_path, share_path, process_steps")
+      .select("code, status, original_path, image_version, display_path, texture_path, share_path, process_steps, audio_path")
       .eq("id", artworkId)
       .maybeSingle<WorkRow>(),
   ]);
@@ -72,7 +74,8 @@ export async function decideEdit(
 
   let pictures: Pictures | null = null;
   if (accept && newPicture) {
-    const published = await publishPictures(supabase, { ...work, original_path: newPicture });
+    // The student's recording is about the work, not the picture: it moves to the new version with it.
+    const published = await publishPictures(supabase, { ...work, original_path: newPicture, voice: work.audio_path });
     if (!published.ok) return failed(published.step, published.error);
     pictures = published.pictures;
   }
@@ -93,6 +96,7 @@ export async function decideEdit(
   // The version on show before: nothing links to it any more. A file that fails to go is only logged.
   const old = [work.display_path, work.texture_path, work.share_path].filter((p): p is string => !!p);
   if (work.display_path) old.push(...publicProcessPaths(work.display_path, work.process_steps));
+  if (work.audio_path) old.push(publicVoicePath(work.code, work.image_version, work.audio_path));
   if (old.length > 0) {
     const { error: removeError } = await supabase.storage.from(PUBLIC_BUCKET).remove(old);
     if (removeError) console.error("[edits] old public pictures left behind", removeError.message);

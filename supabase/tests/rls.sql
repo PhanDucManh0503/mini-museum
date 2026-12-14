@@ -73,8 +73,14 @@ insert into public.artworks (id, code, owner_id, title, theme, status, original_
   ('10000000-0000-0000-0000-000000000005', 'thr005', '00000000-0000-0000-0000-0000000000a3', 'Của Ba, chờ duyệt',
     'anime', 'pending', 'a3/5/original.jpg', 800, 600, 0, null, null, null, now());
 
--- Drawing-process photos (QV.4) with the approved work and the hidden one.
+-- Drawing-process photos (QV.4) and the student's recording (3D.7) with the approved work and the hidden one.
 update public.artworks set process_steps = 3 where code in ('two003', 'two004');
+update public.artworks set audio_path = owner_id || '/' || id || '/voice.webm' where code in ('two003', 'two004');
+do $$ begin
+  update public.artworks set audio_path = 'narrations/two003/a.mp3' where code = 'two003';
+  raise exception 'FAIL: a recording stored anywhere but next to the work''s picture was allowed';
+exception when check_violation then null;
+end $$;
 
 insert into public.audit_log (actor_id, action, artwork_id) values
   ('00000000-0000-0000-0000-0000000000aa', 'approve', '10000000-0000-0000-0000-000000000003');
@@ -115,10 +121,11 @@ select test.refused('select public.admin_stats()', 'visitor reads the statistics
 select test.eq((select count(*) from public.list_public_artworks()), 2, 'visitor sees two posted works');
 select test.eq((select count(*) from public.list_public_artworks() where status = 'pending'), 0,
   'visitor sees no work waiting for review');
-select test.yes((select title = 'Của Hai, đã duyệt' and process_steps = 3 from public.list_public_artworks()
-  where code = 'two003'), 'visitor sees an approved work''s title and its drawing-process steps');
+select test.yes((select title = 'Của Hai, đã duyệt' and process_steps = 3 and voice_ext = 'webm'
+  from public.list_public_artworks() where code = 'two003'),
+  'visitor sees an approved work''s title, its drawing-process steps and its recording''s type');
 select test.yes((select title is null and display_path is null and description_en is null and process_steps = 0
-  from public.list_public_artworks() where code = 'two004'),
+  and voice_ext is null from public.list_public_artworks() where code = 'two004'),
   'visitor sees nothing of a hidden work but its code and status');
 select test.eq((select count(*) from public.get_public_profile('stud02')), 1, 'visitor sees a confirmed profile');
 select test.eq((select count(*) from public.get_public_profile('stud03')), 0, 'visitor sees no unconfirmed profile');

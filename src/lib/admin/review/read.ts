@@ -28,6 +28,8 @@ export type QueueItem = {
    * minutes, the evidence that the student drew it. Empty if there are none, or if any link could not be made.
    */
   processUrls: string[];
+  /** The student's own recording about the work (3D.7), behind a 10-minute link; null without one. */
+  voiceUrl: string | null;
   /** The AI's kept look at this picture (P4.3), if it has had one. */
   aiNote: AiNote | null;
 };
@@ -47,6 +49,7 @@ type QueueRow = {
   description: string | null;
   original_path: string;
   process_steps: number;
+  audio_path: string | null;
   image_width: number | null;
   image_height: number | null;
   submitted_at: string;
@@ -60,8 +63,8 @@ export async function loadQueue(): Promise<QueueItem[]> {
   const { data, error } = await supabase
     .from("artworks")
     .select(
-      "id, code, title, theme, medium, fandom, description, original_path, process_steps, image_width, image_height, " +
-        "submitted_at, " +
+      "id, code, title, theme, medium, fandom, description, original_path, process_steps, audio_path, image_width, " +
+        "image_height, submitted_at, " +
         "owner:profiles!owner_id(display_name, public_code)",
     )
     .eq("status", "pending")
@@ -77,7 +80,7 @@ export async function loadQueue(): Promise<QueueItem[]> {
   const { data: links, error: linkError } = await supabase.storage
     .from("originals")
     .createSignedUrls(
-      rows.flatMap((r) => [r.original_path, ...steps.get(r.id)!]),
+      rows.flatMap((r) => [r.original_path, ...steps.get(r.id)!, ...(r.audio_path ? [r.audio_path] : [])]),
       LINK_SECONDS,
     );
   if (linkError) console.error("[queue] picture links failed", linkError.message);
@@ -101,6 +104,7 @@ export async function loadQueue(): Promise<QueueItem[]> {
     artist: r.owner ? { displayName: r.owner.display_name, publicCode: r.owner.public_code } : null,
     imageUrl: linkOf.get(r.original_path) ?? null,
     processUrls: allOrNone(steps.get(r.id)!.map((path) => linkOf.get(path))),
+    voiceUrl: r.audio_path ? (linkOf.get(r.audio_path) ?? null) : null,
     aiNote: notes.get(r.id) ?? null,
   }));
 }

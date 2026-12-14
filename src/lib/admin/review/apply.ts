@@ -28,7 +28,7 @@ export async function decide(
   if (decision === "approve") {
     const { data: work, error } = await supabase
       .from("artworks")
-      .select("code, status, original_path, image_version, process_steps")
+      .select("code, status, original_path, image_version, process_steps, audio_path")
       .eq("id", artworkId)
       .maybeSingle<{
         code: string;
@@ -36,12 +36,18 @@ export async function decide(
         original_path: string | null;
         image_version: number;
         process_steps: number;
+        audio_path: string | null;
       }>();
     if (error) return failed("find work", error);
     if (!work || work.status !== "pending" || !work.original_path) return { ok: false, reason: "not_waiting" };
 
     const process = processPaths(work.original_path, work.process_steps);
-    const published = await publishPictures(supabase, { ...work, original_path: work.original_path, process });
+    const published = await publishPictures(supabase, {
+      ...work,
+      original_path: work.original_path,
+      process,
+      voice: work.audio_path,
+    });
     if (!published.ok) return failed(published.step, published.error);
     pictures = published.pictures;
   }

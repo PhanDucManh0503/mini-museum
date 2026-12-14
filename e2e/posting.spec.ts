@@ -5,7 +5,13 @@ import { secretClient, signedInAccount } from "./supabase";
 // The whole posting flow with a real sign-in, database and storage (P2.10). Runs only against a local Supabase
 // (E2E_SUPABASE=1, started by CI's "Posting and reviewing with Supabase" job): never against the hosted project.
 
-test("a confirmed student posts a straightened drawing with a process photo; it waits for review, unseen", async ({
+// A fake microphone (Chrome plays a beep) for the student's own recording (3D.7), allowed without asking.
+test.use({
+  launchOptions: { args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] },
+  permissions: ["microphone"],
+});
+
+test("a student posts a straightened drawing with a process photo and a recording; it waits for review, unseen", async ({
   page,
   context,
   request,
@@ -32,6 +38,12 @@ test("a confirmed student posts a straightened drawing with a process photo; it 
   await page.getByLabel("Thêm ảnh quá trình").setInputFiles(`public${shown[1].imageUrl}`);
   await expect(page.getByAltText("Bước 1 đã nắn")).toBeVisible({ timeout: 60_000 });
 
+  // A few seconds in their own voice (3D.7), listened back before sending.
+  await page.getByRole("button", { name: "Bắt đầu thu" }).click();
+  await expect(page.getByText(/Đang thu 0:0[2-9]/)).toBeVisible({ timeout: 10_000 });
+  await page.getByRole("button", { name: "Dừng" }).click();
+  await expect(page.getByRole("button", { name: "Bỏ bản thu" })).toBeVisible();
+
   await page.getByLabel("Tên tranh").fill(title);
   await page.getByText("Anime", { exact: true }).click();
   await page.getByRole("checkbox", { name: /Em là người vẽ bức tranh này/ }).check();
@@ -45,15 +57,16 @@ test("a confirmed student posts a straightened drawing with a process photo; it 
   // In the database: waiting for review, with the straightened picture (a JPEG) checked and stored.
   const row = await admin
     .from("artworks")
-    .select("status, title, original_path, process_steps")
+    .select("status, title, original_path, process_steps, audio_path")
     .eq("code", code)
     .single();
   expect(row.data).toMatchObject({ status: "pending", title, process_steps: 1 });
   expect(row.data!.original_path).toMatch(/\/original\.jpg$/);
-  // The aligned process photo is stored privately next to the picture (QV.4).
+  expect(row.data!.audio_path).toMatch(/\/voice\.webm$/);
+  // The aligned process photo (QV.4) and the recording (3D.7) are stored privately next to the picture.
   const folder = row.data!.original_path.replace(/\/original\.jpg$/, "");
   const stored = await admin.storage.from("originals").list(folder);
-  expect(stored.data?.map((f) => f.name)).toContain("process-1.jpg");
+  expect(stored.data?.map((f) => f.name)).toEqual(expect.arrayContaining(["process-1.jpg", "voice.webm"]));
 
   // The student sees it among their works, waiting.
   await page.goto("/account/artworks");

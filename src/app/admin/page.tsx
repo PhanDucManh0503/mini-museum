@@ -235,6 +235,18 @@ function QueueCard({ item, aiOn, now }: { item: QueueItem; aiOn: boolean; now: s
           )}
         </dl>
         {item.description && <p className="mt-3 whitespace-pre-line text-sm">{item.description}</p>}
+        {item.voiceUrl && (
+          <div className="mt-3">
+            <p className="text-sm font-semibold">Lời giới thiệu em tự thu âm</p>
+            <p className="text-xs text-ink-soft">
+              Duyệt thì người xem nghe được ở trang tranh và trong phòng 3D: nghe hết trước khi duyệt.
+            </p>
+            {/* A private file behind a 10-minute link, loaded only when the admin presses play. */}
+            <audio controls preload="none" src={item.voiceUrl} className="mt-1 w-full">
+              Trình duyệt không phát được âm thanh.
+            </audio>
+          </div>
+        )}
         <AiNoteBox artworkId={item.id} kept={item.aiNote} canAsk={aiOn} chosenTheme={item.theme} />
         <ReviewForm artworkId={item.id} title={item.title} />
       </div>

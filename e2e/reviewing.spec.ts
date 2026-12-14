@@ -13,9 +13,10 @@ import { secretClient, signedInAccount } from "./supabase";
  * A work waiting for review, as a finished upload leaves it (finishSubmission in src/lib/artworks/actions.ts): the
  * posting itself is e2e/posting.spec.ts. Sent a week ago, so it stays near the top of the queue (oldest first, 30
  * shown) even when earlier runs left works waiting in the same database. `steps` drawing-process photos (QV.4) are
- * stored next to it, as the posting form leaves them: here darker copies of the picture, which has the same shape.
+ * stored next to it, as the posting form leaves them: here darker copies of the picture, which has the same shape. With
+ * `voice`, a recording too (3D.7): a WebM header and silence, which is all approving checks before copying it.
  */
-async function waitingWork(db: SupabaseClient, ownerId: string, steps = 0) {
+async function waitingWork(db: SupabaseClient, ownerId: string, steps = 0, voice = false) {
   const picture = shown.find((w) => w.imageUrl.endsWith(".jpg"))!;
   const bytes = readFileSync(`public${picture.imageUrl}`);
   const { width, height } = await sharp(bytes).metadata();
@@ -41,6 +42,13 @@ async function waitingWork(db: SupabaseClient, ownerId: string, steps = 0) {
       .upload(`${ownerId}/${row.data.id}/process-${step}.jpg`, photo, { contentType: "image/jpeg" });
     if (stored.error) throw stored.error;
   }
+  const recording = `${ownerId}/${row.data.id}/voice.webm`;
+  if (voice) {
+    const bytes = new Uint8Array(4096);
+    bytes.set([0x1a, 0x45, 0xdf, 0xa3]);
+    const stored = await db.storage.from("originals").upload(recording, bytes, { contentType: "audio/webm" });
+    if (stored.error) throw stored.error;
+  }
   const finished = await db
     .from("artworks")
     .update({
@@ -48,6 +56,7 @@ async function waitingWork(db: SupabaseClient, ownerId: string, steps = 0) {
       image_width: width,
       image_height: height,
       process_steps: steps,
+      audio_path: voice ? recording : null,
       submitted_at: new Date(Date.now() - 7 * 86_400_000).toISOString(),
     })
     .eq("id", row.data.id);
@@ -72,7 +81,7 @@ test("an admin approves a waiting work, which joins the exhibition; hidden, its 
   const db = secretClient();
   const student = await signedInAccount(db, baseURL!, { displayName: "Bạn Vẽ" });
   const admin = await signedInAccount(db, baseURL!, { role: "admin", displayName: "Cô Duyệt" });
-  const { code, title } = await waitingWork(db, student.id, 2);
+  const { code, title } = await waitingWork(db, student.id, 2, true);
   made = code;
   const onGallery = page.locator(`a[href="/artworks/${code}"]`);
 
@@ -90,6 +99,8 @@ test("an admin approves a waiting work, which joins the exhibition; hidden, its 
     // Loaded through its short-lived link, not a broken image.
     await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   }
+  // And can listen to the recording before approving it (3D.7).
+  await expect(page.locator('audio[src*="/voice.webm"]')).toHaveCount(1);
   const review = page.getByRole("form", { name: `Duyệt tranh ${title}` });
   await review.getByRole("button", { name: "Duyệt" }).click();
   // The page refreshes once the pictures are made: the work leaves the queue, and the confirmation stays above it.
@@ -113,6 +124,10 @@ test("an admin approves a waiting work, which joins the exhibition; hidden, its 
     const photo = page.locator(`img[src$="/storage/v1/object/public/artworks/${code}/v1/process-${step}.webp"]`);
     await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   }
+  // And the student's recording, copied next to the public pictures.
+  const voice = page.locator(`audio[src$="/storage/v1/object/public/artworks/${code}/v1/voice.webm"]`);
+  await expect(voice).toHaveCount(1);
+  expect((await page.request.get((await voice.getAttribute("src"))!)).status()).toBe(200);
 
   // The admin hides it from the works page.
   await context.addCookies(admin.cookies);

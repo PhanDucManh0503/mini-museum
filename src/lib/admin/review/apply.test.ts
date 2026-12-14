@@ -9,6 +9,7 @@ type Work = {
   original_path: string | null;
   image_version: number;
   process_steps?: number;
+  audio_path?: string | null;
 };
 
 /** A fake Supabase client acting as an admin: one work, its original, and what the database answers. */
@@ -83,6 +84,15 @@ describe("decide", () => {
       { bucket: "artworks", path: "abc123/v1/process-1.webp", contentType: "image/webp" },
       { bucket: "artworks", path: "abc123/v1/process-2.webp", contentType: "image/webp" },
     ]);
+  });
+
+  it("approves a work with the student's recording: copied as it is, next to its pictures (3D.7)", async () => {
+    const { client, uploads, downloads } = await fakeAdmin({
+      work: { code: "abc123", status: "pending", original_path: "u/1/original.png", image_version: 0, audio_path: "u/1/voice.m4a" },
+    });
+    expect(await decide(client, { artworkId, decision: "approve" })).toEqual({ ok: true, code: "abc123" });
+    expect(downloads).toEqual(["originals/u/1/original.png", "originals/u/1/voice.m4a"]);
+    expect(uploads.slice(3)).toEqual([{ bucket: "artworks", path: "abc123/v1/voice.m4a", contentType: "audio/mp4" }]);
   });
 
   it("refuses or asks for changes without touching any picture", async () => {

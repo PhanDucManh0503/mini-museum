@@ -10,6 +10,7 @@ import { anonSupabase, supabaseConfig } from "@/lib/supabase/server";
 import { toPageStatus, type PageStatus } from "./page-status";
 import { publicProcessPaths } from "./process";
 import { ArtworkCodeSchema, ArtworkSchema, type Artwork } from "./schema";
+import { publicVoicePathFor } from "./voice";
 
 /** The public bucket of approved pictures (supabase/schema.sql, "storage: public pictures"). */
 export const PUBLIC_BUCKET = "artworks";
@@ -36,6 +37,8 @@ export type PublishedRow = {
   description_en?: string | null;
   /** How many drawing-process photos play before the picture (QV.4); missing before schema.sql is run again. */
   process_steps?: number | null;
+  /** The type of the student's recording (3D.7: webm, m4a, ogg), null without one; missing before schema.sql is run. */
+  voice_ext?: string | null;
 };
 
 export type Published = {
@@ -79,6 +82,12 @@ export function readPublishedRows(rows: PublishedRow[], supabaseUrl: string): Pu
           ? [...publicProcessPaths(row.display_path, row.process_steps), row.display_path].map((p) =>
               publicImageUrl(supabaseUrl, p),
             )
+          : undefined,
+      // The student's own voice (3D.7): the work page and the 3D room's guide play it, unless an admin's commentary
+      // replaces it (./narrations.ts).
+      audioUrl:
+        row.display_path && row.voice_ext
+          ? publicImageUrl(supabaseUrl, publicVoicePathFor(row.display_path, row.voice_ext))
           : undefined,
       status: "approved",
       createdAt: row.approved_at && new Date(row.approved_at).toISOString(),

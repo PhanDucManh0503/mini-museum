@@ -8,6 +8,7 @@ import { submissionSchema } from "@/lib/artworks/submission";
 import { browserSupabase } from "@/lib/supabase/browser";
 import { ArtworkFields, DETAIL_FIELDS, isAcceptedImage, shrinkImage } from "../artwork-fields";
 import { ProcessSteps } from "./process-steps";
+import { VoiceRecorder, type Voice } from "./voice-recorder";
 
 type Step = "idle" | "compressing" | "uploading" | "checking";
 
@@ -27,6 +28,8 @@ export function SubmitForm({ fandoms, aiOn = false }: { fandoms: string[]; aiOn?
   /** The picture the form will send, and the drawing-process photos aligned onto it (QV.3), null while being made. */
   const [picture, setPicture] = useState<File | null>(null);
   const [processFrames, setProcessFrames] = useState<Blob[] | null>([]);
+  /** The student's own recording about it (3D.7). */
+  const [voice, setVoice] = useState<Voice>(null);
   const busy = step !== "idle";
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -46,6 +49,8 @@ export function SubmitForm({ fandoms, aiOn = false }: { fandoms: string[]; aiOn?
     if (!early.success) return setError(early.error.issues[0].message);
     if (processFrames === null) return setError("Ảnh quá trình vẽ đang được nắn, em đợi một chút rồi gửi nhé.");
     const frames = processFrames;
+    if (voice === "recording") return setError("Em đang thu âm: bấm Dừng, nghe lại rồi gửi nhé.");
+    const recording = voice;
 
     try {
       setStep("compressing");
@@ -57,6 +62,7 @@ export function SubmitForm({ fandoms, aiOn = false }: { fandoms: string[]; aiOn?
         imageType: file.type,
         imageBytes: String(file.size),
         processSteps: String(frames.length),
+        ...(recording && { voiceType: recording.type }),
       });
       if ("error" in started) return setError(started.error);
       const supabase = browserSupabase();
@@ -68,9 +74,16 @@ export function SubmitForm({ fandoms, aiOn = false }: { fandoms: string[]; aiOn?
         const sent = await originals.uploadToSignedUrl(link.path, link.token, frames[i], { contentType: PROCESS_TYPE });
         if (sent.error) return setError("Ảnh quá trình vẽ chưa tải lên được. Em kiểm tra mạng rồi gửi lại nhé.");
       }
+      if (recording && started.voice) {
+        const { voice: link } = started;
+        const sent = await originals.uploadToSignedUrl(link.path, link.token, recording.blob, {
+          contentType: recording.type,
+        });
+        if (sent.error) return setError("Bản ghi âm chưa tải lên được. Em kiểm tra mạng rồi gửi lại nhé.");
+      }
 
       setStep("checking");
-      const finished = await finishSubmission(started.artworkId, file.type, frames.length);
+      const finished = await finishSubmission(started.artworkId, file.type, frames.length, recording?.type ?? null);
       if ("error" in finished) return setError(finished.error);
       setSentCode(finished.code);
     } catch {
@@ -85,6 +98,7 @@ export function SubmitForm({ fandoms, aiOn = false }: { fandoms: string[]; aiOn?
     setSentCode(null);
     setPicture(null);
     setProcessFrames([]);
+    setVoice(null);
   }
 
   if (sentCode) {
@@ -118,6 +132,8 @@ export function SubmitForm({ fandoms, aiOn = false }: { fandoms: string[]; aiOn?
       <ArtworkFields fandoms={fandoms} aiOn={aiOn} onPicture={setPicture} />
 
       <ProcessSteps key={round} picture={picture} onChange={setProcessFrames} />
+
+      <VoiceRecorder key={`voice-${round}`} onChange={setVoice} />
 
       <label className="flex items-start gap-3">
         <input type="checkbox" name="confirmOwnWork" required className="mt-1 size-5 shrink-0 accent-accent" />

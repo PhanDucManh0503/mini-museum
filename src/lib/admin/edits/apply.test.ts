@@ -9,7 +9,7 @@ type Edit = { status: string; submitted_at: string; original_path: string | null
 type Work = { code: string; status: string; original_path: string | null; image_version: number } & Record<
   "display_path" | "texture_path" | "share_path",
   string | null
-> & { process_steps: number };
+> & { process_steps: number; audio_path?: string | null };
 
 const onShow: Work = {
   code: "abc123",
@@ -104,6 +104,13 @@ describe("decideEdit", () => {
       "artworks/abc123/v1/process-1.webp",
       "artworks/abc123/v1/process-2.webp",
     ]);
+  });
+
+  it("accepts a new picture of a work with the student's recording: it moves to the new version (3D.7)", async () => {
+    const { client, uploads, removed } = await fakeAdmin({ work: { ...onShow, process_steps: 0, audio_path: "u/1/voice.webm" } });
+    await decideEdit(client, { artworkId, submittedAt, decision: "accept" });
+    expect(uploads).toContain("artworks/abc123/v2/voice.webm");
+    expect(removed).toContain("artworks/abc123/v1/voice.webm");
   });
 
   it("accepts new details only: no picture is made or deleted", async () => {

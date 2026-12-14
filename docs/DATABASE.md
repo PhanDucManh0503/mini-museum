@@ -28,7 +28,8 @@ trang và phòng 3D không phải sửa. Kiểu có `?`: có thể trống.
 | `description` | text?, ≤ 2000 | lời giới thiệu của học sinh | `description` |
 | `description_en` | text?, ≤ 2000 | lời giới thiệu tiếng Anh; hiện chỉ tranh chép từ `catalog.json` có (DB.6) | `descriptionEn` |
 | `process_steps` | smallint 0–5, mặc định 0 | số ảnh quá trình vẽ (QV.4); ảnh nằm theo quy ước đường dẫn, không lưu đường dẫn ([IMAGE-STORAGE.md](IMAGE-STORAGE.md#sắp-xếp-file-trong-storage)) | `processFrames` |
-| `narration`, `audio_path` | text? | thuyết minh học sinh viết; `audio_path` dành cho bản học sinh tự thu âm (3D.7). Thuyết minh admin sửa: bảng `narrations` (P3.7) | `narration` |
+| `narration` | text? | thuyết minh học sinh viết. Thuyết minh admin sửa: bảng `narrations` (P3.7) | `narration` |
+| `audio_path` | text? | bản học sinh tự thu âm giới thiệu tranh (3D.7), riêng tư trong `originals`: `{owner}/{id}/voice.{webm,m4a,ogg}` (ràng buộc kiểm đúng dạng). Người xem chỉ nhận đuôi file (`voice_ext` của `list_public_artworks()`, tranh đang trưng bày) | `audioUrl` (bản công khai cạnh `display.webp`); thuyết minh admin đặt thì thay |
 | `status` | text, mặc định `pending` | `pending` `changes_requested` `approved` `rejected` `hidden` `removed`. **Thêm `changes_requested`** so với Zod hiện tại (vòng đời: IMAGE-STORAGE.md) | `status` |
 | `review_note` | text?, ≤ 300 | lý do từ chối hoặc lời nhắn yêu cầu sửa; học sinh thấy ở P2.5 | (không có) |
 | `original_path` | text? | ảnh gốc trong `originals`. **Trống = học sinh chưa tải ảnh xong** (tranh bỏ dở) | (không có) |

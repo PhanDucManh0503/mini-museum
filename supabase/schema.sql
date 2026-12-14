@@ -147,6 +147,12 @@ alter table public.artworks add column if not exists description_en text check (
 -- the public copies sit next to the display picture, in the same version folder: {code}/v{n}/process-{i}.webp.
 alter table public.artworks add column if not exists process_steps smallint not null default 0
   check (process_steps between 0 and 5);
+-- 3D.7: `audio_path` (above) is the student's own recording about the work, made in the browser while posting: in the
+-- originals bucket at {owner}/{artwork}/voice.{webm|m4a|ogg}, private until the work is shown; then a copy sits next to
+-- the display picture, {code}/v{n}/voice.{ext}. Commentaries admins set on /admin/narration still replace it.
+alter table public.artworks drop constraint if exists artworks_audio_path_voice;
+alter table public.artworks add constraint artworks_audio_path_voice
+  check (audio_path ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}/voice\.(webm|m4a|ogg)$');
 
 alter table public.artworks enable row level security;
 
@@ -163,9 +169,12 @@ create policy "artworks: read own" on public.artworks
 -- Private bucket for uploaded drawings. No policies on storage.objects for it: a student uploads only through a
 -- signed upload link the server makes for one exact path, and only the server (secret key) reads it. The size and
 -- type limits here are a first check; the server opens every file with sharp before accepting it.
--- 10 MB must match MAX_UPLOAD_BYTES in src/lib/artworks/submission.ts.
+-- 10 MB must match MAX_UPLOAD_BYTES in src/lib/artworks/submission.ts. The audio types are the students' recordings
+-- (3D.7, VOICE_TYPES in src/lib/artworks/voice.ts), which the server also opens and checks before accepting.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('originals', 'originals', false, 10485760, array['image/jpeg', 'image/png', 'image/webp'])
+values ('originals', 'originals', false, 10485760, array[
+  'image/jpeg', 'image/png', 'image/webp', 'audio/webm', 'audio/mp4', 'audio/ogg'
+])
 on conflict (id) do update set
   public = excluded.public,
   file_size_limit = excluded.file_size_limit,
@@ -276,7 +285,7 @@ create function public.list_public_artworks()
 returns table (
   code text, status text, title text, theme text, medium text, fandom text, description text, narration text,
   artist_name text, artist_code text, image_width int, image_height int, display_path text, texture_path text,
-  share_path text, approved_at timestamptz, description_en text, process_steps smallint
+  share_path text, approved_at timestamptz, description_en text, process_steps smallint, voice_ext text
 )
 language sql stable security definer set search_path = '' as $$
   select a.code, a.status,
@@ -287,7 +296,9 @@ language sql stable security definer set search_path = '' as $$
     case when shown then a.image_width end, case when shown then a.image_height end,
     case when shown then a.display_path end, case when shown then a.texture_path end,
     case when shown then a.share_path end, case when shown then a.approved_at end,
-    case when shown then a.description_en end, case when shown then a.process_steps else 0::smallint end
+    case when shown then a.description_en end, case when shown then a.process_steps else 0::smallint end,
+    -- Only the file's extension: the private path holds the owner's id.
+    case when shown then substring(a.audio_path from '\.([a-z0-9]+)$') end
   from public.artworks a
   left join public.profiles p on p.id = a.owner_id
   cross join lateral (select a.status = 'approved' and a.display_path is not null as shown) s
@@ -298,11 +309,12 @@ grant execute on function public.list_public_artworks() to anon, authenticated;
 
 -- ─── storage: public pictures ────────────────────────────────────────────────────────────────────────────
 -- Public bucket for approved works only: artworks/{code}/v{n}/display.webp (2000 px), texture.webp (1024 px, 3D room)
--- and share.jpg (link previews). Made by the server when an admin approves, acting as that admin: the policies below
+-- and share.jpg (link previews), with the drawing-process photos (QV.4) and the student's recording (3D.7) beside them.
+-- Made by the server when an admin approves, acting as that admin: the policies below
 -- let admins (and nobody else) write here and read the originals they review. A new version never overwrites an
 -- old one, so the files can be cached for a year.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('artworks', 'artworks', true, 5242880, array['image/webp', 'image/jpeg'])
+values ('artworks', 'artworks', true, 5242880, array['image/webp', 'image/jpeg', 'audio/webm', 'audio/mp4', 'audio/ogg'])
 on conflict (id) do update set
   public = excluded.public,
   file_size_limit = excluded.file_size_limit,

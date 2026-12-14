@@ -115,4 +115,11 @@ describe("readPublishedRows", () => {
     expect(readPublishedRows([row({ process_steps: 0 })], "https://x.supabase.co").works[0].artwork.processFrames)
       .toBeUndefined();
   });
+
+  it("plays the student's own recording from the same version folder (3D.7)", () => {
+    const [work] = readPublishedRows([row({ voice_ext: "m4a" })], "https://x.supabase.co").works;
+    expect(work.artwork.audioUrl).toBe("https://x.supabase.co/storage/v1/object/public/artworks/abc123/v1/voice.m4a");
+    expect(readPublishedRows([row({ voice_ext: null })], "https://x.supabase.co").works[0].artwork.audioUrl)
+      .toBeUndefined();
+  });
 });

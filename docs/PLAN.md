@@ -31,24 +31,25 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
 | 3 | Khu quản trị | Xong: duyệt, tranh đã đăng, tài khoản, tour, thuyết minh, báo cáo, thống kê, trợ lý; test e2e admin duyệt và ẩn tranh (P3.10) |
 | 4 | Tích hợp AI | Xong phần chính: kiểm tranh, gợi ý khi đăng, sửa lời giới thiệu, dịch, giọng đọc, trợ lý. Còn tranh tương tự (P4.8, chưa quyết làm) |
 | 5 | Thử nghiệm với học sinh | Chưa bắt đầu: cần deploy (P1.9) và bản quy định đã duyệt (P2.2) |
-| 3D | Phòng tranh 3D | Xong bản dùng được: sảnh và 4 khu, tham quan nhiều người (3D.12), tour nhóm chỉ giáo viên dẫn (3D.13). Còn đo và thử trên điện thoại thật (3D.1, 3D.2, cả lớp cùng lúc), học sinh tự thu âm (3D.7) |
+| 3D | Phòng tranh 3D | Xong bản dùng được: sảnh và 4 khu, tham quan nhiều người (3D.12), tour nhóm chỉ giáo viên dẫn (3D.13). Học sinh tự thu âm giới thiệu tranh (3D.7). Còn đo và thử trên điện thoại thật (3D.1, 3D.2, cả lớp cùng lúc) |
 | QV | Quá trình vẽ | Đã có trong triển lãm (1 tranh) và trong form đăng tranh: học sinh thêm tới 5 ảnh, tự căn khớp, lưu và lên triển lãm khi duyệt (QV.3, QV.4, QV.6). Admin xem các bước khi duyệt (QV.5). Còn thử trên điện thoại thật (QV.7) |
 
 **Còn lại** (14/12/2026). Chi tiết ở từng mục bên dưới.
 
 - **Việc tay của Mạnh (giữ Supabase, Vercel):** chạy lại `supabase/schema.sql` (hàm mới của P3.8, bản sửa của P2.11, cột
-  tiếng Anh của DB.6, quyền kênh tour nhóm của 3D.13, cột `process_steps` của QV.4: chưa chạy thì học sinh không gửi
-  được tranh), rồi `npm run import:supabase` (thử `-- --dry-run` trước) để chép 37 tranh; trên Vercel đặt `GEMINI_API_KEY`, `CRON_SECRET`, `NEXT_PUBLIC_SITE_URL` cùng các khóa Supabase rồi deploy
-  lại (P1.9, DB.8, P4.1); gỡ chặn deploy commit của người khác ([DEPLOY-VERCEL.md](DEPLOY-VERCEL.md)); bật "Require
-  status checks" cho `main` (P1.8); bật sao lưu (DB.7).
+  tiếng Anh của DB.6, quyền kênh tour nhóm của 3D.13, cột `process_steps` của QV.4 và kho nhận file thu âm của 3D.7:
+  chưa chạy thì học sinh không gửi được tranh), rồi `npm run import:supabase` (thử `-- --dry-run` trước) để chép 37
+  tranh; trên Vercel đặt `GEMINI_API_KEY`, `CRON_SECRET`, `NEXT_PUBLIC_SITE_URL` cùng các khóa Supabase rồi deploy lại
+  (P1.9, DB.8, P4.1); gỡ chặn deploy commit của người khác ([DEPLOY-VERCEL.md](DEPLOY-VERCEL.md)); bật "Require status
+  checks" cho `main` (P1.8); bật sao lưu (DB.7).
 - **Cần giáo viên, nhà trường:** tên người vẽ và giấy đồng ý của phụ huynh (D3, D5); ai duyệt thuyết minh lịch sử (D4,
   rồi P1.3); duyệt tour (P1.2) và bản quy định (P2.2); Gmail giữ vai trò `super_admin` và email liên hệ
   (`CONTACT_EMAIL`, P2.2).
 - **Thử bằng tay:** dán link vào Zalo, Facebook (P1.4); in nhãn A4 và quét QR (P1.5); điện thoại thật cho trang web,
   phòng 3D, căn ảnh (P1.10, 3D.2, QV.7).
-- **Việc code còn mở:** bỏ `catalog.json` sau khi đã chép tranh trên project thật (DB.5, DB.6 bước 2); học sinh tự
-  thu âm (3D.7); AI xem ảnh mới và học sinh tự huỷ bản sửa (phần thêm của P2.11); ảnh quá trình vẽ trong form sửa tranh
-  (QV.3); tranh tương tự (P4.8, chưa quyết làm).
+- **Việc code còn mở:** bỏ `catalog.json` sau khi đã chép tranh trên project thật (DB.5, DB.6 bước 2); AI xem ảnh mới
+  và học sinh tự huỷ bản sửa (phần thêm của P2.11); ảnh quá trình vẽ và bản thu âm trong form sửa tranh (QV.3, 3D.7);
+  tranh tương tự (P4.8, chưa quyết làm).
 - **Sau đó:** thử nghiệm với một lớp (P5).
 
 ---
@@ -755,11 +756,26 @@ trợ 3D vẫn dùng bản 2D.
   đứng xem không quá 2 m) thì hiện thẻ "Trước mặt bạn" có nút "Nghe thuyết minh"; khung thông tin tranh cũng có nút này;
   dưới mỗi tranh có nút loa "Nghe" (bấm lại thành "Dừng"; bấm từ xa thì đi tới rồi nghe). Không tự phát. Lời đọc như
   tour nhưng bỏ lời dẫn riêng của tour; quay đi hay đi chỗ khác thì dừng. (`src/lib/gallery-3d/facing.ts`)
-- [ ] **3D.7** · _nhantrnh_ · **Học sinh tự thu âm giới thiệu tranh của mình** ngay trong form đăng tranh (P2.4):
+- [x] **3D.7** · _nhantrnh_ · **Học sinh tự thu âm giới thiệu tranh của mình** ngay trong form đăng tranh (P2.4):
   ghi âm trên trình duyệt, nghe lại, gửi kèm tranh, admin duyệt cùng tranh.
   - Ghi chú (13/12/2026): cột `artworks.audio_path` đã chừa sẵn. File nên vào kho riêng tư cùng ảnh gốc, duyệt xong mới
     công khai (như ảnh). Ghi âm trên trình duyệt: Chrome ra `webm`, Safari ra `mp4`. Thuyết minh admin đặt ở
     `/admin/narration` (P3.7) vẫn thay được bản của học sinh.
+  - Đã làm (14/12/2026): mục "Lời giới thiệu bằng giọng em" trong form đăng tranh
+    (`src/app/account/artworks/new/voice-recorder.tsx`): thu (tự dừng ở 90 giây), nghe lại, thu lại, bỏ; dặn không nói
+    họ tên đầy đủ, lớp, trường. File (WebM, MP4 hay Ogg, khoảng 350 KB/90 giây) tải thẳng lên
+    `originals/{owner}/{id}/voice.*`; máy chủ kiểm loại file bằng mấy byte đầu và dung lượng (`src/lib/artworks/voice.ts`)
+    rồi ghi `audio_path`. Hàng chờ duyệt có trình phát (link xem tạm 10 phút). Duyệt hoặc hiện lại thì chép sang
+    `artworks/{code}/v{n}/voice.*`; người xem chỉ nhận đuôi file (`voice_ext`), không thấy đường dẫn riêng tư. Trang
+    tranh và hướng dẫn viên phòng 3D phát bản này ("Lời giới thiệu của bạn …"); thuyết minh admin đặt vẫn thay được.
+  - Quy định (P2.2, bản nháp 5): thêm giọng em vào "Thông tin nào được hiển thị", "Mini Museum lưu gì" và điều cấm nói
+    thông tin cá nhân trong bản thu âm; giáo viên duyệt cùng bản quy định.
+  - Test: unit test kiểm file và đường dẫn, chép khi duyệt và khi nhận bản sửa có ảnh mới; `test:db` (người xem thấy
+    đuôi file của tranh đang trưng bày, tranh ẩn thì không; đường dẫn khác chỗ bị từ chối); e2e `posting` thu bằng micro
+    giả của Chrome rồi kiểm file đã lưu, e2e `reviewing` admin có trình phát, duyệt xong file công khai tải được.
+  - Chưa có: form sửa tranh chưa thu lại hay bỏ được bản thu âm; AI không nghe bản thu âm, giáo viên phải tự nghe. Bản
+    WebM của Chrome không ghi độ dài nên thanh tua chỉ biết độ dài sau khi phát hết (vẫn phát bình thường). Chưa thử
+    trên iPhone (Safari ghi MP4): cần làm cùng 3D.2.
 - [x] **3D.8** · _nhantrnh_ · **Giọng đọc AI tiếng Việt cho tranh không có bản thu âm:** tạo file âm thanh một lần khi
   tác phẩm được duyệt, lưu lại để phát; giáo viên/admin nghe thử trước khi bật.
   - Đã làm (13/12/2026): ô "Giọng đọc AI" ở `/admin/narration` (P3.7): chọn 1 trong 4 giọng (ấm áp, nhẹ nhàng, rõ ràng,

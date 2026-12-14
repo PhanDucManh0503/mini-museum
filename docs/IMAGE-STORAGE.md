@@ -64,6 +64,7 @@ originals/                     riêng tư: chỉ chủ tranh (qua máy chủ) v�
     original-<ngẫu nhiên>.jpg  ảnh học sinh thay khi sửa tranh (P2.6); ảnh cũ bị xoá
     thumb.webp                 ảnh nhỏ (cạnh dài 480 px) cho trang "Tác phẩm của tôi" (P2.5), tạo lúc gửi
     process-1.jpg … -5.jpg     ảnh quá trình vẽ đã nắn trên trình duyệt, cùng khung với ảnh tranh (nếu có, QV.4)
+    voice.webm|m4a|ogg         bản học sinh tự thu âm giới thiệu tranh (nếu có, 3D.7), ≤ 90 giây
 
 artworks/                      công khai: chỉ tranh đã duyệt
   {code}/v{n}/
@@ -71,9 +72,10 @@ artworks/                      công khai: chỉ tranh đã duyệt
     texture.webp               cạnh dài 1024 px: phòng 3D (texture không đi qua next/image)
     share.jpg                  ảnh xem trước khi dán link (Zalo, Facebook)
     process-1.webp … -N.webp   ảnh quá trình vẽ, cạnh dài 2000 px như display.webp; N = artworks.process_steps
+    voice.webm|m4a|ogg         bản thu âm của học sinh, chép nguyên từ originals (máy chủ đã kiểm lúc gửi)
 ```
 
-- **Ảnh quá trình vẽ không có kho hay bảng riêng** (QV.4): nằm cạnh ảnh tranh, cùng thư mục phiên bản, nên ẩn tranh
+- **Ảnh quá trình vẽ và bản thu âm không có kho hay bảng riêng** (QV.4, 3D.7): nằm cạnh ảnh tranh, cùng thư mục phiên bản, nên ẩn tranh
   (xoá `{code}/`), thay ảnh (`v{n+1}`) hay gỡ tranh (xoá thư mục của tranh trong `originals`) đều kéo theo chúng. Cơ sở
   dữ liệu chỉ đếm số bước (`process_steps`); đường dẫn tính từ `display_path` (`src/lib/artworks/process.ts`).
 - `{code}`: mã 6 ký tự cố định của tranh (như trong link và mã QR); `{artwork_id}`: id nội bộ.
