@@ -547,7 +547,8 @@ unit test trong `src/lib/admin/`, e2e `e2e/admin.spec.ts`. **Chưa thử với t
     trong cơ sở dữ liệu ở mỗi request, tranh ẩn hay gỡ thì chuyển sang `/khong-trung-bay/<lý do>` (trang tĩnh, không
     đọc dữ liệu); mở thẳng trang đó thì 404 (`src/lib/artworks/page-status.ts`). `/gallery`, tour và phòng 3D: mọi
     action đổi trang công khai gọi `publicPagesChanged()`, xoá cache ngay và thêm một lần sau 5 giây (`after()`), khi
-    các lượt render dở dang đã xong (`src/lib/artworks/public-pages.ts`). Còn: chưa báo lỗi lên Next.js.
+    các lượt render dở dang đã xong (`src/lib/artworks/public-pages.ts`). Lỗi của Next đã có người báo:
+    vercel/next.js#102637 (còn mở); khi Next sửa thì bỏ lần xoá thứ hai.
 
 ---
 
