@@ -13,6 +13,7 @@ import { aiProvider } from "@/lib/ai";
 import { listArtworks } from "@/lib/artworks/repository";
 import { mediumLabel, themeLabel } from "@/lib/artworks/schema";
 import { serverSupabase } from "@/lib/supabase/server";
+import { ActionNotices } from "./action-notices";
 import { AdminNav } from "./admin-nav";
 import { AiNoteBox } from "./ai-note";
 import { AlertList, Kpi, Legend, Section, ToneIcon } from "./dashboard/parts";
@@ -66,18 +67,20 @@ export default async function AdminPage() {
         title={`Chờ duyệt${queue.length > 0 ? ` (${queue.length})` : ""}`}
         lead="Tranh gửi trước đứng trước. Báo cáo của người xem ở trang Báo cáo."
       >
-        {queue.length === 0 ? (
-          <p className="text-ink-soft">Không có tranh nào đang chờ duyệt.</p>
-        ) : (
-          <>
-            <Legend title="Đã chờ:" items={WAIT_LEGEND} />
-            <ol className="mt-4 space-y-6">
-              {queue.map((item) => (
-                <QueueCard key={item.id} item={item} aiOn={aiOn} now={now} />
-              ))}
-            </ol>
-          </>
-        )}
+        <ActionNotices>
+          {queue.length === 0 ? (
+            <p className="text-ink-soft">Không có tranh nào đang chờ duyệt.</p>
+          ) : (
+            <>
+              <Legend title="Đã chờ:" items={WAIT_LEGEND} />
+              <ol className="mt-4 space-y-6">
+                {queue.map((item) => (
+                  <QueueCard key={item.id} item={item} aiOn={aiOn} now={now} />
+                ))}
+              </ol>
+            </>
+          )}
+        </ActionNotices>
       </Section>
     </div>
   );

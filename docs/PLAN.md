@@ -47,7 +47,7 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
   phòng 3D, căn ảnh (P1.10, 3D.2, QV.7).
 - **Việc code còn mở:** sửa tranh đã duyệt mà bản cũ vẫn trưng bày (P2.11); chuyển 37 tranh vào Supabase (DB.5,
   DB.6); ảnh quá trình vẽ trong form (QV.3–QV.5); học sinh tự thu âm (3D.7); tranh tương tự (P4.8, chưa quyết làm);
-  `/rules` link mục lục quá nhỏ trên điện thoại (X2); admin không thấy xác nhận sau khi bấm Duyệt (P3.10).
+  `/rules` link mục lục quá nhỏ trên điện thoại (X2).
 - **Sau đó:** thử nghiệm với một lớp (P5).
 
 ---|---|---|
@@ -536,7 +536,9 @@ unit test trong `src/lib/admin/`, e2e `e2e/admin.spec.ts`. **Chưa thử với t
     tranh của nó. Bỏ test tranh ẩn đọc từ `catalog.json` trong `not-found` (luôn skip). Đã thử làm hỏng: bỏ
     `updateTag` khi duyệt thì test báo lỗi ở bước `/gallery`.
   - Test tìm ra: bấm Duyệt xong, thẻ tranh rời hàng chờ (trang `refresh()`) nên dòng "Đã duyệt: tranh đã lên triển
-    lãm. Xem trang tranh" không bao giờ hiện; admin không thấy xác nhận hay link tới trang tranh. Chưa sửa.
+    lãm. Xem trang tranh" không bao giờ hiện. Đã sửa (14/12/2026): xác nhận hiện phía trên hàng chờ, kèm tên tranh
+    (`src/app/admin/action-notices.tsx`, giữ 5 dòng mới nhất); form báo ngay khi action trả về, không chờ thẻ vẽ lại.
+    Test kiểm dòng xác nhận và link "Xem trang tranh".
 
 ---
 

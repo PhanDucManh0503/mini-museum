@@ -75,8 +75,11 @@ test("an admin approves a waiting work, which joins the exhibition; hidden, its 
   await page.goto("/admin");
   const review = page.getByRole("form", { name: `Duyệt tranh ${title}` });
   await review.getByRole("button", { name: "Duyệt" }).click();
-  // The page refreshes once the pictures are made, and the work leaves the queue.
+  // The page refreshes once the pictures are made: the work leaves the queue, and the confirmation stays above it.
   await expect(review).toHaveCount(0, { timeout: 60_000 });
+  const done = page.getByRole("status").getByRole("listitem").filter({ hasText: title });
+  await expect(done).toContainText("Đã duyệt: tranh đã lên triển lãm.");
+  await expect(done.getByRole("link", { name: "Xem trang tranh" })).toHaveAttribute("href", `/artworks/${code}`);
   const approved = await db.from("artworks").select("status, display_path").eq("code", code).single();
   expect(approved.data).toMatchObject({ status: "approved", display_path: expect.stringContaining(`${code}/`) });
 

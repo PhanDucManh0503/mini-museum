@@ -1,27 +1,31 @@
 "use client";
 
-import Link from "next/link";
 import { useActionState } from "react";
 import { reviewArtwork, type ReviewState } from "@/lib/admin/review/actions";
 import { REVIEW_NOTE_MAX } from "@/lib/admin/review/form";
+import { useActionNotice } from "./action-notices";
 
-/** The three decisions on one work of the queue (P3.3). The note goes to the student with "needs changes" or a refusal. */
+/**
+ * The three decisions on one work of the queue (P3.3). The note goes to the student with "needs changes" or a refusal.
+ * A decision takes the work off the queue, and this card with it, so the confirmation goes to ActionNotices above the
+ * queue, straight from the action: the card may be gone before it renders again.
+ */
 export function ReviewForm({ artworkId, title }: { artworkId: string; title: string }) {
-  const [state, action, pending] = useActionState<ReviewState, FormData>(reviewArtwork, {});
+  const notify = useActionNotice();
+  const [state, action, pending] = useActionState<ReviewState, FormData>(async (previous, form) => {
+    const next = await reviewArtwork(previous, form);
+    if (next.done) {
+      const { code, decision, message } = next.done;
+      notify({
+        key: code,
+        title,
+        message,
+        ...(decision === "approve" && { href: `/artworks/${code}`, linkText: "Xem trang tranh" }),
+      });
+    }
+    return next;
+  }, {});
   const noteId = `note-${artworkId}`;
-
-  if (state.done) {
-    return (
-      <p role="status" className="mt-4 rounded-lg bg-wall-deep px-4 py-3 text-sm">
-        {state.done.message}{" "}
-        {state.done.decision === "approve" && (
-          <Link href={`/artworks/${state.done.code}`} className="font-semibold text-accent underline underline-offset-2">
-            Xem trang tranh
-          </Link>
-        )}
-      </p>
-    );
-  }
 
   return (
     <form action={action} className="mt-4" aria-label={`Duyệt tranh ${title}`}>
