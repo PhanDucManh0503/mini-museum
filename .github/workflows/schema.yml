@@ -1,0 +1,80 @@
+# Applies supabase/schema.sql to the real Supabase project after CI passes on main, so nobody has to paste it into the
+# SQL Editor after a change. See docs/DATABASE.md, "Cập nhật schema tự động".
+#
+# - Runs the whole file (it is written to be run again) in one transaction: an error leaves the database as it was.
+# - Skips when the project already has this exact file: its sha256 is kept as the comment on table public.profiles
+#   (a table the file itself creates, so the project's owner role may comment on it).
+# - Only the newest commit on main is applied, so a slow run of an older commit never undoes a newer schema.
+# - Needs the repository secret SUPABASE_DB_URL: the project's Session pooler connection string (Connect → Session
+#   pooler; the direct connection is IPv6 only and GitHub runners cannot reach it). Without it the job does nothing.
+name: Database schema
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  # Actions → Database schema → Run workflow: apply main's schema now (e.g. right after adding the secret).
+  workflow_dispatch:
+
+# One at a time, never cancelled halfway.
+concurrency:
+  group: schema-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  apply:
+    name: Apply schema.sql to Supabase
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      PGOPTIONS: -c client_min_messages=warning
+      PGCONNECT_TIMEOUT: "20"
+    steps:
+      - name: Secret present?
+        id: secret
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "::notice::SUPABASE_DB_URL is not set: schema.sql was not applied. Add it in Settings → Secrets and variables → Actions."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.secret.outputs.ok == 'true'
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Still the newest commit?
+        if: steps.secret.outputs.ok == 'true' && github.event_name == 'workflow_run'
+        id: newest
+        run: |
+          if [ "$(git rev-parse HEAD)" = "${{ github.event.workflow_run.head_sha }}" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::main has moved on since this CI run; the newer run applies its schema."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Apply if changed
+        if: steps.secret.outputs.ok == 'true' && steps.newest.outputs.ok != 'false'
+        run: |
+          hash="schema.sql sha256 $(sha256sum supabase/schema.sql | cut -d' ' -f1)"
+          current="$(psql "$SUPABASE_DB_URL" -X -At -c "select coalesce(obj_description(to_regclass('public.profiles'), 'pg_class'), '')")"
+          if [ "$current" = "$hash" ]; then
+            echo "The project already has this schema.sql ($hash)."
+            exit 0
+          fi
+          psql "$SUPABASE_DB_URL" -X -q --single-transaction -v ON_ERROR_STOP=1 \
+            -f supabase/schema.sql \
+            -c "comment on table public.profiles is '$hash'"
+          echo "::notice::Applied schema.sql to Supabase ($hash)."

@@ -7,6 +7,18 @@ bảng như vậy. Liên quan: DB.2–DB.5 trong [PLAN.md](PLAN.md), luồng ả
   `tours` (P3.6), `narrations` (P3.7), `reports` (P2.8, P3.8), `artwork_edits` (P2.11). `profiles` (P2.1–P2.3): chú
   thích trong `schema.sql`.
 
+## Cập nhật schema tự động (DB.10)
+
+`.github/workflows/schema.yml` chạy cả `schema.sql` lên project thật sau mỗi lần CI trên `main` xanh, trong một
+transaction: lỗi ở đâu thì database giữ nguyên như trước. Project đã có đúng bản này (sha256 ở comment của bảng
+`profiles`) thì bỏ qua. Cần secret `SUPABASE_DB_URL` của repo: chuỗi kết nối **Session pooler** (Supabase → Connect),
+vì kết nối thẳng của gói miễn phí chỉ có IPv6 mà máy của GitHub không vào được. Chạy tay: Actions → Database schema →
+Run workflow.
+
+Vì cả file chạy lại mỗi lần, mọi thay đổi phải chạy lại được (`if not exists`, `create or replace`, `drop … if
+exists`). Vercel deploy code cùng lúc, nên đổi tên hay xoá cột thì làm hai bước: thêm cái mới và deploy, rồi mới bỏ cái
+cũ. `npm run test:db` (CI chạy trước) bắt lỗi quyền trước khi lên project thật.
+
 ## Bảng `artworks` (P2.4)
 
 Mỗi tranh một dòng: tranh học sinh đăng (P2.4) và 37 tranh của `catalog.json` khi đã chạy `npm run import:supabase`

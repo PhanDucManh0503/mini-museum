@@ -36,9 +36,9 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
 
 **Còn lại** (14/12/2026). Chi tiết ở từng mục bên dưới.
 
-- **Việc tay của Mạnh (giữ Supabase, Vercel):** chạy lại `supabase/schema.sql` (hàm mới của P3.8, bản sửa của P2.11, cột
-  tiếng Anh của DB.6, quyền kênh tour nhóm của 3D.13, cột `process_steps` của QV.4 và kho nhận file thu âm của 3D.7:
-  chưa chạy thì học sinh không gửi được tranh), rồi `npm run import:supabase` (thử `-- --dry-run` trước) để chép 37
+- **Việc tay của Mạnh (giữ Supabase, Vercel):** thêm secret `SUPABASE_DB_URL` vào repo (một lần, DB.10) rồi bấm chạy
+  workflow "Database schema": từ đó `schema.sql` tự lên project thật sau mỗi lần CI trên `main` xanh (chưa chạy thì học
+  sinh không gửi được tranh: thiếu cột, hàm mới của P2.11, DB.6, 3D.13, QV.4, 3D.7); rồi `npm run import:supabase` (thử `-- --dry-run` trước) để chép 37
   tranh; trên Vercel đặt `GEMINI_API_KEY`, `CRON_SECRET`, `NEXT_PUBLIC_SITE_URL` cùng các khóa Supabase rồi deploy lại
   (P1.9, DB.8, P4.1); gỡ chặn deploy commit của người khác ([DEPLOY-VERCEL.md](DEPLOY-VERCEL.md)); bật "Require status
   checks" cho `main` (P1.8); bật sao lưu (DB.7).
@@ -302,6 +302,16 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     xong ảnh vẫn giữ. Cần `SUPABASE_SECRET_KEY` và `CRON_SECRET`
     trên Vercel; chỉ chạy trên bản Production.
 
+- [x] **DB.10** · _nhantrnh_ · **Cập nhật schema tự động:** không phải dán `schema.sql` vào SQL Editor sau mỗi thay đổi.
+  - Đã làm (14/12/2026): workflow `.github/workflows/schema.yml` chạy sau khi CI trên `main` xanh (hoặc bấm tay ở
+    Actions → Database schema): chạy cả `schema.sql` lên project thật trong một transaction (lỗi thì database giữ
+    nguyên), bỏ qua nếu project đã có đúng bản này (sha256 lưu ở comment của bảng `profiles`), chỉ chạy commit mới nhất
+    của `main`. Đã thử trên Postgres tạm: chạy lần đầu, lần hai bỏ qua, file lỗi giữa chừng thì không đổi gì.
+  - **Cần làm (Mạnh, một lần):** Supabase → Connect → **Session pooler**, chép chuỗi kết nối (thay mật khẩu database),
+    thêm vào GitHub: Settings → Secrets and variables → Actions → `SUPABASE_DB_URL`; rồi Actions → Database schema →
+    Run workflow. Chưa có secret thì workflow chỉ ghi nhắc, không đỏ.
+  - Lưu ý: Vercel deploy cùng lúc nên có thể có một hai phút code mới chạy trên schema cũ. Đổi tên hay xoá cột thì làm
+    hai bước (thêm cái mới, deploy, rồi mới bỏ cái cũ).
 ---
 
 ## Giai đoạn 2: Tài khoản học sinh, đăng tranh chờ duyệt

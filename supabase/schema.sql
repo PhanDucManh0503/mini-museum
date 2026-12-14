@@ -1,5 +1,7 @@
 -- Mini Museum database schema.
--- Run in the Supabase dashboard: SQL Editor → New query → paste → Run. Safe to run again.
+-- Applied to the real project by .github/workflows/schema.yml after CI passes on main (DB.10); by hand: SQL Editor →
+-- New query → paste → Run. Safe to run again: keep every change that way (if not exists, create or replace, drop … if
+-- exists), since the whole file runs each time.
 --
 -- So far: profiles (P2.1–P2.3), artworks with its private storage bucket (P2.4), and the admin side: review,
 -- audit_log, public pictures, works, accounts (P3.1–P3.5), AI review help (P4.3), statistics (P3.9), tours (P3.6)

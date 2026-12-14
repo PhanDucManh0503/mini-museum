@@ -61,6 +61,22 @@ Project → **Settings** → **Environment Variables**, thêm cho **Production**
   "Redeploy" bản cũ chỉ build lại code cũ.
   ([Vercel: Environment variables](https://vercel.com/docs/environment-variables))
 
+## Schema cơ sở dữ liệu tự cập nhật (một lần)
+
+Không cần dán `supabase/schema.sql` vào SQL Editor nữa: workflow "Database schema" của GitHub chạy nó lên project thật
+sau mỗi lần CI trên `main` xanh ([DATABASE.md](DATABASE.md#cập-nhật-schema-tự-động-db10)). Chỉ cần làm một lần:
+
+1. Supabase → nút **Connect** (đầu trang project) → **Session pooler** → chép chuỗi kết nối
+   `postgresql://postgres.<mã>:[YOUR-PASSWORD]@aws-…pooler.supabase.com:5432/postgres`, thay `[YOUR-PASSWORD]` bằng
+   mật khẩu database (quên thì đặt lại ở Project Settings → Database). Đừng dùng "Direct connection": chỉ có IPv6, máy
+   của GitHub không vào được.
+2. GitHub, repo → **Settings** → **Secrets and variables** → **Actions** → **New repository secret**: tên
+   `SUPABASE_DB_URL`, giá trị là chuỗi trên.
+3. **Actions** → **Database schema** → **Run workflow** (nhánh `main`): lần đầu chạy ngay, không chờ commit sau. Xanh và
+   ghi "Applied schema.sql" là xong.
+
+Chuỗi này có mật khẩu toàn quyền của database: chỉ để trong secret của GitHub, không dán vào đâu khác.
+
 ## Kiểm tra sau khi deploy
 
 Mở trên điện thoại, nên bằng 4G:
