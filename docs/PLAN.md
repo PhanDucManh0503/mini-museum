@@ -26,17 +26,18 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
 | Giai đoạn | Nội dung | Trạng thái |
 |---|---|---|
 | 1 | Website triển lãm, mã QR, tour | Gần xong: 37 tranh, tour, nhãn QR, tiếng Anh, bộ màu mới. Còn tên người vẽ và giấy đồng ý (D3), giáo viên duyệt tour (P1.2), thuyết minh lịch sử (D4, P1.3), deploy (P1.9) |
-| DB | Cơ sở dữ liệu Supabase | Gần xong: 8 bảng, RLS, 3 kho ảnh, keep-alive, dọn tranh bỏ dở. Còn chuyển 37 tranh khỏi `catalog.json` (DB.5, DB.6), sao lưu (DB.7) |
-| 2 | Tài khoản học sinh, đăng tranh chờ duyệt | Gần xong: đăng nhập, hồ sơ, đăng/sửa tranh, căn ảnh, xin gỡ, báo cáo. Còn duyệt bản quy định (P2.2) |
+| DB | Cơ sở dữ liệu Supabase | Gần xong: 8 bảng, RLS, 3 kho ảnh, keep-alive, dọn tranh bỏ dở. Có lệnh chép 37 tranh vào Supabase (DB.6 bước 1). Còn chép trên project thật, bỏ `catalog.json` (DB.5, DB.6 bước 2), sao lưu (DB.7) |
+| 2 | Tài khoản học sinh, đăng tranh chờ duyệt | Gần xong: đăng nhập, hồ sơ, đăng/sửa tranh (cả tranh đã duyệt, P2.11), căn ảnh, xin gỡ, báo cáo. Còn duyệt bản quy định (P2.2) |
 | 3 | Khu quản trị | Xong: duyệt, tranh đã đăng, tài khoản, tour, thuyết minh, báo cáo, thống kê, trợ lý; test e2e admin duyệt và ẩn tranh (P3.10) |
 | 4 | Tích hợp AI | Xong phần chính: kiểm tranh, gợi ý khi đăng, sửa lời giới thiệu, dịch, giọng đọc, trợ lý. Còn tranh tương tự (P4.8, chưa quyết làm) |
 | 5 | Thử nghiệm với học sinh | Chưa bắt đầu: cần deploy (P1.9) và bản quy định đã duyệt (P2.2) |
-| 3D | Phòng tranh 3D | Xong bản dùng được: sảnh và 4 khu, tham quan nhiều người, tour nhóm. Còn đo và thử trên điện thoại thật (3D.1, 3D.2), học sinh tự thu âm (3D.7) |
+| 3D | Phòng tranh 3D | Xong bản dùng được: sảnh và 4 khu, tham quan nhiều người (3D.12), tour nhóm (3D.13). Còn đo và thử trên điện thoại thật (3D.1, 3D.2, cả lớp cùng lúc), chỉ giáo viên dẫn tour (3D.13), học sinh tự thu âm (3D.7) |
 | QV | Quá trình vẽ | Đã có trong triển lãm (1 tranh). Còn mục ảnh quá trình trong form đăng tranh và lưu trữ (QV.3–QV.5) |
 
 **Còn lại** (14/12/2026). Chi tiết ở từng mục bên dưới.
 
-- **Việc tay của Mạnh (giữ Supabase, Vercel):** chạy lại `supabase/schema.sql` (hàm mới của P3.8, bản sửa của P2.11); trên Vercel đặt
+- **Việc tay của Mạnh (giữ Supabase, Vercel):** chạy lại `supabase/schema.sql` (hàm mới của P3.8, bản sửa của P2.11,
+  cột tiếng Anh của DB.6), rồi `npm run import:supabase` (thử `-- --dry-run` trước) để chép 37 tranh; trên Vercel đặt
   `GEMINI_API_KEY`, `CRON_SECRET`, `NEXT_PUBLIC_SITE_URL` cùng các khóa Supabase rồi deploy lại (P1.9, DB.8, P4.1);
   gỡ chặn deploy commit của người khác ([DEPLOY-VERCEL.md](DEPLOY-VERCEL.md)); bật "Require status checks" cho `main`
   (P1.8); bật sao lưu (DB.7).
@@ -45,19 +46,10 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
   (`CONTACT_EMAIL`, P2.2).
 - **Thử bằng tay:** dán link vào Zalo, Facebook (P1.4); in nhãn A4 và quét QR (P1.5); điện thoại thật cho trang web,
   phòng 3D, căn ảnh (P1.10, 3D.2, QV.7).
-- **Việc code còn mở:** chuyển 37 tranh vào Supabase (DB.5, DB.6); ảnh quá trình vẽ trong form (QV.3–QV.5); học sinh
-  tự thu âm (3D.7); tranh tương tự (P4.8, chưa quyết làm); `/rules` link mục lục quá nhỏ trên điện thoại (X2).
+- **Việc code còn mở:** bỏ `catalog.json` sau khi đã chép tranh trên project thật (DB.5, DB.6 bước 2); chỉ giáo viên
+  dẫn tour nhóm (3D.13); ảnh quá trình vẽ trong form (QV.3–QV.5); học sinh tự thu âm (3D.7); AI xem ảnh mới và học
+  sinh tự huỷ bản sửa (phần thêm của P2.11); tranh tương tự (P4.8, chưa quyết làm).
 - **Sau đó:** thử nghiệm với một lớp (P5).
-
----|---|---|
-| 1 | Website triển lãm, mã QR, tour | Đang làm: đã có 37 tranh thật từ Drive; còn tên người vẽ, đồng ý đăng (D3), duyệt tour, deploy |
-| DB | Cơ sở dữ liệu Supabase | Chưa bắt đầu |
-| 2 | Tài khoản học sinh, đăng tranh chờ duyệt | Chưa bắt đầu |
-| 3 | Khu quản trị | Chưa bắt đầu |
-| 4 | Tích hợp AI | Chưa bắt đầu |
-| 5 | Thử nghiệm với học sinh | Chưa bắt đầu |
-| 3D | Phòng tranh 3D | Đang làm: sảnh và 4 khu riêng, ánh sáng, tour tự động có thuyết minh; còn giảm dung lượng, thử máy thật, giọng thu sẵn, tham quan nhiều người cùng lúc |
-| QV | Quá trình vẽ (ảnh chụp từng bước thành đoạn hiện dần) | Đang làm: đã có trong triển lãm (1 tranh: Go Beyond); còn form đăng tranh và lưu trữ |
 
 ---
 
@@ -945,7 +937,7 @@ vẽ.
     đọc tiếng Việt" từ 3,9:1 lên 7:1. Các bảng nổi trên phòng 3D (axe không đo được) tính tay với nền đen: đều đạt
     4,5:1. Bấm Tab qua trang chủ, triển lãm, trang tác phẩm, phòng 3D: thứ tự hợp lý, có viền focus, mọi nút tới được.
   - Tự động: luồng e2e `a11y` quét các trang chính, `room-3d` quét phòng 3D lúc mở sơ đồ (`docs/TESTING.md`).
-  - Còn: `/rules` (P2.2) có link mục lục cao 16px trên điện thoại, dưới mức 24px để dễ bấm; thêm `/rules` vào
-    `e2e/a11y.spec.ts` khi sửa.
+  - `/rules` (14/12/2026): link mục lục từ 16px lên 30px trên điện thoại (cần ít nhất 24px); `/rules` đã vào
+    `e2e/a11y.spec.ts`.
 - [ ] **X3.** Theo dõi chi phí hằng tháng (Vercel, Supabase, dịch vụ AI) và ghi vào đây.
 - [ ] **X4.** Cập nhật file này khi xong việc hoặc đổi kế hoạch (làm trong buổi họp tuần).

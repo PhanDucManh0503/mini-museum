@@ -19,10 +19,14 @@ export default function RulesPage() {
       )}
 
       <nav aria-label="Mục lục" className="mt-8 rounded-xl border border-ink/10 bg-white/60 p-5">
-        <ol className="list-decimal space-y-1 pl-5 text-sm">
+        <ol className="list-decimal pl-5 text-sm">
           {RULE_SECTIONS.map((s) => (
             <li key={s.id}>
-              <a href={`#${s.id}`} className="text-ink-soft underline-offset-2 hover:text-ink hover:underline">
+              {/* py-1.5 makes each link at least 24px tall, easy to tap on a phone (WCAG 2.5.8, X2). */}
+              <a
+                href={`#${s.id}`}
+                className="inline-block py-1.5 text-ink-soft underline-offset-2 hover:text-ink hover:underline"
+              >
                 {s.title}
               </a>
             </li>
