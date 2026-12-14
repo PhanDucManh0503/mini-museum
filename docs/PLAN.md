@@ -37,8 +37,8 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
 **Còn lại** (14/12/2026). Chi tiết ở từng mục bên dưới.
 
 - **Việc tay của Mạnh (giữ Supabase, Vercel):** chạy lại `supabase/schema.sql` (hàm mới của P3.8, bản sửa của P2.11, cột
-  tiếng Anh của DB.6, quyền kênh tour nhóm của 3D.13, cột `process_steps` của QV.4), rồi `npm run import:supabase` (thử `-- --dry-run` trước) để chép
-  37 tranh; trên Vercel đặt `GEMINI_API_KEY`, `CRON_SECRET`, `NEXT_PUBLIC_SITE_URL` cùng các khóa Supabase rồi deploy
+  tiếng Anh của DB.6, quyền kênh tour nhóm của 3D.13, cột `process_steps` của QV.4: chưa chạy thì học sinh không gửi
+  được tranh), rồi `npm run import:supabase` (thử `-- --dry-run` trước) để chép 37 tranh; trên Vercel đặt `GEMINI_API_KEY`, `CRON_SECRET`, `NEXT_PUBLIC_SITE_URL` cùng các khóa Supabase rồi deploy
   lại (P1.9, DB.8, P4.1); gỡ chặn deploy commit của người khác ([DEPLOY-VERCEL.md](DEPLOY-VERCEL.md)); bật "Require
   status checks" cho `main` (P1.8); bật sao lưu (DB.7).
 - **Cần giáo viên, nhà trường:** tên người vẽ và giấy đồng ý của phụ huynh (D3, D5); ai duyệt thuyết minh lịch sử (D4,
@@ -939,7 +939,7 @@ vẽ.
     cạnh `display.webp`; trang và phòng 3D đọc qua `processFrames` như tranh của catalog
     ([cách lưu](IMAGE-STORAGE.md#sắp-xếp-file-trong-storage)). Test: `test:db` (người xem thấy số bước của tranh đang
     trưng bày, tranh ẩn thì 0), unit test tạo ảnh khi duyệt, e2e `posting` (ảnh quá trình tải lên và được ghi).
-- [ ] **QV.5. Admin xem quá trình vẽ khi duyệt tranh** (P3.2), dùng làm bằng chứng tự vẽ. Cần: QV.4 (đã xong): ảnh ở
+- [ ] **QV.5** · _nhantrnh_ · **Admin xem quá trình vẽ khi duyệt tranh** (P3.2), dùng làm bằng chứng tự vẽ. Cần: QV.4 (đã xong): ảnh ở
   `processPaths()` trong `src/lib/artworks/process.ts`, hàng chờ duyệt cấp link xem tạm như ảnh tranh.
 - [x] **QV.6** · _nhantrnh_ · **Hướng dẫn chụp** ngay trong form: chụp thẳng từ trên xuống, đủ cả tờ giấy, cùng một chỗ
   sáng, không đèn flash (chụp kiểu này thì căn gần như tự động).
