@@ -50,6 +50,7 @@ Xin khóa qua tin nhắn riêng, đừng dán vào repo hay nhóm chat. Khóa AI
 | `npm test` | Unit test (Vitest); `*.test.ts` nằm cạnh file được test |
 | `npm run test:e2e` | Playwright trong `e2e/`, dùng lại bản dev ở cổng 3000 nếu có. Lần đầu: `npx playwright install chromium` |
 | `npm run test:check` | Bắt test lỗi thời, skip quá hạn, test mở trang đã xóa ([quy tắc](docs/TESTING.md)) |
+| `npm run test:db` | Test quyền truy cập của cơ sở dữ liệu (`supabase/tests/`) trên một Postgres tạm. Cần `initdb`, `pg_ctl`, `psql` (vd. `brew install postgresql`) |
 | `npm run import:drive` | Lấy tranh mới từ thư mục Google Drive, tạo ảnh ([chi tiết](docs/IMAGE-STORAGE.md)) |
 | `npm run images` | Tạo ảnh xem trước khi chia sẻ link và favicon từ ảnh đã có |
 | `npm run translate` | Dịch sang tiếng Anh mô tả và thuyết minh của tranh đã duyệt chưa có bản dịch, ghi vào `catalog.json` (Gemini, khóa trong `.env.local`). `-- --dry-run` chỉ liệt kê; `-- <mã>` chỉ dịch tranh đó |

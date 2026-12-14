@@ -37,7 +37,8 @@ Cho cả người và AI agent. Cách chạy, cấu trúc thư mục: [README.md
 
 ## Trước khi push
 
-- Chạy `npm run lint -- --max-warnings=0`, `npm run typecheck`, `npm test`, `npm run test:check`, `npm run test:e2e`.
+- Chạy `npm run lint -- --max-warnings=0`, `npm run typecheck`, `npm test`, `npm run test:check`, `npm run test:e2e`;
+  sửa `supabase/schema.sql` thì chạy thêm `npm run test:db`.
   CI chạy lại các bước này và build.
 - Test theo [docs/TESTING.md](docs/TESTING.md): logic thuần thì unit test cạnh file; luồng người xem thì e2e trong file
   của luồng đó (`e2e/flows.json`). Không tạo file e2e ngoài sổ luồng; không skip test thiếu `(until <mã việc>)`.
