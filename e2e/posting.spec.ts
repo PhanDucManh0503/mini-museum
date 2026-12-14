@@ -41,9 +41,12 @@ test("a confirmed student posts a straightened drawing; it waits for review and 
   request,
   baseURL,
 }) => {
+  // Signs up, shrinks, uploads and checks a real picture: more than the default 30 s on a CI machine.
+  test.setTimeout(120_000);
   const { admin, cookies } = await signedInStudent(baseURL!);
   await context.addCookies(cookies);
-  const title = `Tranh thử ${Date.now()}`;
+  // Letters only: a long run of digits in a title is refused as a phone number.
+  const title = `Tranh thử ${Math.random().toString(36).replace(/[^a-z]/g, "").slice(0, 8)}`;
 
   await page.goto("/account/artworks/new");
   await expect(page.getByRole("heading", { level: 1, name: "Đăng tranh" })).toBeVisible();
