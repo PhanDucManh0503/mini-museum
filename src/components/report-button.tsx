@@ -106,7 +106,7 @@ export function ReportButton({ code }: { code: string }) {
               ))}
             </fieldset>
             {error && (
-              <p role="alert" className="mt-3 rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">
+              <p role="alert" className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">
                 <T vi={error.vi} en={error.en} />
               </p>
             )}

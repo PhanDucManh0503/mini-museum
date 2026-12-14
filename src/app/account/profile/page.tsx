@@ -26,7 +26,7 @@ export default async function EditProfilePage() {
       </p>
 
       {profile.status === "locked" ? (
-        <p className="mt-8 rounded-lg bg-accent-soft px-4 py-3 text-sm text-accent">
+        <p className="mt-8 rounded-lg bg-danger-soft px-4 py-3 text-sm text-danger">
           Tài khoản đang bị khoá nên chưa sửa được hồ sơ.
         </p>
       ) : (

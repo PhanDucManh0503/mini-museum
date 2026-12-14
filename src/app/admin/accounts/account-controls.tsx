@@ -35,7 +35,7 @@ export function AccountControls({ accountId, displayName, status, role, hasChang
         </p>
       )}
       {state.error && (
-        <p role="alert" className="mb-3 rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">
+        <p role="alert" className="mb-3 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">
           {state.error}
         </p>
       )}

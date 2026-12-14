@@ -200,7 +200,15 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Không dịch: tên tranh, mô tả và thuyết minh chưa có bản dịch, ghi âm của học sinh; trang ban tổ chức (`/admin`,
     `/lab/process`); phần tài khoản P2 (`/login`, `/account`, `/welcome`, `/rules`, `/artists`, nút đăng nhập): khi làm
     thì bọc chữ bằng `<T>`.
-
+- [x] **P1.14** · _nhantrnh_ · **Đổi bộ màu và font tiêu đề.** Bộ cũ (nền kem, đỏ đất, Playfair) giống bảo tàng tranh
+  cổ và chưa hợp tranh học sinh.
+  - Đã làm (14/12/2026): chọn bộ "Bút bi xanh" sau khi so 4 bộ trên trang thử (đã xoá). Nền gần trắng `#f7f7f5`, chữ
+    `#1c1f2a`, nhấn xanh bút bi `#2747b8`, khung tranh mảnh màu tối trên nền trắng; tiêu đề Lexend, chữ thường giữ
+    Be Vietnam Pro. Màu là biến CSS trong `@theme` (`globals.css`), thêm `--color-mat` (nền trong khung) và
+    `--color-danger` cho lỗi và lời từ chối, để chúng không mang màu nhấn. Đổi theo: icon (`icon.svg`, `favicon.ico`,
+    `apple-icon.png`), ảnh xem trước khi chia sẻ (`npm run images -- --force`, ảnh của tranh học sinh đăng:
+    `src/lib/admin/pictures/images.ts`), sảnh và khung tranh phòng 3D, bản đồ nhỏ, chữ trên canvas. Màu đánh giá ở
+    trang quản trị và màu riêng từng phòng 3D giữ nguyên.
 ---
 
 ## Cơ sở dữ liệu (làm trước giai đoạn 2)
@@ -370,6 +378,15 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   giống tên và giới thiệu ở P2.3. Cần chỗ lưu phần sửa đang chờ (cột hoặc bảng) và sửa hàng chờ duyệt,
   `review_artwork` (P3.3): đề xuất trong DATABASE.md và thống nhất với người làm P3 trước khi code. Trong lúc chưa có,
   giáo viên sửa giúp ở `/admin/artworks`. Cần: P2.6.
+- [x] **P2.12** · _nhantrnh_ · **Căn ảnh trước khi gửi.** Ảnh chụp tranh thường nghiêng, méo phối cảnh hoặc thừa mép
+  bàn. Cần: P2.4.
+  - Đã làm (14/12/2026): nút "Căn ảnh" dưới ảnh vừa chọn trong form đăng và sửa tranh (`straighten.tsx` trong
+    `src/app/account/artworks/`). Tự tìm 4 góc tờ giấy (vùng sáng lớn nhất theo ngưỡng Otsu), em kéo chỉnh 4 chấm
+    (chuột, cảm ứng, phím mũi tên), xoay 90°, chọn khung: theo tờ giấy, khổ A dọc/ngang, vuông, 3:4, 4:3; phần trong 4
+    chấm được nắn thẳng và kéo vừa khung. Tuỳ chọn làm trắng giấy (đều sáng theo vùng, bỏ ám vàng). Xem trước ngay khi
+    kéo; "Dùng ảnh đã căn" thay file trong ô ảnh (JPEG, cạnh dài ≤ 3000 px), "Dùng ảnh gốc" để quay lại. Chạy hết trên
+    máy, không gửi gì thêm. Phần tính toán: `src/lib/process/straighten.ts` (có unit test), nắn ảnh dùng lại
+    `homography.ts`.
 
 ---
 

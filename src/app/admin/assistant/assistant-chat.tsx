@@ -109,7 +109,7 @@ function Answer({ reply }: { reply: AssistantReply | null }) {
     );
   }
   if (!reply.ok) {
-    return <p className="max-w-[85%] rounded-2xl bg-accent-soft px-4 py-2 text-sm text-accent">{reply.error}</p>;
+    return <p className="max-w-[85%] rounded-2xl bg-danger-soft px-4 py-2 text-sm text-danger">{reply.error}</p>;
   }
   return (
     <div className="max-w-[85%] rounded-2xl rounded-bl-sm border border-ink/10 bg-white/70 px-4 py-3 text-sm">

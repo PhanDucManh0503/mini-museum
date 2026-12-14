@@ -30,7 +30,7 @@ export function WorkControls({ work }: { work: AdminWork }) {
         </p>
       )}
       {state.error && (
-        <p role="alert" className="rounded-lg bg-accent-soft px-3 py-2 text-accent">
+        <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-danger">
           {state.error}
         </p>
       )}

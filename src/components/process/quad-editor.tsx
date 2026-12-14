@@ -60,7 +60,7 @@ export function QuadEditor({
       <svg viewBox={`0 0 ${width} ${height}`} className="pointer-events-none absolute inset-0 size-full" aria-hidden>
         <polygon
           points={quad.map((p) => `${p.x},${p.y}`).join(" ")}
-          fill="rgba(154,59,46,0.08)"
+          fill="rgba(39,71,184,0.08)"
           stroke="#e8553f"
           strokeWidth={Math.max(width, height) / 400}
           strokeDasharray={`${Math.max(width, height) / 80} ${Math.max(width, height) / 160}`}

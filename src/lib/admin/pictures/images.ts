@@ -14,8 +14,8 @@ export const TEXTURE_SIDE = 1024;
 export const SHARE_WIDTH = 1200;
 export const SHARE_HEIGHT = 630;
 const SHARE_PAD = 40;
-const WALL = "#f6f1e7";
-const FRAME = "#b08d57";
+const WALL = "#f7f7f5";
+const FRAME = "#2a2d36";
 
 export type PublicImages = {
   display: Buffer;

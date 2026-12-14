@@ -292,7 +292,7 @@ export function TourEditor({ saved, base, works }: { saved: TourForm; base: stri
 
       <div className="sticky bottom-0 -mx-4 border-t border-ink/10 bg-wall/95 px-4 py-3 backdrop-blur">
         {state.error && (
-          <p role="alert" className="mb-2 rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">
+          <p role="alert" className="mb-2 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">
             {state.error}
           </p>
         )}

@@ -13,7 +13,7 @@ export default function RulesPage() {
     <div className="mx-auto max-w-2xl px-4 py-12 sm:px-6 sm:py-16">
       <h1 className="font-display text-3xl font-bold sm:text-4xl">Quy định sử dụng và bảo vệ trẻ em</h1>
       {RULES_DRAFT && (
-        <p className="mt-4 rounded-lg bg-accent-soft px-4 py-3 text-sm text-accent">
+        <p className="mt-4 rounded-lg bg-danger-soft px-4 py-3 text-sm text-danger">
           Đây là bản nháp, đang chờ giáo viên duyệt.
         </p>
       )}

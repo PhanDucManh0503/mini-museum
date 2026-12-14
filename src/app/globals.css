@@ -1,14 +1,26 @@
 @import "tailwindcss";
 
-/* Gallery palette: warm wall, dark ink, a deep red accent and a frame gold. */
+/*
+ * "Ballpoint blue" palette (P1.14): a near-white wall like a real gallery so the drawings carry the colour, dark ink,
+ * the blue of a ballpoint pen (what most students draw with) as the accent, and thin dark frames on white mats.
+ * Not inline, so utilities read the variables and a part of a page can set its own.
+ */
+@theme {
+  --color-wall: #f7f7f5;
+  --color-wall-deep: #ebecef;
+  --color-ink: #1c1f2a;
+  --color-ink-soft: #555b6b;
+  --color-accent: #2747b8;
+  --color-accent-soft: #e0e6fa;
+  --color-frame: #2a2d36;
+  /* The mat inside a frame. */
+  --color-mat: #ffffff;
+  /* Errors and refusals, kept apart from the accent. */
+  --color-danger: #b42318;
+  --color-danger-soft: #fde7e4;
+}
+
 @theme inline {
-  --color-wall: #f6f1e7;
-  --color-wall-deep: #ece4d4;
-  --color-ink: #231d16;
-  --color-ink-soft: #5c5246;
-  --color-accent: #9a3b2e;
-  --color-accent-soft: #f3dcd5;
-  --color-frame: #b08d57;
   --font-sans: var(--font-body-face);
   --font-display: var(--font-display-face);
 }
@@ -24,9 +36,9 @@ body {
   color: var(--color-ink);
 }
 
-/* A framed painting: mat inside a thin gold frame, with a soft gallery shadow. */
+/* A framed painting: white mat inside a thin dark frame, with a soft gallery shadow. */
 .artwork-frame {
-  background: #fffdf8;
+  background: var(--color-mat);
   padding: clamp(0.5rem, 2.5vw, 1.25rem);
   border: clamp(4px, 1.2vw, 6px) solid var(--color-frame);
   box-shadow:

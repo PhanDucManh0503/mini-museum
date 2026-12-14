@@ -45,7 +45,7 @@ export default async function EditArtworkPage({ params }: PageProps<"/account/ar
       <h1 className="mt-3 font-display text-3xl font-bold">Sửa tranh</h1>
 
       {refusal || !work ? (
-        <p className="mt-8 rounded-lg bg-accent-soft px-4 py-3 text-sm text-accent">{refusal}</p>
+        <p className="mt-8 rounded-lg bg-danger-soft px-4 py-3 text-sm text-danger">{refusal}</p>
       ) : (
         <>
           <p className="mt-3 text-ink-soft">

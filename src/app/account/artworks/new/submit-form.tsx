@@ -112,7 +112,7 @@ export function SubmitForm({ fandoms, aiOn = false }: { fandoms: string[]; aiOn?
       </label>
 
       {error && (
-        <p role="alert" className="rounded-lg bg-accent-soft px-4 py-3 text-sm text-accent">
+        <p role="alert" className="rounded-lg bg-danger-soft px-4 py-3 text-sm text-danger">
           {error}
         </p>
       )}

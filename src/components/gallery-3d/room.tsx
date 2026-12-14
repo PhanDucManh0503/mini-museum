@@ -72,7 +72,7 @@ export function Room({
     () =>
       isLobby
         ? textTexture(1024, 480, null, [
-            { text: "MINI MUSEUM", font: "700 128px Georgia, 'Times New Roman', serif", color: palette.bannerText, gap: 34 },
+            { text: "MINI MUSEUM", font: "700 128px system-ui, sans-serif", color: palette.bannerText, gap: 34 },
             {
               text: en ? "Character drawings by students" : "Tranh vẽ nhân vật của học sinh",
               font: "500 50px system-ui, sans-serif",
@@ -89,7 +89,7 @@ export function Room({
         : textTexture(1024, 280, null, [
             {
               text: localName(room.title, lang).toUpperCase(),
-              font: "700 104px Georgia, 'Times New Roman', serif",
+              font: "700 104px system-ui, sans-serif",
               color: palette.bannerText,
               gap: 22,
             },

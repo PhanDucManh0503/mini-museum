@@ -57,7 +57,7 @@ export default async function NarrationPage({ searchParams }: { searchParams: Pr
       ) : (
         <>
           {ma !== undefined && (
-            <p role="alert" className="mt-6 rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">
+            <p role="alert" className="mt-6 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">
               Không có tranh nào đang triển lãm với mã này.
             </p>
           )}

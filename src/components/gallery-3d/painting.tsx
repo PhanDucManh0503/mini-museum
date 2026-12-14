@@ -53,15 +53,15 @@ export function Painting({
   const plaque = useMemo(
     () =>
       textTexture(640, 300, COLORS.plaque, [
-        { text: item.artwork.title, font: "700 44px system-ui, sans-serif", color: "#231d16", gap: 22, wrap: 560 },
-        { text: item.artwork.artistName, font: "500 34px system-ui, sans-serif", color: "#5c5246", gap: 14 },
+        { text: item.artwork.title, font: "700 44px system-ui, sans-serif", color: "#1c1f2a", gap: 22, wrap: 560 },
+        { text: item.artwork.artistName, font: "500 34px system-ui, sans-serif", color: "#555b6b", gap: 14 },
         {
           text: [themeText(item.artwork.theme)[lang], item.artwork.medium && mediumText(item.artwork.medium)[lang]]
             .filter(Boolean)
             .join(" · ")
             .toUpperCase(),
           font: "700 26px system-ui, sans-serif",
-          color: "#9a3b2e",
+          color: "#2747b8",
           gap: 0,
         },
       ]),

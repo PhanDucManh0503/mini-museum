@@ -38,7 +38,7 @@ export function ReviewForm({ artworkId, title }: { artworkId: string; title: str
         placeholder="Vd. Em chụp lại cho thẳng và đủ sáng nhé."
       />
       {state.error && (
-        <p role="alert" className="mt-2 rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">
+        <p role="alert" className="mt-2 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">
           {state.error}
         </p>
       )}

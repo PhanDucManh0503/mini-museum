@@ -157,7 +157,7 @@ export function ProcessLab({ steps: initial, title }: { steps: ProcessStep[]; ti
 
   return (
     <div className="space-y-12">
-      {error && <p className="rounded-xl bg-accent-soft px-4 py-3 text-sm text-accent">{error}</p>}
+      {error && <p className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger">{error}</p>}
 
       <section aria-labelledby="result-heading" className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-10">
         <div>

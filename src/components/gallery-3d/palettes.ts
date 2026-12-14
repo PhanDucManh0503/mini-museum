@@ -4,8 +4,8 @@ import type { ThemeId } from "@/lib/artworks/schema";
 
 /** Picture frames and wall labels look the same in every room. */
 export const COLORS = {
-  frame: "#c49a5a",
-  plaque: "#fffdf8",
+  frame: "#2a2d36",
+  plaque: "#ffffff",
 };
 
 /** Each room has its own look, so stepping through a door feels like entering another space. */
@@ -29,17 +29,17 @@ export type RoomPalette = {
 
 export const PALETTES: Record<"lobby" | ThemeId, RoomPalette> = {
   lobby: {
-    wall: "#f1ebdf",
-    accent: "#9a3b2e",
+    wall: "#f3f4f3",
+    accent: "#2747b8",
     floor: "#cbbda6",
     floorLine: "#b4a58c",
-    ceiling: "#faf8f3",
-    skirting: "#d9cfbd",
-    light: "#ffd9a8",
-    laylight: "#fff6e4",
-    background: "#2e2620",
-    bannerText: "#fdf6e9",
-    bannerSub: "#f3dcd5",
+    ceiling: "#fafafa",
+    skirting: "#d7d9dc",
+    light: "#ffe2bd",
+    laylight: "#fbf8f2",
+    background: "#20232b",
+    bannerText: "#ffffff",
+    bannerSub: "#e0e6fa",
   },
   // Portraits: a classic museum room, deep burgundy and dark wood.
   "chan-dung": {
