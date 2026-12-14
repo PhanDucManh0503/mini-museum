@@ -320,6 +320,26 @@ create policy "artworks bucket: admins replace" on storage.objects
   using (bucket_id = 'artworks' and (select public.is_admin()))
   with check (bucket_id = 'artworks' and (select public.is_admin()));
 
+-- ─── group tours in the 3D room (3D.13) ──────────────────────────────────────────────────────────────────
+-- A group tour runs on a private Realtime channel `museum:group:<code>`, so Realtime checks these policies on
+-- realtime.messages for each visitor: anyone, signed in or not, may follow (receive, and show up in presence so the
+-- leader sees how many follow); only a teacher (an active admin) may send the tour's state, so a student cannot lead
+-- or steer the class. The 3D room's live visitors stay on public channels and are not affected.
+drop policy if exists "group tours: anyone follows" on realtime.messages;
+create policy "group tours: anyone follows" on realtime.messages
+  for select to anon, authenticated
+  using (realtime.topic() like 'museum:group:%' and realtime.messages.extension in ('broadcast', 'presence'));
+drop policy if exists "group tours: anyone shows up" on realtime.messages;
+create policy "group tours: anyone shows up" on realtime.messages
+  for insert to anon, authenticated
+  with check (realtime.topic() like 'museum:group:%' and realtime.messages.extension = 'presence');
+drop policy if exists "group tours: teachers lead" on realtime.messages;
+create policy "group tours: teachers lead" on realtime.messages
+  for insert to authenticated
+  with check (
+    realtime.topic() like 'museum:group:%' and realtime.messages.extension = 'broadcast' and (select public.is_admin())
+  );
+
 -- ─── accounts (P3.5) ─────────────────────────────────────────────────────────────────────────────────────
 -- Admins confirm, lock and rename accounts and approve name and bio changes (P2.3); only the super_admin makes or
 -- unmakes admins (D5). Every change goes through these functions, which check who is calling, change one account and

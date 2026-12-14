@@ -1,16 +1,18 @@
 "use client";
 
 /**
- * Visiting as a group (docs/PLAN.md, 3D.13) over Supabase Realtime, on its own channel per group code:
+ * Visiting as a group (docs/PLAN.md, 3D.13) over Supabase Realtime, on a private channel per group code, whose
+ * policies (supabase/schema.sql) let anyone follow but only a teacher send:
  * - the leader tracks presence as leader and broadcasts its GroupState when it changes, when someone joins, and
  *   every few seconds (a follower whose message was lost catches up);
- * - followers track presence (so the leader sees how many follow) and hand each new state to `onState`.
+ * - followers track presence (so the leader sees how many follow) and hand each new state from the leader they
+ *   picked among the senders (currentLeader) to `onState`.
  * Nothing but the state's room id, painting index and a flag travels; followers check it against the layout.
  */
 import { useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { browserSupabase } from "@/lib/supabase/browser";
-import { parseGroupState, pickLeader, sameGroupState, type GroupState } from "@/lib/gallery-3d/group";
+import { currentLeader, parseGroupState, sameGroupState, type GroupState } from "@/lib/gallery-3d/group";
 
 export type GroupRole = { kind: "lead" | "follow"; code: string };
 
@@ -54,11 +56,10 @@ export function useGroupTour({
     const supabase = browserSupabase();
     if (!supabase || !kind || !code) return;
     const leading = kind === "lead";
-    let leader: string | null = null;
     let lastApplied: GroupState | null = null;
     let heardAt = performance.now();
-    /** The latest message of each sender, kept until presence says who leads: the first state can come first. */
-    const latest = new Map<string, unknown>();
+    /** When each sender was last heard. Only teachers can send, so a code has a handful at most. */
+    const heard = new Map<string, number>();
     const apply = (payload: unknown) => {
       const { rooms: known, paintings: count } = checkRef.current;
       const next = parseGroupState(payload, known, count);
@@ -70,7 +71,7 @@ export function useGroupTour({
       onStateRef.current(next);
     };
     const channel = supabase.channel(`museum:group:${code}`, {
-      config: { presence: { key: selfId }, broadcast: { self: false } },
+      config: { private: true, presence: { key: selfId }, broadcast: { self: false } },
     });
     const send = () => {
       if (channelRef.current !== channel) return;
@@ -79,14 +80,10 @@ export function useGroupTour({
 
     channel
       .on("presence", { event: "sync" }, () => {
+        if (!leading) return;
         const present = channel.presenceState<{ leader?: unknown }>();
         const ids = Object.keys(present).filter((id) => id !== selfId);
-        if (leading) {
-          setFollowers(ids.filter((id) => present[id]?.at(-1)?.leader !== true).length);
-          return;
-        }
-        leader = pickLeader(ids.filter((id) => present[id]?.at(-1)?.leader === true));
-        if (leader && latest.has(leader)) apply(latest.get(leader));
+        setFollowers(ids.filter((id) => present[id]?.at(-1)?.leader !== true).length);
       })
       .on("presence", { event: "join" }, ({ key }) => {
         if (leading && key !== selfId) send();
@@ -95,12 +92,10 @@ export function useGroupTour({
         if (leading) return;
         const from = (payload as { id?: unknown } | undefined)?.id;
         if (typeof from !== "string" || from.length > 40) return;
-        if (from !== leader) {
-          // At most a few senders on one code: keep a handful, never a growing list.
-          if (latest.size < 8 || latest.has(from)) latest.set(from, payload);
-          return;
-        }
-        apply(payload);
+        const now = performance.now();
+        // Keep a handful, never a growing list.
+        if (heard.size < 8 || heard.has(from)) heard.set(from, now);
+        if (from === currentLeader(heard, now, LEADER_GONE_MS)) apply(payload);
       })
       .subscribe((s) => {
         if (s === "SUBSCRIBED") {
@@ -140,4 +135,27 @@ export function useGroupTour({
   }, [stateKey, kind, selfId]);
 
   return { status, followers };
+}
+
+/**
+ * Whether the signed-in account may lead group tours (an active teacher), to show the "Lead a group" button. Only for
+ * the page: the group channel's policies are what stop anyone else from leading.
+ */
+export function useCanLeadGroups(): boolean {
+  const [canLead, setCanLead] = useState(false);
+  useEffect(() => {
+    const supabase = browserSupabase();
+    if (!supabase) return;
+    let live = true;
+    void (async () => {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) return;
+      const { data: admin } = await supabase.rpc("is_admin");
+      if (live) setCanLead(admin === true);
+    })();
+    return () => {
+      live = false;
+    };
+  }, []);
+  return canLead;
 }

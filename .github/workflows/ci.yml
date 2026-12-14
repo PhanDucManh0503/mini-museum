@@ -131,9 +131,9 @@ jobs:
         with:
           version: latest
 
-      # Only what posting and reviewing need: database, sign-in, REST, storage and the gateway in front of them.
+      # Only what these flows need: database, sign-in, REST, storage, Realtime (group tours, 3D.13) and the gateway.
       - name: Start Supabase
-        run: supabase start -x realtime,studio,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta
+        run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta
 
       - name: Load the schema
         run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -X -q -v ON_ERROR_STOP=1 -f supabase/schema.sql
@@ -182,7 +182,7 @@ jobs:
         run: npx playwright install-deps chromium
 
       - name: Posting and reviewing tests
-        run: npx playwright test posting reviewing imported
+        run: npx playwright test posting reviewing imported group-tour
         env:
           E2E_SUPABASE: 1
           NEXT_TELEMETRY_DISABLED: 1

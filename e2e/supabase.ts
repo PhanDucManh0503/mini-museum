@@ -10,6 +10,11 @@ const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const publishable = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
 const secret = process.env.SUPABASE_SECRET_KEY!;
 
+/** A client with the publishable key alone, as a visitor's browser without an account has. */
+export function visitorClient(): SupabaseClient {
+  return createClient(url, publishable, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+
 /** The secret-key client: sets up what a test needs and reads back what the site wrote. */
 export function secretClient(): SupabaseClient {
   return createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });

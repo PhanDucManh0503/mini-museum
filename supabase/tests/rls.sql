@@ -323,4 +323,33 @@ select test.yes((select role = 'admin' from public.profiles where id = '00000000
   'the super admin makes someone admin');
 reset role;
 
+-- ─── group tours in the 3D room (3D.13) ──────────────────────────────────────────────────────────────────
+select set_config('realtime.topic', 'museum:group:12345', false);
+set role anon;
+select set_config('test.uid', '', false);
+select test.eq((select count(*) from realtime.messages), 0, 'a visitor may read a group tour channel');
+insert into realtime.messages (topic, extension, payload) values ('museum:group:12345', 'presence', '{}');
+select test.refused($$insert into realtime.messages (topic, extension, payload)
+  values ('museum:group:12345', 'broadcast', '{}')$$, 'a visitor leads a group tour');
+reset role;
+set role authenticated;
+-- a2: a1 became an admin in the section above.
+select set_config('test.uid', '00000000-0000-0000-0000-0000000000a2', false);
+insert into realtime.messages (topic, extension, payload) values ('museum:group:12345', 'presence', '{}');
+select test.refused($$insert into realtime.messages (topic, extension, payload)
+  values ('museum:group:12345', 'broadcast', '{}')$$, 'a student leads a group tour');
+select set_config('test.uid', '00000000-0000-0000-0000-0000000000a4', false);
+select test.refused($$insert into realtime.messages (topic, extension, payload)
+  values ('museum:group:12345', 'broadcast', '{}')$$, 'a locked teacher leads a group tour');
+select set_config('test.uid', '00000000-0000-0000-0000-0000000000aa', false);
+insert into realtime.messages (topic, extension, payload) values ('museum:group:12345', 'broadcast', '{}');
+select test.eq((select count(*) from realtime.messages where extension = 'broadcast'), 1, 'a teacher leads a group tour');
+-- Other channels get nothing from these policies.
+select set_config('realtime.topic', 'museum:room:anime', false);
+select test.refused($$insert into realtime.messages (topic, extension, payload)
+  values ('museum:room:anime', 'broadcast', '{}')$$, 'a teacher sends on another private channel');
+select test.eq((select count(*) from realtime.messages), 0, 'another private channel is readable');
+reset role;
+select set_config('realtime.topic', '', false);
+
 \echo 'Access tests passed.'

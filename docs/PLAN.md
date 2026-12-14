@@ -31,24 +31,24 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
 | 3 | Khu quản trị | Xong: duyệt, tranh đã đăng, tài khoản, tour, thuyết minh, báo cáo, thống kê, trợ lý; test e2e admin duyệt và ẩn tranh (P3.10) |
 | 4 | Tích hợp AI | Xong phần chính: kiểm tranh, gợi ý khi đăng, sửa lời giới thiệu, dịch, giọng đọc, trợ lý. Còn tranh tương tự (P4.8, chưa quyết làm) |
 | 5 | Thử nghiệm với học sinh | Chưa bắt đầu: cần deploy (P1.9) và bản quy định đã duyệt (P2.2) |
-| 3D | Phòng tranh 3D | Xong bản dùng được: sảnh và 4 khu, tham quan nhiều người (3D.12), tour nhóm (3D.13). Còn đo và thử trên điện thoại thật (3D.1, 3D.2, cả lớp cùng lúc), chỉ giáo viên dẫn tour (3D.13), học sinh tự thu âm (3D.7) |
+| 3D | Phòng tranh 3D | Xong bản dùng được: sảnh và 4 khu, tham quan nhiều người (3D.12), tour nhóm chỉ giáo viên dẫn (3D.13). Còn đo và thử trên điện thoại thật (3D.1, 3D.2, cả lớp cùng lúc), học sinh tự thu âm (3D.7) |
 | QV | Quá trình vẽ | Đã có trong triển lãm (1 tranh). Còn mục ảnh quá trình trong form đăng tranh và lưu trữ (QV.3–QV.5) |
 
 **Còn lại** (14/12/2026). Chi tiết ở từng mục bên dưới.
 
-- **Việc tay của Mạnh (giữ Supabase, Vercel):** chạy lại `supabase/schema.sql` (hàm mới của P3.8, bản sửa của P2.11,
-  cột tiếng Anh của DB.6), rồi `npm run import:supabase` (thử `-- --dry-run` trước) để chép 37 tranh; trên Vercel đặt
-  `GEMINI_API_KEY`, `CRON_SECRET`, `NEXT_PUBLIC_SITE_URL` cùng các khóa Supabase rồi deploy lại (P1.9, DB.8, P4.1);
-  gỡ chặn deploy commit của người khác ([DEPLOY-VERCEL.md](DEPLOY-VERCEL.md)); bật "Require status checks" cho `main`
-  (P1.8); bật sao lưu (DB.7).
+- **Việc tay của Mạnh (giữ Supabase, Vercel):** chạy lại `supabase/schema.sql` (hàm mới của P3.8, bản sửa của P2.11, cột
+  tiếng Anh của DB.6, quyền kênh tour nhóm của 3D.13), rồi `npm run import:supabase` (thử `-- --dry-run` trước) để chép
+  37 tranh; trên Vercel đặt `GEMINI_API_KEY`, `CRON_SECRET`, `NEXT_PUBLIC_SITE_URL` cùng các khóa Supabase rồi deploy
+  lại (P1.9, DB.8, P4.1); gỡ chặn deploy commit của người khác ([DEPLOY-VERCEL.md](DEPLOY-VERCEL.md)); bật "Require
+  status checks" cho `main` (P1.8); bật sao lưu (DB.7).
 - **Cần giáo viên, nhà trường:** tên người vẽ và giấy đồng ý của phụ huynh (D3, D5); ai duyệt thuyết minh lịch sử (D4,
   rồi P1.3); duyệt tour (P1.2) và bản quy định (P2.2); Gmail giữ vai trò `super_admin` và email liên hệ
   (`CONTACT_EMAIL`, P2.2).
 - **Thử bằng tay:** dán link vào Zalo, Facebook (P1.4); in nhãn A4 và quét QR (P1.5); điện thoại thật cho trang web,
   phòng 3D, căn ảnh (P1.10, 3D.2, QV.7).
-- **Việc code còn mở:** bỏ `catalog.json` sau khi đã chép tranh trên project thật (DB.5, DB.6 bước 2); chỉ giáo viên
-  dẫn tour nhóm (3D.13); ảnh quá trình vẽ trong form (QV.3–QV.5); học sinh tự thu âm (3D.7); AI xem ảnh mới và học
-  sinh tự huỷ bản sửa (phần thêm của P2.11); tranh tương tự (P4.8, chưa quyết làm).
+- **Việc code còn mở:** bỏ `catalog.json` sau khi đã chép tranh trên project thật (DB.5, DB.6 bước 2); ảnh quá trình
+  vẽ trong form (QV.3–QV.5); học sinh tự thu âm (3D.7); AI xem ảnh mới và học sinh tự huỷ bản sửa (phần thêm của
+  P2.11); tranh tương tự (P4.8, chưa quyết làm).
 - **Sau đó:** thử nghiệm với một lớp (P5).
 
 ---
@@ -830,8 +830,15 @@ trợ 3D vẫn dùng bản 2D.
     kết thúc". Mỗi nhóm một kênh Supabase Realtime (`museum:group:<mã>`), chỉ gửi mã phòng, số thứ tự tranh, cờ đang
     thuyết minh (`src/lib/gallery-3d/group.ts`, có unit test); ô nhập mã chỉ nhận chữ số, không hiện cho ai khác. Đã thử
     2 trình duyệt.
-  - **Còn:** chỉ tài khoản giáo viên được dẫn (cần vai trò tài khoản, phần P2/P3; hiện ai cũng dẫn được); e2e (CI chưa
-    có Supabase Realtime); thử với cả lớp trên điện thoại thật.
+  - **Chỉ giáo viên dẫn (14/12/2026):** kênh nhóm thành kênh Realtime riêng tư; chính sách trên `realtime.messages`
+    (`supabase/schema.sql`) cho ai cũng theo nhưng chỉ admin đang hoạt động gửi được trạng thái tour, nên học sinh
+    không dẫn hay điều khiển được nhóm, kể cả khi tự gửi tin lên kênh. Nút "Dẫn nhóm" chỉ hiện với giáo viên; người
+    theo chọn người dẫn theo ai gửi tin, không theo presence. Trình duyệt dùng phiên đăng nhập trong cookie
+    (`src/lib/supabase/browser.ts`). Test: `test:db` (ai gửi được), unit test chọn người dẫn, luồng e2e `group-tour`
+    (học sinh không có nút dẫn; giáo viên dẫn, khách nhập mã theo sang khu Game; tin giả từ người không phải giáo viên
+    bị chặn); CI dựng Supabase có Realtime cho luồng này. Mạnh chạy lại `schema.sql`: chưa chạy thì không ai vào được
+    kênh nhóm.
+  - **Còn:** thử với cả lớp trên điện thoại thật.
 - [x] **3D.16. Phòng con theo bộ sưu tập, khi có nhiều tranh.** Khi học sinh tự đăng tranh (P2.4) sẽ có hàng trăm
   tranh, một phòng mỗi khu không chứa nổi. Đã làm (12/12/2026); 37 tranh thật chưa khu nào đủ lớn nên phòng 3D trông như
   cũ. Xem thử: `/gallery/3d?demo=300` (hoặc `?demo=1000`), dữ liệu giả chỉ có ở `npm run dev`.

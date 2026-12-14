@@ -26,3 +26,19 @@ create table if not exists storage.objects (id serial primary key, bucket_id tex
 alter table storage.objects enable row level security;
 grant select, insert, update, delete on storage.objects to authenticated;
 grant usage on sequence storage.objects_id_seq to authenticated;
+
+-- Realtime's table of channel messages, which private channels check policies on (3D.13). realtime.topic() reads
+-- the `realtime.topic` setting, as on Supabase, where Realtime sets it to the channel being joined.
+create schema if not exists realtime;
+grant usage on schema realtime to anon, authenticated, service_role;
+create table if not exists realtime.messages (
+  id bigserial primary key, topic text not null, extension text not null, payload jsonb, event text,
+  private boolean default true
+);
+alter table realtime.messages enable row level security;
+grant select, insert on realtime.messages to anon, authenticated;
+grant usage on sequence realtime.messages_id_seq to anon, authenticated;
+create or replace function realtime.topic() returns text language sql stable as $$
+  select nullif(current_setting('realtime.topic', true), '')::text
+$$;
+grant execute on function realtime.topic() to anon, authenticated, service_role;

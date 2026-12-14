@@ -1,6 +1,7 @@
 /**
- * Visiting as a group (docs/PLAN.md, 3D.13): one visitor leads and gets a short code; the others type it in and
- * their 3D room follows the leader's: the same room, the same painting, the same narration.
+ * Visiting as a group (docs/PLAN.md, 3D.13): a teacher leads and gets a short code; the others type it in and
+ * their 3D room follows the leader's: the same room, the same painting, the same narration. Only a teacher's account
+ * may send on a group's channel (supabase/schema.sql), so whoever a follower hears is a teacher.
  *
  * Only these three facts travel, as numbers and ids checked against the exhibition's own layout, so nothing a
  * visitor writes ever shows on another screen.
@@ -50,7 +51,15 @@ export function sameGroupState(a: GroupState | null, b: GroupState | null): bool
   return a?.room === b?.room && a?.painting === b?.painting && a?.narrating === b?.narrating && a?.paused === b?.paused;
 }
 
-/** When several visitors claim to lead the same code, every follower picks the same one. */
+/** When several teachers lead on the same code, every follower picks the same one. */
 export function pickLeader(leaders: string[]): string | null {
   return leaders.length ? [...leaders].sort()[0] : null;
+}
+
+/**
+ * The sender a follower copies: among those heard in the last `goneMs` (each sender's last message time in `heard`),
+ * the one pickLeader picks. Chosen from who sends, not from presence, which anyone on the channel can claim.
+ */
+export function currentLeader(heard: ReadonlyMap<string, number>, now: number, goneMs: number): string | null {
+  return pickLeader([...heard].filter(([, at]) => now - at <= goneMs).map(([id]) => id));
 }

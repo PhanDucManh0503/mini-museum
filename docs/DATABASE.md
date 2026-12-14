@@ -190,3 +190,14 @@ Học sinh sửa tranh `approved` thì bản sửa chờ admin, tranh đang hi�
 - Giọng đọc AI (3D.8) cũng là file trong kho này: máy chủ nhận MP3 từ Gemini, tự tải lên (phiên admin) vào một tên mới
   của tranh; admin nghe thử, bấm lưu thì đường dẫn qua `admin_save_narration` như file tự tải lên. Không cần bảng hay
   cột mới.
+
+## Tour nhóm trong phòng 3D (3D.13)
+
+- Không có bảng: tour nhóm chạy trên kênh Supabase Realtime riêng tư `museum:group:<mã 5 chữ số>`. Kênh riêng tư thì
+  Realtime kiểm chính sách trên `realtime.messages` cho từng người: ai cũng được theo (nhận tin, và có mặt trong
+  presence để người dẫn thấy bao nhiêu người theo), kể cả khách chưa đăng nhập; chỉ giáo viên (admin đang hoạt động,
+  `is_admin()`) được gửi trạng thái tour. Học sinh không dẫn được nhóm, kể cả khi tự gửi tin lên kênh.
+- Người theo chọn người dẫn theo ai gửi tin (chỉ giáo viên gửi được), không theo presence, vì presence ai cũng khai
+  được. Kênh "N người ở khu này" (3D.12) vẫn là kênh công khai, không bị các chính sách này ảnh hưởng.
+- Trình duyệt dùng phiên đăng nhập trong cookie (`src/lib/supabase/browser.ts`), nên kết nối Realtime của giáo viên
+  mang tài khoản của họ.
