@@ -1,9 +1,10 @@
 /**
  * Data access for artworks. Pages, route handlers and (later) server actions read data only through here.
- * Two sources until DB.6 moves the first into the database: ./catalog (the works imported from the exhibition's Drive
- * folder) and the works students posted that an admin approved (./published, from Supabase). A code is in one or the
- * other, never both (the server avoids the catalog's codes when it makes one); if it ever were, the catalog wins.
- * Commentaries admins set on /admin/narration (./narrations, P3.7) replace a work's own, whichever source it is from.
+ * Two sources until DB.6 is finished: the database (./published: students' approved works, and the catalog's works
+ * once `npm run import:supabase` has copied them in) and ./catalog (catalog.json, the works imported from the
+ * exhibition's Drive folder). For a code the database has, the database wins; the catalog fills in the rest
+ * (./sources.ts). New codes never clash with the catalog's (./codes.ts). Commentaries admins set on /admin/narration
+ * (./narrations, P3.7) replace a work's own, whichever source it is from.
  *
  * Every public read is wrapped in "use cache" and tagged "artworks", so approving, hiding or editing a work can
  * refresh pages with publicPagesChanged() (./public-pages.ts). The one exception is listMyArtworks: a student's own works, read
@@ -17,8 +18,9 @@ import { collectionSlug } from "./collections";
 import { fetchNarrations, withNarration } from "./narrations";
 import { isArtworkRowStatus, type ArtworkRowStatus } from "./owner-status";
 import { toPageStatus, type PageStatus } from "./page-status";
-import { approvedPublishedCodes, fetchPublished, publishedCodeStatus } from "./published";
+import { fetchPublished, publishedCodeStatus, publishedStatuses } from "./published";
 import { normalizeForSearch } from "./search";
+import { mergeSources, type Collection } from "./sources";
 import { thumbPath } from "./thumbnail";
 import { fetchTour, resolveStops } from "./tours";
 import {
@@ -58,36 +60,14 @@ function searchMatcher(q: string | undefined): (text: string) => boolean {
   return (text) => normalizeForSearch(text).includes(query);
 }
 
-/** The catalog's approved works. */
-function catalogApproved(): Artwork[] {
-  return ARTWORKS.filter((a) => a.status === "approved");
-}
-
-type Collection = {
-  /** Every approved work, from both sources. */
-  works: Artwork[];
-  /** Works that were public: their page shows a notice. */
-  gone: Record<string, "hidden" | "removed">;
-  /** Codes of the posted works, by the public code of the student who drew them. */
-  byArtist: Record<string, string[]>;
-};
-
-/** Both sources put together; the functions below read only this. */
+/** Both sources put together (./sources.ts); the functions below read only this. */
 async function collection(): Promise<Collection> {
   "use cache";
   cacheTag(ARTWORKS_CACHE_TAG);
   cacheLife("hours");
 
   const [published, narrations] = await Promise.all([fetchPublished(), fetchNarrations()]);
-  const inCatalog = new Set(ARTWORKS.map((a) => a.code));
-  const result: Collection = { works: catalogApproved(), gone: {}, byArtist: {} };
-  for (const a of ARTWORKS) if (a.status === "hidden" || a.status === "removed") result.gone[a.code] = a.status;
-  for (const { artwork, artistCode } of published.works) {
-    if (inCatalog.has(artwork.code)) continue;
-    result.works.push(artwork);
-    if (artistCode) (result.byArtist[artistCode] ??= []).push(artwork.code);
-  }
-  for (const { code, status } of published.gone) if (!inCatalog.has(code)) result.gone[code] = status;
+  const result = mergeSources(ARTWORKS, published);
   result.works = result.works.map((a) => withNarration(a, narrations.get(a.code)));
   return result;
 }
@@ -358,13 +338,22 @@ export async function listPublicCodes(): Promise<string[]> {
  * What a work's link opens, for src/proxy.ts: its page, the notice for a hidden or removed work, or (null) a 404.
  * With Cache Components a page's own notFound() runs after the page has started streaming with a 200, so a mistyped
  * code on a printed label would answer 200; and a cached page can still show a work an admin has just hidden (see
- * ./page-status.ts). So the proxy asks here first, on every request. Uncached and cheap on purpose: a catalog code is
- * answered from memory, any other is one lookup by code in Supabase, never a full read.
+ * ./page-status.ts). So the proxy asks here first, on every request. Uncached and cheap on purpose: one lookup by
+ * code in Supabase, never a full read. As in ./sources.ts, the database wins; a catalog work it does not have (not
+ * imported yet) is answered from memory, and so is one whose lookup fails, so a printed QR code keeps working while
+ * Supabase is down.
  */
 export async function artworkPageStatus(code: string): Promise<PageStatus | null> {
   const inCatalog = ARTWORKS.find((a) => a.code === code);
-  if (inCatalog) return toPageStatus(inCatalog.status);
-  return publishedCodeStatus(code);
+  let inDatabase: PageStatus | null;
+  try {
+    inDatabase = await publishedCodeStatus(code);
+  } catch (error) {
+    if (!inCatalog) throw error;
+    console.error(`[artworks] ${code} answered from catalog.json:`, error instanceof Error ? error.message : error);
+    inDatabase = null;
+  }
+  return inDatabase ?? (inCatalog ? toPageStatus(inCatalog.status) : null);
 }
 
 /** Whether a tour step exists, for src/proxy.ts (same reason as artworkPageStatus). */
@@ -373,15 +362,15 @@ export async function tourStepExists(step: string): Promise<boolean> {
   const n = Number(step);
   const { stops } = (await fetchTour())?.tour ?? TOUR;
   if (n > stops.length) return false;
-  // Same rule as getTour: stops whose work is not on show are skipped. The catalog's works are answered from memory;
-  // the others take one lookup, only when the catalog's alone are too few.
-  const shown = new Set(catalogApproved().map((a) => a.code));
-  const counted = (isShown: (code: string) => boolean) => stops.filter((s) => isShown(s.code)).length >= n;
-  if (counted((c) => shown.has(c))) return true;
-  const others = stops.map((s) => s.code).filter((c) => !ARTWORKS.some((a) => a.code === c));
-  if (others.length === 0) return false;
-  const published = await approvedPublishedCodes(others);
-  return counted((c) => shown.has(c) || published.has(c));
+  // Same rule as getTour: stops whose work is not on show are skipped. One lookup for the stops' codes; as in
+  // ./sources.ts, the database wins and the catalog answers for codes it does not have.
+  const inDatabase = await publishedStatuses(stops.map((s) => s.code)).catch((error: unknown) => {
+    console.error("[artworks] tour steps answered from catalog.json:", error instanceof Error ? error.message : error);
+    return new Map<string, PageStatus>();
+  });
+  const inCatalog = new Set(ARTWORKS.filter((a) => a.status === "approved").map((a) => a.code));
+  const shown = (code: string) => (inDatabase.has(code) ? inDatabase.get(code) === "approved" : inCatalog.has(code));
+  return stops.filter((s) => shown(s.code)).length >= n;
 }
 
 export type ExhibitEntry = { number: number; note?: string; noteEn?: string; artwork: PublicArtwork };

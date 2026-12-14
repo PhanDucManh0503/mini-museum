@@ -9,6 +9,7 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "import:drive": "node scripts/import-drive.mjs",
+    "import:supabase": "node --env-file-if-exists=.env.local scripts/import-catalog.mjs",
     "images": "node scripts/build-images.mjs",
     "test:e2e": "playwright test",
     "test": "vitest run",

@@ -111,7 +111,8 @@ jobs:
           path: playwright-report/
           retention-days: 7
 
-  # P2.10: a student signs in, posts a drawing and sees it waiting; P3.10: an admin approves a work, then hides it.
+  # P2.10: a student signs in, posts a drawing and sees it waiting; P3.10: an admin approves a work, then hides it;
+  # DB.6: the catalog's works imported into the database, read from there.
   # Against a throwaway local Supabase (auth, database, storage) started here, so the hosted project is never touched.
   # The flows marked needsSupabase in e2e/flows.json.
   posting:
@@ -150,6 +151,13 @@ jobs:
 
       - run: npm ci
 
+      # Before the build, which prerenders pages from the database (DB.6).
+      - name: Import the catalog's works
+        run: npm run import:supabase
+
+      - name: Import again changes nothing
+        run: npm run import:supabase | tee import-again.log && grep -q " 0 to import" import-again.log
+
       - name: Build
         run: npm run build
         env:
@@ -174,7 +182,7 @@ jobs:
         run: npx playwright install-deps chromium
 
       - name: Posting and reviewing tests
-        run: npx playwright test posting reviewing
+        run: npx playwright test posting reviewing imported
         env:
           E2E_SUPABASE: 1
           NEXT_TELEMETRY_DISABLED: 1

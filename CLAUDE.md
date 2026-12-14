@@ -29,7 +29,9 @@ Cho cả người và AI agent. Cách chạy, cấu trúc thư mục: [README.md
 - Phòng 3D: thứ đổi theo từng khung hình (vị trí, bản đồ nhỏ, người xem khác) cập nhật qua `ref` trong `useFrame` hoặc
   `requestAnimationFrame`, không qua state React. Thử nhiều tranh: `/gallery/3d?demo=300` (chỉ bản dev).
 - Ảnh và dữ liệu tranh do `npm run import:drive`, `npm run images` tạo. Sửa tay `catalog.json` được (tên, người vẽ,
-  mô tả, `rotate`, `status`); script không ghi đè các trường đó.
+  mô tả, `rotate`, `status`); script không ghi đè các trường đó. Tranh đã chép vào Supabase (`npm run import:supabase`,
+  DB.6) thì trang đọc bản trong Supabase (`src/lib/artworks/sources.ts`): sửa ở `/admin/artworks`, sửa `catalog.json`
+  không còn tác dụng với mã đó.
 
 ## Trẻ em và dữ liệu
 

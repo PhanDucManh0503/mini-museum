@@ -126,8 +126,9 @@ function ReportCard({ entry: w }: { entry: ReportedWorkEntry }) {
         </p>
         {imported && w.work.status === "approved" && (
           <p className="mt-2 text-xs text-ink-soft">
-            Tranh nhập từ Google Drive: muốn ẩn thì đổi <code>status</code> thành <code>hidden</code> trong{" "}
-            <code>catalog.json</code> (cho tới DB.6), rồi đánh dấu đã xử lý ở đây.
+            Tranh nhập từ Google Drive chưa chuyển vào cơ sở dữ liệu: muốn ẩn thì chạy{" "}
+            <code>npm run import:supabase</code> (DB.6) rồi ẩn ở đây, hoặc đổi <code>status</code> thành{" "}
+            <code>hidden</code> trong <code>catalog.json</code>; xong thì đánh dấu đã xử lý.
           </p>
         )}
         <ResolveForm

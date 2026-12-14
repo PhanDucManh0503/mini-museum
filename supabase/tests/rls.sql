@@ -114,8 +114,9 @@ select test.eq((select count(*) from public.list_public_artworks() where status 
   'visitor sees no work waiting for review');
 select test.yes((select title = 'Của Hai, đã duyệt' from public.list_public_artworks() where code = 'two003'),
   'visitor sees an approved work''s title');
-select test.yes((select title is null and display_path is null from public.list_public_artworks()
-  where code = 'two004'), 'visitor sees nothing of a hidden work but its code and status');
+select test.yes((select title is null and display_path is null and description_en is null
+  from public.list_public_artworks() where code = 'two004'),
+  'visitor sees nothing of a hidden work but its code and status');
 select test.eq((select count(*) from public.get_public_profile('stud02')), 1, 'visitor sees a confirmed profile');
 select test.eq((select count(*) from public.get_public_profile('stud03')), 0, 'visitor sees no unconfirmed profile');
 select test.eq((select count(*) from public.get_public_profile('lock01')), 0, 'visitor sees no locked profile');

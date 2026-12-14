@@ -91,7 +91,7 @@ export async function loadReportedWorks(): Promise<{ works: ReportedWorkEntry[];
           },
         };
       }
-      // One of the works imported from Drive (catalog.json, until DB.6).
+      // A work imported from Drive that is not in the database yet (catalog.json only, until DB.6 has run).
       const lookup = await getArtworkByCode(report.code);
       const work: ReportedWorkInfo =
         lookup.kind === "found"

@@ -14,8 +14,8 @@ export const instant = false;
 
 /**
  * P3.4: the works students posted. Find one by title or code, correct its details, hide it, show it again or remove
- * it; the works whose student asked to take them down (P2.7) have their own list. The 37 works imported from Drive are
- * still in catalog.json (until DB.6) and are changed there.
+ * it; the works whose student asked to take them down (P2.7) have their own list. The works imported from Drive are
+ * here too once `npm run import:supabase` has copied them into the database (DB.6); until then, catalog.json.
  */
 export default async function WorksPage({
   searchParams,
@@ -36,8 +36,9 @@ export default async function WorksPage({
       <AdminNav current="/admin/artworks" />
 
       <p className="mt-6 text-sm text-ink-soft">
-        Tranh học sinh đăng. 37 tranh nhập từ Google Drive chưa có ở đây: sửa trong <code>catalog.json</code> cho tới khi
-        chuyển vào cơ sở dữ liệu (DB.6). Tranh chờ duyệt thì duyệt ở trang{" "}
+        Tranh học sinh đăng, và tranh nhập từ Google Drive khi đã chuyển vào cơ sở dữ liệu (DB.6,{" "}
+        <code>npm run import:supabase</code>); tranh nhập chưa có ở đây thì sửa trong <code>catalog.json</code>. Tranh
+        chờ duyệt thì duyệt ở trang{" "}
         <Link href="/admin" className="underline underline-offset-2">
           Duyệt tranh
         </Link>
@@ -143,7 +144,7 @@ function WorkCard({ work: w }: { work: AdminWork }) {
         )}
         <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-sm">
           <dt className="text-ink-soft">Người vẽ</dt>
-          <dd>{w.artist ? w.artist.displayName : "Không rõ"}</dd>
+          <dd>{w.artist ? w.artist.displayName : w.artistName ? `${w.artistName} (nhập từ Drive)` : "Không rõ"}</dd>
           <dt className="text-ink-soft">Khu</dt>
           <dd>
             {themeLabel(w.theme)}

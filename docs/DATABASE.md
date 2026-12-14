@@ -10,7 +10,9 @@ bảng như vậy. Liên quan: DB.2–DB.5 trong [PLAN.md](PLAN.md), luồng ả
 
 ## Bảng `artworks` (P2.4)
 
-Mỗi tranh một dòng: tranh học sinh đăng (P2.4) và, sau DB.6, 37 tranh của `catalog.json`. Cột khớp `ArtworkSchema`
+Mỗi tranh một dòng: tranh học sinh đăng (P2.4) và 37 tranh của `catalog.json` khi đã chạy `npm run import:supabase`
+(DB.6: không chủ, ảnh gốc ở `originals/catalog/<mã>/`,
+[IMAGE-STORAGE.md](IMAGE-STORAGE.md#chép-sang-supabase-db6-bước-1-npm-run-importsupabase)). Cột khớp `ArtworkSchema`
 (`src/lib/artworks/schema.ts`) và sơ đồ ảnh trong IMAGE-STORAGE.md, để DB.5 đổi `repository.ts` sang đọc bảng này mà
 trang và phòng 3D không phải sửa. Kiểu có `?`: có thể trống.
 
@@ -25,6 +27,7 @@ trang và phòng 3D không phải sửa. Kiểu có `?`: có thể trống.
 | `medium` | text?: 5 chất liệu đang có | | `medium` |
 | `fandom` | text?, ≤ 80 | "nhân vật từ" (Genshin Impact…), để gom bộ sưu tập | `fandom` |
 | `description` | text?, ≤ 2000 | lời giới thiệu của học sinh | `description` |
+| `description_en` | text?, ≤ 2000 | lời giới thiệu tiếng Anh; hiện chỉ tranh chép từ `catalog.json` có (DB.6) | `descriptionEn` |
 | `narration`, `audio_path` | text? | thuyết minh học sinh viết; `audio_path` dành cho bản học sinh tự thu âm (3D.7). Thuyết minh admin sửa: bảng `narrations` (P3.7) | `narration` |
 | `status` | text, mặc định `pending` | `pending` `changes_requested` `approved` `rejected` `hidden` `removed`. **Thêm `changes_requested`** so với Zod hiện tại (vòng đời: IMAGE-STORAGE.md) | `status` |
 | `review_note` | text?, ≤ 300 | lý do từ chối hoặc lời nhắn yêu cầu sửa; học sinh thấy ở P2.5 | (không có) |

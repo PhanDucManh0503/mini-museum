@@ -139,6 +139,10 @@ create table if not exists public.artworks (
 -- The daily limit counts a student's recent submissions; the draft lookup finds their unfinished one.
 create index if not exists artworks_owner_submitted on public.artworks (owner_id, submitted_at);
 
+-- The English description shown with the EN/VI switch (P1.13). Only the works imported from catalog.json have one so
+-- far (DB.6); students' works show the Vietnamese one.
+alter table public.artworks add column if not exists description_en text check (char_length(description_en) <= 2000);
+
 alter table public.artworks enable row level security;
 
 -- Signed-in people read their own works (P2.5), nothing else. Visitors read approved works through the server
@@ -260,12 +264,14 @@ grant execute on function public.review_artwork(uuid, text, text, int, text, tex
 -- until DB.6), through this function only. Approved works with what the page shows; hidden and removed ones with
 -- their code and status only, so their old link shows a notice without giving anything away. Works of an account
 -- that is not active (locked, or never confirmed) are left out, like its public profile. The artist is the
--- owner's current display name, and their public code links to /artists/<code>.
-create or replace function public.list_public_artworks()
+-- owner's current display name, and their public code links to /artists/<code>. Dropped first: a new column changes
+-- what it returns, which `create or replace` cannot do.
+drop function if exists public.list_public_artworks();
+create function public.list_public_artworks()
 returns table (
   code text, status text, title text, theme text, medium text, fandom text, description text, narration text,
   artist_name text, artist_code text, image_width int, image_height int, display_path text, texture_path text,
-  share_path text, approved_at timestamptz
+  share_path text, approved_at timestamptz, description_en text
 )
 language sql stable security definer set search_path = '' as $$
   select a.code, a.status,
@@ -275,7 +281,8 @@ language sql stable security definer set search_path = '' as $$
     case when shown then p.public_code end,
     case when shown then a.image_width end, case when shown then a.image_height end,
     case when shown then a.display_path end, case when shown then a.texture_path end,
-    case when shown then a.share_path end, case when shown then a.approved_at end
+    case when shown then a.share_path end, case when shown then a.approved_at end,
+    case when shown then a.description_en end
   from public.artworks a
   left join public.profiles p on p.id = a.owner_id
   cross join lateral (select a.status = 'approved' and a.display_path is not null as shown) s
@@ -331,7 +338,8 @@ alter table public.audit_log add constraint audit_log_action_check check (action
   'save_tour', 'save_narration',
   'request_removal', 'cancel_removal', 'delete_own_work',
   'resolve_reports',
-  'approve_edit', 'reject_edit'
+  'approve_edit', 'reject_edit',
+  'import'
 ));
 
 -- Whether the caller may change this account: an active admin, never on their own account (nobody locks or demotes

@@ -83,7 +83,8 @@ export async function loadNarrationEditor(code: string): Promise<NarrationEditor
   const saved = stored.get(code);
   if (!saved) return { work, current: fields(shown), base: "", own: null };
 
-  const own = inCatalog ?? (await fetchPublished()).works.find((w) => w.artwork.code === code)?.artwork;
+  // The database's copy first: an imported work (DB.6) may have been edited there since.
+  const own = (await fetchPublished()).works.find((w) => w.artwork.code === code)?.artwork ?? inCatalog;
   return {
     work,
     current: fields(saved, saved.audioPath),

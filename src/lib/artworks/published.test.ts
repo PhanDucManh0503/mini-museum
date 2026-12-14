@@ -21,6 +21,7 @@ function row(overrides: Partial<PublishedRow> = {}): PublishedRow {
     texture_path: "abc123/v1/texture.webp",
     share_path: "abc123/v1/share.jpg",
     approved_at: "2026-12-13T08:00:00+00:00",
+    description_en: null,
     ...overrides,
   };
 }
@@ -62,6 +63,11 @@ describe("readPublishedRows", () => {
         },
       },
     ]);
+  });
+
+  it("carries the English description of an imported work (DB.6)", () => {
+    const { works } = readPublishedRows([row({ artist_code: null, description_en: "Drawn in pencil" })], URL);
+    expect(works[0]).toMatchObject({ artistCode: null, artwork: { descriptionEn: "Drawn in pencil" } });
   });
 
   it("keeps only the code and status of hidden and removed works", () => {

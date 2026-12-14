@@ -162,7 +162,8 @@ const GUIDE: DataSection = {
     "Trang Tranh (/admin/artworks): tìm tranh theo tên hoặc mã; sửa tên, khu, chất liệu, mô tả; mục \"Ẩn khỏi " +
       "triển lãm\" (hiện lại được bất cứ lúc nào); mục \"Gỡ hẳn\" khi học sinh xin gỡ hoặc tranh vi phạm (không " +
       "hiện lại được, ảnh công khai bị xoá). Mã tranh và mã QR không bao giờ đổi.",
-    "Tranh nhập từ Google Drive chưa sửa được trên web: sửa trong file catalog.json của dự án.",
+    "Tranh nhập từ Google Drive sửa ở trang Tranh như tranh khác khi đã chuyển vào cơ sở dữ liệu " +
+      "(npm run import:supabase); tranh chưa chuyển thì sửa trong file catalog.json của dự án.",
     "Trang Tài khoản (/admin/accounts): xác nhận tài khoản học sinh khi trường đã có phiếu đồng ý của phụ huynh; " +
       "khoá và mở khoá; đổi tên hiển thị; duyệt tên và lời giới thiệu học sinh sửa; xoá tài khoản. Chỉ " +
       "super_admin cấp hoặc thu quyền admin.",

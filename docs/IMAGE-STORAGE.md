@@ -296,6 +296,21 @@ Bản đơn giản của luồng trên, đã chạy cho 37 tranh đầu tiên:
 - Ảnh hiển thị đang nằm trong repo (khoảng 17 MB cho 37 tranh). Có Supabase (DB.6) thì script ghi vào Storage thay cho
   `public/artworks/`.
 
+### Chép sang Supabase (DB.6, bước 1): `npm run import:supabase`
+
+`scripts/import-catalog.mjs` chép tranh của `catalog.json` chưa có trong bảng `artworks` sang Supabase, giữ nguyên mã:
+
+- **Ảnh** lấy từ `public/artworks/` (bản `import:drive` đã làm): `artworks/<mã>/v1/display|texture|share.<đuôi>` như một
+  lần duyệt; ảnh hiển thị được giữ làm ảnh gốc ở `originals/catalog/<mã>/original.<đuôi>`, để "Hiện lại" sau khi ẩn
+  tạo lại được ảnh công khai. Tải ảnh lên trước, ghi dòng sau: lỗi giữa chừng không để lại dòng trỏ tới ảnh thiếu.
+- **Dòng** `artworks`: không chủ (`owner_id` trống), `artist_name` như catalog, trạng thái như catalog,
+  `approved_at` = `createdAt`, thêm `description_en`; một dòng `audit_log` `import` ghi id file Drive.
+- **Chạy lại** bỏ qua mã đã có, không ghi đè: sau khi chép, admin sửa, ẩn, hiện lại tranh ở `/admin/artworks`.
+  Cuối script kiểm mọi tranh của catalog có trong `list_public_artworks()`.
+- **Trang đọc** bản trong Supabase cho mã đã chép; `catalog.json` chỉ dùng cho mã chưa chép (máy chưa có Supabase,
+  CI, project chưa chạy script): `src/lib/artworks/sources.ts`. Thứ tự deploy và chạy script không làm mất tranh.
+- **Bước 2 (chưa làm):** `import:drive` ghi thẳng vào Supabase, rồi bỏ `catalog.json` và `public/artworks/`.
+
 ## Vì sao không đọc ảnh thẳng từ Google Drive
 
 1. **Phòng 3D và quá trình vẽ hỏng:** WebGL và canvas cần đọc pixel, link ảnh Drive không cho (không có CORS).

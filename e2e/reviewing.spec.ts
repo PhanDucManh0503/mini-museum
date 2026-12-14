@@ -46,34 +46,6 @@ async function waitingWork(db: SupabaseClient, ownerId: string) {
   return { code, title };
 }
 
-/**
- * A work on show, as an admin's approval leaves it (decide in src/lib/admin/review/apply.ts), with its public pictures
- * in place.
- */
-async function workOnShow(db: SupabaseClient, ownerId: string) {
-  const { code, title } = await waitingWork(db, ownerId);
-  const picture = readFileSync(`public${shown.find((w) => w.imageUrl.endsWith(".jpg"))!.imageUrl}`);
-  for (const name of ["display.webp", "texture.webp", "share.jpg"]) {
-    const upload = await db.storage
-      .from("artworks")
-      .upload(`${code}/v1/${name}`, picture, { contentType: name.endsWith(".jpg") ? "image/jpeg" : "image/webp" });
-    if (upload.error) throw upload.error;
-  }
-  const approved = await db
-    .from("artworks")
-    .update({
-      status: "approved",
-      image_version: 1,
-      display_path: `${code}/v1/display.webp`,
-      texture_path: `${code}/v1/texture.webp`,
-      share_path: `${code}/v1/share.jpg`,
-      approved_at: new Date().toISOString(),
-    })
-    .eq("code", code);
-  if (approved.error) throw approved.error;
-  return { code, title };
-}
-
 /** The test's work, while it may be on display: hidden again if the test stops before the admin hides it. */
 let made: string | undefined;
 test.afterEach(async () => {
@@ -186,13 +158,29 @@ test("a student edits a work on show: it stays as it was until an admin accepts 
   context,
   baseURL,
 }) => {
-  test.setTimeout(90_000);
+  // Approving and accepting make public pictures with sharp: more than the default 30 s on a CI machine.
+  test.setTimeout(120_000);
   const db = secretClient();
   const student = await signedInAccount(db, baseURL!, { displayName: "Bạn Sửa" });
   const admin = await signedInAccount(db, baseURL!, { role: "admin", displayName: "Cô Duyệt" });
-  const { code, title } = await workOnShow(db, student.id);
+  const { code, title } = await waitingWork(db, student.id);
   made = code;
   const edited = `${title} sửa`;
+  // A visitor opens the work's page until it shows `name`: a render that started before an admin's change may be
+  // served for a few seconds after it (src/lib/artworks/public-pages.ts).
+  const visitorSees = (name: string) =>
+    expect(async () => {
+      await page.goto(`/artworks/${code}`);
+      await expect(page.getByRole("heading", { level: 1, name })).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
+
+  // On show the way every work gets there: an admin approves it (seeding it as approved would skip the cache refresh).
+  await context.addCookies(admin.cookies);
+  await page.goto("/admin");
+  const approve = page.getByRole("form", { name: `Duyệt tranh ${title}` });
+  await approve.getByRole("button", { name: "Duyệt" }).click();
+  await expect(approve).toHaveCount(0, { timeout: 60_000 });
+  await context.clearCookies();
 
   // The student sends an edit of the title.
   await context.addCookies(student.cookies);
@@ -205,8 +193,7 @@ test("a student edits a work on show: it stays as it was until an admin accepts 
 
   // Visitors still see the version on show.
   await context.clearCookies();
-  await page.goto(`/artworks/${code}`);
-  await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+  await visitorSees(title);
 
   // The admin accepts it from the list of edits on /admin.
   await context.addCookies(admin.cookies);
@@ -220,11 +207,7 @@ test("a student edits a work on show: it stays as it was until an admin accepts 
   const saved = await db.from("artworks").select("title, status").eq("code", code).single();
   expect(saved.data).toEqual({ title: edited, status: "approved" });
 
-  // Visitors see the edit. A render that started before the change may be served for a few seconds
-  // (src/lib/artworks/public-pages.ts), so look again until it is gone.
+  // Visitors see the edit.
   await context.clearCookies();
-  await expect(async () => {
-    await page.goto(`/artworks/${code}`);
-    await expect(page.getByRole("heading", { level: 1, name: edited })).toBeVisible({ timeout: 2_000 });
-  }).toPass({ timeout: 30_000 });
+  await visitorSees(edited);
 });

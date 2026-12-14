@@ -274,9 +274,24 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Phần đầu (13/12/2026, cùng P3.3): `repository.ts` gộp tranh trong `catalog.json` với tranh học sinh đã duyệt, đọc
     qua `list_public_artworks()` (khóa công khai, chỉ trả cột người xem được thấy; tranh ẩn/gỡ chỉ có mã và trạng thái)
     trong `src/lib/artworks/published.ts`. Còn: chuyển 37 tranh của catalog vào bảng (DB.6) rồi bỏ `catalog.json`.
+  - Bước 1 (14/12/2026, cùng DB.6): mã nào có trong cơ sở dữ liệu thì bản trong đó thắng, kể cả khi admin đã ẩn;
+    `catalog.json` chỉ dùng cho mã chưa chép (`src/lib/artworks/sources.ts`, có unit test). Proxy và bước tour hỏi cơ sở
+    dữ liệu trước; Supabase lỗi thì mã của catalog vẫn mở được. Còn (bước 2): bỏ `catalog.json`, sau khi project thật
+    đã chép xong.
 - [ ] **DB.6** · _nhantrnh_ · **Nhập tác phẩm của P1.1 vào cơ sở dữ liệu** ([luồng nhập](IMAGE-STORAGE.md#luồng-nhập-tranh-có-sẵn-từ-google-drive)):
   đổi `scripts/import-drive.mjs` từ ghi `catalog.json` + `public/artworks/` sang ghi bảng `artworks` + Storage; giữ
   nguyên mã 6 ký tự đang có để QR đã in vẫn mở được. Cần: P1.1, DB.5.
+  - Bước 1 (14/12/2026): `npm run import:supabase` (`scripts/import-catalog.mjs`) chép 37 tranh của `catalog.json` sang
+    bảng `artworks` và kho ảnh, giữ mã; chạy lại bỏ qua mã đã có
+    ([cách làm](IMAGE-STORAGE.md#chép-sang-supabase-db6-bước-1-npm-run-importsupabase)). Thêm cột `description_en`.
+    `/admin/artworks` hiện tranh đã chép như tranh khác (người vẽ "Ẩn danh (nhập từ Drive)").
+  - Test: job Supabase của CI chạy script hai lần (lần hai không chép gì) rồi luồng e2e `imported` (người xem nhận bản
+    trong Supabase; admin ẩn → link hiện thông báo dù `catalog.json` ghi đã duyệt; hiện lại tạo ảnh từ ảnh gốc đã chép).
+  - **Cần làm trên project thật (Mạnh):** chạy lại `supabase/schema.sql`, rồi `npm run import:supabase` với khoá của
+    project (`-- --dry-run` để xem trước), xem `/gallery` đủ 37 tranh.
+  - Còn (bước 2): `import:drive` ghi thẳng vào Supabase; bỏ `catalog.json`, `public/artworks/` và tour viết sẵn trong
+    `catalog.ts`; e2e thường cần dữ liệu khác thay `catalog.json`. Ảnh quá trình vẽ của 1 tranh vẫn lấy từ catalog tới
+    QV.4.
 - [ ] **DB.7. Sao lưu:** bật sao lưu tự động hoặc lịch xuất dữ liệu định kỳ; thử khôi phục một lần.
 - [ ] **DB.8. Không để project ngủ:** gói miễn phí tự tạm dừng sau 7 ngày không ai truy cập, làm mã QR đã in không mở
   được. Nâng gói Pro trong thời gian triển lãm hoặc đặt lịch gọi định kỳ.

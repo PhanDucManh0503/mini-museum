@@ -1,6 +1,7 @@
 /**
- * Works posted by students (P2.4) and approved by an admin (P3.3), as visitors see them: the first part of DB.5.
- * The 37 works imported from Drive stay in catalog.json until DB.6; repository.ts puts both together.
+ * The works in the database, as visitors see them (DB.5): those students posted (P2.4) and an admin approved (P3.3),
+ * and the ones imported from catalog.json by `npm run import:supabase` (DB.6). repository.ts puts them together with
+ * catalog.json, whose works still show where the import has not run (a fresh checkout, CI, a project not yet filled).
  *
  * Read as an anonymous visitor through list_public_artworks() in supabase/schema.sql, so the answer never depends on
  * who is signed in and holds nothing a visitor may not see.
@@ -30,6 +31,8 @@ export type PublishedRow = {
   texture_path: string | null;
   share_path: string | null;
   approved_at: string | null;
+  /** Missing before schema.sql is run again for DB.6. */
+  description_en?: string | null;
 };
 
 export type Published = {
@@ -61,6 +64,7 @@ export function readPublishedRows(rows: PublishedRow[], supabaseUrl: string): Pu
       fandom: row.fandom ?? undefined,
       artistName: row.artist_name,
       description: row.description ?? undefined,
+      descriptionEn: row.description_en ?? undefined,
       narration: row.narration ?? undefined,
       imageUrl: row.display_path && publicImageUrl(supabaseUrl, row.display_path),
       imageWidth: row.image_width,
@@ -109,19 +113,23 @@ export async function publishedCodeStatus(code: string): Promise<PageStatus | nu
   return toPageStatus(row?.status);
 }
 
-/** Which of these codes are approved published works: one small lookup, for the tour's steps in src/proxy.ts. */
-export async function approvedPublishedCodes(codes: string[]): Promise<Set<string>> {
+/**
+ * What each of these codes opens now, for those the database has: one small lookup, for the tour's steps in
+ * src/proxy.ts. A code it does not have is left out (a catalog work not imported yet, or no work at all).
+ */
+export async function publishedStatuses(codes: string[]): Promise<Map<string, PageStatus>> {
+  const statuses = new Map<string, PageStatus>();
   const valid = codes.filter((c) => ArtworkCodeSchema.safeParse(c).success);
   const supabase = anonSupabase();
-  if (!supabase || valid.length === 0) return new Set();
-  const { data, error } = await supabase
-    .rpc("list_public_artworks")
-    .select("code")
-    .eq("status", "approved")
-    .in("code", valid);
-  if (error && missingFunction(error)) return new Set();
+  if (!supabase || valid.length === 0) return statuses;
+  const { data, error } = await supabase.rpc("list_public_artworks").select("code, status").in("code", valid);
+  if (error && missingFunction(error)) return statuses;
   if (error) throw new Error(`Could not look up the tour's works: ${error.message}`);
-  return new Set((Array.isArray(data) ? data : []).map((r: { code: string }) => r.code));
+  for (const r of (Array.isArray(data) ? data : []) as { code: string; status: string }[]) {
+    const status = toPageStatus(r.status);
+    if (status) statuses.set(r.code, status);
+  }
+  return statuses;
 }
 
 /**
