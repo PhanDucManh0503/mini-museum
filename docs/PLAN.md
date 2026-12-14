@@ -755,8 +755,8 @@ trợ 3D vẫn dùng bản 2D.
   đứng xem không quá 2 m) thì hiện thẻ "Trước mặt bạn" có nút "Nghe thuyết minh"; khung thông tin tranh cũng có nút này;
   dưới mỗi tranh có nút loa "Nghe" (bấm lại thành "Dừng"; bấm từ xa thì đi tới rồi nghe). Không tự phát. Lời đọc như
   tour nhưng bỏ lời dẫn riêng của tour; quay đi hay đi chỗ khác thì dừng. (`src/lib/gallery-3d/facing.ts`)
-- [ ] **3D.7. Học sinh tự thu âm giới thiệu tranh của mình** ngay trong form đăng tranh (P2.4): ghi âm trên trình
-  duyệt, nghe lại, gửi kèm tranh, admin duyệt cùng tranh.
+- [ ] **3D.7** · _nhantrnh_ · **Học sinh tự thu âm giới thiệu tranh của mình** ngay trong form đăng tranh (P2.4):
+  ghi âm trên trình duyệt, nghe lại, gửi kèm tranh, admin duyệt cùng tranh.
   - Ghi chú (13/12/2026): cột `artworks.audio_path` đã chừa sẵn. File nên vào kho riêng tư cùng ảnh gốc, duyệt xong mới
     công khai (như ảnh). Ghi âm trên trình duyệt: Chrome ra `webm`, Safari ra `mp4`. Thuyết minh admin đặt ở
     `/admin/narration` (P3.7) vẫn thay được bản của học sinh.
