@@ -45,8 +45,8 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
   (`CONTACT_EMAIL`, P2.2).
 - **Thử bằng tay:** dán link vào Zalo, Facebook (P1.4); in nhãn A4 và quét QR (P1.5); điện thoại thật cho trang web,
   phòng 3D, căn ảnh (P1.10, 3D.2, QV.7).
-- **Việc code còn mở:** chuyển 37 tranh vào Supabase (DB.5, DB.6); ảnh quá trình vẽ trong form (QV.3–QV.5); học sinh tự thu âm (3D.7); tranh tương tự (P4.8, chưa quyết làm);
-  `/rules` link mục lục quá nhỏ trên điện thoại (X2).
+- **Việc code còn mở:** chuyển 37 tranh vào Supabase (DB.5, DB.6); ảnh quá trình vẽ trong form (QV.3–QV.5); học sinh
+  tự thu âm (3D.7); tranh tương tự (P4.8, chưa quyết làm); `/rules` link mục lục quá nhỏ trên điện thoại (X2).
 - **Sau đó:** thử nghiệm với một lớp (P5).
 
 ---|---|---|
@@ -269,12 +269,12 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     nhập sang kho bằng script (DB.6); web không đọc ảnh thẳng từ Drive.
   - Đã có (13/12/2026): kho `originals` (P2.4), `artworks` (P3.3), thêm kho `narrations` cho file thuyết minh (P3.7).
     Kho `process` làm cùng QV.4.
-- [ ] **DB.5. Chuyển `repository.ts` sang đọc Supabase**, giữ nguyên tên và tham số các hàm. Trang và API không cần
+- [ ] **DB.5** · _nhantrnh_ · **Chuyển `repository.ts` sang đọc Supabase**, giữ nguyên tên và tham số các hàm. Trang và API không cần
   sửa. Cần: DB.2, DB.3.
   - Phần đầu (13/12/2026, cùng P3.3): `repository.ts` gộp tranh trong `catalog.json` với tranh học sinh đã duyệt, đọc
     qua `list_public_artworks()` (khóa công khai, chỉ trả cột người xem được thấy; tranh ẩn/gỡ chỉ có mã và trạng thái)
     trong `src/lib/artworks/published.ts`. Còn: chuyển 37 tranh của catalog vào bảng (DB.6) rồi bỏ `catalog.json`.
-- [ ] **DB.6. Nhập tác phẩm của P1.1 vào cơ sở dữ liệu** ([luồng nhập](IMAGE-STORAGE.md#luồng-nhập-tranh-có-sẵn-từ-google-drive)):
+- [ ] **DB.6** · _nhantrnh_ · **Nhập tác phẩm của P1.1 vào cơ sở dữ liệu** ([luồng nhập](IMAGE-STORAGE.md#luồng-nhập-tranh-có-sẵn-từ-google-drive)):
   đổi `scripts/import-drive.mjs` từ ghi `catalog.json` + `public/artworks/` sang ghi bảng `artworks` + Storage; giữ
   nguyên mã 6 ký tự đang có để QR đã in vẫn mở được. Cần: P1.1, DB.5.
 - [ ] **DB.7. Sao lưu:** bật sao lưu tự động hoặc lịch xuất dữ liệu định kỳ; thử khôi phục một lần.
