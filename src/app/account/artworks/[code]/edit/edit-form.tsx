@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useLayoutEffect, useState, type FormEvent } from "react";
 import { T } from "@/components/i18n/t";
 import { finishEdit, saveEdit, startEdit, type EditOutcome, type EditResult } from "@/lib/artworks/edit-actions";
 import { PROCESS_TYPE } from "@/lib/artworks/process";
@@ -61,6 +61,21 @@ export function EditForm({
   const onShow = mode === "propose";
   // A new picture redoes the process photos: the old ones were aligned onto the old picture.
   const redoing = !onShow && (processRedo || picture !== null);
+
+  // Next keeps a page we leave and shows it as it was when we come back (Activity). After a save, coming back must
+  // open the form again, not the "saved" message: reset when the page is hidden.
+  useLayoutEffect(() => {
+    if (!done) return;
+    return () => {
+      setDone(null);
+      setError(null);
+      setPicture(null);
+      setProcessRedo(false);
+      setProcessFrames([]);
+      setVoiceMode("keep");
+      setVoice(null);
+    };
+  }, [done]);
 
   const label: Record<Step, string> = {
     idle: SAVE_LABEL[mode],
