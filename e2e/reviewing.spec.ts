@@ -127,7 +127,11 @@ test("confirming an account and closing a work's reports: each confirmation stay
 
   // "Chờ xác nhận", the tab /admin/accounts opens on: confirming takes the account out of it.
   await page.goto("/admin/accounts");
-  const account = page.getByRole("listitem").filter({ hasText: name });
+  // The card is the item with the button: the confirmation above the list is an item with the name too.
+  const account = page
+    .getByRole("listitem")
+    .filter({ hasText: name })
+    .filter({ has: page.getByRole("button", { name: "Xác nhận" }) });
   await account.getByRole("button", { name: "Xác nhận" }).click();
   await expect(account).toHaveCount(0, { timeout: 30_000 });
   await expect(page.getByRole("status").getByRole("listitem").filter({ hasText: name })).toContainText("Đã xác nhận");
