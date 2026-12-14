@@ -14,7 +14,9 @@ Cho cả người và AI agent. Cách chạy, cấu trúc thư mục: [README.md
 - Không có Prettier. Dòng khoảng 120 ký tự; không format lại cả file (diff lẫn thay đổi thật với đổi định dạng).
 - Trang và API lấy dữ liệu tranh qua `src/lib/artworks/repository.ts`, không đọc thẳng `catalog.json` (sang Supabase,
   DB.5, chỉ file đó đổi). Hàm đọc dữ liệu công khai dùng `"use cache"` với `cacheTag(ARTWORKS_CACHE_TAG)`; dữ liệu
-  riêng một người (vd. `listMyArtworks`) không cache.
+  riêng một người (vd. `listMyArtworks`) không cache. Server Action làm đổi trang công khai thì gọi
+  `publicPagesChanged()` (`src/lib/artworks/public-pages.ts`), không gọi `updateTag` thẳng: hàm này xoá cache thêm
+  một lần sau vài giây, để `/gallery`, tour, phòng 3D không giữ bản render xong ngay sau thay đổi.
 - Mã tranh hay bước tour sai phải trả 404 thật. Với Cache Components, `notFound()` chạy sau khi trang đã gửi 200, nên
   `src/proxy.ts` kiểm tra trước (`artworkPageStatus`, `tourStepExists` trong repository). Route động mới cần 404 khi
   mã sai thì thêm vào `matcher` của proxy.

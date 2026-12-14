@@ -1,11 +1,11 @@
 "use server";
 
-import { refresh, updateTag } from "next/cache";
+import { refresh } from "next/cache";
 import { currentAdmin } from "@/lib/admin/access";
 import { isVoice } from "@/lib/ai/providers";
 import { speakNarration } from "@/lib/ai";
 import { fetchNarrations, narrationAudioUrl } from "@/lib/artworks/narrations";
-import { ARTWORKS_CACHE_TAG } from "@/lib/artworks/repository";
+import { publicPagesChanged } from "@/lib/artworks/public-pages";
 import { ArtworkCodeSchema } from "@/lib/artworks/schema";
 import { serverSupabase, supabaseConfig } from "@/lib/supabase/server";
 import { deleteAudio, saveNarration, startAudioUpload, storeAudio } from "./apply";
@@ -118,7 +118,7 @@ export async function saveNarrationAction(form: FormData): Promise<NarrationStat
   if (result.replacedAudio) await deleteAudio(supabase, [result.replacedAudio]);
 
   // The commentary shows on the work's page, at its tour stop and in the 3D room.
-  updateTag(ARTWORKS_CACHE_TAG);
+  publicPagesChanged();
   refresh();
   return {
     saved: narration.reset

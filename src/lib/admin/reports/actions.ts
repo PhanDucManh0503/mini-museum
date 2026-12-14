@@ -1,11 +1,11 @@
 "use server";
 
-import { refresh, updateTag } from "next/cache";
+import { refresh } from "next/cache";
 import { z } from "zod";
 import { currentAdmin } from "@/lib/admin/access";
 import { REVIEW_NOTE_MAX } from "@/lib/admin/review/form";
 import { manageWork } from "@/lib/admin/works/apply";
-import { ARTWORKS_CACHE_TAG } from "@/lib/artworks/repository";
+import { publicPagesChanged } from "@/lib/artworks/public-pages";
 import { ArtworkCodeSchema } from "@/lib/artworks/schema";
 import { serverSupabase } from "@/lib/supabase/server";
 
@@ -55,7 +55,7 @@ export async function resolveReports(_: ResolveState, form: FormData): Promise<R
       console.error(`[reports] hide: ${hidden.step} failed`, hidden.error ?? "");
       return { error: "Chưa ẩn được tranh, thử lại sau ít phút." };
     }
-    updateTag(ARTWORKS_CACHE_TAG);
+    publicPagesChanged();
   }
 
   const { error } = await supabase.rpc("admin_resolve_reports", { work_code: code });

@@ -1,7 +1,7 @@
 "use server";
 
-import { refresh, updateTag } from "next/cache";
-import { ARTWORKS_CACHE_TAG } from "@/lib/artworks/repository";
+import { refresh } from "next/cache";
+import { publicPagesChanged } from "@/lib/artworks/public-pages";
 import { adminSupabase } from "@/lib/supabase/admin";
 import { serverSupabase } from "@/lib/supabase/server";
 import { currentAdmin } from "@/lib/admin/access";
@@ -40,7 +40,7 @@ export async function changeAccount(_: AccountState, form: FormData): Promise<Ac
     }
   }
 
-  if (CHANGES_PUBLIC_PAGES.has(op.op)) updateTag(ARTWORKS_CACHE_TAG);
+  if (CHANGES_PUBLIC_PAGES.has(op.op)) publicPagesChanged();
   refresh();
   return { done: { op: op.op, message: OP_DONE[op.op] } };
 }

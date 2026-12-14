@@ -1,7 +1,7 @@
 "use server";
 
-import { refresh, updateTag } from "next/cache";
-import { ARTWORKS_CACHE_TAG } from "@/lib/artworks/repository";
+import { refresh } from "next/cache";
+import { publicPagesChanged } from "@/lib/artworks/public-pages";
 import { serverSupabase } from "@/lib/supabase/server";
 import { currentAdmin } from "@/lib/admin/access";
 import { saveTour, type SaveTourResult } from "./apply";
@@ -36,7 +36,7 @@ export async function saveTourAction(_: TourState, form: FormData): Promise<Tour
   }
 
   // The tour shows on public pages: /tour, the exhibition's order, the printed labels' numbers and the 3D room.
-  updateTag(ARTWORKS_CACHE_TAG);
+  publicPagesChanged();
   refresh();
   return { saved: "Đã lưu tour. Trang tour, số trên nhãn và thứ tự trong phòng 3D đã cập nhật." };
 }

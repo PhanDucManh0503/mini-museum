@@ -545,8 +545,9 @@ unit test trong `src/lib/admin/`, e2e `e2e/admin.spec.ts`. **Chưa thử với t
     trang tranh (prefetch từ trang admin) đọc dữ liệu trước khi ẩn nhưng xong sau `updateTag`; cache trang của Next
     lấy giờ ghi làm mốc nên giữ bản đó như bản mới, tới khi hết hạn (cỡ một giờ). Đã sửa: proxy đọc trạng thái tranh
     trong cơ sở dữ liệu ở mỗi request, tranh ẩn hay gỡ thì chuyển sang `/khong-trung-bay/<lý do>` (trang tĩnh, không
-    đọc dữ liệu); mở thẳng trang đó thì 404 (`src/lib/artworks/page-status.ts`). Còn: `/gallery`, tour và phòng 3D vẫn
-    có thể hiện tên tranh vừa ẩn trong lúc đó (ảnh đã bị xoá); chưa báo lỗi lên Next.js.
+    đọc dữ liệu); mở thẳng trang đó thì 404 (`src/lib/artworks/page-status.ts`). `/gallery`, tour và phòng 3D: mọi
+    action đổi trang công khai gọi `publicPagesChanged()`, xoá cache ngay và thêm một lần sau 5 giây (`after()`), khi
+    các lượt render dở dang đã xong (`src/lib/artworks/public-pages.ts`). Còn: chưa báo lỗi lên Next.js.
 
 ---
 

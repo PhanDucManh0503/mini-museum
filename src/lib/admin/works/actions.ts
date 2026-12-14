@@ -1,7 +1,7 @@
 "use server";
 
-import { refresh, updateTag } from "next/cache";
-import { ARTWORKS_CACHE_TAG } from "@/lib/artworks/repository";
+import { refresh } from "next/cache";
+import { publicPagesChanged } from "@/lib/artworks/public-pages";
 import { serverSupabase } from "@/lib/supabase/server";
 import { currentAdmin } from "@/lib/admin/access";
 import { manageWork, type WorkResult } from "./apply";
@@ -29,7 +29,7 @@ export async function changeWork(_: WorkState, form: FormData): Promise<WorkStat
   }
 
   // Every change here shows on public pages (the exhibition, the work's page, the 3D room).
-  updateTag(ARTWORKS_CACHE_TAG);
+  publicPagesChanged();
   refresh();
   return { done: { op: op.op, code: result.code, message: WORK_DONE[op.op] } };
 }

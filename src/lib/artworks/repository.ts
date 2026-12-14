@@ -6,7 +6,7 @@
  * Commentaries admins set on /admin/narration (./narrations, P3.7) replace a work's own, whichever source it is from.
  *
  * Every public read is wrapped in "use cache" and tagged "artworks", so approving, hiding or editing a work can
- * refresh pages with revalidateTag("artworks"). The one exception is listMyArtworks: a student's own works, read
+ * refresh pages with publicPagesChanged() (./public-pages.ts). The one exception is listMyArtworks: a student's own works, read
  * per request and never cached, so one child's list can never be served to another.
  */
 import { cacheLife, cacheTag } from "next/cache";
