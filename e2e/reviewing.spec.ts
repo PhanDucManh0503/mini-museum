@@ -12,9 +12,10 @@ import { secretClient, signedInAccount } from "./supabase";
 /**
  * A work waiting for review, as a finished upload leaves it (finishSubmission in src/lib/artworks/actions.ts): the
  * posting itself is e2e/posting.spec.ts. Sent a week ago, so it stays near the top of the queue (oldest first, 30
- * shown) even when earlier runs left works waiting in the same database.
+ * shown) even when earlier runs left works waiting in the same database. `steps` drawing-process photos (QV.4) are
+ * stored next to it, as the posting form leaves them: here darker copies of the picture, which has the same shape.
  */
-async function waitingWork(db: SupabaseClient, ownerId: string) {
+async function waitingWork(db: SupabaseClient, ownerId: string, steps = 0) {
   const picture = shown.find((w) => w.imageUrl.endsWith(".jpg"))!;
   const bytes = readFileSync(`public${picture.imageUrl}`);
   const { width, height } = await sharp(bytes).metadata();
@@ -33,12 +34,20 @@ async function waitingWork(db: SupabaseClient, ownerId: string) {
   const path = `${ownerId}/${row.data.id}/original.jpg`;
   const upload = await db.storage.from("originals").upload(path, bytes, { contentType: "image/jpeg" });
   if (upload.error) throw upload.error;
+  for (let step = 1; step <= steps; step++) {
+    const photo = await sharp(bytes).modulate({ brightness: 0.4 + 0.2 * step }).jpeg().toBuffer();
+    const stored = await db.storage
+      .from("originals")
+      .upload(`${ownerId}/${row.data.id}/process-${step}.jpg`, photo, { contentType: "image/jpeg" });
+    if (stored.error) throw stored.error;
+  }
   const finished = await db
     .from("artworks")
     .update({
       original_path: path,
       image_width: width,
       image_height: height,
+      process_steps: steps,
       submitted_at: new Date(Date.now() - 7 * 86_400_000).toISOString(),
     })
     .eq("id", row.data.id);
@@ -63,7 +72,7 @@ test("an admin approves a waiting work, which joins the exhibition; hidden, its 
   const db = secretClient();
   const student = await signedInAccount(db, baseURL!, { displayName: "Bạn Vẽ" });
   const admin = await signedInAccount(db, baseURL!, { role: "admin", displayName: "Cô Duyệt" });
-  const { code, title } = await waitingWork(db, student.id);
+  const { code, title } = await waitingWork(db, student.id, 2);
   made = code;
   const onGallery = page.locator(`a[href="/artworks/${code}"]`);
 
@@ -71,9 +80,16 @@ test("an admin approves a waiting work, which joins the exhibition; hidden, its 
   await page.goto(`/artworks/${code}`);
   await expect(page.getByRole("heading", { level: 1, name: "Không tìm thấy trang này" })).toBeVisible();
 
-  // The admin approves it from the queue.
+  // The admin sees the drawing-process photos the student sent (QV.5), and approves it from the queue.
   await context.addCookies(admin.cookies);
   await page.goto("/admin");
+  const process = page.getByRole("region", { name: `Quá trình vẽ của ${title}` });
+  for (const step of [1, 2]) {
+    const photo = process.getByRole("img", { name: `${title}: bước ${step}` });
+    await expect(photo).toBeVisible();
+    // Loaded through its short-lived link, not a broken image.
+    await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  }
   const review = page.getByRole("form", { name: `Duyệt tranh ${title}` });
   await review.getByRole("button", { name: "Duyệt" }).click();
   // The page refreshes once the pictures are made: the work leaves the queue, and the confirmation stays above it.
@@ -90,6 +106,13 @@ test("an admin approves a waiting work, which joins the exhibition; hidden, its 
   await onGallery.first().click();
   await expect(page).toHaveURL(new RegExp(`/artworks/${code}$`));
   await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+  // With its drawing process: the photos made public on approval play before the finished picture.
+  // (Found by address: the viewer plays on its own, and only the step on screen has a name.)
+  await page.getByRole("button", { name: "Xem quá trình vẽ · 3 bước" }).click();
+  for (const step of [1, 2]) {
+    const photo = page.locator(`img[src$="/storage/v1/object/public/artworks/${code}/v1/process-${step}.webp"]`);
+    await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  }
 
   // The admin hides it from the works page.
   await context.addCookies(admin.cookies);

@@ -1,5 +1,6 @@
 import { serverSupabase } from "@/lib/supabase/server";
 import { loadNotes, type AiNote } from "./ai";
+import { processPaths } from "@/lib/artworks/process";
 import type { MediumId, ThemeId } from "@/lib/artworks/schema";
 
 /**
@@ -22,6 +23,11 @@ export type QueueItem = {
   artist: { displayName: string; publicCode: string } | null;
   /** A link to the original that works for 10 minutes; null if it could not be made. */
   imageUrl: string | null;
+  /**
+   * The drawing-process photos the student sent (QV.5), in order, aligned onto the picture: links that work for 10
+   * minutes, the evidence that the student drew it. Empty if there are none, or if any link could not be made.
+   */
+  processUrls: string[];
   /** The AI's kept look at this picture (P4.3), if it has had one. */
   aiNote: AiNote | null;
 };
@@ -40,6 +46,7 @@ type QueueRow = {
   fandom: string | null;
   description: string | null;
   original_path: string;
+  process_steps: number;
   image_width: number | null;
   image_height: number | null;
   submitted_at: string;
@@ -53,7 +60,8 @@ export async function loadQueue(): Promise<QueueItem[]> {
   const { data, error } = await supabase
     .from("artworks")
     .select(
-      "id, code, title, theme, medium, fandom, description, original_path, image_width, image_height, submitted_at, " +
+      "id, code, title, theme, medium, fandom, description, original_path, process_steps, image_width, image_height, " +
+        "submitted_at, " +
         "owner:profiles!owner_id(display_name, public_code)",
     )
     .eq("status", "pending")
@@ -65,10 +73,11 @@ export async function loadQueue(): Promise<QueueItem[]> {
   const rows = data ?? [];
   if (rows.length === 0) return [];
 
+  const steps = new Map(rows.map((r) => [r.id, processPaths(r.original_path, r.process_steps)]));
   const { data: links, error: linkError } = await supabase.storage
     .from("originals")
     .createSignedUrls(
-      rows.map((r) => r.original_path),
+      rows.flatMap((r) => [r.original_path, ...steps.get(r.id)!]),
       LINK_SECONDS,
     );
   if (linkError) console.error("[queue] picture links failed", linkError.message);
@@ -91,6 +100,12 @@ export async function loadQueue(): Promise<QueueItem[]> {
     submittedAt: r.submitted_at,
     artist: r.owner ? { displayName: r.owner.display_name, publicCode: r.owner.public_code } : null,
     imageUrl: linkOf.get(r.original_path) ?? null,
+    processUrls: allOrNone(steps.get(r.id)!.map((path) => linkOf.get(path))),
     aiNote: notes.get(r.id) ?? null,
   }));
+}
+
+/** Every step or none: a process with a step missing would mislead more than no process at all. */
+function allOrNone(links: (string | null | undefined)[]): string[] {
+  return links.every((l): l is string => !!l) ? links : [];
 }

@@ -32,7 +32,7 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
 | 4 | Tích hợp AI | Xong phần chính: kiểm tranh, gợi ý khi đăng, sửa lời giới thiệu, dịch, giọng đọc, trợ lý. Còn tranh tương tự (P4.8, chưa quyết làm) |
 | 5 | Thử nghiệm với học sinh | Chưa bắt đầu: cần deploy (P1.9) và bản quy định đã duyệt (P2.2) |
 | 3D | Phòng tranh 3D | Xong bản dùng được: sảnh và 4 khu, tham quan nhiều người (3D.12), tour nhóm chỉ giáo viên dẫn (3D.13). Còn đo và thử trên điện thoại thật (3D.1, 3D.2, cả lớp cùng lúc), học sinh tự thu âm (3D.7) |
-| QV | Quá trình vẽ | Đã có trong triển lãm (1 tranh) và trong form đăng tranh: học sinh thêm tới 5 ảnh, tự căn khớp, lưu và lên triển lãm khi duyệt (QV.3, QV.4, QV.6). Còn admin xem quá trình khi duyệt (QV.5), thử trên điện thoại thật (QV.7) |
+| QV | Quá trình vẽ | Đã có trong triển lãm (1 tranh) và trong form đăng tranh: học sinh thêm tới 5 ảnh, tự căn khớp, lưu và lên triển lãm khi duyệt (QV.3, QV.4, QV.6). Admin xem các bước khi duyệt (QV.5). Còn thử trên điện thoại thật (QV.7) |
 
 **Còn lại** (14/12/2026). Chi tiết ở từng mục bên dưới.
 
@@ -46,9 +46,9 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
   (`CONTACT_EMAIL`, P2.2).
 - **Thử bằng tay:** dán link vào Zalo, Facebook (P1.4); in nhãn A4 và quét QR (P1.5); điện thoại thật cho trang web,
   phòng 3D, căn ảnh (P1.10, 3D.2, QV.7).
-- **Việc code còn mở:** bỏ `catalog.json` sau khi đã chép tranh trên project thật (DB.5, DB.6 bước 2); admin xem quá
-  trình vẽ khi duyệt (QV.5); học sinh tự thu âm (3D.7); AI xem ảnh mới và học sinh tự huỷ bản sửa (phần thêm của
-  P2.11); tranh tương tự (P4.8, chưa quyết làm).
+- **Việc code còn mở:** bỏ `catalog.json` sau khi đã chép tranh trên project thật (DB.5, DB.6 bước 2); học sinh tự
+  thu âm (3D.7); AI xem ảnh mới và học sinh tự huỷ bản sửa (phần thêm của P2.11); ảnh quá trình vẽ trong form sửa tranh
+  (QV.3); tranh tương tự (P4.8, chưa quyết làm).
 - **Sau đó:** thử nghiệm với một lớp (P5).
 
 ---
@@ -939,8 +939,14 @@ vẽ.
     cạnh `display.webp`; trang và phòng 3D đọc qua `processFrames` như tranh của catalog
     ([cách lưu](IMAGE-STORAGE.md#sắp-xếp-file-trong-storage)). Test: `test:db` (người xem thấy số bước của tranh đang
     trưng bày, tranh ẩn thì 0), unit test tạo ảnh khi duyệt, e2e `posting` (ảnh quá trình tải lên và được ghi).
-- [ ] **QV.5** · _nhantrnh_ · **Admin xem quá trình vẽ khi duyệt tranh** (P3.2), dùng làm bằng chứng tự vẽ. Cần: QV.4 (đã xong): ảnh ở
-  `processPaths()` trong `src/lib/artworks/process.ts`, hàng chờ duyệt cấp link xem tạm như ảnh tranh.
+- [x] **QV.5** · _nhantrnh_ · **Admin xem quá trình vẽ khi duyệt tranh** (P3.2), dùng làm bằng chứng tự vẽ. Cần: QV.4.
+  - Đã làm (14/12/2026): hàng chờ duyệt ở `/admin` cấp link xem tạm 10 phút cho cả ảnh quá trình
+    (`src/lib/admin/review/read.ts`; thiếu một link thì không hiện bước nào, tránh quá trình bị hổng giữa chừng). Mỗi
+    tranh có ảnh quá trình hiện dãy "Bước 1…N" (bấm mở ảnh lớn) và mục "Xem tranh hiện dần như người xem sẽ thấy"
+    (`src/app/admin/queue-process.tsx`). Test: e2e `reviewing` cho tranh chờ duyệt có 2 ảnh quá trình; admin thấy cả
+    hai ảnh tải được, duyệt xong người xem mở "Xem quá trình vẽ · 3 bước" và ảnh công khai `process-k.webp` tải được.
+  - Chưa có: bản sửa tranh đang trưng bày (P2.11) chưa mang ảnh quá trình, nên mục "Bản sửa chờ duyệt" không có phần
+    này; AI kiểm tranh (P4.3) chưa xem ảnh quá trình.
 - [x] **QV.6** · _nhantrnh_ · **Hướng dẫn chụp** ngay trong form: chụp thẳng từ trên xuống, đủ cả tờ giấy, cùng một chỗ
   sáng, không đèn flash (chụp kiểu này thì căn gần như tự động).
   - Đã làm (14/12/2026): mục "Cách chụp để ảnh tự khớp" (mở ra xem) trong phần ảnh quá trình vẽ: chụp thẳng từ trên

@@ -17,6 +17,7 @@ import { serverSupabase } from "@/lib/supabase/server";
 import { ActionNotices } from "./action-notices";
 import { AdminNav } from "./admin-nav";
 import { AiNoteBox } from "./ai-note";
+import { QueueProcess } from "./queue-process";
 import { AlertList, Kpi, Legend, Section, ToneIcon } from "./dashboard/parts";
 import { EditReviewForm } from "./edit-review-form";
 import { ReviewForm } from "./review-form";
@@ -181,6 +182,13 @@ function QueueCard({ item, aiOn, now }: { item: QueueItem; aiOn: boolean; now: s
         ) : (
           <p className="rounded-lg bg-wall-deep p-6 text-sm text-ink-soft">Chưa mở được ảnh, tải lại trang để thử lại.</p>
         )}
+        <QueueProcess
+          steps={item.processUrls}
+          picture={item.imageUrl}
+          width={item.width}
+          height={item.height}
+          title={item.title}
+        />
       </div>
       <div>
         <h3 className="font-display text-lg font-semibold">{item.title}</h3>
