@@ -16,7 +16,8 @@ import { ARTWORKS, TOUR } from "./catalog";
 import { collectionSlug } from "./collections";
 import { fetchNarrations, withNarration } from "./narrations";
 import { isArtworkRowStatus, type ArtworkRowStatus } from "./owner-status";
-import { approvedPublishedCodes, fetchPublished, publishedCodeExists } from "./published";
+import { toPageStatus, type PageStatus } from "./page-status";
+import { approvedPublishedCodes, fetchPublished, publishedCodeStatus } from "./published";
 import { normalizeForSearch } from "./search";
 import { thumbPath } from "./thumbnail";
 import { fetchTour, resolveStops } from "./tours";
@@ -284,17 +285,19 @@ export async function listPublicCodes(): Promise<string[]> {
 }
 
 /**
- * Whether a work's page or a tour step exists, for src/proxy.ts. With Cache Components a page's own notFound() runs
- * after the page has started streaming with a 200, so a mistyped code on a printed label would answer 200; the proxy
- * asks here first and answers 404 before anything is sent. Uncached and cheap on purpose: a catalog code is answered
- * from memory, any other is one lookup by code in Supabase, never a full read.
+ * What a work's link opens, for src/proxy.ts: its page, the notice for a hidden or removed work, or (null) a 404.
+ * With Cache Components a page's own notFound() runs after the page has started streaming with a 200, so a mistyped
+ * code on a printed label would answer 200; and a cached page can still show a work an admin has just hidden (see
+ * ./page-status.ts). So the proxy asks here first, on every request. Uncached and cheap on purpose: a catalog code is
+ * answered from memory, any other is one lookup by code in Supabase, never a full read.
  */
-export async function artworkPageExists(code: string): Promise<boolean> {
+export async function artworkPageStatus(code: string): Promise<PageStatus | null> {
   const inCatalog = ARTWORKS.find((a) => a.code === code);
-  if (inCatalog) return inCatalog.status !== "pending" && inCatalog.status !== "rejected";
-  return publishedCodeExists(code);
+  if (inCatalog) return toPageStatus(inCatalog.status);
+  return publishedCodeStatus(code);
 }
 
+/** Whether a tour step exists, for src/proxy.ts (same reason as artworkPageStatus). */
 export async function tourStepExists(step: string): Promise<boolean> {
   if (!/^[1-9]\d*$/.test(step)) return false;
   const n = Number(step);

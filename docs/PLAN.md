@@ -541,6 +541,12 @@ unit test trong `src/lib/admin/`, e2e `e2e/admin.spec.ts`. **Chưa thử với t
     quy tắc và unit test ở `src/lib/admin/notices.ts`, giữ 5 dòng mới nhất). Áp dụng cho hàng chờ duyệt, `/admin/reports`
     (báo cáo đã đóng rời danh sách) và `/admin/accounts` (vd. xác nhận tài khoản ở "Chờ xác nhận", xoá tài khoản).
     Luồng `reviewing` có thêm test xác nhận tài khoản và đóng báo cáo.
+  - Test tìm ra (CI, 14/12/2026, chập chờn): admin vừa ẩn tranh, người xem mở link cũ vẫn thấy tranh. Một lượt render
+    trang tranh (prefetch từ trang admin) đọc dữ liệu trước khi ẩn nhưng xong sau `updateTag`; cache trang của Next
+    lấy giờ ghi làm mốc nên giữ bản đó như bản mới, tới khi hết hạn (cỡ một giờ). Đã sửa: proxy đọc trạng thái tranh
+    trong cơ sở dữ liệu ở mỗi request, tranh ẩn hay gỡ thì chuyển sang `/khong-trung-bay/<lý do>` (trang tĩnh, không
+    đọc dữ liệu); mở thẳng trang đó thì 404 (`src/lib/artworks/page-status.ts`). Còn: `/gallery`, tour và phòng 3D vẫn
+    có thể hiện tên tranh vừa ẩn trong lúc đó (ảnh đã bị xoá); chưa báo lỗi lên Next.js.
 
 ---
 

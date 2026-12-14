@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, EyeOff } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { ArtworkActions } from "@/components/artwork-actions";
 import { ArtworkCard } from "@/components/artwork-card";
 import { ArtworkView } from "@/components/artwork-view";
@@ -10,6 +10,7 @@ import { ReportButton } from "@/components/report-button";
 import { SrName } from "@/components/i18n/sr-name";
 import { T } from "@/components/i18n/t";
 import { TourKeys } from "@/components/tour-keys";
+import { WorkUnavailable } from "@/components/work-unavailable";
 import { getArtworkByCode, getExhibitionOrder, listArtworks, listPublicCodes } from "@/lib/artworks/repository";
 import { summarizeArtwork, themeText } from "@/lib/artworks/schema";
 import { artworkPath } from "@/lib/site";
@@ -55,7 +56,7 @@ export default async function ArtworkPage({ params }: PageProps<"/artworks/[code
   const result = await getArtworkByCode(code);
 
   if (result.kind === "not_found") notFound();
-  if (result.kind === "unavailable") return <Unavailable reason={result.reason} />;
+  if (result.kind === "unavailable") return <WorkUnavailable reason={result.reason} />;
 
   const { artwork } = result;
   const [order, sameSection] = await Promise.all([getExhibitionOrder(), listArtworks({ theme: artwork.theme })]);
@@ -149,34 +150,5 @@ function NeighbourLink({ href, number, title, dir }: { href: string; number: num
       </span>
       {next && <ArrowRight aria-hidden className="size-4 shrink-0" />}
     </Link>
-  );
-}
-
-/** Shown for links and printed QR codes of works that were taken off display. */
-function Unavailable({ reason }: { reason: "hidden" | "removed" }) {
-  return (
-    <div className="mx-auto flex max-w-xl flex-col items-center px-4 py-24 text-center">
-      <EyeOff aria-hidden className="size-10 text-ink-soft" />
-      <h1 className="mt-4 font-display text-3xl font-bold">
-        <T vi="Tác phẩm này hiện không được trưng bày" en="This work is not on display" />
-      </h1>
-      <p className="mt-3 text-ink-soft">
-        {reason === "removed" ? (
-          <T vi="Tác phẩm đã được gỡ khỏi triển lãm." en="It has been taken out of the exhibition." />
-        ) : (
-          <T
-            vi="Tác phẩm đang tạm ẩn và có thể sẽ được trưng bày lại sau."
-            en="It is hidden for now and may be shown again later."
-          />
-        )}{" "}
-        <T vi="Mời bạn xem các tác phẩm khác trong triển lãm." en="Have a look at the other works in the exhibition." />
-      </p>
-      <Link
-        href="/gallery"
-        className="mt-8 rounded-full bg-accent px-6 py-3 font-semibold text-white transition hover:bg-accent/90"
-      >
-        <T vi="Về khu triển lãm" en="Back to the exhibition" />
-      </Link>
-    </div>
   );
 }

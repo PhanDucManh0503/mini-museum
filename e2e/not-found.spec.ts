@@ -8,6 +8,8 @@ test("a mistyped code is a real 404, the very first time it is asked for", async
   expect((await request.get(`/artworks/${code}`)).status()).toBe(404);
   expect((await request.get(`/api/artworks/${code}/qr`)).status()).toBe(404);
   expect((await request.get("/tour/999")).status()).toBe(404);
+  // The notice for a work off display is reached only through that work's link (src/proxy.ts).
+  expect((await request.get("/khong-trung-bay/hidden")).status()).toBe(404);
   await page.goto(`/artworks/${code}`);
   await expect(page.getByRole("heading", { level: 1, name: "Không tìm thấy trang này" })).toBeVisible();
 });

@@ -16,8 +16,11 @@ Cho cả người và AI agent. Cách chạy, cấu trúc thư mục: [README.md
   DB.5, chỉ file đó đổi). Hàm đọc dữ liệu công khai dùng `"use cache"` với `cacheTag(ARTWORKS_CACHE_TAG)`; dữ liệu
   riêng một người (vd. `listMyArtworks`) không cache.
 - Mã tranh hay bước tour sai phải trả 404 thật. Với Cache Components, `notFound()` chạy sau khi trang đã gửi 200, nên
-  `src/proxy.ts` kiểm tra trước (`artworkPageExists`, `tourStepExists` trong repository). Route động mới cần 404 khi
+  `src/proxy.ts` kiểm tra trước (`artworkPageStatus`, `tourStepExists` trong repository). Route động mới cần 404 khi
   mã sai thì thêm vào `matcher` của proxy.
+- Tranh đã ẩn hay gỡ: proxy đọc trạng thái trong cơ sở dữ liệu ở mỗi request và chuyển link sang
+  `/khong-trung-bay/<lý do>` (trang không đọc dữ liệu), không dựa vào trang tranh đã cache: Next có thể giữ một bản
+  render xong ngay sau khi admin ẩn tranh (`src/lib/artworks/page-status.ts`).
 - **Mã tác phẩm (6 ký tự) không bao giờ đổi** (nằm trong mã QR đã in): đổi tên, ảnh hay trạng thái vẫn giữ mã.
 - `next/image` chỉ dùng chiều rộng có trong `next.config.ts` (mỗi cặp ảnh và chiều rộng tính phí một lần trên Vercel).
   Thêm cỡ thì nêu lý do trong PR.

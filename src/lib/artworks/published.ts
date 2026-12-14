@@ -6,6 +6,7 @@
  * who is signed in and holds nothing a visitor may not see.
  */
 import { anonSupabase, supabaseConfig } from "@/lib/supabase/server";
+import { toPageStatus, type PageStatus } from "./page-status";
 import { ArtworkCodeSchema, ArtworkSchema, type Artwork } from "./schema";
 
 /** The public bucket of approved pictures (supabase/schema.sql, "storage: public pictures"). */
@@ -93,15 +94,19 @@ export async function fetchPublished(): Promise<Published> {
   return readPublishedRows((data ?? []) as PublishedRow[], config.url);
 }
 
-/** Whether a code has a public page among the published works: one small lookup, for src/proxy.ts. */
-export async function publishedCodeExists(code: string): Promise<boolean> {
-  if (!ArtworkCodeSchema.safeParse(code).success) return false;
+/**
+ * What a published work's link opens now (on display, hidden or removed), or null when it has no page: one small
+ * uncached lookup, for src/proxy.ts (see ./page-status.ts).
+ */
+export async function publishedCodeStatus(code: string): Promise<PageStatus | null> {
+  if (!ArtworkCodeSchema.safeParse(code).success) return null;
   const supabase = anonSupabase();
-  if (!supabase) return false;
-  const { data, error } = await supabase.rpc("list_public_artworks").select("code").eq("code", code).limit(1);
-  if (error && missingFunction(error)) return false;
+  if (!supabase) return null;
+  const { data, error } = await supabase.rpc("list_public_artworks").select("code, status").eq("code", code).limit(1);
+  if (error && missingFunction(error)) return null;
   if (error) throw new Error(`Could not look up work ${code}: ${error.message}`);
-  return Array.isArray(data) && data.length > 0;
+  const row = Array.isArray(data) ? (data[0] as { status?: string } | undefined) : undefined;
+  return toPageStatus(row?.status);
 }
 
 /** Which of these codes are approved published works: one small lookup, for the tour's steps in src/proxy.ts. */
