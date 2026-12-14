@@ -28,7 +28,7 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
 | 1 | Website triển lãm, mã QR, tour | Gần xong: 37 tranh, tour, nhãn QR, tiếng Anh, bộ màu mới. Còn tên người vẽ và giấy đồng ý (D3), giáo viên duyệt tour (P1.2), thuyết minh lịch sử (D4, P1.3), deploy (P1.9) |
 | DB | Cơ sở dữ liệu Supabase | Gần xong: 8 bảng, RLS, 3 kho ảnh, keep-alive, dọn tranh bỏ dở. Còn chuyển 37 tranh khỏi `catalog.json` (DB.5, DB.6), sao lưu (DB.7) |
 | 2 | Tài khoản học sinh, đăng tranh chờ duyệt | Gần xong: đăng nhập, hồ sơ, đăng/sửa tranh, căn ảnh, xin gỡ, báo cáo. Còn duyệt bản quy định (P2.2), sửa tranh đã duyệt (P2.11) |
-| 3 | Khu quản trị | Xong phần chính: duyệt, tranh đã đăng, tài khoản, tour, thuyết minh, báo cáo, thống kê, trợ lý. Còn test e2e có đăng nhập (P3.10) |
+| 3 | Khu quản trị | Xong: duyệt, tranh đã đăng, tài khoản, tour, thuyết minh, báo cáo, thống kê, trợ lý; test e2e admin duyệt và ẩn tranh (P3.10) |
 | 4 | Tích hợp AI | Xong phần chính: kiểm tranh, gợi ý khi đăng, sửa lời giới thiệu, dịch, giọng đọc, trợ lý. Còn tranh tương tự (P4.8, chưa quyết làm) |
 | 5 | Thử nghiệm với học sinh | Chưa bắt đầu: cần deploy (P1.9) và bản quy định đã duyệt (P2.2) |
 | 3D | Phòng tranh 3D | Xong bản dùng được: sảnh và 4 khu, tham quan nhiều người, tour nhóm. Còn đo và thử trên điện thoại thật (3D.1, 3D.2), học sinh tự thu âm (3D.7) |
@@ -45,10 +45,9 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
   (`CONTACT_EMAIL`, P2.2).
 - **Thử bằng tay:** dán link vào Zalo, Facebook (P1.4); in nhãn A4 và quét QR (P1.5); điện thoại thật cho trang web,
   phòng 3D, căn ảnh (P1.10, 3D.2, QV.7).
-- **Việc code còn mở:** test e2e admin duyệt → tranh hiện ở triển lãm (P3.10, dùng lại job Supabase của P2.10); sửa tranh đã
-  duyệt mà bản cũ vẫn trưng bày (P2.11); chuyển 37 tranh vào Supabase (DB.5, DB.6); ảnh quá trình vẽ trong form
-  (QV.3–QV.5); học sinh tự thu âm (3D.7); tranh tương tự (P4.8, chưa quyết làm); `/rules` link mục lục quá nhỏ trên
-  điện thoại (X2).
+- **Việc code còn mở:** sửa tranh đã duyệt mà bản cũ vẫn trưng bày (P2.11); chuyển 37 tranh vào Supabase (DB.5,
+  DB.6); ảnh quá trình vẽ trong form (QV.3–QV.5); học sinh tự thu âm (3D.7); tranh tương tự (P4.8, chưa quyết làm);
+  `/rules` link mục lục quá nhỏ trên điện thoại (X2); admin không thấy xác nhận sau khi bấm Duyệt (P3.10).
 - **Sau đó:** thử nghiệm với một lớp (P5).
 
 ---|---|---|
@@ -188,8 +187,8 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   `/admin` (gồm trang in nhãn), `/lab/`, `/api/`), favicon riêng (`src/app/icon.svg`, kèm `favicon.ico` và
   `apple-icon.png` do `npm run images` tạo); đã xóa ảnh mặc định của Next.js trong `public/`.
 - [x] **P1.7. Cài Playwright và viết test cho luồng chính** (`e2e/`, `npm run test:e2e`, trên máy tính và Pixel 7):
-  trang chủ → triển lãm → lọc → mở tác phẩm; quét QR → đúng tác phẩm; mã sai → 404; tác phẩm ẩn → thông báo (tự bỏ qua
-  khi `catalog.json` chưa có tác phẩm ẩn; P3.10 kiểm lại); tour đi hết 1 → cuối; ảnh xem trước là JPG; `robots.txt`,
+  trang chủ → triển lãm → lọc → mở tác phẩm; quét QR → đúng tác phẩm; mã sai → 404; tác phẩm ẩn → thông báo (P3.10:
+  admin ẩn một tranh rồi mở link cũ); tour đi hết 1 → cuối; ảnh xem trước là JPG; `robots.txt`,
   `sitemap.xml`; phòng 3D: link `?tranh=`, sơ đồ triển lãm, nghe thuyết minh một tranh (3D.5, 3D.11).
   - Test tìm ra lỗi: lần đầu mở mã sai, bản production trả 200 (Cache Components gửi khung trang trước khi biết mã
     sai); sửa bằng `src/proxy.ts` kiểm mã tranh và bước tour trước. Test dùng mã mới mỗi lần chạy để lỗi không quay lại.
@@ -528,8 +527,16 @@ unit test trong `src/lib/admin/`, e2e `e2e/admin.spec.ts`. **Chưa thử với t
     đến +25% / −10% đến +10% / giảm từ −10%, kỳ trước dưới 10 thì không so. Đỏ, vàng, xanh, tím chỉ cho mức đánh giá;
     số lượng màu chàm. Biểu đồ có chú thích khi rê chuột, chạm, bàn phím, có nút xem dạng bảng; bảng nào cũng sắp xếp
     được.
-- [ ] **P3.10. Test Playwright:** admin duyệt → tác phẩm xuất hiện ở `/gallery`; admin ẩn → link cũ hiện thông báo.
-  Cần: P3.3, P3.4.
+- [x] **P3.10** · _nhantrnh_ · **Test Playwright:** admin duyệt → tác phẩm xuất hiện ở `/gallery`; admin ẩn → link
+  cũ hiện thông báo. Cần: P3.3, P3.4.
+  - Đã làm (14/12/2026): luồng `e2e/reviewing.spec.ts`, chạy trong job Supabase tạm của P2.10 (CI đổi tên thành
+    "Posting and reviewing with Supabase"). Test tạo một học sinh có tranh chờ duyệt và một admin (`e2e/supabase.ts`,
+    dùng chung với `posting`); admin bấm Duyệt ở `/admin` → người xem thấy tranh ở `/gallery` và mở được → admin Ẩn ở
+    `/admin/artworks` → link cũ hiện "không được trưng bày", tranh rời `/gallery`. Test dừng giữa chừng thì tự ẩn lại
+    tranh của nó. Bỏ test tranh ẩn đọc từ `catalog.json` trong `not-found` (luôn skip). Đã thử làm hỏng: bỏ
+    `updateTag` khi duyệt thì test báo lỗi ở bước `/gallery`.
+  - Test tìm ra: bấm Duyệt xong, thẻ tranh rời hàng chờ (trang `refresh()`) nên dòng "Đã duyệt: tranh đã lên triển
+    lãm. Xem trang tranh" không bao giờ hiện; admin không thấy xác nhận hay link tới trang tranh. Chưa sửa.
 
 ---
 

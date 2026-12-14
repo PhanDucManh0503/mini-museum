@@ -1,0 +1,105 @@
+import { readFileSync } from "node:fs";
+import sharp from "sharp";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { expect, test } from "@playwright/test";
+import { shown, works } from "./support";
+import { secretClient, signedInAccount } from "./supabase";
+
+// An admin approves a waiting work and later hides it, as a visitor then sees it (P3.10). Runs only against a local
+// Supabase (E2E_SUPABASE=1, started by CI's "Posting and reviewing with Supabase" job): never the hosted project.
+
+/**
+ * A work waiting for review, as a finished upload leaves it (finishSubmission in src/lib/artworks/actions.ts): the
+ * posting itself is e2e/posting.spec.ts. Sent a week ago, so it stays near the top of the queue (oldest first, 30
+ * shown) even when earlier runs left works waiting in the same database.
+ */
+async function waitingWork(db: SupabaseClient, ownerId: string) {
+  const picture = shown.find((w) => w.imageUrl.endsWith(".jpg"))!;
+  const bytes = readFileSync(`public${picture.imageUrl}`);
+  const { width, height } = await sharp(bytes).metadata();
+  // Letters only: a long run of digits in a title is refused as a phone number.
+  const title = `Tranh duyệt ${Math.random().toString(36).replace(/[^a-z]/g, "").slice(0, 8)}`;
+  let code: string;
+  do code = `e${Math.random().toString(36).slice(2, 7).padEnd(5, "0")}`;
+  while (works.some((w) => w.code === code));
+
+  const row = await db
+    .from("artworks")
+    .insert({ code, owner_id: ownerId, title, theme: "anime", status: "pending" })
+    .select("id")
+    .single();
+  if (row.error) throw row.error;
+  const path = `${ownerId}/${row.data.id}/original.jpg`;
+  const upload = await db.storage.from("originals").upload(path, bytes, { contentType: "image/jpeg" });
+  if (upload.error) throw upload.error;
+  const finished = await db
+    .from("artworks")
+    .update({
+      original_path: path,
+      image_width: width,
+      image_height: height,
+      submitted_at: new Date(Date.now() - 7 * 86_400_000).toISOString(),
+    })
+    .eq("id", row.data.id);
+  if (finished.error) throw finished.error;
+  return { code, title };
+}
+
+/** The test's work, while it may be on display: hidden again if the test stops before the admin hides it. */
+let made: string | undefined;
+test.afterEach(async () => {
+  if (made) await secretClient().from("artworks").update({ status: "hidden" }).eq("code", made).eq("status", "approved");
+  made = undefined;
+});
+
+test("an admin approves a waiting work, which joins the exhibition; hidden, its old link shows a notice", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  // Approving and showing make the public pictures with sharp: more than the default 30 s on a CI machine.
+  test.setTimeout(120_000);
+  const db = secretClient();
+  const student = await signedInAccount(db, baseURL!, { displayName: "Bạn Vẽ" });
+  const admin = await signedInAccount(db, baseURL!, { role: "admin", displayName: "Cô Duyệt" });
+  const { code, title } = await waitingWork(db, student.id);
+  made = code;
+  const onGallery = page.locator(`a[href="/artworks/${code}"]`);
+
+  // Not public yet.
+  await page.goto(`/artworks/${code}`);
+  await expect(page.getByRole("heading", { level: 1, name: "Không tìm thấy trang này" })).toBeVisible();
+
+  // The admin approves it from the queue.
+  await context.addCookies(admin.cookies);
+  await page.goto("/admin");
+  const review = page.getByRole("form", { name: `Duyệt tranh ${title}` });
+  await review.getByRole("button", { name: "Duyệt" }).click();
+  // The page refreshes once the pictures are made, and the work leaves the queue.
+  await expect(review).toHaveCount(0, { timeout: 60_000 });
+  const approved = await db.from("artworks").select("status, display_path").eq("code", code).single();
+  expect(approved.data).toMatchObject({ status: "approved", display_path: expect.stringContaining(`${code}/`) });
+
+  // A visitor finds it in the exhibition and opens it.
+  await context.clearCookies();
+  await page.goto("/gallery");
+  await onGallery.first().click();
+  await expect(page).toHaveURL(new RegExp(`/artworks/${code}$`));
+  await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+
+  // The admin hides it from the works page.
+  await context.addCookies(admin.cookies);
+  await page.goto(`/admin/artworks?q=${code}`);
+  await page.getByText("Ẩn khỏi triển lãm").click();
+  await page.getByRole("button", { name: "Ẩn", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Đã ẩn" })).toBeVisible({ timeout: 30_000 });
+
+  // Its old link (and printed QR code) now shows the notice, and the exhibition no longer has it.
+  await context.clearCookies();
+  await page.goto(`/artworks/${code}`);
+  await expect(page.getByRole("heading", { name: "Tác phẩm này hiện không được trưng bày" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Về khu triển lãm" })).toBeVisible();
+  await page.goto("/gallery");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(onGallery).toHaveCount(0);
+});

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-// Reviewing needs an admin account, which CI does not have: the signed-in steps are checked by hand and by the unit
-// tests of src/lib/admin (P3.10 adds the full flow). What anyone else can reach is checked here.
+// What anyone without an admin account can reach. Approving and hiding as a signed-in admin is
+// e2e/reviewing.spec.ts (P3.10, against a local Supabase); the rest by hand and by the unit tests of src/lib/admin.
 
 test("the admin area asks a visitor to sign in first, and comes back after", async ({ page }) => {
   await page.goto("/admin");
