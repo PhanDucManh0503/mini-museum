@@ -48,8 +48,8 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
 - **Thử bằng tay:** dán link vào Zalo, Facebook (P1.4); in nhãn A4 và quét QR (P1.5); điện thoại thật cho trang web,
   phòng 3D, căn ảnh (P1.10, 3D.2, QV.7).
 - **Việc code còn mở:** bỏ `catalog.json` sau khi đã chép tranh trên project thật (DB.5, DB.6 bước 2); AI xem ảnh mới
-  và học sinh tự huỷ bản sửa (phần thêm của P2.11); ảnh quá trình vẽ và bản thu âm trong form sửa tranh (QV.3, 3D.7);
-  tranh tương tự (P4.8, chưa quyết làm).
+  của bản sửa (P2.11); đổi ảnh quá trình vẽ và bản thu âm của tranh đang trưng bày (QV.3, 3D.7); tranh tương tự (P4.8,
+  chưa quyết làm).
 - **Sau đó:** thử nghiệm với một lớp (P5).
 
 ---
@@ -429,7 +429,11 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     e2e `reviewing` (học sinh sửa tên → người xem vẫn thấy tên cũ → admin duyệt → tên mới).
   - **Cần làm trên Supabase:** chạy lại `supabase/schema.sql`. Chưa chạy thì mục bản sửa trên `/admin` trống và học
     sinh gửi bản sửa bị báo lỗi.
-  - Chưa có: AI xem ảnh mới của bản sửa (P4.3 chỉ xem tranh chờ duyệt); học sinh tự huỷ bản sửa đang chờ.
+  - Học sinh tự huỷ bản sửa đang chờ (14/12/2026): nút "Huỷ bản sửa" ở trang sửa tranh (`cancelEdit`), hỏi lại một
+    lần; xoá dòng `artwork_edits` đúng bản học sinh thấy (theo `submitted_at`) và ảnh mới của nó; form quay về bản đang
+    trưng bày. e2e `reviewing`: gửi, huỷ, gửi lại.
+  - Chưa có: AI xem ảnh mới của bản sửa (P4.3 chỉ xem tranh chờ duyệt); bản sửa của tranh đang trưng bày chưa đổi được
+    ảnh quá trình vẽ và bản thu âm (form ghi rõ).
 - [x] **P2.12** · _nhantrnh_ · **Căn ảnh trước khi gửi.** Ảnh chụp tranh thường nghiêng, méo phối cảnh hoặc thừa mép
   bàn. Cần: P2.4.
   - Đã làm (14/12/2026): nút "Căn ảnh" dưới ảnh vừa chọn trong form đăng và sửa tranh (`straighten.tsx` trong
@@ -773,7 +777,9 @@ trợ 3D vẫn dùng bản 2D.
   - Test: unit test kiểm file và đường dẫn, chép khi duyệt và khi nhận bản sửa có ảnh mới; `test:db` (người xem thấy
     đuôi file của tranh đang trưng bày, tranh ẩn thì không; đường dẫn khác chỗ bị từ chối); e2e `posting` thu bằng micro
     giả của Chrome rồi kiểm file đã lưu, e2e `reviewing` admin có trình phát, duyệt xong file công khai tải được.
-  - Chưa có: form sửa tranh chưa thu lại hay bỏ được bản thu âm; AI không nghe bản thu âm, giáo viên phải tự nghe. Bản
+  - Form sửa tranh (14/12/2026): tranh chưa trưng bày nghe lại, thu bản mới hoặc bỏ bản thu; tranh đang trưng bày
+    chưa đổi được (bản sửa chờ admin chỉ có chữ và ảnh). e2e `posting` thu bản mới khi sửa rồi kiểm file đã thay.
+  - Chưa có: AI không nghe bản thu âm, giáo viên phải tự nghe. Bản
     WebM của Chrome không ghi độ dài nên thanh tua chỉ biết độ dài sau khi phát hết (vẫn phát bình thường). Chưa thử
     trên iPhone (Safari ghi MP4): cần làm cùng 3D.2.
 - [x] **3D.8** · _nhantrnh_ · **Giọng đọc AI tiếng Việt cho tranh không có bản thu âm:** tạo file âm thanh một lần khi
@@ -947,7 +953,10 @@ vẽ.
     một nửa), căn khớp với ảnh tranh (`autoAlign`), giữ cách khớp hơn, rồi nắn và chỉnh màu theo ảnh tranh. Đổi ảnh
     tranh (cả khi căn ảnh, P2.12) thì các bước căn lại. Không cảnh báo "khớp kém": bước vẽ dở đúng chỗ và bước lệch hẳn
     cho điểm khớp ngang nhau, nên học sinh xem trước và tự kéo góc.
-  - Chưa có ở form sửa tranh (P2.6, P2.11): thay ảnh tranh thì ảnh quá trình cũ bị bỏ (chúng căn theo ảnh cũ).
+  - Form sửa tranh (P2.6, 14/12/2026): tranh chưa trưng bày làm lại ảnh quá trình (căn lên ảnh tranh hiện tại, mở qua
+    link tạm, hoặc lên ảnh mới nếu em đổi ảnh) hoặc bỏ hết. Đổi ảnh tranh thì ảnh quá trình cũ bị bỏ (chúng căn theo
+    ảnh cũ). Ảnh mới chờ dưới tên tạm tới khi lưu xong (`src/lib/artworks/editing.ts`).
+  - Chưa có: bản sửa của tranh đang trưng bày (P2.11) chưa đổi được ảnh quá trình.
 - [x] **QV.4** · _nhantrnh_ · **Lưu trữ:** ảnh đã nắn trong Supabase Storage, thứ tự các bước trong cơ sở dữ liệu.
   Cần: DB.3, DB.4.
   - Đã làm (14/12/2026): cột `artworks.process_steps` (0–5), ảnh riêng tư `originals/{owner}/{id}/process-k.jpg`; máy

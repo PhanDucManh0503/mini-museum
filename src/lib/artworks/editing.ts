@@ -1,5 +1,7 @@
 import { IMAGE_TYPES, type ImageType } from "./submission";
 import type { ArtworkRowStatus } from "./owner-status";
+import { processStepsSchema } from "./process";
+import { VOICE_TYPES, voiceTypeSchema, type VoiceType } from "./voice";
 
 /**
  * Which of a student's works they may change themselves, and what changing them does (P2.6, P2.11).
@@ -42,10 +44,49 @@ export function replacementPath(ownerId: string, artworkId: string, type: ImageT
   return `${ownerId}/${artworkId}/original-${token}.${IMAGE_TYPES[type]}`;
 }
 
-/** Whether `path` is a replacement path the server could have made for this work and type. */
-export function isReplacementPath(path: string, ownerId: string, artworkId: string, type: ImageType): boolean {
-  const name = path.slice(`${ownerId}/${artworkId}/`.length);
-  return (
-    path.startsWith(`${ownerId}/${artworkId}/`) && new RegExp(`^original-[a-z0-9]{12}\\.${IMAGE_TYPES[type]}$`).test(name)
-  );
+/** The random part the server puts in the names of one edit's uploads (replacementPath and the staged paths below). */
+export const UPLOAD_TOKEN = /^[a-z0-9]{12}$/;
+
+/**
+ * What an edit of a work not on show yet does to its drawing-process photos (QV.3) and its recording (3D.7): a field
+ * left out keeps them. processSteps: the work's photos become these many new ones (0 removes them). voice: "remove",
+ * or the type of a new recording. A work on show cannot change them yet (its edit waits for an admin, P2.11, and the
+ * admin's side shows only details and picture). Null if a field is not one of these.
+ */
+export type ExtrasChange = { processSteps?: number; voice?: "remove" | VoiceType };
+
+export function parseExtras(fields: Record<string, string | undefined>): ExtrasChange | null {
+  const change: ExtrasChange = {};
+  if (fields.processSteps !== undefined) {
+    const steps = processStepsSchema.safeParse(fields.processSteps);
+    if (!steps.success || fields.processSteps === "") return null;
+    change.processSteps = steps.data;
+  }
+  if (fields.voice !== undefined) {
+    if (fields.voice === "remove") change.voice = "remove";
+    else {
+      const type = voiceTypeSchema.safeParse(fields.voice);
+      if (!type.success) return null;
+      change.voice = type.data;
+    }
+  }
+  return change;
+}
+
+/** Whether an edit changes the process photos or the recording at all. */
+export function changesExtras(change: ExtrasChange): boolean {
+  return change.processSteps !== undefined || change.voice !== undefined;
+}
+
+/**
+ * Where an edit's new process photo and recording wait until the edit is saved: next to the files in use, under
+ * names nothing reads, so a failed upload or check leaves the work as it was. Saving moves them to the names
+ * processPath and voicePath give. A work's files are all cleared together (src/lib/supabase/storage.ts), leftovers too.
+ */
+export function stagedProcessPath(ownerId: string, artworkId: string, token: string, step: number): string {
+  return `${ownerId}/${artworkId}/process-${step}-${token}.jpg`;
+}
+
+export function stagedVoicePath(ownerId: string, artworkId: string, token: string, type: VoiceType): string {
+  return `${ownerId}/${artworkId}/voice-${token}.${VOICE_TYPES[type]}`;
 }

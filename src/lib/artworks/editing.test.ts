@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { canEdit, isReplacementPath, replacementPath, resubmits, waitsForReview } from "./editing";
+import {
+  UPLOAD_TOKEN,
+  canEdit,
+  changesExtras,
+  parseExtras,
+  replacementPath,
+  resubmits,
+  stagedProcessPath,
+  stagedVoicePath,
+  waitsForReview,
+} from "./editing";
 import { ARTWORK_ROW_STATUSES } from "./owner-status";
 
 describe("which works a student may edit", () => {
@@ -22,17 +32,37 @@ describe("which works a student may edit", () => {
 
 describe("replacement pictures", () => {
   it("get a new name next to the original, never the original's", () => {
-    const path = replacementPath("u1", "a1", "image/png", "abc123def456");
-    expect(path).toBe("u1/a1/original-abc123def456.png");
-    expect(isReplacementPath(path, "u1", "a1", "image/png")).toBe(true);
+    expect(replacementPath("u1", "a1", "image/png", "abc123def456")).toBe("u1/a1/original-abc123def456.png");
   });
 
-  it("refuse paths the server did not make for this work and type", () => {
-    const path = replacementPath("u1", "a1", "image/png", "abc123def456");
-    expect(isReplacementPath(path, "u1", "a1", "image/jpeg")).toBe(false);
-    expect(isReplacementPath(path, "u2", "a1", "image/png")).toBe(false);
-    expect(isReplacementPath("u1/a1/original.png", "u1", "a1", "image/png")).toBe(false);
-    expect(isReplacementPath("u1/a1/original-abc123def456.png/x", "u1", "a1", "image/png")).toBe(false);
-    expect(isReplacementPath("u1/a1/original-ABC123DEF456.png", "u1", "a1", "image/png")).toBe(false);
+  it("are named only from a token the server made: lowercase letters and digits, 12 of them", () => {
+    expect(UPLOAD_TOKEN.test("abc123def456")).toBe(true);
+    expect(UPLOAD_TOKEN.test("ABC123DEF456")).toBe(false);
+    expect(UPLOAD_TOKEN.test("abc123def456/x")).toBe(false);
+    expect(UPLOAD_TOKEN.test("../../other1")).toBe(false);
+  });
+});
+
+describe("what an edit does to the process photos and the recording", () => {
+  it("keeps them when the fields are left out", () => {
+    expect(parseExtras({ title: "x" })).toEqual({});
+    expect(changesExtras({})).toBe(false);
+  });
+
+  it("replaces or removes them", () => {
+    expect(parseExtras({ processSteps: "3", voice: "audio/mp4" })).toEqual({ processSteps: 3, voice: "audio/mp4" });
+    expect(parseExtras({ processSteps: "0", voice: "remove" })).toEqual({ processSteps: 0, voice: "remove" });
+    expect(changesExtras({ processSteps: 0 })).toBe(true);
+  });
+
+  it("refuses anything else", () => {
+    expect(parseExtras({ processSteps: "6" })).toBeNull();
+    expect(parseExtras({ processSteps: "" })).toBeNull();
+    expect(parseExtras({ voice: "audio/wav" })).toBeNull();
+  });
+
+  it("stages new files under names nothing reads, next to the work's", () => {
+    expect(stagedProcessPath("u1", "a1", "abc123def456", 2)).toBe("u1/a1/process-2-abc123def456.jpg");
+    expect(stagedVoicePath("u1", "a1", "abc123def456", "audio/webm")).toBe("u1/a1/voice-abc123def456.webm");
   });
 });

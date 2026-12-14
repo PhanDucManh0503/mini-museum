@@ -99,9 +99,11 @@ test("an admin approves a waiting work, which joins the exhibition; hidden, its 
     // Loaded through its short-lived link, not a broken image.
     await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   }
-  // And can listen to the recording before approving it (3D.7).
-  await expect(page.locator('audio[src*="/voice.webm"]')).toHaveCount(1);
+  // And can listen to the recording before approving it (3D.7). On this work's card: the queue is shared with the
+  // posting flow's works, which come with recordings too.
   const review = page.getByRole("form", { name: `Duyệt tranh ${title}` });
+  const card = page.getByRole("listitem").filter({ has: review });
+  await expect(card.locator('audio[src*="/voice.webm"]')).toHaveCount(1);
   await review.getByRole("button", { name: "Duyệt" }).click();
   // The page refreshes once the pictures are made: the work leaves the queue, and the confirmation stays above it.
   await expect(review).toHaveCount(0, { timeout: 60_000 });
@@ -228,6 +230,21 @@ test("a student edits a work on show: it stays as it was until an admin accepts 
   await expect(page.getByRole("status")).toContainText("Đã gửi bản sửa", { timeout: 30_000 });
   await page.goto("/account/artworks");
   await expect(page.getByRole("listitem").filter({ hasText: code })).toContainText("Bản sửa đang chờ giáo viên duyệt");
+
+  // Sent too soon: the student takes it back (P2.11), and the form starts again from the work on show.
+  await page.goto(`/account/artworks/${code}/edit`);
+  await page.getByRole("button", { name: "Huỷ bản sửa", exact: true }).click();
+  await page.getByRole("button", { name: "Có, huỷ bản sửa" }).click();
+  await expect(page.getByRole("status")).toContainText("Đã huỷ bản sửa", { timeout: 30_000 });
+  await expect(page.getByLabel("Tên tranh")).toHaveValue(title);
+  const work = await db.from("artworks").select("id").eq("code", code).single();
+  const waiting = await db.from("artwork_edits").select("artwork_id").eq("artwork_id", work.data!.id);
+  expect(waiting.data).toEqual([]);
+
+  // And sends it again.
+  await page.getByLabel("Tên tranh").fill(edited);
+  await page.getByRole("button", { name: "Gửi bản sửa" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Đã gửi bản sửa" })).toBeVisible({ timeout: 30_000 });
 
   // Visitors still see the version on show.
   await context.clearCookies();

@@ -65,6 +65,8 @@ originals/                     riêng tư: chỉ chủ tranh (qua máy chủ) v�
     thumb.webp                 ảnh nhỏ (cạnh dài 480 px) cho trang "Tác phẩm của tôi" (P2.5), tạo lúc gửi
     process-1.jpg … -5.jpg     ảnh quá trình vẽ đã nắn trên trình duyệt, cùng khung với ảnh tranh (nếu có, QV.4)
     voice.webm|m4a|ogg         bản học sinh tự thu âm giới thiệu tranh (nếu có, 3D.7), ≤ 90 giây
+    process-k-<ngẫu nhiên>.jpg, voice-<ngẫu nhiên>.<đuôi>
+                               ảnh quá trình, bản thu mới khi sửa tranh: chờ tới khi lưu xong rồi đổi sang tên trên
 
 artworks/                      công khai: chỉ tranh đã duyệt
   {code}/v{n}/
@@ -161,13 +163,15 @@ stateDiagram-v2
 - Gỡ (`removed`) gồm cả khi admin xử lý yêu cầu xoá của học sinh (P2.7, P3.4).
 - **Học sinh sửa tranh (P2.6):** chỉ tranh `pending`, `changes_requested` (gửi lại thành `pending`). Ảnh mới tải lên tên
   mới `original-<ngẫu nhiên>.<đuôi>`; kiểm tra xong mới thay `original_path` và xoá ảnh cũ. AI (P4.3) và link xem tạm
-  của admin gắn với đường dẫn nên nhận ra ảnh mới. Duyệt xong mới tạo `v{n+1}` như mọi lần duyệt.
+  của admin gắn với đường dẫn nên nhận ra ảnh mới. Duyệt xong mới tạo `v{n+1}` như mọi lần duyệt. Ảnh quá trình vẽ và
+  bản thu âm làm lại khi sửa tải lên tên tạm (`process-k-<ngẫu nhiên>.jpg`, `voice-<ngẫu nhiên>.<đuôi>`); lưu được thì
+  máy chủ xoá bản cũ rồi đổi sang tên thật. Đổi ảnh tranh mà không làm lại ảnh quá trình thì ảnh quá trình cũ bị xoá.
 - **Sửa tranh đã duyệt (P2.11):** bản sửa chờ trong bảng `artwork_edits`
   ([DATABASE.md](DATABASE.md#sửa-tranh-đang-trưng-bày-p211)), tranh vẫn `approved`, bản đang hiện và QR đã in giữ
   nguyên. Ảnh mới tải lên tên mới `original-<ngẫu nhiên>` cạnh ảnh gốc; ảnh nhỏ `thumb.webp` và ảnh gốc chưa đổi. Admin
   duyệt bản sửa có ảnh mới: tạo `v{n+1}` từ ảnh mới, ghi vào tranh, rồi xoá ảnh công khai `v{n}`; máy chủ (khoá bí mật)
   tạo lại `thumb.webp` và xoá ảnh gốc cũ. Không nhận: xoá ảnh mới, tranh giữ nguyên. Học sinh gửi bản sửa khác: bản mới
-  thay bản đang chờ, ảnh mới cũ bị xoá.
+  thay bản đang chờ, ảnh mới cũ bị xoá. Học sinh huỷ bản sửa: xoá dòng và ảnh mới của nó.
 
 ## Luồng: học sinh đăng tranh
 

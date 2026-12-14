@@ -11,7 +11,7 @@ test.use({
   permissions: ["microphone"],
 });
 
-test("a student posts a straightened drawing with a process photo and a recording; it waits for review, unseen", async ({
+test("a student posts a straightened drawing with a process photo and a recording, redoes them; it waits unseen", async ({
   page,
   context,
   request,
@@ -72,6 +72,25 @@ test("a student posts a straightened drawing with a process photo and a recordin
   await page.goto("/account/artworks");
   const item = page.getByRole("listitem").filter({ hasText: title });
   await expect(item.getByText("Chờ duyệt")).toBeVisible();
+
+  // Before review the student redoes its extras (QV.3, 3D.7): a new recording replaces the old one, and the process
+  // photos are redone with none, so the old one goes. The new recording waits under another name until the edit is
+  // saved, then takes the work's.
+  await page.goto(`/account/artworks/${code}/edit`);
+  await page.getByRole("button", { name: "Làm lại ảnh quá trình" }).click();
+  await expect(page.getByLabel("Thêm ảnh quá trình")).toHaveCount(1, { timeout: 30_000 });
+  await page.getByRole("button", { name: "Thu bản mới" }).click();
+  await page.getByRole("button", { name: "Bắt đầu thu" }).click();
+  await expect(page.getByText(/Đang thu 0:0[2-9]/)).toBeVisible({ timeout: 10_000 });
+  await page.getByRole("button", { name: "Dừng thu" }).click();
+  await page.getByRole("button", { name: "Lưu thay đổi" }).click();
+  await expect(page.getByRole("status")).toContainText("Đã lưu thay đổi.", { timeout: 60_000 });
+  const edited = await admin.from("artworks").select("process_steps, audio_path").eq("code", code).single();
+  expect(edited.data).toMatchObject({ process_steps: 0 });
+  expect(edited.data!.audio_path).toMatch(/\/voice\.webm$/);
+  const now = (await admin.storage.from("originals").list(folder)).data?.map((f) => f.name) ?? [];
+  expect(now).toContain("voice.webm");
+  expect(now.filter((name) => name.startsWith("process-") || name.startsWith("voice-"))).toEqual([]);
 
   // A visitor (no session) cannot open it, and it is not in the exhibition.
   expect((await request.get(`/artworks/${code}`)).status()).toBe(404);

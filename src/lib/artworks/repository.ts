@@ -195,8 +195,9 @@ async function myEdits(supabase: NonNullable<Awaited<ReturnType<typeof serverSup
 const THUMB_LINK_SECONDS = 60 * 60;
 
 /**
- * Short-lived links to small pictures in the private originals bucket, by path. Only call it with paths of rows the
- * student's own session returned. A missing file (a work sent before thumbnails existed) gets no link.
+ * Short-lived links to files in the private originals bucket, by path: small pictures, and the edit form's picture
+ * and recording. Only call it with paths of rows the student's own session returned. A missing file (a work sent
+ * before thumbnails existed) gets no link.
  */
 async function signThumbnails(paths: string[]): Promise<Map<string, string>> {
   const links = new Map<string, string>();
@@ -256,6 +257,15 @@ export type MyArtworkDetails = MyArtwork & {
   medium: MediumId | null;
   fandom: string | null;
   description: string | null;
+  /** Its drawing-process photos (QV.3) and whether it has the student's own recording (3D.7). */
+  processSteps: number;
+  hasVoice: boolean;
+  /**
+   * For a work not on show yet, whose edit can redo them: a short-lived link to the full picture, which new process
+   * photos are aligned onto, and to the recording, to listen to before keeping it. Null for a work on show.
+   */
+  pictureUrl: string | null;
+  voiceUrl: string | null;
 };
 
 /** The signed-in student's work with this code, or null if there is none of theirs. Same rules as listMyArtworks. */
@@ -266,7 +276,9 @@ export async function getMyArtwork(code: string): Promise<MyArtworkDetails | nul
   const { data: r, error } = await supabase
     .from("artworks")
     // One string literal, so supabase-js can type the row from it.
-    .select("id, code, title, theme, medium, fandom, description, status, review_note, submitted_at, original_path, removal_requested_at")
+    .select(
+      "id, code, title, theme, medium, fandom, description, status, review_note, submitted_at, original_path, removal_requested_at, process_steps, audio_path",
+    )
     .eq("owner_id", userId)
     .eq("code", code)
     .not("submitted_at", "is", null)
@@ -275,7 +287,9 @@ export async function getMyArtwork(code: string): Promise<MyArtworkDetails | nul
   if (!r || !r.original_path || !isArtworkRowStatus(r.status)) return null;
 
   const path = thumbPath(r.original_path);
-  const links = await signThumbnails([path]);
+  const redoes = r.status === "pending" || r.status === "changes_requested";
+  const files = redoes ? [r.original_path, ...(r.audio_path ? [r.audio_path] : [])] : [];
+  const links = await signThumbnails([path, ...files]);
   const edits = r.status === "approved" ? await myEdits(supabase, [r.id]) : new Map<string, MyEdit>();
   return {
     code: r.code,
@@ -290,6 +304,10 @@ export async function getMyArtwork(code: string): Promise<MyArtworkDetails | nul
     thumbUrl: links.get(path) ?? null,
     removalRequestedAt: r.removal_requested_at,
     edit: edits.get(r.id) ?? null,
+    processSteps: r.process_steps,
+    hasVoice: Boolean(r.audio_path),
+    pictureUrl: redoes ? (links.get(r.original_path) ?? null) : null,
+    voiceUrl: redoes && r.audio_path ? (links.get(r.audio_path) ?? null) : null,
   };
 }
 

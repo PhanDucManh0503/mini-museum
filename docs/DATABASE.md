@@ -125,6 +125,7 @@ Học sinh sửa tranh `approved` thì bản sửa chờ admin, tranh đang hi�
   (trống = giữ ảnh); `status` `pending` hoặc `rejected`; `review_note` (lý do không nhận, ≤ 300); `submitted_at`.
 - **Ghi:** máy chủ bằng khoá bí mật (form sửa tranh, `src/lib/artworks/edit-actions.ts`), như `artworks`. Bản sửa mới
   thay bản đang chờ và đưa bản bị từ chối về `pending`. Không tính vào giới hạn 10 tranh/ngày (mỗi tranh chỉ một dòng).
+  Học sinh huỷ bản đang chờ thì máy chủ xoá dòng (`cancelEdit`).
 - **Đọc:** chủ tranh (RLS qua `artworks.owner_id`) và admin. Người xem không đọc được.
 - `review_artwork_edit(artwork_id, submitted_at, accept, note, version, display_path, texture_path, share_path)`: admin
   nhận hoặc không nhận bản sửa đang chờ, gọi tên bằng `submitted_at`, nên bản học sinh vừa thay không bị duyệt nhầm.

@@ -5,6 +5,7 @@ import { canEdit } from "@/lib/artworks/editing";
 import { OWNER_STATUS } from "@/lib/artworks/owner-status";
 import { getMyArtwork, listFandoms } from "@/lib/artworks/repository";
 import { requireProfile } from "@/lib/auth/session";
+import { CancelEdit } from "./cancel-edit";
 import { EditForm } from "./edit-form";
 
 export const metadata: Metadata = { title: "Sửa tranh", robots: { index: false } };
@@ -15,10 +16,10 @@ const DATE = new Intl.DateTimeFormat("vi-VN", { day: "numeric", month: "numeric"
 export const instant = false;
 
 /**
- * P2.6: a student edits a work that is waiting for review or that a teacher asked them to change. P2.11: or one on
- * show, whose edit waits for a teacher while the exhibition keeps the version on show; the form starts from the edit
- * they last sent, if any. A code that is not a code is a 404 from src/proxy.ts; a work that is not theirs, or cannot
- * be edited, gets an explanation here.
+ * P2.6: a student edits a work that is waiting for review or that a teacher asked them to change, its process photos
+ * and recording too (QV.3, 3D.7). P2.11: or one on show, whose edit waits for a teacher while the exhibition keeps the
+ * version on show; the form starts from the edit they last sent, if any, which they can also cancel. A code that is
+ * not a code is a 404 from src/proxy.ts; a work that is not theirs, or cannot be edited, gets an explanation here.
  */
 export default async function EditArtworkPage({ params }: PageProps<"/account/artworks/[code]/edit">) {
   const { code } = await params;
@@ -66,6 +67,7 @@ export default async function EditArtworkPage({ params }: PageProps<"/account/ar
               {edit.newPicture && " Bản đó có ảnh mới: không chọn ảnh khác thì giữ ảnh ấy."}
             </p>
           )}
+          {work.status === "approved" && <CancelEdit code={work.code} waiting={edit?.status === "pending"} />}
           {edit?.status === "rejected" && edit.reviewNote && (
             <p className="mt-4 rounded-lg bg-wall-deep px-4 py-3 text-sm">
               <span className="font-semibold">Giáo viên chưa nhận bản sửa trước: </span>
@@ -79,10 +81,18 @@ export default async function EditArtworkPage({ params }: PageProps<"/account/ar
             </p>
           )}
           <EditForm
+            // Starts again from the work once the edit it showed is cancelled (CancelEdit).
+            key={edit?.status === "pending" ? edit.submittedAt : "work"}
             code={work.code}
             mode={work.status === "approved" ? "propose" : work.status === "changes_requested" ? "resubmit" : "save"}
             fandoms={await listFandoms()}
             currentImageUrl={work.thumbUrl}
+            extras={{
+              processSteps: work.processSteps,
+              hasVoice: work.hasVoice,
+              pictureUrl: work.pictureUrl,
+              voiceUrl: work.voiceUrl,
+            }}
             aiOn={aiProvider() !== null}
             defaults={{
               title: (edit ?? work).title,
