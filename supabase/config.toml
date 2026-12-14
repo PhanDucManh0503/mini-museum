@@ -1,0 +1,6 @@
+# Local Supabase for the end-to-end tests that need a real sign-in, database and storage (P2.10), started in CI by
+# `supabase start` (see .github/workflows/ci.yml). Not used by the site itself, which talks to the hosted project.
+project_id = "mini-museum"
+
+[db]
+major_version = 17

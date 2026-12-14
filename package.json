@@ -13,6 +13,7 @@
     "test:e2e": "playwright test",
     "test": "vitest run",
     "test:check": "node scripts/check-tests.mjs",
+    "test:db": "node scripts/test-db.mjs",
     "ai:eval": "node --env-file-if-exists=.env.local scripts/ai-eval.mts",
     "translate": "node --env-file-if-exists=.env.local scripts/translate.mts"
   },

@@ -12,6 +12,17 @@ quy tắc dưới đây trong CI: test lỗi thời bị báo ngay ở PR làm n
 | Đặt ở | Cạnh file được test: `layout.ts` → `layout.test.ts` | `e2e/<luồng>.spec.ts`, mỗi luồng một file |
 | Chạy | `npm test` (dưới 1 giây) | `npm run test:e2e` (khoảng 1 phút) |
 
+**Cơ sở dữ liệu** (DB.3): `supabase/tests/rls.sql` kiểm ai đọc, sửa được gì ngay trong Postgres (khách, học sinh A với
+tranh của học sinh B, tài khoản chờ xác nhận, admin bị khoá, admin, super admin), để một trang hay Server Action quên
+kiểm tra vẫn không lộ dữ liệu. `npm run test:db` nạp `supabase/tests/stubs.sql` (phần Supabase mà schema cần) và
+`schema.sql` vào một database trống rồi chạy file test; CI chạy trên một Postgres riêng, không bao giờ trên project
+thật. Thêm bảng, hàm hay quyền mới trong `schema.sql` thì thêm kiểm tra vào `rls.sql`: cả phía được phép lẫn bị chặn.
+
+**Luồng cần đăng nhập** (P2.10): luồng có `"needsSupabase": true` trong `flows.json` chỉ chạy khi có `E2E_SUPABASE`.
+Job "Posting with Supabase" của CI dựng Supabase tạm (`supabase start`, cấu hình `supabase/config.toml`), nạp
+`schema.sql`, build với khóa của nó rồi chạy các luồng này; test tạo tài khoản học sinh bằng khóa bí mật và đăng nhập
+bằng mật khẩu thay cho Google. Trên máy cần Docker và Supabase CLI; không có thì `npm run test:e2e` bỏ qua chúng.
+
 **Chọn tầng:**
 
 - Unit được thì viết unit: nhanh, không chập chờn, chỉ đúng hàm hỏng. Vd. "phòng không quá 24 tranh", "không treo
@@ -63,5 +74,6 @@ Test lỗi: báo cáo Playwright kèm trace ở mục Artifacts của lần ch�
 npm test                     # unit
 npm run test:e2e             # e2e; chạy một luồng: npx playwright test tour
 npm run test:check           # quy tắc ở trên
+npm run test:db              # quyền truy cập của cơ sở dữ liệu (supabase/tests/rls.sql)
 npm run test:check -- --report test-results/e2e.json   # bảng theo luồng của lần e2e vừa chạy
 ```

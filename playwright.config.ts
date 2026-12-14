@@ -3,6 +3,14 @@ import registry from "./e2e/flows.json";
 
 /** Flows that only make sense with a keyboard and a big screen (the 3D room); see e2e/flows.json. */
 const desktopOnly = registry.flows.filter((f) => "desktopOnly" in f && f.desktopOnly).map((f) => `**/${f.id}.spec.ts`);
+/**
+ * Flows that sign in and post (P2.10): they need a local Supabase (CI's "Posting with Supabase" job sets E2E_SUPABASE
+ * and its keys). Elsewhere they are left out, so `npm run test:e2e` never writes to the hosted project.
+ */
+const needsSupabase = registry.flows
+  .filter((f) => "needsSupabase" in f && f.needsSupabase)
+  .map((f) => `**/${f.id}.spec.ts`);
+const withSupabase = !!process.env.E2E_SUPABASE;
 
 /**
  * End-to-end tests for what a visitor does (docs/PLAN.md P1.7). `npm run test:e2e`
@@ -15,6 +23,7 @@ const CI = !!process.env.CI;
 
 export default defineConfig({
   testDir: "e2e",
+  testIgnore: withSupabase ? [] : needsSupabase,
   fullyParallel: true,
   forbidOnly: CI,
   retries: CI ? 1 : 0,
@@ -38,7 +47,7 @@ export default defineConfig({
       },
     },
     // The visitor who scans a label stands in the room with a phone.
-    { name: "phone", use: { ...devices["Pixel 7"] }, testIgnore: desktopOnly },
+    { name: "phone", use: { ...devices["Pixel 7"] }, testIgnore: [...desktopOnly, ...(withSupabase ? [] : needsSupabase)] },
   ],
   webServer: {
     command: CI ? "npm run start" : "npm run dev",

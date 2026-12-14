@@ -26,8 +26,8 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
 | Giai đoạn | Nội dung | Trạng thái |
 |---|---|---|
 | 1 | Website triển lãm, mã QR, tour | Gần xong: 37 tranh, tour, nhãn QR, tiếng Anh, bộ màu mới. Còn tên người vẽ và giấy đồng ý (D3), giáo viên duyệt tour (P1.2), thuyết minh lịch sử (D4, P1.3), deploy (P1.9) |
-| DB | Cơ sở dữ liệu Supabase | Gần xong: 8 bảng, RLS, 3 kho ảnh, keep-alive, dọn tranh bỏ dở. Còn test RLS tự động (DB.3), chuyển 37 tranh khỏi `catalog.json` (DB.5, DB.6), sao lưu (DB.7) |
-| 2 | Tài khoản học sinh, đăng tranh chờ duyệt | Gần xong: đăng nhập, hồ sơ, đăng/sửa tranh, căn ảnh, xin gỡ, báo cáo. Còn duyệt bản quy định (P2.2), test e2e có đăng nhập (P2.10), sửa tranh đã duyệt (P2.11) |
+| DB | Cơ sở dữ liệu Supabase | Gần xong: 8 bảng, RLS, 3 kho ảnh, keep-alive, dọn tranh bỏ dở. Còn chuyển 37 tranh khỏi `catalog.json` (DB.5, DB.6), sao lưu (DB.7) |
+| 2 | Tài khoản học sinh, đăng tranh chờ duyệt | Gần xong: đăng nhập, hồ sơ, đăng/sửa tranh, căn ảnh, xin gỡ, báo cáo. Còn duyệt bản quy định (P2.2), sửa tranh đã duyệt (P2.11) |
 | 3 | Khu quản trị | Xong phần chính: duyệt, tranh đã đăng, tài khoản, tour, thuyết minh, báo cáo, thống kê, trợ lý. Còn test e2e có đăng nhập (P3.10) |
 | 4 | Tích hợp AI | Xong phần chính: kiểm tranh, gợi ý khi đăng, sửa lời giới thiệu, dịch, giọng đọc, trợ lý. Còn tranh tương tự (P4.8, chưa quyết làm) |
 | 5 | Thử nghiệm với học sinh | Chưa bắt đầu: cần deploy (P1.9) và bản quy định đã duyệt (P2.2) |
@@ -45,7 +45,7 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
   (`CONTACT_EMAIL`, P2.2).
 - **Thử bằng tay:** dán link vào Zalo, Facebook (P1.4); in nhãn A4 và quét QR (P1.5); điện thoại thật cho trang web,
   phòng 3D, căn ảnh (P1.10, 3D.2, QV.7).
-- **Việc code còn mở:** test RLS tự động (DB.3); test e2e đăng nhập → đăng tranh → duyệt (P2.10, P3.10); sửa tranh đã
+- **Việc code còn mở:** test e2e admin duyệt → tranh hiện ở triển lãm (P3.10, dùng lại job Supabase của P2.10); sửa tranh đã
   duyệt mà bản cũ vẫn trưng bày (P2.11); chuyển 37 tranh vào Supabase (DB.5, DB.6); ảnh quá trình vẽ trong form
   (QV.3–QV.5); học sinh tự thu âm (3D.7); tranh tương tự (P4.8, chưa quyết làm); `/rules` link mục lục quá nhỏ trên
   điện thoại (X2).
@@ -253,12 +253,16 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     kê); `audit_log` (ai duyệt/ẩn/xóa gì, lúc nào).
   - Đã có (13/12/2026): `profiles`, `artworks`, `audit_log`, `artwork_checks` (P4.3), `artwork_views` (P3.9), `tours`
     (P3.6: điểm dừng là mảng JSON, không tách `tour_stops`, lý do ở DATABASE.md), `narrations` (P3.7), `reports` (P2.8).
-- [ ] **DB.3. Phân quyền ngay trong cơ sở dữ liệu (Row Level Security).** Cần: DB.2.
+- [x] **DB.3** · _nhantrnh_ · **Phân quyền ngay trong cơ sở dữ liệu (Row Level Security).** Cần: DB.2.
   - Người xem chỉ đọc tác phẩm đã duyệt. Học sinh chỉ thấy và sửa hồ sơ, tác phẩm của mình. Chỉ admin duyệt/ẩn/xóa tác
     phẩm, sửa tour, đổi vai trò, khóa tài khoản, đọc báo cáo và nhật ký.
   - Xong khi: có test chứng minh học sinh A không đọc/sửa được tác phẩm chờ duyệt của học sinh B.
   - Đã có (13/12/2026): RLS cho cả 7 bảng; học sinh chỉ đọc tranh của mình, không ghi thẳng vào bảng nào; mọi thay đổi
-    của admin qua hàm kiểm tra lại `is_admin()`. Đã thử từng phần trên Postgres chạy tạm; chưa có test tự động trên CI.
+    của admin qua hàm kiểm tra lại `is_admin()`.
+  - Test tự động (14/12/2026): `supabase/tests/rls.sql`, chạy bằng `npm run test:db` và trong CI (Postgres riêng). Kiểm
+    khách, học sinh A với tranh chờ duyệt của học sinh B, tài khoản chờ xác nhận, admin bị khoá, admin và super admin
+    trên cả 8 bảng, kho file và các hàm quản trị. Đã thử làm hỏng policy (học sinh đọc mọi tranh, tự đổi `role`): test
+    báo lỗi đúng chỗ.
 - [x] **DB.4. Kho ảnh (Supabase Storage).** Thiết kế và các luồng: [IMAGE-STORAGE.md](IMAGE-STORAGE.md). Cần: DB.1.
   - 3 kho: `originals` riêng tư (ảnh gốc, ảnh chờ duyệt; biết link cũng không mở được), `artworks` và `process` công
     khai (chỉ ảnh đã duyệt). Duyệt thì tạo ảnh WebP (2000 px cho trang, 1024 px cho phòng 3D) vào kho công khai; ẩn/gỡ
@@ -398,8 +402,12 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     chủ bằng mã băm của địa chỉ (không ghi ra đâu, quên khi khởi động lại; trên Vercel mỗi bản chạy đếm riêng). Chặn
     chính nằm ở bảng: báo lại chỉ tăng `count`. Trình duyệt nhớ tranh đã báo (localStorage) để không gửi lại. Đăng
     tranh: 10 tranh/24 giờ/tài khoản (P2.4).
-- [ ] **P2.10. Test Playwright:** đăng nhập → đăng tranh → thấy trạng thái chờ duyệt → người xem không thấy tranh đó.
-  Cần: P2.4.
+- [x] **P2.10** · _nhantrnh_ · **Test Playwright:** đăng nhập → đăng tranh → thấy trạng thái chờ duyệt → người xem không
+  thấy tranh đó. Cần: P2.4.
+  - Đã làm (14/12/2026): `e2e/posting.spec.ts` (luồng `posting`), chạy trong job CI "Posting with Supabase" với Supabase
+    tạm (`supabase start`), không chạm project thật. Tạo học sinh đã xác nhận, đăng nhập bằng mật khẩu, chọn ảnh, căn
+    ảnh (P2.12), gửi; kiểm bảng `artworks` (`pending`, ảnh JPEG đã lưu), "Tác phẩm của tôi" hiện "Chờ duyệt", khách mở
+    `/artworks/<mã>` bị 404 và `/gallery` không có tranh. Cách dựng: [TESTING.md](TESTING.md).
 - [ ] **P2.11. Sửa tranh đã duyệt:** bản đang trưng bày giữ nguyên (QR đã in vẫn mở được) tới khi admin duyệt phần sửa,
   giống tên và giới thiệu ở P2.3. Cần chỗ lưu phần sửa đang chờ (cột hoặc bảng) và sửa hàng chờ duyệt,
   `review_artwork` (P3.3): đề xuất trong DATABASE.md và thống nhất với người làm P3 trước khi code. Trong lúc chưa có,

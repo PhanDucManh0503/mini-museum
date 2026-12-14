@@ -1,0 +1,231 @@
+-- Access tests for schema.sql (DB.3): who may read and change what, checked in the database itself, so a page or
+-- Server Action that forgot a check still could not leak or change data. Run with `npm run test:db`, which loads
+-- stubs.sql and schema.sql into an empty database first. Any failed check stops the run with "FAIL: …".
+\set ON_ERROR_STOP 1
+\set QUIET 1
+set client_min_messages = warning;
+
+-- ─── helpers ────────────────────────────────────────────────────────────────────────────────────────────
+create schema test;
+grant usage on schema test to anon, authenticated, service_role;
+
+create function test.eq(actual bigint, expected bigint, what text) returns void language plpgsql as $$
+begin
+  if actual is distinct from expected then
+    raise exception 'FAIL: % (got %, expected %)', what, actual, expected;
+  end if;
+end $$;
+
+create function test.yes(ok boolean, what text) returns void language plpgsql as $$
+begin
+  if ok is not true then raise exception 'FAIL: %', what; end if;
+end $$;
+
+-- `stmt` must be refused for lack of rights: a missing grant, a row level security check, or a function's own
+-- "only an admin" check (all SQLSTATE 42501). Any other outcome, success included, fails the test.
+create function test.refused(stmt text, what text) returns void language plpgsql as $$
+begin
+  execute stmt;
+  raise exception 'FAIL: % was allowed', what;
+exception when insufficient_privilege then
+  null;
+end $$;
+
+-- How many rows `stmt` (an update or delete with `returning 1`) changed.
+create function test.changed(stmt text) returns bigint language plpgsql as $$
+declare n bigint;
+begin
+  execute format('with c as (%s) select count(*) from c', stmt) into n;
+  return n;
+end $$;
+
+grant execute on all functions in schema test to anon, authenticated, service_role;
+
+-- ─── people and works ───────────────────────────────────────────────────────────────────────────────────
+-- a: a teacher (admin). s1, s2: confirmed students. p: a student waiting for confirmation. l: a locked admin.
+-- sa: the super admin.
+insert into auth.users (id, email) values
+  ('00000000-0000-0000-0000-0000000000aa', 'teacher@example.com'),
+  ('00000000-0000-0000-0000-0000000000a1', 's1@example.com'),
+  ('00000000-0000-0000-0000-0000000000a2', 's2@example.com'),
+  ('00000000-0000-0000-0000-0000000000a3', 'pending@example.com'),
+  ('00000000-0000-0000-0000-0000000000a4', 'locked@example.com'),
+  ('00000000-0000-0000-0000-0000000000a5', 'super@example.com');
+insert into public.profiles (id, display_name, role, status, rules_version, public_code) values
+  ('00000000-0000-0000-0000-0000000000aa', 'Cô Lan', 'admin', 'active', 'v', 'teach1'),
+  ('00000000-0000-0000-0000-0000000000a1', 'Bạn Một', 'student', 'active', 'v', 'stud01'),
+  ('00000000-0000-0000-0000-0000000000a2', 'Bạn Hai', 'student', 'active', 'v', 'stud02'),
+  ('00000000-0000-0000-0000-0000000000a3', 'Bạn Ba', 'student', 'pending', 'v', 'stud03'),
+  ('00000000-0000-0000-0000-0000000000a4', 'Thầy Khoá', 'admin', 'locked', 'v', 'lock01'),
+  ('00000000-0000-0000-0000-0000000000a5', 'Trưởng bộ môn', 'super_admin', 'active', 'v', 'super1');
+
+insert into public.artworks (id, code, owner_id, title, theme, status, original_path, image_width, image_height,
+  image_version, display_path, texture_path, share_path, submitted_at) values
+  ('10000000-0000-0000-0000-000000000001', 'one001', '00000000-0000-0000-0000-0000000000a1', 'Của Một, chờ duyệt',
+    'anime', 'pending', 'a1/1/original.jpg', 800, 600, 0, null, null, null, now()),
+  ('10000000-0000-0000-0000-000000000002', 'two002', '00000000-0000-0000-0000-0000000000a2', 'Của Hai, chờ duyệt',
+    'manga', 'pending', 'a2/2/original.jpg', 800, 600, 0, null, null, null, now()),
+  ('10000000-0000-0000-0000-000000000003', 'two003', '00000000-0000-0000-0000-0000000000a2', 'Của Hai, đã duyệt',
+    'game', 'approved', 'a2/3/original.jpg', 800, 600, 1, 'two003/v1/display.webp', 'two003/v1/texture.webp',
+    'two003/v1/share.jpg', now()),
+  ('10000000-0000-0000-0000-000000000004', 'two004', '00000000-0000-0000-0000-0000000000a2', 'Của Hai, đã ẩn',
+    'game', 'hidden', 'a2/4/original.jpg', 800, 600, 1, null, null, null, now()),
+  ('10000000-0000-0000-0000-000000000005', 'thr005', '00000000-0000-0000-0000-0000000000a3', 'Của Ba, chờ duyệt',
+    'anime', 'pending', 'a3/5/original.jpg', 800, 600, 0, null, null, null, now());
+
+insert into public.audit_log (actor_id, action, artwork_id) values
+  ('00000000-0000-0000-0000-0000000000aa', 'approve', '10000000-0000-0000-0000-000000000003');
+insert into public.artwork_checks (artwork_id, original_path, outcome, provider) values
+  ('10000000-0000-0000-0000-000000000002', 'a2/2/original.jpg', 'ok', 'gemini');
+insert into public.artwork_views (code, day, views) values ('two003', current_date, 5);
+insert into public.reports (code, reason) values ('two003', 'other');
+insert into storage.objects (bucket_id, name) values
+  ('originals', 'a2/2/original.jpg'), ('artworks', 'two003/v1/display.webp');
+
+-- ─── a visitor (not signed in) ──────────────────────────────────────────────────────────────────────────
+set role anon;
+select set_config('test.uid', '', false);
+
+select test.refused('select 1 from public.artworks', 'visitor reads the artworks table');
+select test.refused('select 1 from public.profiles', 'visitor reads the profiles table');
+select test.refused('select 1 from public.audit_log', 'visitor reads the audit log');
+select test.refused('select 1 from public.reports', 'visitor reads reports');
+select test.refused('select 1 from public.artwork_checks', 'visitor reads AI checks');
+select test.refused('select 1 from public.artwork_views', 'visitor reads view counts');
+select test.refused('select 1 from storage.objects', 'visitor lists stored files');
+select test.refused($$select public.report_artwork('two003', 'other')$$, 'visitor reports without the server');
+select test.refused($$select public.count_artwork_view('two003')$$, 'visitor counts a view without the server');
+select test.refused($$select public.review_artwork('10000000-0000-0000-0000-000000000002', 'approve')$$,
+  'visitor approves a work');
+select test.refused('select public.admin_stats()', 'visitor reads the statistics');
+
+-- Public works: only approved, hidden and removed ones are listed, and only an approved one shows what it is.
+select test.eq((select count(*) from public.list_public_artworks()), 2, 'visitor sees two posted works');
+select test.eq((select count(*) from public.list_public_artworks() where status = 'pending'), 0,
+  'visitor sees no work waiting for review');
+select test.yes((select title = 'Của Hai, đã duyệt' from public.list_public_artworks() where code = 'two003'),
+  'visitor sees an approved work''s title');
+select test.yes((select title is null and display_path is null from public.list_public_artworks()
+  where code = 'two004'), 'visitor sees nothing of a hidden work but its code and status');
+select test.eq((select count(*) from public.get_public_profile('stud02')), 1, 'visitor sees a confirmed profile');
+select test.eq((select count(*) from public.get_public_profile('stud03')), 0, 'visitor sees no unconfirmed profile');
+select test.eq((select count(*) from public.get_public_profile('lock01')), 0, 'visitor sees no locked profile');
+select test.eq((select count(*) from public.tours), 0, 'visitor may read tours');
+reset role;
+
+-- ─── student s1 ─────────────────────────────────────────────────────────────────────────────────────────
+set role authenticated;
+select set_config('test.uid', '00000000-0000-0000-0000-0000000000a1', false);
+
+select test.eq((select count(*) from public.artworks), 1, 'a student sees only their own works');
+select test.eq((select count(*) from public.artworks where code = 'two002'), 0,
+  'student A cannot read student B''s work waiting for review');
+select test.refused($$update public.artworks set title = 'x' where code = 'one001'$$,
+  'a student edits their work in the table');
+select test.refused($$update public.artworks set status = 'approved' where code = 'one001'$$,
+  'a student approves their own work');
+select test.refused($$delete from public.artworks where code = 'two002'$$, 'a student deletes another''s work');
+select test.refused($$insert into public.artworks (code, owner_id, title, theme)
+  values ('new001', '00000000-0000-0000-0000-0000000000a1', 'x', 'anime')$$, 'a student inserts a work directly');
+
+select test.eq((select count(*) from public.profiles), 1, 'a student sees only their own profile');
+select test.refused($$update public.profiles set role = 'admin' where id = auth.uid()$$,
+  'a student makes themselves admin');
+select test.refused($$update public.profiles set status = 'active' where id = auth.uid()$$,
+  'a student confirms their own account');
+select test.refused($$update public.profiles set display_name = 'Tên mới' where id = auth.uid()$$,
+  'a student renames themselves without review');
+select test.eq(test.changed($$update public.profiles set avatar = 'cat:blue' where id = auth.uid() returning 1$$), 1,
+  'a student changes their own avatar');
+select test.eq(test.changed($$update public.profiles set avatar = 'cat:blue'
+  where id = '00000000-0000-0000-0000-0000000000a2' returning 1$$), 0, 'a student changes another''s avatar');
+select test.refused($$insert into public.profiles (id, display_name, rules_version)
+  values ('00000000-0000-0000-0000-0000000000a9', 'Giả mạo', 'v')$$, 'a student creates a profile for someone else');
+
+select test.eq((select count(*) from public.audit_log), 0, 'a student reads the audit log');
+select test.eq((select count(*) from public.reports), 0, 'a student reads reports');
+select test.eq((select count(*) from public.artwork_checks), 0, 'a student reads AI checks');
+select test.eq((select count(*) from public.artwork_views), 0, 'a student reads view counts');
+select test.eq((select count(*) from storage.objects), 0, 'a student lists stored originals');
+select test.refused($$insert into storage.objects (bucket_id, name) values ('artworks', 'one001/v1/display.webp')$$,
+  'a student publishes a picture');
+
+select test.yes(not public.is_admin(), 'a student is not an admin');
+select test.refused($$select public.review_artwork('10000000-0000-0000-0000-000000000001', 'approve')$$,
+  'a student approves their own work');
+select test.refused($$select public.admin_set_artwork_status('10000000-0000-0000-0000-000000000003', 'hidden', 'x')$$,
+  'a student hides a work');
+select test.refused($$select public.admin_edit_artwork('10000000-0000-0000-0000-000000000003', 'x', 'game', null,
+  null, null)$$, 'a student edits another''s work');
+select test.refused($$select public.admin_save_artwork_check('10000000-0000-0000-0000-000000000001', 'p', 'ok',
+  false, null, null, 'gemini', 0)$$, 'a student saves an AI check');
+select test.refused('select * from public.admin_list_accounts()', 'a student lists accounts');
+select test.refused($$select public.admin_set_account_status('00000000-0000-0000-0000-0000000000a3', 'active')$$,
+  'a student confirms another account');
+select test.refused($$select public.admin_rename_account('00000000-0000-0000-0000-0000000000a2', 'Tên khác')$$,
+  'a student renames another account');
+select test.refused($$select public.admin_review_profile('00000000-0000-0000-0000-0000000000a1', true)$$,
+  'a student approves their own name change');
+select test.refused($$select public.set_role('00000000-0000-0000-0000-0000000000a1', 'admin')$$,
+  'a student gives themselves a role');
+select test.refused($$select * from public.admin_account_for_deletion('00000000-0000-0000-0000-0000000000a2')$$,
+  'a student prepares to delete an account');
+select test.refused('select public.admin_stats()', 'a student reads the statistics');
+select test.refused($$select public.admin_save_tour('main', 'x', null, null, null, '[{"code":"two003"}]')$$,
+  'a student changes the tour');
+select test.refused($$select public.admin_save_narration('two003', 'x', null, null)$$,
+  'a student changes a narration');
+select test.refused($$select public.admin_resolve_reports('two003')$$, 'a student closes reports');
+
+-- Asking to take down a work is the owner's alone.
+do $$
+begin
+  perform public.request_artwork_removal('two003');
+  raise exception 'FAIL: a student asked to take down another''s work';
+exception when no_data_found then
+  null;
+end $$;
+reset role;
+
+-- ─── accounts that are not (or no longer) allowed in the admin area ─────────────────────────────────────
+set role authenticated;
+select set_config('test.uid', '00000000-0000-0000-0000-0000000000a3', false);
+select test.eq((select count(*) from public.artworks), 1, 'an unconfirmed student sees only their own work');
+
+select set_config('test.uid', '00000000-0000-0000-0000-0000000000a4', false);
+select test.yes(not public.is_admin(), 'a locked admin is not an admin');
+select test.eq((select count(*) from public.artworks), 0, 'a locked admin reads no works');
+select test.refused($$select public.review_artwork('10000000-0000-0000-0000-000000000002', 'approve')$$,
+  'a locked admin approves a work');
+reset role;
+
+-- ─── the teacher (admin) ────────────────────────────────────────────────────────────────────────────────
+set role authenticated;
+select set_config('test.uid', '00000000-0000-0000-0000-0000000000aa', false);
+
+select test.yes(public.is_admin(), 'a confirmed admin is an admin');
+select test.eq((select count(*) from public.artworks), 5, 'an admin reads every work, waiting ones included');
+select test.eq((select count(*) from public.profiles), 6, 'an admin reads every profile');
+select test.eq((select count(*) from public.audit_log), 1, 'an admin reads the audit log');
+select test.eq((select count(*) from public.reports), 1, 'an admin reads reports');
+select test.eq((select count(*) from storage.objects where bucket_id = 'originals'), 1, 'an admin reads originals');
+select test.refused($$update public.artworks set title = 'x' where code = 'two002'$$,
+  'an admin edits the table directly instead of through the functions');
+select test.refused($$select public.set_role('00000000-0000-0000-0000-0000000000a1', 'admin')$$,
+  'an admin (not the super admin) makes someone admin');
+select test.refused($$select public.admin_set_account_status('00000000-0000-0000-0000-0000000000a5', 'locked', 'x')$$,
+  'an admin locks the super admin');
+select test.eq((select count(*) from public.admin_list_accounts()), 6, 'an admin lists accounts');
+select public.admin_set_account_status('00000000-0000-0000-0000-0000000000a3', 'active');
+select test.eq((select count(*) from public.profiles where status = 'pending'), 0, 'an admin confirms an account');
+reset role;
+
+-- ─── the super admin ────────────────────────────────────────────────────────────────────────────────────
+set role authenticated;
+select set_config('test.uid', '00000000-0000-0000-0000-0000000000a5', false);
+select public.set_role('00000000-0000-0000-0000-0000000000a1', 'admin');
+select test.yes((select role = 'admin' from public.profiles where id = '00000000-0000-0000-0000-0000000000a1'),
+  'the super admin makes someone admin');
+reset role;
+
+\echo 'Access tests passed.'
