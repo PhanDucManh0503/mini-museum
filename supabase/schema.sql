@@ -330,7 +330,8 @@ alter table public.audit_log add constraint audit_log_action_check check (action
   'hide', 'show', 'remove', 'edit_artwork',
   'save_tour', 'save_narration',
   'request_removal', 'cancel_removal', 'delete_own_work',
-  'resolve_reports'
+  'resolve_reports',
+  'approve_edit', 'reject_edit'
 ));
 
 -- Whether the caller may change this account: an active admin, never on their own account (nobody locks or demotes
@@ -1146,3 +1147,150 @@ end
 $$;
 revoke all on function public.admin_resolve_reports(text) from public;
 grant execute on function public.admin_resolve_reports(text) to authenticated;
+
+-- ─── edits of works on show (P2.11) ──────────────────────────────────────────────────────────────────────
+-- A student's change to a work that is already approved waits here, so the version on show (and its printed QR code)
+-- stays as it is until an admin accepts the change: then review_artwork_edit() copies it into artworks in one step.
+-- One row per work: a new edit replaces the one waiting. A refused edit stays, with the admin's note, until the
+-- student sends another, so they can read why. Written by the server with the secret key, like artworks (the student
+-- edit form, src/lib/artworks/edit-actions.ts); read by the work's owner and by admins.
+create table if not exists public.artwork_edits (
+  artwork_id uuid primary key references public.artworks (id) on delete cascade,
+  title text not null check (char_length(title) between 1 and 120),
+  theme text not null check (theme in ('anime', 'manga', 'game', 'chan-dung')),
+  medium text check (medium in ('but-bi-xanh', 'but-bi-mau', 'chi-mau', 'chi-than', 'mau-nuoc')),
+  fandom text check (char_length(fandom) between 1 and 80),
+  description text check (char_length(description) <= 2000),
+  -- A new picture, in originals/{owner_id}/{artwork_id}/original-<random>.<ext>; null keeps the current one. Cleared
+  -- when the edit is refused (the server deletes the file).
+  original_path text,
+  image_width int check (image_width > 0),
+  image_height int check (image_height > 0),
+  status text not null default 'pending' check (status in ('pending', 'rejected')),
+  review_note text check (char_length(review_note) <= 300),
+  -- Also the edit's version: an admin's decision names it, so an edit the student replaced meanwhile is not decided.
+  submitted_at timestamptz not null default now(),
+  check ((original_path is null) = (image_width is null) and (original_path is null) = (image_height is null))
+);
+create index if not exists artwork_edits_waiting on public.artwork_edits (submitted_at) where status = 'pending';
+
+alter table public.artwork_edits enable row level security;
+revoke all on public.artwork_edits from anon, authenticated;
+grant select on public.artwork_edits to authenticated;
+
+drop policy if exists "artwork_edits: read own" on public.artwork_edits;
+create policy "artwork_edits: read own" on public.artwork_edits
+  for select to authenticated using (
+    exists (select 1 from public.artworks a where a.id = artwork_id and a.owner_id = (select auth.uid()))
+  );
+drop policy if exists "artwork_edits: admins read" on public.artwork_edits;
+create policy "artwork_edits: admins read" on public.artwork_edits
+  for select to authenticated using ((select public.is_admin()));
+
+-- An admin accepts or refuses the edit waiting for a work on show, named by its submitted_at. Accepting copies the
+-- details into the work and, with a new picture, records it and the public pictures the server has just made from it
+-- (the next version, as approving does); the edit row goes. Refusing needs a note for the student and forgets the new
+-- picture (the server deletes the file). One audit_log line either way. Returns the work's code; P0002 when there is
+-- no such edit waiting, or its work is no longer on show.
+create or replace function public.review_artwork_edit(
+  artwork_id uuid,
+  submitted_at timestamptz,
+  accept boolean,
+  note text default null,
+  version int default null,
+  display_path text default null,
+  texture_path text default null,
+  share_path text default null
+) returns text
+language plpgsql security definer set search_path = '' as $$
+declare
+  e public.artwork_edits%rowtype;
+  work_code text;
+begin
+  if not public.is_admin() then
+    raise exception 'only an admin can review edits' using errcode = '42501';
+  end if;
+  if not accept and coalesce(btrim(note), '') = '' then
+    raise exception 'refusing an edit needs a note for the student' using errcode = '22023';
+  end if;
+
+  select ed.* into e from public.artwork_edits ed
+  join public.artworks a on a.id = ed.artwork_id
+  where ed.artwork_id = review_artwork_edit.artwork_id and ed.status = 'pending'
+    and ed.submitted_at = review_artwork_edit.submitted_at and a.status = 'approved'
+  for update of ed, a;
+  if not found then
+    raise exception 'this edit is not waiting for review' using errcode = 'P0002';
+  end if;
+
+  if accept then
+    if e.original_path is not null and (version is null or display_path is null or texture_path is null) then
+      raise exception 'accepting a new picture needs its public pictures' using errcode = '22023';
+    end if;
+    update public.artworks a set
+      title = e.title, theme = e.theme, medium = e.medium, fandom = e.fandom, description = e.description,
+      original_path = coalesce(e.original_path, a.original_path),
+      image_width = coalesce(e.image_width, a.image_width),
+      image_height = coalesce(e.image_height, a.image_height),
+      image_version = case when e.original_path is null then a.image_version else version end,
+      display_path = case when e.original_path is null then a.display_path else review_artwork_edit.display_path end,
+      texture_path = case when e.original_path is null then a.texture_path else review_artwork_edit.texture_path end,
+      share_path = case when e.original_path is null then a.share_path else review_artwork_edit.share_path end
+    where a.id = e.artwork_id
+    returning a.code into work_code;
+    delete from public.artwork_edits ed where ed.artwork_id = e.artwork_id;
+  else
+    update public.artwork_edits ed set
+      status = 'rejected', review_note = left(btrim(note), 300), original_path = null, image_width = null,
+      image_height = null
+    where ed.artwork_id = e.artwork_id;
+    select a.code into work_code from public.artworks a where a.id = e.artwork_id;
+  end if;
+
+  insert into public.audit_log (actor_id, action, artwork_id, note)
+  values (
+    (select auth.uid()),
+    case when accept then 'approve_edit' else 'reject_edit' end,
+    e.artwork_id,
+    nullif(left(btrim(note), 300), '')
+  );
+  return work_code;
+end
+$$;
+revoke all on function public.review_artwork_edit(uuid, timestamptz, boolean, text, int, text, text, text) from public;
+grant execute on function public.review_artwork_edit(uuid, timestamptz, boolean, text, int, text, text, text)
+  to authenticated;
+
+-- The edits waiting for an admin (the second list on /admin), oldest first, each with the version on show beside it
+-- and its artist. Only edits of works still on show: a work hidden or removed meanwhile keeps its edit out of the
+-- list. Admins only.
+create or replace function public.admin_list_edits()
+returns table (
+  artwork_id uuid, code text, submitted_at timestamptz,
+  title text, theme text, medium text, fandom text, description text,
+  original_path text, image_width int, image_height int,
+  current_title text, current_theme text, current_medium text, current_fandom text, current_description text,
+  current_display_path text, current_width int, current_height int,
+  artist_name text, artist_code text
+)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.is_admin() then
+    raise exception 'only an admin can list edits' using errcode = '42501';
+  end if;
+  return query
+  select e.artwork_id, a.code, e.submitted_at,
+    e.title, e.theme, e.medium, e.fandom, e.description,
+    e.original_path, e.image_width, e.image_height,
+    a.title, a.theme, a.medium, a.fandom, a.description,
+    a.display_path, a.image_width, a.image_height,
+    p.display_name, p.public_code
+  from public.artwork_edits e
+  join public.artworks a on a.id = e.artwork_id
+  left join public.profiles p on p.id = a.owner_id
+  where e.status = 'pending' and a.status = 'approved'
+  order by e.submitted_at;
+end
+$$;
+revoke all on function public.admin_list_edits() from public;
+grant execute on function public.admin_list_edits() to authenticated;

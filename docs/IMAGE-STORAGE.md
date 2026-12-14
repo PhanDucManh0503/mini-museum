@@ -150,7 +150,7 @@ stateDiagram-v2
   pending --> changes_requested: admin yêu cầu sửa
   changes_requested --> pending: học sinh gửi lại
   pending --> rejected: admin từ chối
-  approved --> pending: học sinh sửa
+  approved --> approved: học sinh sửa, admin duyệt bản sửa (P2.11)
   approved --> hidden: admin ẩn
   hidden --> approved: admin hiện lại
   approved --> removed: admin gỡ
@@ -165,8 +165,12 @@ stateDiagram-v2
 - **Học sinh sửa tranh (P2.6):** chỉ tranh `pending`, `changes_requested` (gửi lại thành `pending`). Ảnh mới tải lên tên
   mới `original-<ngẫu nhiên>.<đuôi>`; kiểm tra xong mới thay `original_path` và xoá ảnh cũ. AI (P4.3) và link xem tạm
   của admin gắn với đường dẫn nên nhận ra ảnh mới. Duyệt xong mới tạo `v{n+1}` như mọi lần duyệt.
-- **Sửa tranh đã duyệt (P2.11, chưa làm):** bản đang hiện giữ nguyên (QR đã in vẫn mở được) tới khi admin duyệt phần
-  sửa; cần chỗ lưu phần sửa đang chờ và sửa hàng chờ duyệt. Tạm thời giáo viên sửa giúp ở `/admin/artworks`.
+- **Sửa tranh đã duyệt (P2.11):** bản sửa chờ trong bảng `artwork_edits`
+  ([DATABASE.md](DATABASE.md#sửa-tranh-đang-trưng-bày-p211)), tranh vẫn `approved`, bản đang hiện và QR đã in giữ
+  nguyên. Ảnh mới tải lên tên mới `original-<ngẫu nhiên>` cạnh ảnh gốc; ảnh nhỏ `thumb.webp` và ảnh gốc chưa đổi. Admin
+  duyệt bản sửa có ảnh mới: tạo `v{n+1}` từ ảnh mới, ghi vào tranh, rồi xoá ảnh công khai `v{n}`; máy chủ (khoá bí mật)
+  tạo lại `thumb.webp` và xoá ảnh gốc cũ. Không nhận: xoá ảnh mới, tranh giữ nguyên. Học sinh gửi bản sửa khác: bản mới
+  thay bản đang chờ, ảnh mới cũ bị xoá.
 
 ## Luồng: học sinh đăng tranh
 

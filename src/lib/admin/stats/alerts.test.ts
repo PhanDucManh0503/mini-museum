@@ -35,6 +35,16 @@ describe("what needs doing", () => {
     expect(alerts(STATS, { removals: null })).toEqual([]);
   });
 
+  it("lists students' edits of works on show waiting for review, coloured by the oldest (P2.11)", () => {
+    const list = alerts(STATS, { edits: { count: 1, oldest: "2026-12-10T07:00:00Z" } });
+    expect(list).toEqual([
+      expect.objectContaining({ id: "edits", tone: "bad", title: "1 bản sửa tranh đang trưng bày chờ duyệt" }),
+    ]);
+    expect(list[0].href).toBe("/admin#edits");
+    expect(alerts(STATS, { edits: { count: 0, oldest: null } })).toEqual([]);
+    expect(alerts(STATS, { edits: null })).toEqual([]);
+  });
+
   it("lists reported works: red as soon as one is serious, otherwise by how long the oldest waited", () => {
     const serious = alerts(STATS, { reports: { works: 3, serious: 1, oldest: "2026-12-13T06:00:00Z" } });
     expect(serious).toEqual([

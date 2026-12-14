@@ -4,15 +4,16 @@ import { randomInt } from "node:crypto";
 import { checkSubmissionLimit } from "@/lib/limits";
 import { adminSupabase } from "@/lib/supabase/admin";
 import { checkImage } from "./check-image";
-import { canEdit, isReplacementPath, replacementPath, resubmits, type EditableStatus } from "./editing";
+import { canEdit, isReplacementPath, replacementPath, resubmits, waitsForReview, type EditableStatus } from "./editing";
 import { isArtworkRowStatus } from "./owner-status";
 import { ORIGINALS_BUCKET, failed, poster, storeThumbnail, type AdminClient } from "./posting";
 import { artworkDetailsSchema, imageFileSchema, type ArtworkDetails, type ImageType } from "./submission";
 import { ArtworkCodeSchema } from "./schema";
 
 /**
- * A student edits a work of theirs that is waiting for review or that a teacher asked them to change (P2.6; which
- * statuses and why: editing.ts). The code, and so the link and QR code, never changes.
+ * A student edits a work of theirs that is waiting for review or that a teacher asked them to change (P2.6), or one on
+ * show (P2.11), whose edit waits in artwork_edits for an admin while the work stays as it is (which statuses and why:
+ * editing.ts). The code, and so the link and QR code, never changes.
  *
  * Without a new picture it is one step, saveEdit. With one, like posting: startEdit returns a signed link for a new
  * path, the browser uploads, and finishEdit checks the picture and saves everything together, so a failed upload
@@ -20,7 +21,9 @@ import { ArtworkCodeSchema } from "./schema";
  * status is still the one the student saw: a teacher deciding at the same moment wins, and the student is told.
  */
 
-export type EditResult = { error: string } | { code: string; resubmitted: boolean };
+/** saved: changed at once; resubmitted: back in the review queue; proposed: waiting for an admin, the work on show. */
+export type EditOutcome = "saved" | "resubmitted" | "proposed";
+export type EditResult = { error: string } | { code: string; outcome: EditOutcome };
 export type StartEditResult = { error: string } | { path: string; token: string };
 
 const CHANGED_MEANWHILE = "Giáo viên vừa xem bức tranh này. Em tải lại trang để xem tình trạng mới nhé.";
@@ -70,6 +73,7 @@ async function save(
   details: ArtworkDetails,
   picture?: { path: string; width: number; height: number },
 ): Promise<EditResult> {
+  if (waitsForReview(work.status)) return propose(admin, work, details, picture);
   const again = resubmits(work.status);
   const { data, error } = await admin
     .from("artworks")
@@ -88,7 +92,64 @@ async function save(
     .select("id");
   if (error) return failed("edit: save", error);
   if (data.length === 0) return { error: CHANGED_MEANWHILE };
-  return { code: work.code, resubmitted: again };
+  return { code: work.code, outcome: again ? "resubmitted" : "saved" };
+}
+
+type Picture = { path: string; width: number; height: number };
+
+/**
+ * An edit of a work on show (P2.11): written to artwork_edits, replacing the one waiting, and back to "waiting" if an
+ * admin had refused the last one. Without a new picture, a picture still waiting from the last edit is kept (the form
+ * shows the last edit's details, and choosing no picture means "keep what I sent"). A waiting picture this edit
+ * replaces is deleted, unless an admin accepted it meanwhile and it is now the work's own.
+ */
+type WaitingRow = { status: string; original_path: string | null; image_width: number | null; image_height: number | null };
+
+async function propose(
+  admin: AdminClient,
+  work: Work,
+  details: ArtworkDetails,
+  picture?: Picture,
+): Promise<EditResult> {
+  const { data: last, error: readError } = await admin
+    .from("artwork_edits")
+    .select("status, original_path, image_width, image_height")
+    .eq("artwork_id", work.id)
+    .maybeSingle<WaitingRow>();
+  if (readError) return failed("edit: read waiting edit", readError);
+  const waiting: Picture | null =
+    last?.status === "pending" && last.original_path && last.image_width && last.image_height
+      ? { path: last.original_path, width: last.image_width, height: last.image_height }
+      : null;
+  const sent = picture ?? waiting;
+
+  const { error } = await admin.from("artwork_edits").upsert(
+    {
+      artwork_id: work.id,
+      title: details.title,
+      theme: details.theme,
+      medium: details.medium ?? null,
+      fandom: details.fandom ?? null,
+      description: details.description ?? null,
+      original_path: sent?.path ?? null,
+      image_width: sent?.width ?? null,
+      image_height: sent?.height ?? null,
+      status: "pending",
+      review_note: null,
+      submitted_at: new Date().toISOString(),
+    },
+    { onConflict: "artwork_id" },
+  );
+  if (error) return failed("edit: save waiting edit", error);
+
+  if (picture && waiting && waiting.path !== picture.path) {
+    const { data: now } = await admin.from("artworks").select("original_path").eq("id", work.id).maybeSingle();
+    if (now && now.original_path !== waiting.path) {
+      const { error: removeError } = await admin.storage.from(ORIGINALS_BUCKET).remove([waiting.path]);
+      if (removeError) failed("edit: remove replaced waiting picture", removeError);
+    }
+  }
+  return { code: work.code, outcome: "proposed" };
 }
 
 /** An edit that keeps the picture. */
@@ -174,6 +235,8 @@ export async function finishEdit(
     await admin.storage.from(ORIGINALS_BUCKET).remove([upload.path]);
     return result;
   }
+  // A work on show keeps its original and small picture until an admin accepts the edit (src/lib/admin/edits/).
+  if (result.outcome === "proposed") return result;
   // Saved: the old original is no longer used by anything. The small picture follows the new one.
   await storeThumbnail(admin, upload.path, bytes);
   const { error: removeError } = await admin.storage.from(ORIGINALS_BUCKET).remove([work.original_path]);

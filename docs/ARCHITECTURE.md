@@ -26,8 +26,8 @@ Trình duyệt ──► src/app/ (trang, Server Action, route handler)
 
 ## Một việc thay đổi dữ liệu đi qua những file nào
 
-Mỗi việc admin (`src/lib/admin/review`, `works`, `accounts`, `tour`, `narration`) gồm bốn file; việc mới cùng kiểu theo
-khuôn này:
+Mỗi việc admin (`src/lib/admin/review`, `works`, `accounts`, `tour`, `narration`, `edits`) gồm bốn file; việc mới cùng
+kiểu theo khuôn này:
 
 | File | Làm gì | Unit test |
 |---|---|---|

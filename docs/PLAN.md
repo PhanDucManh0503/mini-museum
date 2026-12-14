@@ -27,7 +27,7 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
 |---|---|---|
 | 1 | Website triển lãm, mã QR, tour | Gần xong: 37 tranh, tour, nhãn QR, tiếng Anh, bộ màu mới. Còn tên người vẽ và giấy đồng ý (D3), giáo viên duyệt tour (P1.2), thuyết minh lịch sử (D4, P1.3), deploy (P1.9) |
 | DB | Cơ sở dữ liệu Supabase | Gần xong: 8 bảng, RLS, 3 kho ảnh, keep-alive, dọn tranh bỏ dở. Còn chuyển 37 tranh khỏi `catalog.json` (DB.5, DB.6), sao lưu (DB.7) |
-| 2 | Tài khoản học sinh, đăng tranh chờ duyệt | Gần xong: đăng nhập, hồ sơ, đăng/sửa tranh, căn ảnh, xin gỡ, báo cáo. Còn duyệt bản quy định (P2.2), sửa tranh đã duyệt (P2.11) |
+| 2 | Tài khoản học sinh, đăng tranh chờ duyệt | Gần xong: đăng nhập, hồ sơ, đăng/sửa tranh, căn ảnh, xin gỡ, báo cáo. Còn duyệt bản quy định (P2.2) |
 | 3 | Khu quản trị | Xong: duyệt, tranh đã đăng, tài khoản, tour, thuyết minh, báo cáo, thống kê, trợ lý; test e2e admin duyệt và ẩn tranh (P3.10) |
 | 4 | Tích hợp AI | Xong phần chính: kiểm tranh, gợi ý khi đăng, sửa lời giới thiệu, dịch, giọng đọc, trợ lý. Còn tranh tương tự (P4.8, chưa quyết làm) |
 | 5 | Thử nghiệm với học sinh | Chưa bắt đầu: cần deploy (P1.9) và bản quy định đã duyệt (P2.2) |
@@ -36,7 +36,7 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
 
 **Còn lại** (14/12/2026). Chi tiết ở từng mục bên dưới.
 
-- **Việc tay của Mạnh (giữ Supabase, Vercel):** chạy lại `supabase/schema.sql` (có hàm mới của P3.8); trên Vercel đặt
+- **Việc tay của Mạnh (giữ Supabase, Vercel):** chạy lại `supabase/schema.sql` (hàm mới của P3.8, bản sửa của P2.11); trên Vercel đặt
   `GEMINI_API_KEY`, `CRON_SECRET`, `NEXT_PUBLIC_SITE_URL` cùng các khóa Supabase rồi deploy lại (P1.9, DB.8, P4.1);
   gỡ chặn deploy commit của người khác ([DEPLOY-VERCEL.md](DEPLOY-VERCEL.md)); bật "Require status checks" cho `main`
   (P1.8); bật sao lưu (DB.7).
@@ -45,8 +45,7 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
   (`CONTACT_EMAIL`, P2.2).
 - **Thử bằng tay:** dán link vào Zalo, Facebook (P1.4); in nhãn A4 và quét QR (P1.5); điện thoại thật cho trang web,
   phòng 3D, căn ảnh (P1.10, 3D.2, QV.7).
-- **Việc code còn mở:** sửa tranh đã duyệt mà bản cũ vẫn trưng bày (P2.11); chuyển 37 tranh vào Supabase (DB.5,
-  DB.6); ảnh quá trình vẽ trong form (QV.3–QV.5); học sinh tự thu âm (3D.7); tranh tương tự (P4.8, chưa quyết làm);
+- **Việc code còn mở:** chuyển 37 tranh vào Supabase (DB.5, DB.6); ảnh quá trình vẽ trong form (QV.3–QV.5); học sinh tự thu âm (3D.7); tranh tương tự (P4.8, chưa quyết làm);
   `/rules` link mục lục quá nhỏ trên điện thoại (X2).
 - **Sau đó:** thử nghiệm với một lớp (P5).
 
@@ -407,10 +406,20 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     tạm (`supabase start`), không chạm project thật. Tạo học sinh đã xác nhận, đăng nhập bằng mật khẩu, chọn ảnh, căn
     ảnh (P2.12), gửi; kiểm bảng `artworks` (`pending`, ảnh JPEG đã lưu), "Tác phẩm của tôi" hiện "Chờ duyệt", khách mở
     `/artworks/<mã>` bị 404 và `/gallery` không có tranh. Cách dựng: [TESTING.md](TESTING.md).
-- [ ] **P2.11** · _nhantrnh_ · **Sửa tranh đã duyệt:** bản đang trưng bày giữ nguyên (QR đã in vẫn mở được) tới khi admin duyệt phần sửa,
-  giống tên và giới thiệu ở P2.3. Cần chỗ lưu phần sửa đang chờ (cột hoặc bảng) và sửa hàng chờ duyệt,
-  `review_artwork` (P3.3): đề xuất trong DATABASE.md và thống nhất với người làm P3 trước khi code. Trong lúc chưa có,
-  giáo viên sửa giúp ở `/admin/artworks`. Cần: P2.6.
+- [x] **P2.11** · _nhantrnh_ · **Sửa tranh đã duyệt:** bản đang trưng bày giữ nguyên (QR đã in vẫn mở được) tới khi
+  admin duyệt phần sửa, giống tên và giới thiệu ở P2.3. Cần: P2.6.
+  - Đã làm (14/12/2026): bảng `artwork_edits`, hàm `review_artwork_edit()` và `admin_list_edits()`
+    ([DATABASE.md](DATABASE.md#sửa-tranh-đang-trưng-bày-p211)). Học sinh sửa tranh đã duyệt ở cùng form P2.6 (nút "Gửi
+    bản sửa"); form mở từ bản sửa gửi gần nhất; "Tác phẩm của tôi" hiện "Bản sửa đang chờ" hoặc lời nhắn khi không
+    được nhận. Admin duyệt ở mục "Bản sửa tranh đang trưng bày" trên `/admin` (bảng Trước/Sau, ảnh đang hiện và ảnh
+    mới), có dòng trong "Việc cần làm". Nhận: thông tin và ảnh mới (`v{n+1}`) lên triển lãm, ảnh cũ bị xoá; không nhận:
+    bắt buộc lời nhắn, tranh giữ nguyên. Tách "Yêu cầu sửa" khỏi bản sửa: không cần, vì bản cũ vẫn trưng bày và học
+    sinh gửi lại lúc nào cũng được.
+  - Test: `npm run test:db` (đọc, ghi, nhận, không nhận, bản bị thay, tranh đã ẩn); unit test `src/lib/admin/edits/`;
+    e2e `reviewing` (học sinh sửa tên → người xem vẫn thấy tên cũ → admin duyệt → tên mới).
+  - **Cần làm trên Supabase:** chạy lại `supabase/schema.sql`. Chưa chạy thì mục bản sửa trên `/admin` trống và học
+    sinh gửi bản sửa bị báo lỗi.
+  - Chưa có: AI xem ảnh mới của bản sửa (P4.3 chỉ xem tranh chờ duyệt); học sinh tự huỷ bản sửa đang chờ.
 - [x] **P2.12** · _nhantrnh_ · **Căn ảnh trước khi gửi.** Ảnh chụp tranh thường nghiêng, méo phối cảnh hoặc thừa mép
   bàn. Cần: P2.4.
   - Đã làm (14/12/2026): nút "Căn ảnh" dưới ảnh vừa chọn trong form đăng và sửa tranh (`straighten.tsx` trong

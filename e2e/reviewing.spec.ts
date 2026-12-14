@@ -5,8 +5,9 @@ import { expect, test } from "@playwright/test";
 import { shown, works } from "./support";
 import { secretClient, signedInAccount } from "./supabase";
 
-// An admin approves a waiting work and later hides it, as a visitor then sees it (P3.10). Runs only against a local
-// Supabase (E2E_SUPABASE=1, started by CI's "Posting and reviewing with Supabase" job): never the hosted project.
+// An admin approves a waiting work and later hides it, as a visitor then sees it (P3.10); a student edits a work on
+// show, which stays as it was until an admin accepts the edit (P2.11). Runs only against a local Supabase
+// (E2E_SUPABASE=1, started by CI's "Posting and reviewing with Supabase" job): never the hosted project.
 
 /**
  * A work waiting for review, as a finished upload leaves it (finishSubmission in src/lib/artworks/actions.ts): the
@@ -42,6 +43,34 @@ async function waitingWork(db: SupabaseClient, ownerId: string) {
     })
     .eq("id", row.data.id);
   if (finished.error) throw finished.error;
+  return { code, title };
+}
+
+/**
+ * A work on show, as an admin's approval leaves it (decide in src/lib/admin/review/apply.ts), with its public pictures
+ * in place.
+ */
+async function workOnShow(db: SupabaseClient, ownerId: string) {
+  const { code, title } = await waitingWork(db, ownerId);
+  const picture = readFileSync(`public${shown.find((w) => w.imageUrl.endsWith(".jpg"))!.imageUrl}`);
+  for (const name of ["display.webp", "texture.webp", "share.jpg"]) {
+    const upload = await db.storage
+      .from("artworks")
+      .upload(`${code}/v1/${name}`, picture, { contentType: name.endsWith(".jpg") ? "image/jpeg" : "image/webp" });
+    if (upload.error) throw upload.error;
+  }
+  const approved = await db
+    .from("artworks")
+    .update({
+      status: "approved",
+      image_version: 1,
+      display_path: `${code}/v1/display.webp`,
+      texture_path: `${code}/v1/texture.webp`,
+      share_path: `${code}/v1/share.jpg`,
+      approved_at: new Date().toISOString(),
+    })
+    .eq("code", code);
+  if (approved.error) throw approved.error;
   return { code, title };
 }
 
@@ -150,4 +179,52 @@ test("confirming an account and closing a work's reports: each confirmation stay
   await expect(page.getByRole("status").getByRole("listitem").filter({ hasText: reported.title })).toContainText(
     "Đã đánh dấu báo cáo đã xử lý.",
   );
+});
+
+test("a student edits a work on show: it stays as it was until an admin accepts the edit", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  test.setTimeout(90_000);
+  const db = secretClient();
+  const student = await signedInAccount(db, baseURL!, { displayName: "Bạn Sửa" });
+  const admin = await signedInAccount(db, baseURL!, { role: "admin", displayName: "Cô Duyệt" });
+  const { code, title } = await workOnShow(db, student.id);
+  made = code;
+  const edited = `${title} sửa`;
+
+  // The student sends an edit of the title.
+  await context.addCookies(student.cookies);
+  await page.goto(`/account/artworks/${code}/edit`);
+  await page.getByLabel("Tên tranh").fill(edited);
+  await page.getByRole("button", { name: "Gửi bản sửa" }).click();
+  await expect(page.getByRole("status")).toContainText("Đã gửi bản sửa", { timeout: 30_000 });
+  await page.goto("/account/artworks");
+  await expect(page.getByRole("listitem").filter({ hasText: code })).toContainText("Bản sửa đang chờ giáo viên duyệt");
+
+  // Visitors still see the version on show.
+  await context.clearCookies();
+  await page.goto(`/artworks/${code}`);
+  await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+
+  // The admin accepts it from the list of edits on /admin.
+  await context.addCookies(admin.cookies);
+  await page.goto("/admin");
+  const review = page.getByRole("form", { name: `Duyệt bản sửa ${edited}` });
+  await review.getByRole("button", { name: "Duyệt bản sửa" }).click();
+  await expect(review).toHaveCount(0, { timeout: 30_000 });
+  await expect(page.getByRole("status").getByRole("listitem").filter({ hasText: edited })).toContainText(
+    "Đã duyệt bản sửa",
+  );
+  const saved = await db.from("artworks").select("title, status").eq("code", code).single();
+  expect(saved.data).toEqual({ title: edited, status: "approved" });
+
+  // Visitors see the edit. A render that started before the change may be served for a few seconds
+  // (src/lib/artworks/public-pages.ts), so look again until it is gone.
+  await context.clearCookies();
+  await expect(async () => {
+    await page.goto(`/artworks/${code}`);
+    await expect(page.getByRole("heading", { level: 1, name: edited })).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
 });

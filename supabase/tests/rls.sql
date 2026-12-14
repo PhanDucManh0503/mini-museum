@@ -81,6 +81,12 @@ insert into public.artwork_views (code, day, views) values ('two003', current_da
 insert into public.reports (code, reason) values ('two003', 'other');
 insert into storage.objects (bucket_id, name) values
   ('originals', 'a2/2/original.jpg'), ('artworks', 'two003/v1/display.webp');
+-- Hai's edit of their work on show (P2.11), with a new picture, and one of their hidden work.
+insert into public.artwork_edits (artwork_id, title, theme, original_path, image_width, image_height, submitted_at)
+values
+  ('10000000-0000-0000-0000-000000000003', 'Của Hai, bản sửa', 'manga', 'a2/3/original-aaaaaaaaaaaa.jpg', 900, 700,
+    '2026-12-14 10:00:00+00'),
+  ('10000000-0000-0000-0000-000000000004', 'Của Hai, ẩn, bản sửa', 'game', null, null, null, '2026-12-14 10:00:00+00');
 
 -- ─── a visitor (not signed in) ──────────────────────────────────────────────────────────────────────────
 set role anon;
@@ -92,6 +98,9 @@ select test.refused('select 1 from public.audit_log', 'visitor reads the audit l
 select test.refused('select 1 from public.reports', 'visitor reads reports');
 select test.refused('select 1 from public.artwork_checks', 'visitor reads AI checks');
 select test.refused('select 1 from public.artwork_views', 'visitor reads view counts');
+select test.refused('select 1 from public.artwork_edits', 'visitor reads edits of works on show');
+select test.refused($$select public.review_artwork_edit('10000000-0000-0000-0000-000000000003',
+  '2026-12-14 10:00:00+00', true)$$, 'visitor accepts an edit');
 select test.refused('select 1 from storage.objects', 'visitor lists stored files');
 select test.refused($$select public.report_artwork('two003', 'other')$$, 'visitor reports without the server');
 select test.refused($$select public.count_artwork_view('two003')$$, 'visitor counts a view without the server');
@@ -127,6 +136,13 @@ select test.refused($$update public.artworks set status = 'approved' where code 
 select test.refused($$delete from public.artworks where code = 'two002'$$, 'a student deletes another''s work');
 select test.refused($$insert into public.artworks (code, owner_id, title, theme)
   values ('new001', '00000000-0000-0000-0000-0000000000a1', 'x', 'anime')$$, 'a student inserts a work directly');
+select test.eq((select count(*) from public.artwork_edits), 0, 'a student reads another''s edits');
+select test.refused($$insert into public.artwork_edits (artwork_id, title, theme)
+  values ('10000000-0000-0000-0000-000000000001', 'x', 'anime')$$, 'a student writes an edit directly');
+select test.refused($$update public.artwork_edits set status = 'pending'$$, 'a student changes an edit directly');
+select test.refused('select * from public.admin_list_edits()', 'a student lists edits waiting for review');
+select test.refused($$select public.review_artwork_edit('10000000-0000-0000-0000-000000000003',
+  '2026-12-14 10:00:00+00', true)$$, 'a student accepts another''s edit');
 
 select test.eq((select count(*) from public.profiles), 1, 'a student sees only their own profile');
 select test.refused($$update public.profiles set role = 'admin' where id = auth.uid()$$,
@@ -187,6 +203,14 @@ exception when no_data_found then
 end $$;
 reset role;
 
+-- ─── student s2, who has edits waiting ───────────────────────────────────────────────────────────────────
+set role authenticated;
+select set_config('test.uid', '00000000-0000-0000-0000-0000000000a2', false);
+select test.eq((select count(*) from public.artwork_edits), 2, 'a student reads their own edits');
+select test.refused($$select public.review_artwork_edit('10000000-0000-0000-0000-000000000003',
+  '2026-12-14 10:00:00+00', true)$$, 'a student accepts their own edit');
+reset role;
+
 -- ─── accounts that are not (or no longer) allowed in the admin area ─────────────────────────────────────
 set role authenticated;
 select set_config('test.uid', '00000000-0000-0000-0000-0000000000a3', false);
@@ -218,6 +242,76 @@ select test.refused($$select public.admin_set_account_status('00000000-0000-0000
 select test.eq((select count(*) from public.admin_list_accounts()), 6, 'an admin lists accounts');
 select public.admin_set_account_status('00000000-0000-0000-0000-0000000000a3', 'active');
 select test.eq((select count(*) from public.profiles where status = 'pending'), 0, 'an admin confirms an account');
+
+-- Edits of works on show (P2.11), each named by its submitted_at.
+select test.eq((select count(*) from public.artwork_edits), 2, 'an admin reads edits waiting for review');
+select test.eq((select count(*) from public.admin_list_edits()), 1, 'an admin lists edits of works still on show');
+select test.yes((select code = 'two003' and title = 'Của Hai, bản sửa' and current_title = 'Của Hai, đã duyệt'
+  and artist_code = 'stud02' from public.admin_list_edits()), 'an edit is listed beside the version on show');
+do $$
+begin
+  perform public.review_artwork_edit('10000000-0000-0000-0000-000000000003', '2026-12-14 09:00:00+00', false, 'x');
+  raise exception 'FAIL: an admin decided an edit the student had replaced';
+exception when no_data_found then null;
+end $$;
+do $$
+begin
+  perform public.review_artwork_edit('10000000-0000-0000-0000-000000000004', '2026-12-14 10:00:00+00', true);
+  raise exception 'FAIL: an admin accepted an edit of a hidden work';
+exception when no_data_found then null;
+end $$;
+do $$
+begin
+  perform public.review_artwork_edit('10000000-0000-0000-0000-000000000003', '2026-12-14 10:00:00+00', false, ' ');
+  raise exception 'FAIL: an admin refused an edit without a note';
+exception when invalid_parameter_value then null;
+end $$;
+do $$
+begin
+  perform public.review_artwork_edit('10000000-0000-0000-0000-000000000003', '2026-12-14 10:00:00+00', true);
+  raise exception 'FAIL: an admin accepted a new picture without its public pictures';
+exception when invalid_parameter_value then null;
+end $$;
+
+select public.review_artwork_edit('10000000-0000-0000-0000-000000000003', '2026-12-14 10:00:00+00', false,
+  'Ảnh mới bị mờ');
+select test.yes((select status = 'rejected' and review_note = 'Ảnh mới bị mờ' and original_path is null
+  from public.artwork_edits where artwork_id = '10000000-0000-0000-0000-000000000003'),
+  'refusing an edit keeps it, with the note, without its picture');
+select test.yes((select title = 'Của Hai, đã duyệt' from public.artworks where code = 'two003'),
+  'refusing an edit leaves the work on show as it was');
+select test.eq((select count(*) from public.audit_log where action = 'reject_edit'), 1,
+  'refusing an edit is in the audit log');
+do $$
+begin
+  perform public.review_artwork_edit('10000000-0000-0000-0000-000000000003', '2026-12-14 10:00:00+00', true);
+  raise exception 'FAIL: an admin accepted an edit already refused';
+exception when no_data_found then null;
+end $$;
+reset role;
+
+-- The student sends the edit again (the server writes it with the secret key), and the admin accepts it.
+update public.artwork_edits set status = 'pending', review_note = null,
+  original_path = 'a2/3/original-bbbbbbbbbbbb.jpg', image_width = 900, image_height = 700,
+  submitted_at = '2026-12-14 11:00:00+00'
+where artwork_id = '10000000-0000-0000-0000-000000000003';
+set role authenticated;
+select set_config('test.uid', '00000000-0000-0000-0000-0000000000aa', false);
+select test.yes(public.review_artwork_edit('10000000-0000-0000-0000-000000000003', '2026-12-14 11:00:00+00', true,
+  null, 2, 'two003/v2/display.webp', 'two003/v2/texture.webp', 'two003/v2/share.jpg') = 'two003',
+  'an admin accepts an edit');
+select test.yes((select title = 'Của Hai, bản sửa' and theme = 'manga'
+  and original_path = 'a2/3/original-bbbbbbbbbbbb.jpg' and image_width = 900 and image_version = 2 and display_path = 'two003/v2/display.webp' and status = 'approved'
+  from public.artworks where code = 'two003'), 'accepting an edit puts it and its picture on show');
+select test.eq((select count(*) from public.artwork_edits where artwork_id = '10000000-0000-0000-0000-000000000003'), 0,
+  'an accepted edit is gone');
+select test.eq((select count(*) from public.audit_log where action = 'approve_edit'), 1,
+  'accepting an edit is in the audit log');
+reset role;
+set role anon;
+select set_config('test.uid', '', false);
+select test.yes((select title = 'Của Hai, bản sửa' from public.list_public_artworks() where code = 'two003'),
+  'visitors see the accepted edit');
 reset role;
 
 -- ─── the super admin ────────────────────────────────────────────────────────────────────────────────────

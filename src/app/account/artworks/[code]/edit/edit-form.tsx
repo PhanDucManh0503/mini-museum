@@ -2,24 +2,33 @@
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { finishEdit, saveEdit, startEdit, type EditResult } from "@/lib/artworks/edit-actions";
+import { finishEdit, saveEdit, startEdit, type EditOutcome, type EditResult } from "@/lib/artworks/edit-actions";
 import { artworkDetailsSchema } from "@/lib/artworks/submission";
 import { browserSupabase } from "@/lib/supabase/browser";
 import { ArtworkFields, DETAIL_FIELDS, isAcceptedImage, shrinkImage, type ArtworkDefaults } from "../../artwork-fields";
 
 type Step = "idle" | "compressing" | "uploading" | "saving";
 
+/** What the button says for each kind of edit (editing.ts), and what the student reads once it is saved. */
+const SAVE_LABEL: Record<Mode, string> = { save: "Lưu thay đổi", resubmit: "Lưu và gửi lại", propose: "Gửi bản sửa" };
+const DONE: Record<EditOutcome, string> = {
+  saved: "Đã lưu thay đổi.",
+  resubmitted: "Đã gửi lại tranh, đang chờ giáo viên duyệt.",
+  proposed: "Đã gửi bản sửa. Triển lãm vẫn hiện bản cũ tới khi giáo viên duyệt.",
+};
+type Mode = "save" | "resubmit" | "propose";
+
 export function EditForm({
   code,
-  resubmits,
+  mode,
   fandoms,
   defaults,
   currentImageUrl,
   aiOn = false,
 }: {
   code: string;
-  /** A work a teacher asked to change: saving sends it back for review. */
-  resubmits: boolean;
+  /** save: a work waiting for review; resubmit: one a teacher asked to change; propose: one on show (P2.11). */
+  mode: Mode;
   fandoms: string[];
   defaults: ArtworkDefaults;
   currentImageUrl: string | null;
@@ -31,7 +40,7 @@ export function EditForm({
   const busy = step !== "idle";
 
   const label: Record<Step, string> = {
-    idle: resubmits ? "Lưu và gửi lại" : "Lưu thay đổi",
+    idle: SAVE_LABEL[mode],
     compressing: "Đang thu nhỏ ảnh…",
     uploading: "Đang tải ảnh lên…",
     saving: "Đang lưu…",
@@ -82,9 +91,7 @@ export function EditForm({
   if (done) {
     return (
       <div role="status" className="mt-8 rounded-xl border border-ink/10 bg-white/60 p-5">
-        <p className="font-semibold">
-          {done.resubmitted ? "Đã gửi lại tranh, đang chờ giáo viên duyệt." : "Đã lưu thay đổi."}
-        </p>
+        <p className="font-semibold">{DONE[done.outcome]}</p>
         <Link
           href="/account/artworks"
           className="mt-5 inline-block rounded-full bg-accent px-6 py-3 font-semibold text-white transition hover:bg-accent/90"

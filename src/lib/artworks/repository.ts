@@ -147,7 +147,70 @@ export type MyArtwork = {
   thumbUrl: string | null;
   /** When the student asked a teacher to take it down (P2.7), or null. */
   removalRequestedAt: string | null;
+  /** Their edit of a work on show, waiting for an admin or refused (P2.11); null when there is none. */
+  edit: MyEdit | null;
 };
+
+/** A student's edit of a work on show (P2.11), as artwork_edits keeps it. */
+export type MyEdit = {
+  status: "pending" | "rejected";
+  /** The admin's reason, when refused. */
+  reviewNote: string | null;
+  submittedAt: string;
+  title: string;
+  theme: ThemeId;
+  medium: MediumId | null;
+  fandom: string | null;
+  description: string | null;
+  /** Whether it brings a new picture (still waiting: a refused edit's picture is deleted). */
+  newPicture: boolean;
+};
+
+type EditRow = {
+  artwork_id: string;
+  status: string;
+  review_note: string | null;
+  submitted_at: string;
+  title: string;
+  theme: ThemeId;
+  medium: MediumId | null;
+  fandom: string | null;
+  description: string | null;
+  original_path: string | null;
+};
+
+/**
+ * The student's edits of these works (P2.11), by work id, read with their own session: row level security returns
+ * only edits of their own works. Before schema.sql is run again the table is missing: no edits, and the pages work.
+ */
+async function myEdits(supabase: NonNullable<Awaited<ReturnType<typeof serverSupabase>>>, ids: string[]) {
+  const edits = new Map<string, MyEdit>();
+  if (ids.length === 0) return edits;
+  const { data, error } = await supabase
+    .from("artwork_edits")
+    .select("artwork_id, status, review_note, submitted_at, title, theme, medium, fandom, description, original_path")
+    .in("artwork_id", ids)
+    .overrideTypes<EditRow[], { merge: false }>();
+  if (error) {
+    console.error("[my-works] edits unreadable", error.message);
+    return edits;
+  }
+  for (const e of data ?? []) {
+    if (e.status !== "pending" && e.status !== "rejected") continue;
+    edits.set(e.artwork_id, {
+      status: e.status,
+      reviewNote: e.review_note,
+      submittedAt: e.submitted_at,
+      title: e.title,
+      theme: e.theme,
+      medium: e.medium,
+      fandom: e.fandom,
+      description: e.description,
+      newPicture: e.original_path !== null,
+    });
+  }
+  return edits;
+}
 
 const THUMB_LINK_SECONDS = 60 * 60;
 
@@ -180,7 +243,7 @@ export async function listMyArtworks(): Promise<MyArtwork[]> {
   if (!userId || !supabase) return [];
   const { data, error } = await supabase
     .from("artworks")
-    .select("code, title, theme, status, review_note, submitted_at, original_path, removal_requested_at")
+    .select("id, code, title, theme, status, review_note, submitted_at, original_path, removal_requested_at")
     .eq("owner_id", userId)
     .not("submitted_at", "is", null)
     .order("submitted_at", { ascending: false })
@@ -190,6 +253,10 @@ export async function listMyArtworks(): Promise<MyArtwork[]> {
   const rows = data.filter((r) => isArtworkRowStatus(r.status) && r.original_path);
   const paths = rows.map((r) => thumbPath(r.original_path as string));
   const links = await signThumbnails(paths);
+  const edits = await myEdits(
+    supabase,
+    rows.filter((r) => r.status === "approved").map((r) => r.id),
+  );
 
   return rows.map((r, i) => ({
     code: r.code,
@@ -200,6 +267,7 @@ export async function listMyArtworks(): Promise<MyArtwork[]> {
     submittedAt: r.submitted_at as string,
     thumbUrl: links.get(paths[i]) ?? null,
     removalRequestedAt: r.removal_requested_at,
+    edit: edits.get(r.id) ?? null,
   }));
 }
 
@@ -218,7 +286,7 @@ export async function getMyArtwork(code: string): Promise<MyArtworkDetails | nul
   const { data: r, error } = await supabase
     .from("artworks")
     // One string literal, so supabase-js can type the row from it.
-    .select("code, title, theme, medium, fandom, description, status, review_note, submitted_at, original_path, removal_requested_at")
+    .select("id, code, title, theme, medium, fandom, description, status, review_note, submitted_at, original_path, removal_requested_at")
     .eq("owner_id", userId)
     .eq("code", code)
     .not("submitted_at", "is", null)
@@ -228,6 +296,7 @@ export async function getMyArtwork(code: string): Promise<MyArtworkDetails | nul
 
   const path = thumbPath(r.original_path);
   const links = await signThumbnails([path]);
+  const edits = r.status === "approved" ? await myEdits(supabase, [r.id]) : new Map<string, MyEdit>();
   return {
     code: r.code,
     title: r.title,
@@ -240,6 +309,7 @@ export async function getMyArtwork(code: string): Promise<MyArtworkDetails | nul
     submittedAt: r.submitted_at,
     thumbUrl: links.get(path) ?? null,
     removalRequestedAt: r.removal_requested_at,
+    edit: edits.get(r.id) ?? null,
   };
 }
 

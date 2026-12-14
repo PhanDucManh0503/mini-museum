@@ -1,15 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { canEdit, isReplacementPath, replacementPath, resubmits } from "./editing";
+import { canEdit, isReplacementPath, replacementPath, resubmits, waitsForReview } from "./editing";
 import { ARTWORK_ROW_STATUSES } from "./owner-status";
 
 describe("which works a student may edit", () => {
-  it("only those waiting for review or asked to change", () => {
-    expect(ARTWORK_ROW_STATUSES.filter(canEdit)).toEqual(["pending", "changes_requested"]);
+  it("those waiting for review, asked to change, or on show", () => {
+    expect(ARTWORK_ROW_STATUSES.filter(canEdit)).toEqual(["pending", "changes_requested", "approved"]);
   });
 
   it("sends a work asked to change back to review, and leaves a waiting one in its place", () => {
     expect(resubmits("changes_requested")).toBe(true);
     expect(resubmits("pending")).toBe(false);
+    expect(resubmits("approved")).toBe(false);
+  });
+
+  it("keeps a work on show as it is: its edit waits for an admin", () => {
+    expect(waitsForReview("approved")).toBe(true);
+    expect(waitsForReview("pending")).toBe(false);
+    expect(waitsForReview("changes_requested")).toBe(false);
   });
 });
 

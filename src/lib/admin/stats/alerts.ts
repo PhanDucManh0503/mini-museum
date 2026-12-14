@@ -20,11 +20,14 @@ export type Alert = {
 /** Removal requests still waiting (P2.7), read apart from the statistics: see readRemovalRequests. */
 export type RemovalRequests = { count: number; oldest: string | null } | null;
 
+/** Edits of works on show waiting for an admin (P2.11): see readWaitingEdits. */
+export type WaitingEdits = { count: number; oldest: string | null } | null;
+
 /** What waits outside admin_stats(), each read on its own; null when it could not be read. */
-export type OtherWaiting = { removals?: RemovalRequests; reports?: OpenReports | null };
+export type OtherWaiting = { removals?: RemovalRequests; reports?: OpenReports | null; edits?: WaitingEdits };
 
 /** What an admin should deal with, worst first. Empty when nothing is waiting. */
-export function alerts(stats: DbStats, { removals = null, reports = null }: OtherWaiting = {}): Alert[] {
+export function alerts(stats: DbStats, { removals = null, reports = null, edits = null }: OtherWaiting = {}): Alert[] {
   const list: Alert[] = [];
   const { works, accounts, profiles } = stats.waiting;
 
@@ -67,6 +70,17 @@ export function alerts(stats: DbStats, { removals = null, reports = null }: Othe
           : `Báo cáo cũ nhất: ${waited(oldest ?? 0)}.`,
       href: "/admin/reports",
       action: "Xem báo cáo",
+    });
+  }
+  if (edits && edits.count > 0) {
+    const oldest = hoursSince(edits.oldest, stats.now);
+    list.push({
+      id: "edits",
+      tone: waitTone(oldest),
+      title: `${edits.count} bản sửa tranh đang trưng bày chờ duyệt`,
+      detail: `Chờ lâu nhất: ${waited(oldest ?? 0)}. Triển lãm vẫn hiện bản cũ tới khi duyệt.`,
+      href: "/admin#edits",
+      action: "Xem bản sửa",
     });
   }
   if (removals && removals.count > 0) {

@@ -4,7 +4,8 @@ Bảng trong Supabase (Postgres). File chạy thật: [`supabase/schema.sql`](..
 bảng như vậy. Liên quan: DB.2–DB.5 trong [PLAN.md](PLAN.md), luồng ảnh trong [IMAGE-STORAGE.md](IMAGE-STORAGE.md).
 
 - Đã có, xem mục dưới: `artworks` (P2.4), `audit_log` (P3.3), `artwork_checks` (P4.3), `artwork_views` (P3.9),
-  `tours` (P3.6), `narrations` (P3.7), `reports` (P2.8, P3.8). `profiles` (P2.1–P2.3): chú thích trong `schema.sql`.
+  `tours` (P3.6), `narrations` (P3.7), `reports` (P2.8, P3.8), `artwork_edits` (P2.11). `profiles` (P2.1–P2.3): chú
+  thích trong `schema.sql`.
 - Chưa làm: `artwork_process_frames` (QV.4).
 
 ## Bảng `artworks` (P2.4)
@@ -105,6 +106,26 @@ Action quên kiểm tra thì học sinh vẫn bị chặn.
   mã tranh ở `note` (37 tranh nhập từ Drive chưa có dòng trong `artworks`). Báo lại sau đó thì mở dòng mới.
 - Trang `/admin/reports` (`src/lib/admin/reports/`): ẩn tranh (nếu chọn) bằng `admin_set_artwork_status` như P3.4,
   rồi mới đóng báo cáo.
+
+## Sửa tranh đang trưng bày (P2.11)
+
+Học sinh sửa tranh `approved` thì bản sửa chờ admin, tranh đang hiện (và QR đã in) giữ nguyên, như tên và giới thiệu
+ở P2.3. Bảng riêng thay vì thêm cột `pending_*` vào `artworks`: bản sửa có đủ năm thông tin và có thể kèm ảnh mới,
+`artworks` giữ đúng bản đang trưng bày, và học sinh đọc được bản sửa của mình mà không thêm quyền gì trên `artworks`.
+
+- `artwork_edits`: một dòng cho mỗi tranh (khoá `artwork_id` → `artworks`, xoá tranh thì xoá theo). `title`, `theme`,
+  `medium`, `fandom`, `description` như `artworks`; `original_path`, `image_width`, `image_height` khi có ảnh mới
+  (trống = giữ ảnh); `status` `pending` hoặc `rejected`; `review_note` (lý do không nhận, ≤ 300); `submitted_at`.
+- **Ghi:** máy chủ bằng khoá bí mật (form sửa tranh, `src/lib/artworks/edit-actions.ts`), như `artworks`. Bản sửa mới
+  thay bản đang chờ và đưa bản bị từ chối về `pending`. Không tính vào giới hạn 10 tranh/ngày (mỗi tranh chỉ một dòng).
+- **Đọc:** chủ tranh (RLS qua `artworks.owner_id`) và admin. Người xem không đọc được.
+- `review_artwork_edit(artwork_id, submitted_at, accept, note, version, display_path, texture_path, share_path)`: admin
+  nhận hoặc không nhận bản sửa đang chờ, gọi tên bằng `submitted_at`, nên bản học sinh vừa thay không bị duyệt nhầm.
+  Nhận: chép thông tin vào `artworks`, có ảnh mới thì kèm đường dẫn ảnh công khai `v{n+1}` máy chủ vừa tạo; xoá dòng.
+  Không nhận: bắt buộc lời nhắn, `status = 'rejected'`, bỏ đường dẫn ảnh mới. Ghi `audit_log` `approve_edit` /
+  `reject_edit`. Tranh đã ẩn hay gỡ thì bản sửa không duyệt được (P0002).
+- `admin_list_edits()`: bản sửa đang chờ của tranh còn trưng bày, cũ nhất trước, kèm bản đang hiện và người vẽ; mục
+  "Bản sửa tranh đang trưng bày" ở `/admin` (`src/lib/admin/edits/`).
 
 ## AI hỗ trợ duyệt (P4.3)
 
