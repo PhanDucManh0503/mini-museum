@@ -26,7 +26,8 @@ export async function applyOriginalsChange(change: OriginalsChange): Promise<voi
   const { data: file, error: downloadError } = await originals.download(change.newPath);
   if (downloadError || !file) console.error("[edits] small picture not remade", downloadError?.message ?? "");
   else await storeThumbnail(admin, change.newPath, new Uint8Array(await file.arrayBuffer()));
-  if (change.oldPath === change.newPath) return;
-  const { error } = await originals.remove([change.oldPath]);
+  const old = [...(change.oldPath === change.newPath ? [] : [change.oldPath]), ...change.oldProcess];
+  if (old.length === 0) return;
+  const { error } = await originals.remove(old);
   if (error) console.error("[edits] replaced original left behind", error.message);
 }

@@ -6,7 +6,6 @@ bảng như vậy. Liên quan: DB.2–DB.5 trong [PLAN.md](PLAN.md), luồng ả
 - Đã có, xem mục dưới: `artworks` (P2.4), `audit_log` (P3.3), `artwork_checks` (P4.3), `artwork_views` (P3.9),
   `tours` (P3.6), `narrations` (P3.7), `reports` (P2.8, P3.8), `artwork_edits` (P2.11). `profiles` (P2.1–P2.3): chú
   thích trong `schema.sql`.
-- Chưa làm: `artwork_process_frames` (QV.4).
 
 ## Bảng `artworks` (P2.4)
 
@@ -28,6 +27,7 @@ trang và phòng 3D không phải sửa. Kiểu có `?`: có thể trống.
 | `fandom` | text?, ≤ 80 | "nhân vật từ" (Genshin Impact…), để gom bộ sưu tập | `fandom` |
 | `description` | text?, ≤ 2000 | lời giới thiệu của học sinh | `description` |
 | `description_en` | text?, ≤ 2000 | lời giới thiệu tiếng Anh; hiện chỉ tranh chép từ `catalog.json` có (DB.6) | `descriptionEn` |
+| `process_steps` | smallint 0–5, mặc định 0 | số ảnh quá trình vẽ (QV.4); ảnh nằm theo quy ước đường dẫn, không lưu đường dẫn ([IMAGE-STORAGE.md](IMAGE-STORAGE.md#sắp-xếp-file-trong-storage)) | `processFrames` |
 | `narration`, `audio_path` | text? | thuyết minh học sinh viết; `audio_path` dành cho bản học sinh tự thu âm (3D.7). Thuyết minh admin sửa: bảng `narrations` (P3.7) | `narration` |
 | `status` | text, mặc định `pending` | `pending` `changes_requested` `approved` `rejected` `hidden` `removed`. **Thêm `changes_requested`** so với Zod hiện tại (vòng đời: IMAGE-STORAGE.md) | `status` |
 | `review_note` | text?, ≤ 300 | lý do từ chối hoặc lời nhắn yêu cầu sửa; học sinh thấy ở P2.5 | (không có) |
@@ -40,7 +40,10 @@ trang và phòng 3D không phải sửa. Kiểu có `?`: có thể trống.
 | `submitted_at` | timestamptz? | lúc tải ảnh xong; giới hạn 10 tranh/ngày đếm theo cột này | |
 | `approved_at`, `approved_by` | timestamptz, uuid → `profiles.id` | | `createdAt` (trang công khai dùng `approved_at`) |
 
-Ảnh quá trình vẽ: bảng riêng `artwork_process_frames` (QV.4), không thuộc P2.4.
+Ảnh quá trình vẽ (QV.4): chỉ một cột đếm `process_steps`, không có bảng riêng. Ảnh đã nắn trên trình duyệt, cùng khung
+với ảnh tranh, nên không cần lưu góc hay kích thước từng bước; thứ tự là số trong tên file. `list_public_artworks()` trả
+`process_steps` của tranh đang trưng bày (tranh ẩn: 0). Học sinh thay ảnh tranh (P2.6) hoặc admin nhận bản sửa có ảnh
+mới (P2.11) thì `process_steps` về 0 và ảnh quá trình cũ bị xoá: chúng được căn theo ảnh cũ.
 
 ### Ai đọc, ai ghi
 

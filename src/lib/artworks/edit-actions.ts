@@ -6,6 +6,7 @@ import { adminSupabase } from "@/lib/supabase/admin";
 import { checkImage } from "./check-image";
 import { canEdit, isReplacementPath, replacementPath, resubmits, waitsForReview, type EditableStatus } from "./editing";
 import { isArtworkRowStatus } from "./owner-status";
+import { allProcessPaths } from "./process";
 import { ORIGINALS_BUCKET, failed, poster, storeThumbnail, type AdminClient } from "./posting";
 import { artworkDetailsSchema, imageFileSchema, type ArtworkDetails, type ImageType } from "./submission";
 import { ArtworkCodeSchema } from "./schema";
@@ -83,7 +84,13 @@ async function save(
       medium: details.medium ?? null,
       fandom: details.fandom ?? null,
       description: details.description ?? null,
-      ...(picture && { original_path: picture.path, image_width: picture.width, image_height: picture.height }),
+      // The process photos were aligned onto the old picture: a new one drops them (the student can post again).
+      ...(picture && {
+        original_path: picture.path,
+        image_width: picture.width,
+        image_height: picture.height,
+        process_steps: 0,
+      }),
       ...(again && { status: "pending", submitted_at: new Date().toISOString() }),
     })
     .eq("id", work.id)
@@ -237,9 +244,12 @@ export async function finishEdit(
   }
   // A work on show keeps its original and small picture until an admin accepts the edit (src/lib/admin/edits/).
   if (result.outcome === "proposed") return result;
-  // Saved: the old original is no longer used by anything. The small picture follows the new one.
+  // Saved: the old original and the process photos aligned onto it are no longer used by anything. The small picture
+  // follows the new one.
   await storeThumbnail(admin, upload.path, bytes);
-  const { error: removeError } = await admin.storage.from(ORIGINALS_BUCKET).remove([work.original_path]);
+  const { error: removeError } = await admin.storage
+    .from(ORIGINALS_BUCKET)
+    .remove([work.original_path, ...allProcessPaths(work.owner_id, work.id)]);
   if (removeError) failed("edit: remove old original", removeError);
   return result;
 }

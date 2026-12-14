@@ -107,7 +107,66 @@ export function findPaper(g: Gray): Quad | null {
 
   const share = bestPixels.length / (w * h);
   if (share < 0.15 || share > 0.97) return null;
+  return cornersOf(bestPixels, w, h);
+}
 
+/**
+ * The sheet in a (small) colour photo, told apart from the desk around it rather than by being light: the colour most
+ * of the photo's edge has is taken as the desk, and the largest region of other colours as the sheet. Finds a sheet
+ * that is half drawn in dark colours, where findPaper sees only its blank part (QV.3). Null when the edge has no one
+ * colour (no desk showing) or no clear region stands out.
+ */
+export function findSheet(img: Pixels): Quad | null {
+  const { data, width: w, height: h } = img;
+  const ring = Math.max(2, Math.round(Math.min(w, h) * 0.03));
+  const edge: number[][] = [[], [], []];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (x >= ring && x < w - ring && y >= ring && y < h - ring) continue;
+      const i = (y * w + x) * 4;
+      for (let c = 0; c < 3; c++) edge[c].push(data[i + c]);
+    }
+  }
+  const desk = edge.map((v) => v.sort((a, b) => a - b)[v.length >> 1]);
+  const far = (i: number) =>
+    Math.hypot(data[i * 4] - desk[0], data[i * 4 + 1] - desk[1], data[i * 4 + 2] - desk[2]) > SHEET_DISTANCE;
+  // Most of the edge must be that one colour, or there is no desk to tell the sheet from.
+  let deskEdge = 0;
+  for (let y = 0; y < h; y++) {
+    for (const x of [0, w - 1]) if (!far(y * w + x)) deskEdge++;
+  }
+  if (deskEdge < h * 2 * 0.6) return null;
+
+  const seen = new Uint8Array(w * h);
+  const stack = new Int32Array(w * h);
+  let bestPixels: number[] = [];
+  for (let start = 0; start < w * h; start++) {
+    if (seen[start] || !far(start)) continue;
+    const pixels: number[] = [];
+    let top = 0;
+    stack[top++] = start;
+    seen[start] = 1;
+    while (top) {
+      const i = stack[--top];
+      pixels.push(i);
+      const x = i % w;
+      for (const n of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) {
+        if (n < 0 || n >= w * h || seen[n] || !far(n)) continue;
+        seen[n] = 1;
+        stack[top++] = n;
+      }
+    }
+    if (pixels.length > bestPixels.length) bestPixels = pixels;
+  }
+  const share = bestPixels.length / (w * h);
+  return share < 0.15 || share > 0.97 ? null : cornersOf(bestPixels, w, h);
+}
+
+/** How far (in RGB) a pixel's colour must be from the desk's to count as part of the sheet. */
+const SHEET_DISTANCE = 48;
+
+/** A region's four corners: its points furthest towards each corner of the photo, a little inside. */
+function cornersOf(bestPixels: number[], w: number, h: number): Quad | null {
   // Corners: the region's points furthest towards each corner of the photo.
   let tl = Infinity, br = -Infinity, tr = -Infinity, bl = Infinity;
   const q: Pt[] = [{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }];

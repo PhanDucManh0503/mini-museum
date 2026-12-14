@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { publishPictures, type Pictures } from "@/lib/admin/pictures/publish";
+import { processPaths, publicProcessPaths } from "@/lib/artworks/process";
 import { PUBLIC_BUCKET } from "@/lib/artworks/published";
 import type { EditReview } from "./form";
 
@@ -21,8 +22,11 @@ export type EditDecisionResult =
 /** What changes in the private originals bucket after the decision. */
 export type OriginalsChange =
   | { kind: "none" }
-  /** An accepted new picture: it is the work's original now, the old one goes, the small picture follows the new. */
-  | { kind: "replaced"; newPath: string; oldPath: string }
+  /**
+   * An accepted new picture: it is the work's original now, the old one goes, the small picture follows the new. The
+   * drawing-process photos, aligned onto the old picture, go too (QV.4).
+   */
+  | { kind: "replaced"; newPath: string; oldPath: string; oldProcess: string[] }
   /** A refused new picture: nothing uses it. */
   | { kind: "dropped"; path: string };
 
@@ -37,6 +41,7 @@ type WorkRow = {
   display_path: string | null;
   texture_path: string | null;
   share_path: string | null;
+  process_steps: number;
 };
 
 export async function decideEdit(
@@ -51,7 +56,7 @@ export async function decideEdit(
       .maybeSingle<EditRow>(),
     supabase
       .from("artworks")
-      .select("code, status, original_path, image_version, display_path, texture_path, share_path")
+      .select("code, status, original_path, image_version, display_path, texture_path, share_path, process_steps")
       .eq("id", artworkId)
       .maybeSingle<WorkRow>(),
   ]);
@@ -87,11 +92,13 @@ export async function decideEdit(
   if (!accept) return { ok: true, code, originals: { kind: "dropped", path: newPicture } };
   // The version on show before: nothing links to it any more. A file that fails to go is only logged.
   const old = [work.display_path, work.texture_path, work.share_path].filter((p): p is string => !!p);
+  if (work.display_path) old.push(...publicProcessPaths(work.display_path, work.process_steps));
   if (old.length > 0) {
     const { error: removeError } = await supabase.storage.from(PUBLIC_BUCKET).remove(old);
     if (removeError) console.error("[edits] old public pictures left behind", removeError.message);
   }
-  return { ok: true, code, originals: { kind: "replaced", newPath: newPicture, oldPath: work.original_path } };
+  const oldProcess = work.original_path ? processPaths(work.original_path, work.process_steps) : [];
+  return { ok: true, code, originals: { kind: "replaced", newPath: newPicture, oldPath: work.original_path, oldProcess } };
 }
 
 function failed(step: string, error?: { message: string; code?: string } | null): EditDecisionResult {

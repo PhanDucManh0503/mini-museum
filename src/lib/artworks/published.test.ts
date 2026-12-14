@@ -104,4 +104,15 @@ describe("readPublishedRows", () => {
     expect(works[0].artwork.textureUrl).toBeUndefined();
     expect(works[0].artwork.medium).toBeUndefined();
   });
+
+  it("plays a work's drawing-process photos before its picture, from the same version folder (QV.4)", () => {
+    const [work] = readPublishedRows([row({ process_steps: 2 })], "https://x.supabase.co").works;
+    expect(work.artwork.processFrames).toEqual([
+      "https://x.supabase.co/storage/v1/object/public/artworks/abc123/v1/process-1.webp",
+      "https://x.supabase.co/storage/v1/object/public/artworks/abc123/v1/process-2.webp",
+      "https://x.supabase.co/storage/v1/object/public/artworks/abc123/v1/display.webp",
+    ]);
+    expect(readPublishedRows([row({ process_steps: 0 })], "https://x.supabase.co").works[0].artwork.processFrames)
+      .toBeUndefined();
+  });
 });

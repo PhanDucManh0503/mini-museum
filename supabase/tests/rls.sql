@@ -73,6 +73,9 @@ insert into public.artworks (id, code, owner_id, title, theme, status, original_
   ('10000000-0000-0000-0000-000000000005', 'thr005', '00000000-0000-0000-0000-0000000000a3', 'Của Ba, chờ duyệt',
     'anime', 'pending', 'a3/5/original.jpg', 800, 600, 0, null, null, null, now());
 
+-- Drawing-process photos (QV.4) with the approved work and the hidden one.
+update public.artworks set process_steps = 3 where code in ('two003', 'two004');
+
 insert into public.audit_log (actor_id, action, artwork_id) values
   ('00000000-0000-0000-0000-0000000000aa', 'approve', '10000000-0000-0000-0000-000000000003');
 insert into public.artwork_checks (artwork_id, original_path, outcome, provider) values
@@ -112,9 +115,9 @@ select test.refused('select public.admin_stats()', 'visitor reads the statistics
 select test.eq((select count(*) from public.list_public_artworks()), 2, 'visitor sees two posted works');
 select test.eq((select count(*) from public.list_public_artworks() where status = 'pending'), 0,
   'visitor sees no work waiting for review');
-select test.yes((select title = 'Của Hai, đã duyệt' from public.list_public_artworks() where code = 'two003'),
-  'visitor sees an approved work''s title');
-select test.yes((select title is null and display_path is null and description_en is null
+select test.yes((select title = 'Của Hai, đã duyệt' and process_steps = 3 from public.list_public_artworks()
+  where code = 'two003'), 'visitor sees an approved work''s title and its drawing-process steps');
+select test.yes((select title is null and display_path is null and description_en is null and process_steps = 0
   from public.list_public_artworks() where code = 'two004'),
   'visitor sees nothing of a hidden work but its code and status');
 select test.eq((select count(*) from public.get_public_profile('stud02')), 1, 'visitor sees a confirmed profile');
@@ -306,6 +309,8 @@ select test.yes((select title = 'Của Hai, bản sửa' and theme = 'manga'
   from public.artworks where code = 'two003'), 'accepting an edit puts it and its picture on show');
 select test.eq((select count(*) from public.artwork_edits where artwork_id = '10000000-0000-0000-0000-000000000003'), 0,
   'an accepted edit is gone');
+select test.eq((select process_steps from public.artworks where code = 'two003'), 0,
+  'a new picture leaves out the drawing-process photos aligned onto the old one');
 select test.eq((select count(*) from public.audit_log where action = 'approve_edit'), 1,
   'accepting an edit is in the audit log');
 reset role;

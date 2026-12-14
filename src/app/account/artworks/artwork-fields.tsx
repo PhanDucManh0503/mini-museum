@@ -39,6 +39,7 @@ export function ArtworkFields({
   defaults = EMPTY,
   currentImage,
   aiOn = false,
+  onPicture,
 }: {
   fandoms: string[];
   defaults?: ArtworkDefaults;
@@ -46,6 +47,8 @@ export function ArtworkFields({
   currentImage?: { url: string | null };
   /** The server has an AI key: suggest from the picked picture (P4.2) and help with the introduction (P4.5). */
   aiOn?: boolean;
+  /** Told the picture the form will send each time it changes (picked, straightened), for the process photos (QV.3). */
+  onPicture?: (file: File | null) => void;
 }) {
   const [preview, setPreview] = useState<string | null>(null);
   const [description, setDescription] = useState(defaults.description);
@@ -62,6 +65,7 @@ export function ArtworkFields({
 
   function show(file: File | undefined) {
     setPreview(file ? URL.createObjectURL(file) : null);
+    onPicture?.(file ?? null);
     if (aiOn) suggestion.pick(file);
   }
 

@@ -8,7 +8,8 @@ có sẵn từ Google Drive. Việc liên quan trong [PLAN.md](PLAN.md): DB.2–
 - **Ảnh lưu ở Supabase Storage**, cạnh đăng nhập và cơ sở dữ liệu; quyền truy cập ảnh viết bằng RLS như quyền của bảng.
 - **Google Drive chỉ là chỗ thầy cô gom và scan tranh gốc.** Script nhập ảnh sang Storage một lần; web không đọc ảnh
   thẳng từ Drive ([lý do](#vì-sao-không-đọc-ảnh-thẳng-từ-google-drive)).
-- **Kho (bucket):** `originals` riêng tư (ảnh gốc, ảnh chờ duyệt); `artworks`, `process` công khai (chỉ ảnh đã duyệt);
+- **Kho (bucket):** `originals` riêng tư (ảnh gốc, ảnh chờ duyệt); `artworks` công khai (chỉ ảnh đã duyệt, cả ảnh quá
+  trình vẽ);
   thêm `narrations` công khai cho file thuyết minh admin tải lên (P3.7, xem [DATABASE.md](DATABASE.md)).
 - **Học sinh tải ảnh thẳng lên Storage** bằng link tải lên máy chủ cấp, không qua Vercel (Vercel giới hạn dữ liệu gửi
   lên khoảng 4,5 MB mỗi request).
@@ -35,7 +36,7 @@ flowchart TB
     AUTH[Đăng nhập Google]
     DB[(Postgres)]
     ORI[originals<br/>riêng tư]
-    PUB[artworks, process<br/>công khai]
+    PUB[artworks<br/>công khai]
   end
 
   V --> APP
@@ -62,18 +63,19 @@ originals/                     riêng tư: chỉ chủ tranh (qua máy chủ) v�
     original.jpg               ảnh học sinh tải lên (đã nén trên máy, cạnh dài ≤ 3000 px)
     original-<ngẫu nhiên>.jpg  ảnh học sinh thay khi sửa tranh (P2.6); ảnh cũ bị xoá
     thumb.webp                 ảnh nhỏ (cạnh dài 480 px) cho trang "Tác phẩm của tôi" (P2.5), tạo lúc gửi
-    process-1.jpg … -N.jpg     ảnh quá trình vẽ đã nắn trên trình duyệt (nếu có)
+    process-1.jpg … -5.jpg     ảnh quá trình vẽ đã nắn trên trình duyệt, cùng khung với ảnh tranh (nếu có, QV.4)
 
 artworks/                      công khai: chỉ tranh đã duyệt
   {code}/v{n}/
     display.webp               cạnh dài 2000 px: trang tác phẩm, lưới tranh (qua next/image)
     texture.webp               cạnh dài 1024 px: phòng 3D (texture không đi qua next/image)
-
-process/                       công khai: quá trình vẽ của tranh đã duyệt
-  {code}/v{n}/
-    1.webp … N.webp            cùng khung với display.webp
+    share.jpg                  ảnh xem trước khi dán link (Zalo, Facebook)
+    process-1.webp … -N.webp   ảnh quá trình vẽ, cạnh dài 2000 px như display.webp; N = artworks.process_steps
 ```
 
+- **Ảnh quá trình vẽ không có kho hay bảng riêng** (QV.4): nằm cạnh ảnh tranh, cùng thư mục phiên bản, nên ẩn tranh
+  (xoá `{code}/`), thay ảnh (`v{n+1}`) hay gỡ tranh (xoá thư mục của tranh trong `originals`) đều kéo theo chúng. Cơ sở
+  dữ liệu chỉ đếm số bước (`process_steps`); đường dẫn tính từ `display_path` (`src/lib/artworks/process.ts`).
 - `{code}`: mã 6 ký tự cố định của tranh (như trong link và mã QR); `{artwork_id}`: id nội bộ.
 - **`v{n}` là phiên bản ảnh:** admin thay ảnh thì tăng `n`, ghi file mới, không ghi đè. File công khai không bao giờ đổi
   nội dung nên CDN và trình duyệt giữ lâu được (`Cache-Control: max-age=31536000, immutable`).
@@ -81,7 +83,7 @@ process/                       công khai: quá trình vẽ của tranh đã duy
 
 ### Ai được làm gì
 
-| | `originals` | `artworks`, `process` |
+| | `originals` | `artworks` |
 |---|---|---|
 | Người xem | không | đọc |
 | Học sinh | tải lên **một lần** vào đúng chỗ máy chủ cấp; không đọc trực tiếp | đọc |
@@ -89,8 +91,7 @@ process/                       công khai: quá trình vẽ của tranh đã duy
 | Máy chủ (khóa service role, chỉ ở server) | đọc, ghi, xoá | ghi, xoá |
 
 RLS trên `storage.objects`: `originals` không có luật cho học sinh hay người xem, chỉ máy chủ (khoá bí mật) đọc, ghi;
-học sinh xem ảnh nhỏ tranh mình bằng link xem tạm máy chủ ký (P2.5). `artworks`, `process`: đọc công khai, chỉ service
-role ghi.
+học sinh xem ảnh nhỏ tranh mình bằng link xem tạm máy chủ ký (P2.5). `artworks`: đọc công khai, chỉ service role ghi.
 
 ## Dữ liệu liên quan tới ảnh
 
@@ -99,7 +100,6 @@ Chỉ các cột về ảnh, bổ sung cho các bảng ở DB.2:
 ```mermaid
 erDiagram
   profiles ||--o{ artworks : "vẽ"
-  artworks ||--o{ artwork_process_frames : "có"
   artworks ||--o{ audit_log : "được ghi"
 
   profiles {
@@ -116,17 +116,12 @@ erDiagram
     int image_version "n trong v{n}"
     text display_path "artworks/{code}/v{n}/display.webp"
     text texture_path "artworks/{code}/v{n}/texture.webp"
+    smallint process_steps "0..5 ảnh quá trình vẽ, cạnh display_path"
     int image_width
     int image_height
     timestamptz submitted_at
     timestamptz approved_at
     uuid approved_by FK
-  }
-  artwork_process_frames {
-    uuid artwork_id FK
-    int step "1..N, bước cuối = tranh hoàn chỉnh"
-    text original_path "originals/.../process-k.jpg"
-    text public_path "process/{code}/v{n}/k.webp, có sau khi duyệt"
   }
   audit_log {
     uuid actor_id
@@ -159,7 +154,7 @@ stateDiagram-v2
   removed --> [*]: xoá ảnh gốc sau 30 ngày
 ```
 
-- **Ảnh công khai chỉ tồn tại khi tranh `approved`.** Duyệt: tạo ảnh trong `artworks`, `process`. Ẩn hoặc gỡ: xoá chúng
+- **Ảnh công khai chỉ tồn tại khi tranh `approved`.** Duyệt: tạo ảnh trong `artworks` (cả ảnh quá trình vẽ). Ẩn hoặc gỡ: xoá chúng
   (link ảnh cũ trả 404), trang tác phẩm và mã QR vẫn hiện thông báo như hiện tại. Hiện lại: tạo lại ảnh từ bản gốc.
 - Gỡ (`removed`) gồm cả khi admin xử lý yêu cầu xoá của học sinh (P2.7, P3.4).
 - **Học sinh sửa tranh (P2.6):** chỉ tranh `pending`, `changes_requested` (gửi lại thành `pending`). Ảnh mới tải lên tên
@@ -185,8 +180,8 @@ sequenceDiagram
 
   HS->>B: chọn ảnh, nhập tên tranh, chủ đề, tick "Em là người vẽ"
   B->>B: kiểm tra JPG/PNG/WebP, xoay đúng chiều,<br/>nén cạnh dài ≤ 3000 px
-  opt có ảnh quá trình vẽ (QV.3)
-    B->>B: bấm 4 góc, tự căn khớp, nắn ảnh (src/lib/process)
+  opt có ảnh quá trình vẽ (QV.3, tối đa 5)
+    B->>B: tự tìm tờ giấy, căn khớp với ảnh tranh, nắn<br/>(src/lib/process); lệch thì học sinh kéo 4 góc
   end
   B->>APP: xin chỗ tải lên (thông tin tranh, số ảnh)
   APP->>APP: kiểm tra đăng nhập, Zod, giới hạn đăng tranh (P2.9)
@@ -195,8 +190,8 @@ sequenceDiagram
   APP-->>B: các link tải lên (hết hạn sau ít phút)
   B->>ST: tải thẳng từng file lên (không qua Vercel)
   B->>APP: báo đã tải xong
-  APP->>ST: kiểm tra file có thật, đúng loại, đúng dung lượng
-  APP->>DB: ghi original_path, kích thước ảnh, submitted_at
+  APP->>ST: kiểm tra file có thật, đúng loại, đúng dung lượng<br/>(ảnh quá trình: JPEG, cùng tỉ lệ với ảnh tranh)
+  APP->>DB: ghi original_path, kích thước ảnh, process_steps, submitted_at
   APP-->>B: "Đã gửi, đang chờ duyệt"
 ```
 
@@ -213,7 +208,7 @@ sequenceDiagram
   participant APP as Next.js (Server Action)
   participant DB as Postgres
   participant ORI as Storage originals
-  participant PUB as Storage artworks, process
+  participant PUB as Storage artworks
 
   AD->>B: mở hàng chờ duyệt (/admin)
   B->>APP: danh sách tranh pending
@@ -223,8 +218,8 @@ sequenceDiagram
   AD->>B: bấm "Duyệt"
   B->>APP: approve(artwork_id)
   APP->>ORI: tải ảnh gốc (và ảnh quá trình vẽ)
-  APP->>APP: sharp: display.webp 2000 px, texture.webp 1024 px,<br/>process/k.webp
-  APP->>PUB: ghi vào artworks/{code}/v{n}/, process/{code}/v{n}/
+  APP->>APP: sharp: display.webp 2000 px, texture.webp 1024 px,<br/>share.jpg, process-k.webp
+  APP->>PUB: ghi vào artworks/{code}/v{n}/
   APP->>DB: status = approved, đường dẫn ảnh,<br/>approved_at, approved_by, ghi audit_log
   APP->>APP: updateTag("artworks")
   APP-->>B: tranh hiện ngay ở /gallery, phòng 3D, tour
@@ -253,7 +248,7 @@ sequenceDiagram
     IMG->>IMG: thu nhỏ, lưu cache
   end
   IMG-->>NX: ảnh từ cache CDN
-  NX->>PUB: phòng 3D: texture.webp, quá trình vẽ: process/*.webp
+  NX->>PUB: phòng 3D: texture.webp, quá trình vẽ: process-k.webp
   PUB-->>NX: ảnh (cho phép đọc pixel: CORS, cần cho WebGL và canvas)
 ```
 
@@ -302,11 +297,14 @@ Bản đơn giản của luồng trên, đã chạy cho 37 tranh đầu tiên:
 
 - **Ảnh** lấy từ `public/artworks/` (bản `import:drive` đã làm): `artworks/<mã>/v1/display|texture|share.<đuôi>` như một
   lần duyệt; ảnh hiển thị được giữ làm ảnh gốc ở `originals/catalog/<mã>/original.<đuôi>`, để "Hiện lại" sau khi ẩn
-  tạo lại được ảnh công khai. Tải ảnh lên trước, ghi dòng sau: lỗi giữa chừng không để lại dòng trỏ tới ảnh thiếu.
+  tạo lại được ảnh công khai. Ảnh quá trình vẽ (`processFrames`, trừ ảnh tranh ở cuối) thành
+  `originals/catalog/<mã>/process-k.jpg` và `artworks/<mã>/v1/process-k.webp`, ghi `process_steps`. Tải ảnh lên trước,
+  ghi dòng sau: lỗi giữa chừng không để lại dòng trỏ tới ảnh thiếu.
 - **Dòng** `artworks`: không chủ (`owner_id` trống), `artist_name` như catalog, trạng thái như catalog,
   `approved_at` = `createdAt`, thêm `description_en`; một dòng `audit_log` `import` ghi id file Drive.
 - **Chạy lại** bỏ qua mã đã có, không ghi đè: sau khi chép, admin sửa, ẩn, hiện lại tranh ở `/admin/artworks`.
-  Cuối script kiểm mọi tranh của catalog có trong `list_public_artworks()`.
+  Cuối script kiểm mọi tranh của catalog có trong `list_public_artworks()`, tranh vừa chép có ảnh và đủ số bước quá
+  trình vẽ.
 - **Trang đọc** bản trong Supabase cho mã đã chép; `catalog.json` chỉ dùng cho mã chưa chép (máy chưa có Supabase,
   CI, project chưa chạy script): `src/lib/artworks/sources.ts`. Thứ tự deploy và chạy script không làm mất tranh.
 - **Bước 2 (chưa làm):** `import:drive` ghi thẳng vào Supabase, rồi bỏ `catalog.json` và `public/artworks/`.
@@ -330,11 +328,11 @@ Số liệu gói miễn phí hay đổi: kiểm tra lại trang giá Supabase, V
 | Dung lượng | 200 tranh × (gốc ~3 MB + WebP ~0,6 MB) + quá trình vẽ ≈ **1 GB** | vừa gói miễn phí Supabase (khoảng 1 GB) |
 | Băng thông Storage | 2D qua cache Vercel: nhỏ. Phòng 3D: ~20 tranh × ~250 KB ≈ 5 MB/lượt; 1.000 lượt/tháng ≈ **5 GB** | quanh mức miễn phí (khoảng 5 GB/tháng); trong thời gian triển lãm dùng Supabase Pro (~25 USD/tháng, DB.8 vốn cần) |
 | Tối ưu ảnh Vercel | vài trăm ảnh gốc × vài cỡ | trong hạn mức gói Hobby |
-| Phương án nếu băng thông tăng mạnh | chuyển `artworks`, `process` sang Cloudflare R2 (không tính phí băng thông tải xuống) | chỉ sửa `publicImageUrl()` và script tạo ảnh |
+| Phương án nếu băng thông tăng mạnh | chuyển `artworks` sang Cloudflare R2 (không tính phí băng thông tải xuống) | chỉ sửa `publicImageUrl()` và script tạo ảnh |
 
 ## Việc cần làm
 
-- DB.2: thêm cột ảnh, bảng `artwork_process_frames`, trạng thái `changes_requested`.
+- DB.2: thêm cột ảnh, trạng thái `changes_requested`.
 - DB.3: RLS cho `storage.objects` theo bảng [Ai được làm gì](#ai-được-làm-gì).
 - DB.4: tạo 3 bucket, hàm `publicImageUrl()`, cấu hình `images.remotePatterns`.
 - DB.6: đổi `scripts/import-drive.mjs` (đang ghi `catalog.json`) sang ghi cơ sở dữ liệu và Storage theo luồng nhập từ

@@ -15,6 +15,8 @@
  *   artworks bucket  <code>/v1/display.<ext>, texture.<ext>, share.<ext>   the public pictures, as an approval makes
  *   originals bucket catalog/<code>/original.<ext>                         the display picture, kept as the original
  *                                                                          that "show again" remakes the pictures from
+ *   and its drawing-process photos (processFrames before the picture itself, QV.4) as an approval leaves them:
+ *   originals bucket catalog/<code>/process-<k>.jpg, artworks bucket <code>/v1/process-<k>.webp, process_steps = k
  * then the row: approved (or the catalog's status), no owner, artist_name from the catalog, approved_at = createdAt,
  * and an audit_log line `import` with the Drive file id. Files are uploaded before the row is written, so a failure
  * half-way leaves no row pointing at missing pictures, and the next run tries that work again.
@@ -26,6 +28,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createClient } from "@supabase/supabase-js";
+import sharp from "sharp";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CATALOG = path.join(ROOT, "src/lib/artworks/catalog.json");
@@ -56,6 +59,31 @@ async function picture(publicPath, folder, name) {
   return { body: await readFile(path.join(PUBLIC, publicPath)), contentType, path: `${folder}/${name}${ext}` };
 }
 
+/** Longest side of a public process photo: as src/lib/admin/pictures/images.ts makes them (DISPLAY_SIDE). */
+const PROCESS_SIDE = 2000;
+
+/** A work's process photos, without the finished picture the catalog lists last: private JPEG and public WebP. */
+async function processPhotos(work) {
+  const steps = (work.processFrames ?? []).filter((frame) => frame !== work.imageUrl);
+  return Promise.all(
+    steps.map(async (frame, i) => {
+      const photo = sharp(await readFile(path.join(PUBLIC, frame))).rotate();
+      const [original, shown] = await Promise.all([
+        photo.clone().jpeg({ quality: 90 }).toBuffer(),
+        photo
+          .clone()
+          .resize(PROCESS_SIDE, PROCESS_SIDE, { fit: "inside", withoutEnlargement: true })
+          .webp({ quality: 82 })
+          .toBuffer(),
+      ]);
+      return {
+        original: { body: original, contentType: "image/jpeg", path: `catalog/${work.code}/process-${i + 1}.jpg` },
+        shown: { body: shown, contentType: "image/webp", path: `${work.code}/v1/process-${i + 1}.webp` },
+      };
+    }),
+  );
+}
+
 async function upload(bucket, file) {
   const { error } = await db.storage
     .from(bucket)
@@ -69,10 +97,13 @@ async function importWork(work) {
   const texture = work.textureUrl ? await picture(work.textureUrl, `${work.code}/v1`, "texture") : null;
   const share = work.shareImageUrl ? await picture(work.shareImageUrl, `${work.code}/v1`, "share") : null;
   const original = { ...display, path: `catalog/${work.code}/original${path.extname(display.path)}` };
+  const steps = await processPhotos(work);
 
-  await upload("originals", original);
+  for (const file of [original, ...steps.map((p) => p.original)]) await upload("originals", file);
   // A hidden or removed work has no public pictures, as after an admin hides one.
-  if (shown) for (const file of [display, texture, share]) if (file) await upload("artworks", file);
+  if (shown) {
+    for (const file of [display, texture, share, ...steps.map((p) => p.shown)]) if (file) await upload("artworks", file);
+  }
 
   const { data: row, error } = await db
     .from("artworks")
@@ -94,6 +125,7 @@ async function importWork(work) {
       display_path: shown ? display.path : null,
       texture_path: shown ? (texture?.path ?? null) : null,
       share_path: shown ? (share?.path ?? null) : null,
+      process_steps: steps.length,
       created_at: work.createdAt,
       submitted_at: work.createdAt,
       approved_at: work.createdAt,
@@ -137,7 +169,7 @@ for (const work of todo) {
   }
 }
 
-// As visitors read it: every catalog work is there, approved ones with their pictures.
+// As visitors read it: every catalog work is there, approved ones with their pictures and process photos.
 const anon = await db.rpc("list_public_artworks");
 if (anon.error) fail(`could not check the result: ${anon.error.message}`);
 const listed = new Map(anon.data.map((r) => [r.code, r]));
@@ -145,7 +177,8 @@ const listed = new Map(anon.data.map((r) => [r.code, r]));
 const imported = new Set(todo.map((a) => a.code));
 const missing = artworks.filter((a) => {
   const r = listed.get(a.code);
-  return !r || (imported.has(a.code) && a.status === "approved" && !r.display_path);
+  const steps = (a.processFrames ?? []).filter((frame) => frame !== a.imageUrl).length;
+  return !r || (imported.has(a.code) && a.status === "approved" && (!r.display_path || r.process_steps !== steps));
 });
 if (failed > 0 || missing.length > 0) {
   fail(`${failed} failed; not in the database as expected: ${missing.map((a) => a.code).join(", ") || "none"}.`);

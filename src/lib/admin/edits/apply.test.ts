@@ -9,7 +9,7 @@ type Edit = { status: string; submitted_at: string; original_path: string | null
 type Work = { code: string; status: string; original_path: string | null; image_version: number } & Record<
   "display_path" | "texture_path" | "share_path",
   string | null
->;
+> & { process_steps: number };
 
 const onShow: Work = {
   code: "abc123",
@@ -19,6 +19,8 @@ const onShow: Work = {
   display_path: "abc123/v1/display.webp",
   texture_path: "abc123/v1/texture.webp",
   share_path: "abc123/v1/share.jpg",
+  // Two drawing-process photos (QV.4), aligned onto the picture the edit replaces.
+  process_steps: 2,
 };
 const withPicture: Edit = { status: "pending", submitted_at: submittedAt, original_path: "u/1/original-abcdefabcdef.png" };
 
@@ -75,8 +77,14 @@ describe("decideEdit", () => {
     expect(await decideEdit(client, { artworkId, submittedAt, decision: "accept" })).toEqual({
       ok: true,
       code: "abc123",
-      originals: { kind: "replaced", newPath: "u/1/original-abcdefabcdef.png", oldPath: "u/1/original.png" },
+      originals: {
+        kind: "replaced",
+        newPath: "u/1/original-abcdefabcdef.png",
+        oldPath: "u/1/original.png",
+        oldProcess: ["u/1/process-1.jpg", "u/1/process-2.jpg"],
+      },
     });
+    // The process photos are not published with the new picture: they were aligned onto the old one.
     expect(downloads).toEqual(["originals/u/1/original-abcdefabcdef.png"]);
     expect(uploads).toEqual(["artworks/abc123/v2/display.webp", "artworks/abc123/v2/texture.webp", "artworks/abc123/v2/share.jpg"]);
     expect(rpc).toHaveBeenCalledWith("review_artwork_edit", {
@@ -89,7 +97,13 @@ describe("decideEdit", () => {
       texture_path: "abc123/v2/texture.webp",
       share_path: "abc123/v2/share.jpg",
     });
-    expect(removed).toEqual(["artworks/abc123/v1/display.webp", "artworks/abc123/v1/texture.webp", "artworks/abc123/v1/share.jpg"]);
+    expect(removed).toEqual([
+      "artworks/abc123/v1/display.webp",
+      "artworks/abc123/v1/texture.webp",
+      "artworks/abc123/v1/share.jpg",
+      "artworks/abc123/v1/process-1.webp",
+      "artworks/abc123/v1/process-2.webp",
+    ]);
   });
 
   it("accepts new details only: no picture is made or deleted", async () => {

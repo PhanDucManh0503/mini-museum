@@ -5,7 +5,7 @@ import { secretClient, signedInAccount } from "./supabase";
 // The whole posting flow with a real sign-in, database and storage (P2.10). Runs only against a local Supabase
 // (E2E_SUPABASE=1, started by CI's "Posting and reviewing with Supabase" job): never against the hosted project.
 
-test("a confirmed student posts a straightened drawing; it waits for review and visitors cannot see it", async ({
+test("a confirmed student posts a straightened drawing with a process photo; it waits for review, unseen", async ({
   page,
   context,
   request,
@@ -28,6 +28,10 @@ test("a confirmed student posts a straightened drawing; it waits for review and 
   await page.getByRole("button", { name: "Dùng ảnh đã căn" }).click();
   await expect(page.getByText("Ảnh đã được căn.")).toBeVisible();
 
+  // One drawing-process photo (QV.3): aligned onto the straightened picture in the browser before sending.
+  await page.getByLabel("Thêm ảnh quá trình").setInputFiles(`public${shown[1].imageUrl}`);
+  await expect(page.getByAltText("Bước 1 đã nắn")).toBeVisible({ timeout: 60_000 });
+
   await page.getByLabel("Tên tranh").fill(title);
   await page.getByText("Anime", { exact: true }).click();
   await page.getByRole("checkbox", { name: /Em là người vẽ bức tranh này/ }).check();
@@ -39,9 +43,17 @@ test("a confirmed student posts a straightened drawing; it waits for review and 
   expect(code).toMatch(/^[a-z0-9]{6}$/);
 
   // In the database: waiting for review, with the straightened picture (a JPEG) checked and stored.
-  const row = await admin.from("artworks").select("status, title, original_path").eq("code", code).single();
-  expect(row.data).toMatchObject({ status: "pending", title });
+  const row = await admin
+    .from("artworks")
+    .select("status, title, original_path, process_steps")
+    .eq("code", code)
+    .single();
+  expect(row.data).toMatchObject({ status: "pending", title, process_steps: 1 });
   expect(row.data!.original_path).toMatch(/\/original\.jpg$/);
+  // The aligned process photo is stored privately next to the picture (QV.4).
+  const folder = row.data!.original_path.replace(/\/original\.jpg$/, "");
+  const stored = await admin.storage.from("originals").list(folder);
+  expect(stored.data?.map((f) => f.name)).toContain("process-1.jpg");
 
   // The student sees it among their works, waiting.
   await page.goto("/account/artworks");

@@ -20,21 +20,21 @@ const DETECT_SIDE = 320;
 const VIEW_SIDE = 1400;
 const WHITE: [number, number, number] = [255, 255, 255];
 
-function makeCanvas(w: number, h: number) {
+export function makeCanvas(w: number, h: number) {
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
   return c;
 }
 
-function context(c: HTMLCanvasElement) {
+export function context(c: HTMLCanvasElement) {
   const ctx = c.getContext("2d", { willReadFrequently: true });
   if (!ctx) throw new Error("no canvas");
   return ctx;
 }
 
 /** A copy of `c` whose longer side is at most `side`, and the scale used. */
-function shrunk(c: HTMLCanvasElement, side: number) {
+export function shrunk(c: HTMLCanvasElement, side: number) {
   const s = Math.min(1, side / Math.max(c.width, c.height));
   const out = makeCanvas(Math.max(1, Math.round(c.width * s)), Math.max(1, Math.round(c.height * s)));
   const ctx = context(out);
@@ -52,7 +52,7 @@ function turnedClockwise(c: HTMLCanvasElement) {
   return out;
 }
 
-async function loadFile(file: File): Promise<HTMLCanvasElement> {
+export async function loadFile(file: File): Promise<HTMLCanvasElement> {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
@@ -74,13 +74,13 @@ async function loadFile(file: File): Promise<HTMLCanvasElement> {
 }
 
 /** The sheet's corners in `c`, or the whole picture when no sheet stands out. */
-function detect(c: HTMLCanvasElement): Quad {
+export function detect(c: HTMLCanvasElement): Quad {
   const small = shrunk(c, DETECT_SIDE);
   const found = findPaper(toGray(pixelsOf(small.canvas)));
   return found ? scaleQuad(found, 1 / small.scale) : rectQuad(0, 0, c.width, c.height);
 }
 
-function pixelsOf(c: HTMLCanvasElement) {
+export function pixelsOf(c: HTMLCanvasElement) {
   return context(c).getImageData(0, 0, c.width, c.height);
 }
 

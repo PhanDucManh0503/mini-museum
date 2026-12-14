@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Gray, Quad } from "./homography";
-import { findPaper, otsu, outputSize, quadSize, rotateQuadClockwise, whitenPaper } from "./straighten";
+import type { Pixels } from "./straighten";
+import { findPaper, findSheet, otsu, outputSize, quadSize, rotateQuadClockwise, whitenPaper } from "./straighten";
 
 /** A dark photo with a light, tilted sheet: the quad's inside is 220, the rest 60. */
 function photo(w: number, h: number, sheet: Quad): Gray {
@@ -13,6 +14,56 @@ function photo(w: number, h: number, sheet: Quad): Gray {
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (inside(x + 0.5, y + 0.5)) data[y * w + x] = 220;
   return { data, w, h };
 }
+
+/**
+ * A colour photo on a brown desk with a tilted sheet, half drawn in dark colours (left) and half blank (right), as a
+ * drawing-process photo is part-way through (QV.3).
+ */
+function halfDrawn(w: number, h: number, sheet: Quad): Pixels {
+  const data = new Uint8ClampedArray(w * h * 4);
+  const inside = (x: number, y: number) =>
+    sheet.every((a, i) => {
+      const b = sheet[(i + 1) % 4];
+      return (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x) >= 0;
+    });
+  const mid = (sheet[0].x + sheet[1].x) / 2;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const colour = !inside(x + 0.5, y + 0.5) ? [92, 68, 48] : x < mid ? [40, 30, 150] : [238, 236, 230];
+      data.set([...colour, 255], (y * w + x) * 4);
+    }
+  }
+  return { data, width: w, height: h };
+}
+
+describe("findSheet", () => {
+  const sheet: Quad = [
+    { x: 40, y: 30 },
+    { x: 170, y: 45 },
+    { x: 160, y: 230 },
+    { x: 25, y: 215 },
+  ];
+
+  it("finds a half-drawn sheet by the desk around it", () => {
+    const img = halfDrawn(200, 260, sheet);
+    const found = findSheet(img);
+    expect(found).not.toBeNull();
+    found!.forEach((p, i) => {
+      expect(Math.abs(p.x - sheet[i].x)).toBeLessThan(3);
+      expect(Math.abs(p.y - sheet[i].y)).toBeLessThan(3);
+    });
+  });
+
+  it("gives up when no desk shows around the edge", () => {
+    const img = halfDrawn(200, 260, [
+      { x: -5, y: -5 },
+      { x: 205, y: -5 },
+      { x: 205, y: 265 },
+      { x: -5, y: 265 },
+    ]);
+    expect(findSheet(img)).toBeNull();
+  });
+});
 
 describe("findPaper", () => {
   it("finds the corners of a tilted sheet", () => {

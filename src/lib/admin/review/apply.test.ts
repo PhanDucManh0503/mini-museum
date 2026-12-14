@@ -3,7 +3,13 @@ import { describe, expect, it, vi } from "vitest";
 import { decide } from "./apply";
 
 const artworkId = "10000000-0000-4000-8000-000000000001";
-type Work = { code: string; status: string; original_path: string | null; image_version: number };
+type Work = {
+  code: string;
+  status: string;
+  original_path: string | null;
+  image_version: number;
+  process_steps?: number;
+};
 
 /** A fake Supabase client acting as an admin: one work, its original, and what the database answers. */
 async function fakeAdmin({
@@ -61,6 +67,22 @@ describe("decide", () => {
       texture_path: "abc123/v1/texture.webp",
       share_path: "abc123/v1/share.jpg",
     });
+  });
+
+  it("approves a work with drawing-process photos: they go next to its pictures, in the same version (QV.4)", async () => {
+    const { client, uploads, downloads } = await fakeAdmin({
+      work: { code: "abc123", status: "pending", original_path: "u/1/original.png", image_version: 0, process_steps: 2 },
+    });
+    expect(await decide(client, { artworkId, decision: "approve" })).toEqual({ ok: true, code: "abc123" });
+    expect(downloads).toEqual([
+      "originals/u/1/original.png",
+      "originals/u/1/process-1.jpg",
+      "originals/u/1/process-2.jpg",
+    ]);
+    expect(uploads.slice(3)).toEqual([
+      { bucket: "artworks", path: "abc123/v1/process-1.webp", contentType: "image/webp" },
+      { bucket: "artworks", path: "abc123/v1/process-2.webp", contentType: "image/webp" },
+    ]);
   });
 
   it("refuses or asks for changes without touching any picture", async () => {

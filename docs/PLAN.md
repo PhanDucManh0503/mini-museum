@@ -32,12 +32,12 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
 | 4 | Tích hợp AI | Xong phần chính: kiểm tranh, gợi ý khi đăng, sửa lời giới thiệu, dịch, giọng đọc, trợ lý. Còn tranh tương tự (P4.8, chưa quyết làm) |
 | 5 | Thử nghiệm với học sinh | Chưa bắt đầu: cần deploy (P1.9) và bản quy định đã duyệt (P2.2) |
 | 3D | Phòng tranh 3D | Xong bản dùng được: sảnh và 4 khu, tham quan nhiều người (3D.12), tour nhóm chỉ giáo viên dẫn (3D.13). Còn đo và thử trên điện thoại thật (3D.1, 3D.2, cả lớp cùng lúc), học sinh tự thu âm (3D.7) |
-| QV | Quá trình vẽ | Đã có trong triển lãm (1 tranh). Còn mục ảnh quá trình trong form đăng tranh và lưu trữ (QV.3–QV.5) |
+| QV | Quá trình vẽ | Đã có trong triển lãm (1 tranh) và trong form đăng tranh: học sinh thêm tới 5 ảnh, tự căn khớp, lưu và lên triển lãm khi duyệt (QV.3, QV.4, QV.6). Còn admin xem quá trình khi duyệt (QV.5), thử trên điện thoại thật (QV.7) |
 
 **Còn lại** (14/12/2026). Chi tiết ở từng mục bên dưới.
 
 - **Việc tay của Mạnh (giữ Supabase, Vercel):** chạy lại `supabase/schema.sql` (hàm mới của P3.8, bản sửa của P2.11, cột
-  tiếng Anh của DB.6, quyền kênh tour nhóm của 3D.13), rồi `npm run import:supabase` (thử `-- --dry-run` trước) để chép
+  tiếng Anh của DB.6, quyền kênh tour nhóm của 3D.13, cột `process_steps` của QV.4), rồi `npm run import:supabase` (thử `-- --dry-run` trước) để chép
   37 tranh; trên Vercel đặt `GEMINI_API_KEY`, `CRON_SECRET`, `NEXT_PUBLIC_SITE_URL` cùng các khóa Supabase rồi deploy
   lại (P1.9, DB.8, P4.1); gỡ chặn deploy commit của người khác ([DEPLOY-VERCEL.md](DEPLOY-VERCEL.md)); bật "Require
   status checks" cho `main` (P1.8); bật sao lưu (DB.7).
@@ -46,8 +46,8 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
   (`CONTACT_EMAIL`, P2.2).
 - **Thử bằng tay:** dán link vào Zalo, Facebook (P1.4); in nhãn A4 và quét QR (P1.5); điện thoại thật cho trang web,
   phòng 3D, căn ảnh (P1.10, 3D.2, QV.7).
-- **Việc code còn mở:** bỏ `catalog.json` sau khi đã chép tranh trên project thật (DB.5, DB.6 bước 2); ảnh quá trình
-  vẽ trong form (QV.3–QV.5); học sinh tự thu âm (3D.7); AI xem ảnh mới và học sinh tự huỷ bản sửa (phần thêm của
+- **Việc code còn mở:** bỏ `catalog.json` sau khi đã chép tranh trên project thật (DB.5, DB.6 bước 2); admin xem quá
+  trình vẽ khi duyệt (QV.5); học sinh tự thu âm (3D.7); AI xem ảnh mới và học sinh tự huỷ bản sửa (phần thêm của
   P2.11); tranh tương tự (P4.8, chưa quyết làm).
 - **Sau đó:** thử nghiệm với một lớp (P5).
 
@@ -260,7 +260,7 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Cơ sở dữ liệu chỉ lưu đường dẫn trong kho; `publicImageUrl()` tạo link. Google Drive chỉ để thầy cô gom tranh gốc,
     nhập sang kho bằng script (DB.6); web không đọc ảnh thẳng từ Drive.
   - Đã có (13/12/2026): kho `originals` (P2.4), `artworks` (P3.3), thêm kho `narrations` cho file thuyết minh (P3.7).
-    Kho `process` làm cùng QV.4.
+    Không làm kho `process`: ảnh quá trình vẽ nằm cạnh ảnh tranh trong `originals`, `artworks` (QV.4).
 - [ ] **DB.5** · _nhantrnh_ · **Chuyển `repository.ts` sang đọc Supabase**, giữ nguyên tên và tham số các hàm. Trang và API không cần
   sửa. Cần: DB.2, DB.3.
   - Phần đầu (13/12/2026, cùng P3.3): `repository.ts` gộp tranh trong `catalog.json` với tranh học sinh đã duyệt, đọc
@@ -282,8 +282,10 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - **Cần làm trên project thật (Mạnh):** chạy lại `supabase/schema.sql`, rồi `npm run import:supabase` với khoá của
     project (`-- --dry-run` để xem trước), xem `/gallery` đủ 37 tranh.
   - Còn (bước 2): `import:drive` ghi thẳng vào Supabase; bỏ `catalog.json`, `public/artworks/` và tour viết sẵn trong
-    `catalog.ts`; e2e thường cần dữ liệu khác thay `catalog.json`. Ảnh quá trình vẽ của 1 tranh vẫn lấy từ catalog tới
-    QV.4.
+    `catalog.ts`; e2e thường cần dữ liệu khác thay `catalog.json`.
+  - Cùng QV.4 (14/12/2026): lệnh chép mang theo ảnh quá trình vẽ của tranh trong catalog (`n6c2go`, 3 ảnh) như khi duyệt:
+    `originals/catalog/{code}/process-k.jpg`, `artworks/{code}/v1/process-k.webp`, `process_steps`; bước kiểm cuối báo
+    lỗi nếu số bước không khớp.
 - [ ] **DB.7. Sao lưu:** bật sao lưu tự động hoặc lịch xuất dữ liệu định kỳ; thử khôi phục một lần.
 - [ ] **DB.8. Không để project ngủ:** gói miễn phí tự tạm dừng sau 7 ngày không ai truy cập, làm mã QR đã in không mở
   được. Nâng gói Pro trong thời gian triển lãm hoặc đặt lịch gọi định kỳ.
@@ -922,14 +924,27 @@ vẽ.
 
 ### Còn lại
 
-- [ ] **QV.3** · _nhantrnh_ · **Form đăng tranh (P2.4) có mục "Ảnh quá trình vẽ"** (không bắt buộc): học sinh chọn ảnh, bấm 4 góc, "Tự
-  căn khớp", xem trước; trình duyệt tải lên ảnh đã nắn. Cần: P2.4.
-- [ ] **QV.4** · _nhantrnh_ · **Lưu trữ:** ảnh đã nắn trong Supabase Storage, thứ tự các bước trong cơ sở dữ liệu. Cần: DB.3, DB.4.
-- [ ] **QV.5. Admin xem quá trình vẽ khi duyệt tranh** (P3.2), dùng làm bằng chứng tự vẽ.
-  - Ghi chú (13/12/2026): QV.3 và QV.4 thuộc form đăng tranh (PhanDucManh0503); xong QV.4 thì nhantrnh làm QV.5. Công
-    cụ bấm 4 góc và nắn ảnh đã có: `src/components/process/quad-editor.tsx`, thử ở `/lab/process`.
-- [ ] **QV.6** · _nhantrnh_ · **Hướng dẫn chụp** ngay trong form: chụp thẳng từ trên xuống, đủ cả tờ giấy, cùng một chỗ sáng, không đèn
-  flash (chụp kiểu này thì căn gần như tự động).
+- [x] **QV.3** · _nhantrnh_ · **Form đăng tranh (P2.4) có mục "Ảnh quá trình vẽ"** (không bắt buộc): học sinh chọn
+  ảnh, bấm 4 góc, "Tự căn khớp", xem trước; trình duyệt tải lên ảnh đã nắn. Cần: P2.4.
+  - Đã làm (14/12/2026): `src/app/account/artworks/new/process-steps.tsx`. Tối đa 5 ảnh, đổi thứ tự, bỏ, chỉnh 4 góc.
+    Mỗi ảnh được đoán vị trí tờ giấy hai cách (vùng sáng nhất `findPaper`; vùng khác màu bàn `findSheet`, cho tờ mới vẽ
+    một nửa), căn khớp với ảnh tranh (`autoAlign`), giữ cách khớp hơn, rồi nắn và chỉnh màu theo ảnh tranh. Đổi ảnh
+    tranh (cả khi căn ảnh, P2.12) thì các bước căn lại. Không cảnh báo "khớp kém": bước vẽ dở đúng chỗ và bước lệch hẳn
+    cho điểm khớp ngang nhau, nên học sinh xem trước và tự kéo góc.
+  - Chưa có ở form sửa tranh (P2.6, P2.11): thay ảnh tranh thì ảnh quá trình cũ bị bỏ (chúng căn theo ảnh cũ).
+- [x] **QV.4** · _nhantrnh_ · **Lưu trữ:** ảnh đã nắn trong Supabase Storage, thứ tự các bước trong cơ sở dữ liệu.
+  Cần: DB.3, DB.4.
+  - Đã làm (14/12/2026): cột `artworks.process_steps` (0–5), ảnh riêng tư `originals/{owner}/{id}/process-k.jpg`; máy
+    chủ kiểm từng ảnh (JPEG, cùng tỉ lệ với ảnh tranh). Duyệt hoặc hiện lại thì tạo `artworks/{code}/v{n}/process-k.webp`
+    cạnh `display.webp`; trang và phòng 3D đọc qua `processFrames` như tranh của catalog
+    ([cách lưu](IMAGE-STORAGE.md#sắp-xếp-file-trong-storage)). Test: `test:db` (người xem thấy số bước của tranh đang
+    trưng bày, tranh ẩn thì 0), unit test tạo ảnh khi duyệt, e2e `posting` (ảnh quá trình tải lên và được ghi).
+- [ ] **QV.5. Admin xem quá trình vẽ khi duyệt tranh** (P3.2), dùng làm bằng chứng tự vẽ. Cần: QV.4 (đã xong): ảnh ở
+  `processPaths()` trong `src/lib/artworks/process.ts`, hàng chờ duyệt cấp link xem tạm như ảnh tranh.
+- [x] **QV.6** · _nhantrnh_ · **Hướng dẫn chụp** ngay trong form: chụp thẳng từ trên xuống, đủ cả tờ giấy, cùng một chỗ
+  sáng, không đèn flash (chụp kiểu này thì căn gần như tự động).
+  - Đã làm (14/12/2026): mục "Cách chụp để ảnh tự khớp" (mở ra xem) trong phần ảnh quá trình vẽ: chụp thẳng từ trên
+    xuống; đủ cả tờ và một chút mặt bàn; cùng chỗ, cùng ánh sáng, không flash; không để tay hay bóng che tranh.
 - [ ] **QV.7. Thử trên điện thoại thật:** bấm 4 góc bằng tay, thời gian nắn ảnh, xuất video trên iPhone (Safari) và
   Android.
 

@@ -142,6 +142,11 @@ create index if not exists artworks_owner_submitted on public.artworks (owner_id
 -- The English description shown with the EN/VI switch (P1.13). Only the works imported from catalog.json have one so
 -- far (DB.6); students' works show the Vietnamese one.
 alter table public.artworks add column if not exists description_en text check (char_length(description_en) <= 2000);
+-- QV.4: how many drawing-process photos came with the work (0 to 5), taken while drawing and aligned onto the finished
+-- picture by the student's browser. Each is in the originals bucket at {owner}/{artwork}/process-{i}.jpg; once shown,
+-- the public copies sit next to the display picture, in the same version folder: {code}/v{n}/process-{i}.webp.
+alter table public.artworks add column if not exists process_steps smallint not null default 0
+  check (process_steps between 0 and 5);
 
 alter table public.artworks enable row level security;
 
@@ -271,7 +276,7 @@ create function public.list_public_artworks()
 returns table (
   code text, status text, title text, theme text, medium text, fandom text, description text, narration text,
   artist_name text, artist_code text, image_width int, image_height int, display_path text, texture_path text,
-  share_path text, approved_at timestamptz, description_en text
+  share_path text, approved_at timestamptz, description_en text, process_steps smallint
 )
 language sql stable security definer set search_path = '' as $$
   select a.code, a.status,
@@ -282,7 +287,7 @@ language sql stable security definer set search_path = '' as $$
     case when shown then a.image_width end, case when shown then a.image_height end,
     case when shown then a.display_path end, case when shown then a.texture_path end,
     case when shown then a.share_path end, case when shown then a.approved_at end,
-    case when shown then a.description_en end
+    case when shown then a.description_en end, case when shown then a.process_steps else 0::smallint end
   from public.artworks a
   left join public.profiles p on p.id = a.owner_id
   cross join lateral (select a.status = 'approved' and a.display_path is not null as shown) s
@@ -1263,7 +1268,9 @@ begin
       image_version = case when e.original_path is null then a.image_version else version end,
       display_path = case when e.original_path is null then a.display_path else review_artwork_edit.display_path end,
       texture_path = case when e.original_path is null then a.texture_path else review_artwork_edit.texture_path end,
-      share_path = case when e.original_path is null then a.share_path else review_artwork_edit.share_path end
+      share_path = case when e.original_path is null then a.share_path else review_artwork_edit.share_path end,
+      -- The process photos were aligned onto the old picture (QV.4): a new picture leaves them out.
+      process_steps = case when e.original_path is null then a.process_steps else 0 end
     where a.id = e.artwork_id
     returning a.code into work_code;
     delete from public.artwork_edits ed where ed.artwork_id = e.artwork_id;

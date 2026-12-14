@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { finishSubmission, startSubmission } from "@/lib/artworks/actions";
+import { PROCESS_TYPE } from "@/lib/artworks/process";
 import { submissionSchema } from "@/lib/artworks/submission";
 import { browserSupabase } from "@/lib/supabase/browser";
 import { ArtworkFields, DETAIL_FIELDS, isAcceptedImage, shrinkImage } from "../artwork-fields";
+import { ProcessSteps } from "./process-steps";
 
 type Step = "idle" | "compressing" | "uploading" | "checking";
 
@@ -22,6 +24,9 @@ export function SubmitForm({ fandoms, aiOn = false }: { fandoms: string[]; aiOn?
   const [sentCode, setSentCode] = useState<string | null>(null);
   // A new key empties the form, its preview and its counters for the next drawing.
   const [round, setRound] = useState(0);
+  /** The picture the form will send, and the drawing-process photos aligned onto it (QV.3), null while being made. */
+  const [picture, setPicture] = useState<File | null>(null);
+  const [processFrames, setProcessFrames] = useState<Blob[] | null>([]);
   const busy = step !== "idle";
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -39,23 +44,33 @@ export function SubmitForm({ fandoms, aiOn = false }: { fandoms: string[]; aiOn?
     // The text first, so a typo is reported before waiting for the picture. The server checks everything again.
     const early = submissionSchema.safeParse({ ...fields, imageType: picked.type, imageBytes: "1" });
     if (!early.success) return setError(early.error.issues[0].message);
+    if (processFrames === null) return setError("Ảnh quá trình vẽ đang được nắn, em đợi một chút rồi gửi nhé.");
+    const frames = processFrames;
 
     try {
       setStep("compressing");
       const file = await shrinkImage(picked);
 
       setStep("uploading");
-      const started = await startSubmission({ ...fields, imageType: file.type, imageBytes: String(file.size) });
+      const started = await startSubmission({
+        ...fields,
+        imageType: file.type,
+        imageBytes: String(file.size),
+        processSteps: String(frames.length),
+      });
       if ("error" in started) return setError(started.error);
       const supabase = browserSupabase();
       if (!supabase) return setError("Chưa gửi được, em thử lại sau ít phút nhé.");
-      const upload = await supabase.storage
-        .from("originals")
-        .uploadToSignedUrl(started.path, started.token, file, { contentType: file.type });
+      const originals = supabase.storage.from("originals");
+      const upload = await originals.uploadToSignedUrl(started.path, started.token, file, { contentType: file.type });
       if (upload.error) return setError("Ảnh chưa tải lên được. Em kiểm tra mạng rồi gửi lại nhé.");
+      for (const [i, link] of started.process.entries()) {
+        const sent = await originals.uploadToSignedUrl(link.path, link.token, frames[i], { contentType: PROCESS_TYPE });
+        if (sent.error) return setError("Ảnh quá trình vẽ chưa tải lên được. Em kiểm tra mạng rồi gửi lại nhé.");
+      }
 
       setStep("checking");
-      const finished = await finishSubmission(started.artworkId, file.type);
+      const finished = await finishSubmission(started.artworkId, file.type, frames.length);
       if ("error" in finished) return setError(finished.error);
       setSentCode(finished.code);
     } catch {
@@ -68,6 +83,8 @@ export function SubmitForm({ fandoms, aiOn = false }: { fandoms: string[]; aiOn?
   function another() {
     setRound((r) => r + 1);
     setSentCode(null);
+    setPicture(null);
+    setProcessFrames([]);
   }
 
   if (sentCode) {
@@ -98,7 +115,9 @@ export function SubmitForm({ fandoms, aiOn = false }: { fandoms: string[]; aiOn?
 
   return (
     <form key={round} onSubmit={submit} className="mt-8 space-y-8" aria-busy={busy}>
-      <ArtworkFields fandoms={fandoms} aiOn={aiOn} />
+      <ArtworkFields fandoms={fandoms} aiOn={aiOn} onPicture={setPicture} />
+
+      <ProcessSteps key={round} picture={picture} onChange={setProcessFrames} />
 
       <label className="flex items-start gap-3">
         <input type="checkbox" name="confirmOwnWork" required className="mt-1 size-5 shrink-0 accent-accent" />

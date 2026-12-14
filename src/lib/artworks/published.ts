@@ -8,6 +8,7 @@
  */
 import { anonSupabase, supabaseConfig } from "@/lib/supabase/server";
 import { toPageStatus, type PageStatus } from "./page-status";
+import { publicProcessPaths } from "./process";
 import { ArtworkCodeSchema, ArtworkSchema, type Artwork } from "./schema";
 
 /** The public bucket of approved pictures (supabase/schema.sql, "storage: public pictures"). */
@@ -33,6 +34,8 @@ export type PublishedRow = {
   approved_at: string | null;
   /** Missing before schema.sql is run again for DB.6. */
   description_en?: string | null;
+  /** How many drawing-process photos play before the picture (QV.4); missing before schema.sql is run again. */
+  process_steps?: number | null;
 };
 
 export type Published = {
@@ -71,6 +74,12 @@ export function readPublishedRows(rows: PublishedRow[], supabaseUrl: string): Pu
       imageHeight: row.image_height,
       textureUrl: row.texture_path ? publicImageUrl(supabaseUrl, row.texture_path) : undefined,
       shareImageUrl: row.share_path ? publicImageUrl(supabaseUrl, row.share_path) : undefined,
+      processFrames:
+        row.display_path && row.process_steps
+          ? [...publicProcessPaths(row.display_path, row.process_steps), row.display_path].map((p) =>
+              publicImageUrl(supabaseUrl, p),
+            )
+          : undefined,
       status: "approved",
       createdAt: row.approved_at && new Date(row.approved_at).toISOString(),
     });
