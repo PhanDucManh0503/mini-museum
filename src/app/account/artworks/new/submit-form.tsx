@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState, type FormEvent } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { finishSubmission, startSubmission } from "@/lib/artworks/actions";
 import { submissionSchema } from "@/lib/artworks/submission";
 import { browserSupabase } from "@/lib/supabase/browser";
@@ -88,6 +88,13 @@ export function SubmitForm({ fandoms }: { fandoms: string[] }) {
     setPicture(null);
     setSentCode(null);
   }
+
+  // Next keeps a page we leave and shows it as it was when we come back (Activity): after sending, coming back to
+  // this page starts a new work rather than showing the last one as sent.
+  useLayoutEffect(() => {
+    if (!sentCode) return;
+    return () => another();
+  }, [sentCode]);
 
   if (sentCode) {
     return (

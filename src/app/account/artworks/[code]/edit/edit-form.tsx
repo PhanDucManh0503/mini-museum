@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState, type FormEvent } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { finishEdit, saveEdit, startEdit, type EditResult } from "@/lib/artworks/edit-actions";
 import type { ProcessMode } from "@/lib/artworks/process";
 import { artworkDetailsSchema } from "@/lib/artworks/submission";
@@ -39,6 +39,18 @@ export function EditForm({
   const [mode, setMode] = useState<ProcessMode>("keep");
   const process = useRef<ProcessPhotosHandle>(null);
   const busy = step !== "idle";
+
+  // Next keeps a page we leave and shows it as it was when we come back (Activity). After a save, coming back must
+  // open the form again with the work as it is now, not the "saved" message: reset when the page is hidden.
+  useLayoutEffect(() => {
+    if (!done) return;
+    return () => {
+      setDone(null);
+      setNewPicture(null);
+      setMode("keep");
+      setError(null);
+    };
+  }, [done]);
 
   const picture = useMemo<ProcessPicture | null>(
     () => (newPicture ? { file: newPicture } : original && { url: original.url }),
