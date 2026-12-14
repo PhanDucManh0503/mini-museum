@@ -41,7 +41,7 @@ test("a student posts a straightened drawing with a process photo and a recordin
   // A few seconds in their own voice (3D.7), listened back before sending.
   await page.getByRole("button", { name: "Bắt đầu thu" }).click();
   await expect(page.getByText(/Đang thu 0:0[2-9]/)).toBeVisible({ timeout: 10_000 });
-  await page.getByRole("button", { name: "Dừng" }).click();
+  await page.getByRole("button", { name: "Dừng thu" }).click();
   await expect(page.getByRole("button", { name: "Bỏ bản thu" })).toBeVisible();
 
   await page.getByLabel("Tên tranh").fill(title);

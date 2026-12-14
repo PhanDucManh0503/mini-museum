@@ -49,7 +49,7 @@ export function SubmitForm({ fandoms, aiOn = false }: { fandoms: string[]; aiOn?
     if (!early.success) return setError(early.error.issues[0].message);
     if (processFrames === null) return setError("Ảnh quá trình vẽ đang được nắn, em đợi một chút rồi gửi nhé.");
     const frames = processFrames;
-    if (voice === "recording") return setError("Em đang thu âm: bấm Dừng, nghe lại rồi gửi nhé.");
+    if (voice === "recording") return setError("Em đang thu âm: bấm Dừng thu, nghe lại rồi gửi nhé.");
     const recording = voice;
 
     try {

@@ -118,7 +118,7 @@ export function VoiceRecorder({ onChange }: { onChange: (voice: Voice) => void }
         {phase === "recording" && (
           <>
             <button type="button" onClick={stop} className={CHIP}>
-              <Square aria-hidden className="size-4 fill-danger text-danger" /> <T vi="Dừng" en="Stop" />
+              <Square aria-hidden className="size-4 fill-danger text-danger" /> <T vi="Dừng thu" en="Stop recording" />
             </button>
             <span role="status" className="text-sm tabular-nums text-ink-soft">
               <span aria-hidden className="mr-1.5 inline-block size-2 animate-pulse rounded-full bg-danger" />
