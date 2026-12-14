@@ -820,7 +820,7 @@ trợ 3D vẫn dùng bản 2D.
 - [ ] **3D.15. Nhân vật riêng của Mini Museum** (để sau): 2–3 nhân vật tự làm (học sinh mặc đồng phục, cô giáo, họa
   sĩ đội mũ nồi cầm bảng màu) bằng Blender, có thể dùng skill Blender qua Blender MCP; gắn vào bộ xương KayKit
   Rig_Medium để dùng chung hoạt ảnh. Bộ KayKit hiện chủ yếu da sáng: thêm màu da đa dạng. Đọc kỹ skill trước khi cài.
-- [ ] **3D.13. "Đi theo cô giáo" (tour nhóm):** giáo viên bật tour và chia sẻ một mã phòng; học sinh vào mã đó được
+- [ ] **3D.13** · _nhantrnh_ · **"Đi theo cô giáo" (tour nhóm):** giáo viên bật tour và chia sẻ một mã phòng; học sinh vào mã đó được
   dẫn đi cùng lúc, cùng tranh, cùng lời thuyết minh (đồng bộ qua kênh realtime của 3D.12; tour tự động 3D.6 đã bỏ, nên
   phần dẫn đi phải làm lại). Giáo viên tạm dừng hay chuyển tranh thì cả lớp theo; học sinh rời tour thì tự dạo tiếp.
   Cần: 3D.12, tài khoản giáo viên (P2.1).
