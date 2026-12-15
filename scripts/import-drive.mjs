@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Import artworks from a public Google Drive folder into src/lib/artworks/catalog.json and public/artworks/.
+ * Import artworks from a public Google Drive folder into src/lib/artworks/sample.json and public/artworks/.
  *
- *   npm run import:drive                 # re-read the folder saved in catalog.json, add new files, make missing images
+ *   npm run import:drive                 # re-read the folder saved in sample.json, add new files, make missing images
  *   npm run import:drive -- --folder ID  # first import, or switch to another folder
  *   npm run import:drive -- --force      # rebuild every image (after changing `rotate` or the sizes below)
  *   npm run import:drive -- --dry-run    # list what would change, write nothing
@@ -13,7 +13,7 @@
  * Folder layout → fields (see `classify`):
  *   2D/anime/<chất liệu>/…, 2D/manga/<kiểu>/…, 2D/game/<tên game>/…, Chân dung/<chất liệu>/…
  *
- * catalog.json is meant to be edited by hand (title, artistName, description, rotate, status). Re-running the script
+ * sample.json is meant to be edited by hand (title, artistName, description, rotate, status). Re-running the script
  * never overwrites those fields: it only adds new files and (re)creates images. Files listed under "ignored" are skipped.
  *
  * Images: the original is downloaded once into .cache/drive/ (not committed). From it the script writes, without any
@@ -31,7 +31,7 @@ import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const CATALOG = path.join(ROOT, "src/lib/artworks/catalog.json");
+const CATALOG = path.join(ROOT, "src/lib/artworks/sample.json");
 const CACHE = path.join(ROOT, ".cache/drive");
 const OUT = path.join(ROOT, "public/artworks");
 const DISPLAY_MAX = 2000;
@@ -128,7 +128,7 @@ function classify(folderPath) {
   return null;
 }
 
-/** A first title from the file name; edit it in catalog.json. Phone exports ("1796890791427_…") get a placeholder. */
+/** A first title from the file name; edit it in sample.json. Phone exports ("1796890791427_…") get a placeholder. */
 function titleFromFile(name) {
   const base = name.replace(IMAGE_EXT, "").trim();
   if (/^\d{10,}_/.test(base)) return "Chưa đặt tên";
@@ -148,7 +148,7 @@ function codeFor(driveId, taken) {
 // ---------- Images ----------
 
 async function writeVariants(code, source, rotate) {
-  // Auto-orient from EXIF first, then apply the manual fix from catalog.json (a photo taken sideways).
+  // Auto-orient from EXIF first, then apply the manual fix from sample.json (a photo taken sideways).
   let img = await sharp(source).rotate().toBuffer();
   if (rotate) img = await sharp(img).rotate(rotate).toBuffer();
   const display = await sharp(img)

@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: "Thuyết minh · Quản trị", robo
 export const instant = false;
 
 /**
- * P3.7: the commentary of each work on show, the catalog's and the students'. The list shows which have a recording,
+ * P3.7: the commentary of each work on show, imported and the students'. The list shows which have a recording,
  * only a text the browser reads aloud, or nothing; `?ma=<code>` opens one work to write its commentary in Vietnamese
  * and English, upload a recording and listen to both before saving.
  */

@@ -37,7 +37,7 @@ console.
 - E2E chỉ cho điều chỉ thấy khi trang chạy thật: bấm, chuyển trang, mã QR, 404, phòng 3D.
 - Sửa lỗi: trước hết thêm test tái hiện lỗi ở tầng thấp nhất bắt được nó.
 - Kiểm hành vi người xem thấy (vai trò, tên nút, nội dung), không kiểm class CSS hay cấu trúc HTML. Dữ liệu lấy từ
-  `catalog.json` (`e2e/support.ts`), không chép tên tranh vào test.
+  `sample.json` (`e2e/support.ts`), không chép tên tranh vào test.
 - Truy cập (trình đọc màn hình, bàn phím, mắt kém; axe, WCAG 2.2 mức AA): trang mới thì thêm vào danh sách trong
   `e2e/a11y.spec.ts`; giao diện chỉ hiện khi bấm (hộp thoại, bảng) thì gọi `accessibilityProblems(page)` lúc nó đang
   mở, trong test của luồng đó.

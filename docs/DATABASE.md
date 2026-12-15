@@ -46,7 +46,7 @@ project thật.
 
 ## Bảng `artworks` (P2.4)
 
-Mỗi tranh một dòng: tranh học sinh đăng (P2.4) và 37 tranh của `catalog.json` khi đã chạy `npm run import:supabase`
+Mỗi tranh một dòng: tranh học sinh đăng (P2.4) và 37 tranh của `sample.json` khi đã chạy `npm run import:supabase`
 (DB.6: không chủ, ảnh gốc ở `originals/catalog/<mã>/`,
 [IMAGE-STORAGE.md](IMAGE-STORAGE.md#chép-sang-supabase-db6-bước-1-npm-run-importsupabase)). Cột khớp `ArtworkSchema`
 (`src/lib/artworks/schema.ts`) và sơ đồ ảnh trong IMAGE-STORAGE.md, để DB.5 đổi `repository.ts` sang đọc bảng này mà
@@ -63,7 +63,7 @@ trang và phòng 3D không phải sửa. Kiểu có `?`: có thể trống.
 | `medium` | text?: 5 chất liệu đang có | | `medium` |
 | `fandom` | text?, ≤ 80 | "nhân vật từ" (Genshin Impact…), để gom bộ sưu tập | `fandom` |
 | `description` | text?, ≤ 2000 | lời giới thiệu của học sinh | `description` |
-| `description_en` | text?, ≤ 2000 | lời giới thiệu tiếng Anh; hiện chỉ tranh chép từ `catalog.json` có (DB.6) | `descriptionEn` |
+| `description_en` | text?, ≤ 2000 | lời giới thiệu tiếng Anh; hiện chỉ tranh chép từ `sample.json` có (DB.6) | `descriptionEn` |
 | `process_steps` | smallint 0–5, mặc định 0 | số ảnh quá trình vẽ (QV.4); ảnh nằm theo quy ước đường dẫn, không lưu đường dẫn ([IMAGE-STORAGE.md](IMAGE-STORAGE.md#sắp-xếp-file-trong-storage)) | `processFrames` |
 | `narration` | text? | thuyết minh học sinh viết. Thuyết minh admin sửa: bảng `narrations` (P3.7) | `narration` |
 | `audio_path` | text? | bản học sinh tự thu âm giới thiệu tranh (3D.7), riêng tư trong `originals`: `{owner}/{id}/voice.{webm,m4a,ogg}` (ràng buộc kiểm đúng dạng). Người xem chỉ nhận đuôi file (`voice_ext` của `list_public_artworks()`, tranh đang trưng bày) | `audioUrl` (bản công khai cạnh `display.webp`); thuyết minh admin đặt thì thay |
@@ -100,8 +100,8 @@ mới (P2.11) thì `process_steps` về 0 và ảnh quá trình cũ bị xoá: c
 
 ### Mã 6 ký tự
 
-Máy chủ tạo ngẫu nhiên, trùng thì thử lại, so với **cả bảng `artworks` lẫn 37 mã trong `catalog.json`** (chưa vào bảng
-tới DB.6 nhưng QR có thể đã in).
+Máy chủ tạo ngẫu nhiên, trùng thì thử lại (ràng buộc unique của bảng `artworks`). 37 mã của triển lãm đầu đã nằm
+trong bảng (DB.6), nên không cần giữ riêng.
 
 ### Đã chốt (duyệt cùng PR #2)
 
@@ -185,7 +185,7 @@ Học sinh sửa tranh `approved` thì bản sửa chờ admin, tranh đang hi�
 ## Thống kê (P3.9)
 
 - `artwork_views (code, day, views)`: lượt mở trang mỗi tranh mỗi ngày (giờ Việt Nam); không cột nào về người xem. Theo
-  mã, không nối `artworks`, vì 37 tranh nhập từ Drive còn ở `catalog.json` tới DB.6. Chỉ admin đọc.
+  mã, không nối `artworks`, để lượt xem của tranh đã xoá vẫn còn. Chỉ admin đọc.
 - `count_artwork_view(code)`: cộng một lượt; chỉ khoá bí mật gọi được (route `/api/views`), vì với khoá công khai ai
   cũng thêm được mã bịa.
 - `admin_stats(days)`: mọi con số của hai dashboard admin trong một lần gọi; chỉ admin gọi. `days` 1–366, ngày theo giờ
@@ -213,7 +213,7 @@ Học sinh sửa tranh `approved` thì bản sửa chờ admin, tranh đang hi�
   `[{code, note, note_en}]` theo thứ tự). Không tách `tour_stops` như dự kiến ở DB.2: tour luôn đọc, lưu nguyên khối,
   nên lưu thứ tự mới là một lần ghi, không dừng ở danh sách đổi dở. Mã không nối `artworks` (lý do như
   `artwork_views`); điểm dừng có tranh không còn triển lãm thì trang bỏ qua. Ai cũng đọc (nội dung `/tour`), trừ
-  `updated_by`. Chưa có dòng thì dùng tour viết sẵn trong `src/lib/artworks/catalog.ts`.
+  `updated_by`. Chưa có dòng thì dùng tour của `src/lib/artworks/sample.json`.
 - `admin_save_tour(tour_id, title, intro, title_en, intro_en, stops, base)`: chỉ admin; kiểm tra từng điểm dừng (mã 6
   ký tự, lời dẫn ≤ 500 ký tự, mỗi tranh một lần, 1–60 điểm dừng), ghi cả tour và một dòng `audit_log` (`save_tour`).
   `base` = `updated_at` lúc admin mở trang: có người lưu sau đó thì không ghi gì (lỗi 40001), để hai người không ghi
@@ -222,7 +222,7 @@ Học sinh sửa tranh `approved` thì bản sửa chờ admin, tranh đang hi�
 ## Thuyết minh (P3.7)
 
 - `narrations`: thuyết minh admin đặt ở `/admin/narration`, mỗi tranh một dòng theo `code`: lời Việt, Anh, đường dẫn
-  file âm thanh trong kho `narrations`. Một dòng thay nguyên thuyết minh gốc (`catalog.json` hoặc học sinh viết); ô
+  file âm thanh trong kho `narrations`. Một dòng thay nguyên thuyết minh gốc (của tranh đã chép hoặc học sinh viết); ô
   trống là không có; không có dòng thì dùng thuyết minh gốc. Mã không nối `artworks` (lý do như `tours`). Ai cũng đọc,
   trừ `updated_by`.
 - Kho `narrations`: công khai, ≤ 10 MB mỗi file, chỉ file âm thanh. Tên `{code}/{ngẫu nhiên}.{đuôi}`: mỗi lần tải lên

@@ -1,7 +1,7 @@
 /**
  * The guided tour as admins set it on /admin/tour (P3.6), stored in the `tours` table (supabase/schema.sql). Read as
- * an anonymous visitor, like the published works. With no saved tour (a fresh project, CI, or schema.sql not run yet)
- * the site keeps the tour written in ./catalog.ts.
+ * an anonymous visitor, like the published works. With no saved tour the site has none (./repository.ts, currentTour);
+ * `npm run import:supabase` saves the sample's in a new project.
  */
 import { z } from "zod";
 import { anonSupabase } from "@/lib/supabase/server";

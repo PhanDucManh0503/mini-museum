@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import catalog from "@/lib/artworks/catalog.json";
+import catalog from "@/lib/artworks/sample.json";
 import { MAX_ARCHES, ROOM_MAX } from "@/lib/artworks/collections";
 import type { PublicArtwork } from "@/lib/artworks/schema";
 import { demoEntries } from "./demo";

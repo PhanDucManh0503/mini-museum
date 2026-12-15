@@ -1,6 +1,6 @@
 /**
  * Statuses an artworks row can have, as in supabase/schema.sql (owner-status.test.ts keeps them in step). Wider than
- * ArtworkStatusSchema in schema.ts, which describes catalog.json: it adds changes_requested (docs/DATABASE.md).
+ * ArtworkStatusSchema in schema.ts, which describes a work on show (and sample.json): it adds changes_requested (docs/DATABASE.md).
  */
 export const ARTWORK_ROW_STATUSES = ["pending", "changes_requested", "approved", "rejected", "hidden", "removed"] as const;
 export type ArtworkRowStatus = (typeof ARTWORK_ROW_STATUSES)[number];

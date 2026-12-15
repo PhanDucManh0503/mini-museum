@@ -112,7 +112,7 @@ jobs:
           retention-days: 7
 
   # P2.10: a student signs in, posts a drawing and sees it waiting; P3.10: an admin approves a work, then hides it;
-  # DB.6: the catalog's works imported into the database, read from there.
+  # DB.6: the sample's works imported into the database, read from there (with Supabase the site reads nothing else).
   # Against a throwaway local Supabase (auth, database, storage) started here, so the hosted project is never touched.
   # The flows marked needsSupabase in e2e/flows.json.
   posting:
@@ -152,7 +152,7 @@ jobs:
       - run: npm ci
 
       # Before the build, which prerenders pages from the database (DB.6).
-      - name: Import the catalog's works
+      - name: Import the sample's works
         run: npm run import:supabase
 
       - name: Import again changes nothing

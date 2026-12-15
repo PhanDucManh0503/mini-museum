@@ -1,15 +1,17 @@
 #!/usr/bin/env node
 /**
- * Copies the works of src/lib/artworks/catalog.json into Supabase (DB.6): one row in `artworks` per work, with the same
- * 6-character code, so printed QR codes keep working, and its pictures in Storage.
+ * Copies the works of src/lib/artworks/sample.json into Supabase (DB.6): one row in `artworks` per work, with the same
+ * 6-character code, so printed QR codes keep working, and its pictures in Storage; and its tour, if the project has
+ * none saved yet. sample.json holds the works imported from the exhibition's Google Drive folder (`npm run
+ * import:drive`), so this is also how works added to that folder later reach the site.
  *
  *   npm run import:supabase              # import the works not in the database yet
  *   npm run import:supabase -- --dry-run # list what would be imported, write nothing
  *
  * Needs NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY (from .env.local, or the environment), and supabase/schema.sql
  * run first. Run it again any time: a code already in the database is skipped, never overwritten, because admins
- * change imported works there afterwards (hide, edit, show again). Once a work is in the database the site shows the
- * database's copy and catalog.json only fills in codes not imported (src/lib/artworks/sources.ts).
+ * change imported works there afterwards (hide, edit, show again); likewise a saved tour is never replaced. With
+ * Supabase configured the site shows only what the database holds (src/lib/artworks/repository.ts).
  *
  * Per work, from the files `npm run import:drive` made in public/artworks/:
  *   artworks bucket  <code>/v1/display.<ext>, texture.<ext>, share.<ext>   the public pictures, as an approval makes
@@ -17,11 +19,11 @@
  *                                                                          that "show again" remakes the pictures from
  *   and its drawing-process photos (processFrames before the picture itself, QV.4) as an approval leaves them:
  *   originals bucket catalog/<code>/process-<k>.jpg, artworks bucket <code>/v1/process-<k>.webp, process_steps = k
- * then the row: approved (or the catalog's status), no owner, artist_name from the catalog, approved_at = createdAt,
+ * then the row: approved (or the sample's status), no owner, artist_name from the sample, approved_at = createdAt,
  * and an audit_log line `import` with the Drive file id. Files are uploaded before the row is written, so a failure
  * half-way leaves no row pointing at missing pictures, and the next run tries that work again.
  *
- * Checks at the end that every work of the catalog is in the database, as visitors read it (list_public_artworks):
+ * Checks at the end that every work of the sample is in the database, as visitors read it (list_public_artworks):
  * exits with an error otherwise.
  */
 import { readFile } from "node:fs/promises";
@@ -31,13 +33,15 @@ import { createClient } from "@supabase/supabase-js";
 import sharp from "sharp";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const CATALOG = path.join(ROOT, "src/lib/artworks/catalog.json");
+const SAMPLE = path.join(ROOT, "src/lib/artworks/sample.json");
 const PUBLIC = path.join(ROOT, "public");
 const dryRun = process.argv.includes("--dry-run");
 
 const CONTENT_TYPES = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".png": "image/png" };
 /** A version's files never change: browsers and CDNs may keep them a year, as for approved works. */
 const CACHE_CONTROL = "31536000";
+/** The site's one tour (src/lib/artworks/tours.ts). */
+const MAIN_TOUR_ID = "main";
 
 function fail(message) {
   console.error(`import:supabase: ${message}`);
@@ -49,9 +53,9 @@ const secret = process.env.SUPABASE_SECRET_KEY;
 if (!url || !secret) fail("set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY (in .env.local or the environment).");
 const db = createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });
 
-const { artworks } = JSON.parse(await readFile(CATALOG, "utf8"));
+const { artworks, tour } = JSON.parse(await readFile(SAMPLE, "utf8"));
 
-/** A picture of the catalog (a path like /artworks/abc123.jpg) and where it goes. */
+/** A picture of the sample (a path like /artworks/abc123.jpg) and where it goes. */
 async function picture(publicPath, folder, name) {
   const ext = path.extname(publicPath).toLowerCase();
   const contentType = CONTENT_TYPES[ext];
@@ -62,7 +66,7 @@ async function picture(publicPath, folder, name) {
 /** Longest side of a public process photo: as src/lib/admin/pictures/images.ts makes them (DISPLAY_SIDE). */
 const PROCESS_SIDE = 2000;
 
-/** A work's process photos, without the finished picture the catalog lists last: private JPEG and public WebP. */
+/** A work's process photos, without the finished picture the sample lists last: private JPEG and public WebP. */
 async function processPhotos(work) {
   const steps = (work.processFrames ?? []).filter((frame) => frame !== work.imageUrl);
   return Promise.all(
@@ -150,8 +154,13 @@ if (readError) fail(`could not read artworks (has supabase/schema.sql been run?)
 const have = new Set(existing.map((r) => r.code));
 const todo = artworks.filter((a) => !have.has(a.code));
 console.log(
-  `${artworks.length} works in catalog.json: ${have.size} already in the database, ${todo.length} to import.`,
+  `${artworks.length} works in sample.json: ${have.size} already in the database, ${todo.length} to import.`,
 );
+
+const saved = await db.from("tours").select("id").eq("id", MAIN_TOUR_ID).maybeSingle();
+if (saved.error) fail(`could not read tours: ${saved.error.message}`);
+const tourTodo = !saved.data;
+console.log(tourTodo ? "No tour saved: the sample's will be." : "A tour is saved: kept as it is.");
 
 if (dryRun) {
   for (const w of todo) console.log(`  would import ${w.code}  ${w.status.padEnd(8)} ${w.title}`);
@@ -169,7 +178,24 @@ for (const work of todo) {
   }
 }
 
-// As visitors read it: every catalog work is there, approved ones with their pictures and process photos.
+// After the works, so every stop is a work in the database. Never over one saved meanwhile (on conflict: nothing).
+if (tourTodo) {
+  const { error } = await db.from("tours").upsert(
+    {
+      id: MAIN_TOUR_ID,
+      title: tour.title,
+      intro: tour.intro ?? null,
+      title_en: tour.titleEn ?? null,
+      intro_en: tour.introEn ?? null,
+      stops: tour.stops.map((s) => ({ code: s.code, note: s.note ?? null, note_en: s.noteEn ?? null })),
+    },
+    { onConflict: "id", ignoreDuplicates: true },
+  );
+  if (error) fail(`could not save the tour: ${error.message}`);
+  console.log(`  saved the tour (${tour.stops.length} stops)`);
+}
+
+// As visitors read it: every sample work is there, approved ones with their pictures and process photos.
 const anon = await db.rpc("list_public_artworks");
 if (anon.error) fail(`could not check the result: ${anon.error.message}`);
 const listed = new Map(anon.data.map((r) => [r.code, r]));
@@ -183,4 +209,4 @@ const missing = artworks.filter((a) => {
 if (failed > 0 || missing.length > 0) {
   fail(`${failed} failed; not in the database as expected: ${missing.map((a) => a.code).join(", ") || "none"}.`);
 }
-console.log(`Done: all ${artworks.length} works of catalog.json are in the database.`);
+console.log(`Done: all ${artworks.length} works of sample.json are in the database.`);

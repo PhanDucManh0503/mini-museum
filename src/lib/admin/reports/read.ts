@@ -12,7 +12,7 @@ export type ReportedWorkInfo = {
   artist: string | null;
   thumbUrl: string | null;
   status: "approved" | "hidden" | "removed" | "other" | "unknown";
-  /** A work a student posted (a row in artworks): hidden from this page. Imported works (catalog.json) have none. */
+  /** A work a student posted (a row in artworks): hidden from this page. Without one (row unreadable), there is nothing to hide. */
   artworkId: string | null;
 };
 
@@ -91,7 +91,7 @@ export async function loadReportedWorks(): Promise<{ works: ReportedWorkEntry[];
           },
         };
       }
-      // A work imported from Drive that is not in the database yet (catalog.json only, until DB.6 has run).
+      // A code the query did not return (its row unreadable, or no such work): what visitors see of it.
       const lookup = await getArtworkByCode(report.code);
       const work: ReportedWorkInfo =
         lookup.kind === "found"

@@ -57,7 +57,7 @@ export type AdminWork = {
   /** When the student asked to take it down; only while it is on show or hidden. */
   removalRequestedAt: string | null;
   artist: { displayName: string; publicCode: string } | null;
-  /** For a work with no account (imported from catalog.json, DB.6): the name it is shown under, e.g. "Ẩn danh". */
+  /** For a work with no account (imported from Drive, DB.6): the name it is shown under, e.g. "Ẩn danh". */
   artistName: string | null;
   /** A small picture: the public texture while shown, otherwise a 10-minute link to the original. */
   thumbUrl: string | null;

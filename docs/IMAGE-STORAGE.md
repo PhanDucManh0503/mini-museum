@@ -282,14 +282,14 @@ Script chạy lại được (bỏ qua ảnh đã nhập, nhận ra nhờ id fil
 Bản đơn giản của luồng trên, đã chạy cho 37 tranh đầu tiên:
 
 - **Đọc thư mục Drive công khai** (ai có link xem được) qua trang xem thư mục của Drive, không cần API key; id thư mục
-  lưu trong `src/lib/artworks/catalog.json`. Thư mục rất lớn hoặc riêng tư thì dùng tài khoản dịch vụ như sơ đồ trên.
+  lưu trong `src/lib/artworks/sample.json`. Thư mục rất lớn hoặc riêng tư thì dùng tài khoản dịch vụ như sơ đồ trên.
 - **Phân loại theo đường dẫn thư mục:** `2D/anime|manga|game/…` và `Chân dung/…` thành khu trưng bày; thư mục con là
   chất liệu (bút bi xanh, chì màu…) hoặc tên game. Tên tranh tạm lấy từ tên file; file kiểu Zalo
   (`1796890791427_….jpg`) thành "Chưa đặt tên".
 - **Mã 6 ký tự tính từ id file Drive** nên chạy lại hay chạy máy khác vẫn ra cùng mã, QR đã in không đổi.
 - **Ảnh:** bản gốc tải về `.cache/drive/` (không lên git), từ đó tạo `public/artworks/<mã>.webp` (2000 px) và
   `public/artworks/tex/<mã>.webp` (1024 px, phòng 3D); xoay theo EXIF rồi bỏ toàn bộ EXIF (kể cả GPS).
-- **Sửa tay trong `catalog.json`:** `title`, `artistName`, `description`, `status`, `drive.rotate` (90/180/270 cho ảnh
+- **Sửa tay trong `sample.json`:** `title`, `artistName`, `description`, `status`, `drive.rotate` (90/180/270 cho ảnh
   chụp ngang); chạy lại script không ghi đè các trường này, chỉ thêm file mới. Đổi `rotate` thì chạy
   `npm run import:drive -- --force` để tạo lại ảnh.
 - **File bỏ qua** (vd. ảnh chụp trùng) ghi vào `ignored` để không bị thêm lại. File bị xoá khỏi Drive: script chỉ cảnh
@@ -299,21 +299,23 @@ Bản đơn giản của luồng trên, đã chạy cho 37 tranh đầu tiên:
 
 ### Chép sang Supabase (DB.6, bước 1): `npm run import:supabase`
 
-`scripts/import-catalog.mjs` chép tranh của `catalog.json` chưa có trong bảng `artworks` sang Supabase, giữ nguyên mã:
+`scripts/import-catalog.mjs` chép tranh của `sample.json` chưa có trong bảng `artworks` sang Supabase, giữ nguyên mã:
 
 - **Ảnh** lấy từ `public/artworks/` (bản `import:drive` đã làm): `artworks/<mã>/v1/display|texture|share.<đuôi>` như một
   lần duyệt; ảnh hiển thị được giữ làm ảnh gốc ở `originals/catalog/<mã>/original.<đuôi>`, để "Hiện lại" sau khi ẩn
   tạo lại được ảnh công khai. Ảnh quá trình vẽ (`processFrames`, trừ ảnh tranh ở cuối) thành
   `originals/catalog/<mã>/process-k.jpg` và `artworks/<mã>/v1/process-k.webp`, ghi `process_steps`. Tải ảnh lên trước,
   ghi dòng sau: lỗi giữa chừng không để lại dòng trỏ tới ảnh thiếu.
-- **Dòng** `artworks`: không chủ (`owner_id` trống), `artist_name` như catalog, trạng thái như catalog,
+- **Dòng** `artworks`: không chủ (`owner_id` trống), `artist_name` và trạng thái như `sample.json`,
   `approved_at` = `createdAt`, thêm `description_en`; một dòng `audit_log` `import` ghi id file Drive.
 - **Chạy lại** bỏ qua mã đã có, không ghi đè: sau khi chép, admin sửa, ẩn, hiện lại tranh ở `/admin/artworks`.
-  Cuối script kiểm mọi tranh của catalog có trong `list_public_artworks()`, tranh vừa chép có ảnh và đủ số bước quá
-  trình vẽ.
-- **Trang đọc** bản trong Supabase cho mã đã chép; `catalog.json` chỉ dùng cho mã chưa chép (máy chưa có Supabase,
-  CI, project chưa chạy script): `src/lib/artworks/sources.ts`. Thứ tự deploy và chạy script không làm mất tranh.
-- **Bước 2 (chưa làm):** `import:drive` ghi thẳng vào Supabase, rồi bỏ `catalog.json` và `public/artworks/`.
+  Cuối script kiểm mọi tranh của `sample.json` có trong `list_public_artworks()`, tranh vừa chép có ảnh và đủ số bước
+  quá trình vẽ.
+- **Tour:** project chưa lưu tour thì script lưu tour của `sample.json`; trang cũng hiện tour đó khi chưa có tour lưu.
+- **Trang đọc (DB.5, 15/12/2026):** có Supabase thì chỉ cơ sở dữ liệu; không có (máy chưa có khoá, e2e thường của
+  CI) thì chỉ `sample.json`: `src/lib/artworks/sources.ts`. Project mới phải chạy script trước khi deploy, không thì
+  triển lãm trống.
+- **Còn (DB.6 bước 2):** `import:drive` ghi thẳng vào Supabase thay vì qua `sample.json` và `public/artworks/`.
 
 ## Vì sao không đọc ảnh thẳng từ Google Drive
 
@@ -341,7 +343,7 @@ Số liệu gói miễn phí hay đổi: kiểm tra lại trang giá Supabase, V
 - DB.2: thêm cột ảnh, trạng thái `changes_requested`.
 - DB.3: RLS cho `storage.objects` theo bảng [Ai được làm gì](#ai-được-làm-gì).
 - DB.4: tạo 3 bucket, hàm `publicImageUrl()`, cấu hình `images.remotePatterns`.
-- DB.6: đổi `scripts/import-drive.mjs` (đang ghi `catalog.json`) sang ghi cơ sở dữ liệu và Storage theo luồng nhập từ
+- DB.6: đổi `scripts/import-drive.mjs` (đang ghi `sample.json`) sang ghi cơ sở dữ liệu và Storage theo luồng nhập từ
   Drive.
 - P2.4, QV.3: luồng đăng tranh (link tải lên, báo đã xong, dọn tranh bỏ dở).
 - P3.3, P3.4: luồng duyệt (tạo WebP bằng `sharp`, `updateTag`), ẩn/gỡ xoá ảnh công khai.

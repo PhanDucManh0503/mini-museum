@@ -12,8 +12,9 @@ Bản đang chạy: https://trien-lam-tranh-thcs.vercel.app · Kế hoạch và 
 - Mọi trang gọi `src/lib` trên máy chủ để kiểm quyền; Postgres kiểm lại lần nữa (RLS).
 - Trình duyệt chỉ nối thẳng Supabase bằng khoá công khai: đăng nhập, tải ảnh, Realtime. Khoá bí mật và khoá AI chỉ ở
   máy chủ.
-- 37 tranh đầu nằm trong repo (`catalog.json`) và được chép vào Supabase bằng `npm run import:supabase` (DB.6); tranh
-  học sinh gửi nằm trong Supabase. Mã nào có trong Supabase thì trang đọc bản trong Supabase.
+- Có Supabase thì trang chỉ đọc cơ sở dữ liệu: tranh học sinh gửi và 37 tranh đầu đã chép bằng
+  `npm run import:supabase` (DB.6). Không có Supabase (máy mới clone, CI) thì trang hiện triển lãm mẫu trong repo
+  (`sample.json`); hai nguồn không bao giờ trộn.
 
 Chi tiết: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Sửa hình:
 [docs/figures/architecture.tex](docs/figures/architecture.tex).
@@ -53,9 +54,9 @@ Xin khóa qua tin nhắn riêng, đừng dán vào repo hay nhóm chat. Khóa AI
 | `npm run test:check` | Bắt test lỗi thời, skip quá hạn, test mở trang đã xóa ([quy tắc](docs/TESTING.md)) |
 | `npm run test:db` | Test quyền truy cập của cơ sở dữ liệu (`supabase/tests/`) trên một Postgres tạm. Cần `initdb`, `pg_ctl`, `psql` (vd. `brew install postgresql`) |
 | `npm run import:drive` | Lấy tranh mới từ thư mục Google Drive, tạo ảnh ([chi tiết](docs/IMAGE-STORAGE.md)) |
-| `npm run import:supabase` | Chép tranh của `catalog.json` chưa có trong Supabase vào bảng `artworks` và kho ảnh, giữ mã QR (DB.6). Cần `SUPABASE_SECRET_KEY`; chạy lại thì bỏ qua tranh đã có. `-- --dry-run` chỉ liệt kê |
+| `npm run import:supabase` | Chép tranh của `sample.json` chưa có trong Supabase vào bảng `artworks` và kho ảnh, giữ mã QR (DB.6). Cần `SUPABASE_SECRET_KEY`; chạy lại thì bỏ qua tranh đã có. `-- --dry-run` chỉ liệt kê |
 | `npm run images` | Tạo ảnh xem trước khi chia sẻ link và favicon từ ảnh đã có |
-| `npm run translate` | Dịch sang tiếng Anh mô tả và thuyết minh của tranh đã duyệt chưa có bản dịch, ghi vào `catalog.json` (Gemini, khóa trong `.env.local`); tranh đã chép vào Supabase thì không ăn theo. `-- --dry-run` chỉ liệt kê; `-- <mã>` chỉ dịch tranh đó |
+| `npm run translate` | Dịch sang tiếng Anh mô tả và thuyết minh của tranh đã duyệt chưa có bản dịch, ghi vào `sample.json` (Gemini, khóa trong `.env.local`); tranh đã chép vào Supabase thì không ăn theo. `-- --dry-run` chỉ liệt kê; `-- <mã>` chỉ dịch tranh đó |
 | `npm run ai:eval` | AI đoán khu và chất liệu của tranh đã duyệt, in tỉ lệ đúng và chi phí (P4.4). Khóa trong `.env.local`; `-- claude` để dùng Claude |
 
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) chạy khi push lên `main` hay mở PR: lint, typecheck, unit
@@ -84,10 +85,10 @@ src/app/                  Trang (App Router)
 src/components/           Thành phần giao diện; gallery-3d/ là phòng 3D (three.js qua React Three Fiber), mỗi phần
                           một file: phòng, tranh, nhân vật, camera (docs/ARCHITECTURE.md)
 src/lib/artworks/         Dữ liệu tranh
-  catalog.json            Danh sách tranh (sửa tay được: tên, người vẽ, mô tả…)
+  sample.json             Triển lãm mẫu khi không có Supabase, nguồn của import:supabase (sửa tay được)
   schema.ts               Kiểu dữ liệu và kiểm tra (zod)
   repository.ts           Mọi trang đọc dữ liệu qua đây
-  tours.ts                Tour admin đã lưu (bảng tours); chưa có thì dùng tour trong catalog.ts
+  tours.ts                Tour admin đã lưu (bảng tours); chưa có thì dùng tour trong sample.json
   narrations.ts           Thuyết minh admin đặt (bảng narrations), thay thuyết minh gốc
   published.ts            Tranh học sinh đăng đã duyệt, đọc từ Supabase
   collections.ts          Chia khu lớn thành phòng nhỏ theo bộ sưu tập

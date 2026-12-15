@@ -1,7 +1,7 @@
 /**
  * The works in the database, as visitors see them (DB.5): those students posted (P2.4) and an admin approved (P3.3),
- * and the ones imported from catalog.json by `npm run import:supabase` (DB.6). repository.ts puts them together with
- * catalog.json, whose works still show where the import has not run (a fresh checkout, CI, a project not yet filled).
+ * and the ones imported from the exhibition's Drive folder by `npm run import:supabase` (DB.6). With Supabase
+ * configured they are the whole exhibition: repository.ts never mixes in the sample (./sample.ts).
  *
  * Read as an anonymous visitor through list_public_artworks() in supabase/schema.sql, so the answer never depends on
  * who is signed in and holds nothing a visitor may not see.
@@ -133,7 +133,7 @@ export async function publishedCodeStatus(code: string): Promise<PageStatus | nu
 
 /**
  * What each of these codes opens now, for those the database has: one small lookup, for the tour's steps in
- * src/proxy.ts. A code it does not have is left out (a catalog work not imported yet, or no work at all).
+ * src/proxy.ts. A code it does not have is left out.
  */
 export async function publishedStatuses(codes: string[]): Promise<Map<string, PageStatus>> {
   const statuses = new Map<string, PageStatus>();
@@ -151,8 +151,8 @@ export async function publishedStatuses(codes: string[]): Promise<Map<string, Pa
 }
 
 /**
- * PGRST202: the project has not run the P3 part of supabase/schema.sql yet. The site then shows the catalog alone,
- * as before, instead of failing every page.
+ * PGRST202: the project has not run the P3 part of supabase/schema.sql yet. The site then shows no works instead of
+ * failing every page.
  */
 function missingFunction(error: { code?: string }): boolean {
   if (error.code !== "PGRST202") return false;

@@ -1,7 +1,7 @@
 /**
  * Commentaries as admins set them on /admin/narration (P3.7), stored in the `narrations` table (supabase/schema.sql)
- * with their audio files in the public `narrations` bucket. A stored commentary replaces the work's own (catalog.json,
- * or what the student wrote) whole; works with none keep their own. Read as an anonymous visitor, like the tour.
+ * with their audio files in the public `narrations` bucket. A stored commentary replaces the work's own (imported
+ * with it, or what the student wrote) whole; works with none keep their own. Read as an anonymous visitor, like the tour.
  */
 import { z } from "zod";
 import { anonSupabase, supabaseConfig } from "@/lib/supabase/server";

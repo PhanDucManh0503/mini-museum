@@ -1,12 +1,12 @@
 /**
  * English versions of a drawing's description and narration (P1.13), for `npm run translate` (scripts/translate.mts).
- * Only fields with no English yet are filled: a translation edited by hand in catalog.json is never replaced.
+ * Only fields with no English yet are filled: a translation edited by hand in sample.json is never replaced.
  */
 import { z } from "zod";
 import { geminiJson, type ModelsClient } from "./gemini.ts";
 import { jsonTask, type AiFailure } from "./task.ts";
 
-/** The texts of one drawing, as in catalog.json. */
+/** The texts of one drawing, as in sample.json. */
 export type ArtworkTexts = {
   description?: string;
   narration?: string;

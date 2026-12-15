@@ -26,7 +26,7 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
 | Giai đoạn | Nội dung | Trạng thái |
 |---|---|---|
 | 1 | Website triển lãm, mã QR, tour | Gần xong: 37 tranh, tour, nhãn QR, tiếng Anh, bộ màu mới; đã deploy (P1.9). Còn tên người vẽ và giấy đồng ý (D3), giáo viên duyệt tour (P1.2), thuyết minh lịch sử (D4, P1.3), thử link và QR thật (P1.4, P1.5) |
-| DB | Cơ sở dữ liệu Supabase | Gần xong: 8 bảng, RLS, 3 kho ảnh, keep-alive, dọn tranh bỏ dở; schema tự lên project thật (DB.10); 37 tranh đã chép vào project thật (DB.6 bước 1); sao lưu mỗi đêm đã chạy (DB.7). Còn bỏ `catalog.json` (DB.5, DB.6 bước 2), thử khôi phục bản sao lưu (DB.7), xem lịch keep-alive chạy thật (DB.8) |
+| DB | Cơ sở dữ liệu Supabase | Gần xong: 8 bảng, RLS, 3 kho ảnh, keep-alive, dọn tranh bỏ dở; schema tự lên project thật (DB.10); 37 tranh đã chép vào project thật (DB.6 bước 1); sao lưu mỗi đêm đã chạy (DB.7). Trang chỉ đọc Supabase (DB.5). Còn `import:drive` ghi thẳng vào Supabase (DB.6 bước 2), thử khôi phục bản sao lưu (DB.7), xem lịch keep-alive chạy thật (DB.8) |
 | 2 | Tài khoản học sinh, đăng tranh chờ duyệt | Gần xong: đăng nhập, hồ sơ, đăng/sửa tranh (cả tranh đã duyệt, P2.11), căn ảnh, xin gỡ, báo cáo. Còn duyệt bản quy định (P2.2) |
 | 3 | Khu quản trị | Xong: duyệt, tranh đã đăng, tài khoản, tour, thuyết minh, báo cáo, thống kê, trợ lý; test e2e admin duyệt và ẩn tranh (P3.10) |
 | 4 | Tích hợp AI | Xong phần chính: kiểm tranh, gợi ý khi đăng, sửa lời giới thiệu, dịch, giọng đọc, trợ lý. Còn tranh tương tự (P4.8, chưa quyết làm) |
@@ -47,7 +47,7 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
   (`CONTACT_EMAIL`, P2.2).
 - **Thử bằng tay:** dán link vào Zalo, Facebook (P1.4); in nhãn A4 và quét QR (P1.5); điện thoại thật cho trang web,
   phòng 3D, căn ảnh, thu âm (P1.10, 3D.2, QV.7); tham quan và tour nhóm với cả lớp cùng lúc (3D.12, 3D.13).
-- **Việc code còn mở:** bỏ `catalog.json` (DB.5, DB.6 bước 2; project thật đã chép xong nên làm được); đổi ảnh quá
+- **Việc code còn mở:** `import:drive` ghi thẳng vào Supabase (DB.6 bước 2; giao Mạnh, M12); đổi ảnh quá
   trình vẽ và bản thu âm của tranh đang trưng bày (QV.3, 3D.7; nên chờ lớp thử nghiệm xem có cần không); tranh tương tự
   (P4.8, chưa quyết làm).
 - **Sau đó:** thử nghiệm với một lớp (P5).
@@ -90,6 +90,11 @@ Soạn 15/12/2026, theo thứ tự nên làm. Mạnh giữ tài khoản Supabase
   chọn một lớp thử nghiệm (P5).
 - [ ] **M11. Chi phí (X3):** cuối tháng xem mức dùng của Vercel, Supabase (dung lượng kho ảnh, băng thông) và Gemini;
   ghi vào X3.
+- [ ] **M12. Nhập tranh mới từ Drive thẳng vào Supabase (DB.6 bước 2, việc code):** trang đã chỉ đọc cơ sở dữ
+  liệu khi có Supabase (DB.5 xong 15/12/2026). Hiện tranh mới phải qua hai bước: `npm run import:drive` (ghi
+  `src/lib/artworks/sample.json` và `public/artworks/`) rồi `npm run import:supabase`. Cần: `import:drive` ghi thẳng
+  dòng `artworks` và ảnh vào kho như `scripts/import-catalog.mjs` (giữ mã tính từ id file Drive, bỏ qua mã đã có),
+  không sửa `sample.json`; test bằng job Supabase của CI. Chi tiết ở DB.6 bên dưới.
 
 ---
 
@@ -182,9 +187,9 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     chì than, màu nước) và "nhân vật từ" (tên game). Sửa tên tranh, người vẽ, mô tả trong
     `src/lib/artworks/catalog.json`; chạy lại script không ghi đè.
   - Còn: tên người vẽ và đồng ý đăng (D3).
-- [ ] **P1.2. Duyệt tour thật:** đã có bản nháp 10 điểm dừng trong `src/lib/artworks/catalog.ts` (Thu, Hạ, Đông → chì
-  than → anime → game → manga → Go Beyond); giáo viên xem lại thứ tự và lời dẫn, rồi tự sửa ở `/admin/tour` (P3.6).
-  Cần: P1.1.
+- [ ] **P1.2. Duyệt tour thật:** đã có bản nháp 10 điểm dừng trong `src/lib/artworks/sample.json` (Thu, Hạ, Đông →
+  chì than → anime → game → manga → Go Beyond), trang hiện bản này tới khi admin lưu tour; giáo viên xem lại thứ tự
+  và lời dẫn, rồi tự sửa ở `/admin/tour` (P3.6). Cần: P1.1.
 - [ ] **P1.3. Thuyết minh cho tranh lịch sử.** Cần: D4.
   - Viết nội dung, giáo viên duyệt; thu âm hoặc tạo file âm thanh một lần (không phụ thuộc giọng đọc của máy người xem).
   - Xong khi: mỗi tranh lịch sử có nút phát âm thanh, nội dung đã được duyệt.
@@ -303,16 +308,22 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     nhập sang kho bằng script (DB.6); web không đọc ảnh thẳng từ Drive.
   - Đã có (13/12/2026): kho `originals` (P2.4), `artworks` (P3.3), thêm kho `narrations` cho file thuyết minh (P3.7).
     Không làm kho `process`: ảnh quá trình vẽ nằm cạnh ảnh tranh trong `originals`, `artworks` (QV.4).
-- [ ] **DB.5** · _nhantrnh_ · **Chuyển `repository.ts` sang đọc Supabase**, giữ nguyên tên và tham số các hàm. Trang và API không cần
-  sửa. Cần: DB.2, DB.3.
+- [x] **DB.5** · _nhantrnh_ · **Chuyển `repository.ts` sang đọc Supabase**, giữ nguyên tên và tham số các hàm.
+  Trang và API không cần sửa. Cần: DB.2, DB.3.
   - Phần đầu (13/12/2026, cùng P3.3): `repository.ts` gộp tranh trong `catalog.json` với tranh học sinh đã duyệt, đọc
     qua `list_public_artworks()` (khóa công khai, chỉ trả cột người xem được thấy; tranh ẩn/gỡ chỉ có mã và trạng thái)
     trong `src/lib/artworks/published.ts`. Còn: chuyển 37 tranh của catalog vào bảng (DB.6) rồi bỏ `catalog.json`.
   - Bước 1 (14/12/2026, cùng DB.6): mã nào có trong cơ sở dữ liệu thì bản trong đó thắng, kể cả khi admin đã ẩn;
     `catalog.json` chỉ dùng cho mã chưa chép (`src/lib/artworks/sources.ts`, có unit test). Proxy và bước tour hỏi cơ sở
-    dữ liệu trước; Supabase lỗi thì mã của catalog vẫn mở được. Còn (bước 2): bỏ `catalog.json`, sau khi project thật
-    đã chép xong.
-- [ ] **DB.6** · _nhantrnh_ · **Nhập tác phẩm của P1.1 vào cơ sở dữ liệu** ([luồng nhập](IMAGE-STORAGE.md#luồng-nhập-tranh-có-sẵn-từ-google-drive)):
+    dữ liệu trước; Supabase lỗi thì mã của catalog vẫn mở được.
+  - Xong (15/12/2026): một nguồn, không trộn. Có Supabase thì chỉ đọc cơ sở dữ liệu; không có (máy mới clone, e2e
+    thường của CI) thì chỉ đọc triển lãm mẫu: `catalog.json` đổi tên `sample.json`, `catalog.ts` thành `sample.ts`,
+    tour viết sẵn chuyển vào `sample.json` (`sources.ts`: `toCollection`). Chưa lưu tour thì trang và `/admin/tour`
+    dùng tour của `sample.json` (điểm dừng không có trong cơ sở dữ liệu bị bỏ qua), nên deploy không làm trống `/tour`.
+    `codes.ts` không còn giữ riêng 37 mã (đã nằm trong bảng). `import:supabase` lưu tour mẫu nếu project chưa có.
+    Test: unit test `sources`, `tour/read`; e2e thường 37/37; luồng Supabase trên CI.
+- [ ] **DB.6** · _nhantrnh_ (bước 1), _PhanDucManh0503_ (bước 2) · **Nhập tác phẩm của P1.1 vào cơ sở dữ liệu** ([luồng
+  nhập](IMAGE-STORAGE.md#luồng-nhập-tranh-có-sẵn-từ-google-drive)):
   đổi `scripts/import-drive.mjs` từ ghi `catalog.json` + `public/artworks/` sang ghi bảng `artworks` + Storage; giữ
   nguyên mã 6 ký tự đang có để QR đã in vẫn mở được. Cần: P1.1, DB.5.
   - Bước 1 (14/12/2026): `npm run import:supabase` (`scripts/import-catalog.mjs`) chép 37 tranh của `catalog.json` sang
@@ -322,8 +333,8 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Test: job Supabase của CI chạy script hai lần (lần hai không chép gì) rồi luồng e2e `imported` (người xem nhận bản
     trong Supabase; admin ẩn → link hiện thông báo dù `catalog.json` ghi đã duyệt; hiện lại tạo ảnh từ ảnh gốc đã chép).
   - Trên project thật (15/12/2026): đã chép; `/gallery` bản thật có 37 tranh, ảnh lấy từ kho Supabase.
-  - Còn (bước 2): `import:drive` ghi thẳng vào Supabase; bỏ `catalog.json`, `public/artworks/` và tour viết sẵn trong
-    `catalog.ts`; e2e thường cần dữ liệu khác thay `catalog.json`.
+  - Còn (bước 2, Mạnh, M12): `import:drive` ghi thẳng vào bảng `artworks` và kho ảnh, thay vì ghi `sample.json` +
+    `public/artworks/` rồi chạy `import:supabase`. `sample.json` giữ làm bản mẫu cho máy không có Supabase và e2e.
   - Cùng QV.4 (14/12/2026): lệnh chép mang theo ảnh quá trình vẽ của tranh trong catalog (`n6c2go`, 3 ảnh) như khi duyệt:
     `originals/catalog/{code}/process-k.jpg`, `artworks/{code}/v1/process-k.webp`, `process_steps`; bước kiểm cuối báo
     lỗi nếu số bước không khớp.

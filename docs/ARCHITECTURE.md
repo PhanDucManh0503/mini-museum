@@ -50,9 +50,9 @@ Admin duyệt, ẩn, sửa tranh bằng phiên của mình; cơ sở dữ liệu
 
 ## Dữ liệu tranh và bộ nhớ đệm
 
-- Trang đọc qua `src/lib/artworks/repository.ts`: tranh (Supabase: tranh học sinh đã duyệt và tranh đã chép từ
-  `catalog.json`; `catalog.json` cho mã chưa chép, `sources.ts`), tour (tour
-  admin đã lưu, `tours.ts`; chưa có thì tour viết sẵn trong `catalog.ts`), thuyết minh admin đặt (`narrations.ts`, thay
+- Trang đọc qua `src/lib/artworks/repository.ts`: tranh (có Supabase: chỉ cơ sở dữ liệu, gồm tranh học sinh đã
+  duyệt và tranh đã chép từ `sample.json`; không có: chỉ `sample.json`, `sources.ts`), tour (tour admin đã lưu,
+  `tours.ts`; chưa có thì tour của `sample.json`), thuyết minh admin đặt (`narrations.ts`, thay
   thuyết minh gốc).
 - Hàm đọc dùng `"use cache"` + `cacheTag(ARTWORKS_CACHE_TAG)`; action duyệt, ẩn, sửa tranh gọi
   `updateTag(ARTWORKS_CACHE_TAG)` để trang công khai đọc lại. Trang admin, học sinh đọc theo phiên, không cache.

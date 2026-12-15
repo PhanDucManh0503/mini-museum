@@ -2,9 +2,9 @@ import { expect, test } from "@playwright/test";
 import { shown } from "./support";
 import { secretClient, signedInAccount } from "./supabase";
 
-// The catalog's works copied into the database by `npm run import:supabase` (DB.5, DB.6), which CI's Supabase job runs
+// The sample's works copied into the database by `npm run import:supabase` (DB.5, DB.6), which CI's Supabase job runs
 // before building: visitors get the database's copy, and an admin hides one and shows it again like any posted work,
-// whatever catalog.json says. Runs only against a local Supabase (E2E_SUPABASE=1): never the hosted project.
+// whatever sample.json says. Runs only against a local Supabase (E2E_SUPABASE=1): never the hosted project.
 
 test("an imported work comes from the database: an admin hides it, then shows it again", async ({
   page,
@@ -35,7 +35,7 @@ test("an imported work comes from the database: an admin hides it, then shows it
     new RegExp(`/storage/v1/object/public/artworks/${work.code}/v1/share\\.`),
   );
 
-  // Hidden by an admin: catalog.json still says approved, but the database wins.
+  // Hidden by an admin: sample.json still says approved, but the database wins.
   await context.addCookies(admin.cookies);
   await page.goto(`/admin/artworks?q=${work.code}`);
   await expect(page.getByText(`${imported.data!.artist_name} (nhập từ Drive)`)).toBeVisible();

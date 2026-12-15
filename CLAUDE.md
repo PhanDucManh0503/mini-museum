@@ -12,8 +12,8 @@ Cho cả người và AI agent. Cách chạy, cấu trúc thư mục: [README.md
 ## Viết code
 
 - Không có Prettier. Dòng khoảng 120 ký tự; không format lại cả file (diff lẫn thay đổi thật với đổi định dạng).
-- Trang và API lấy dữ liệu tranh qua `src/lib/artworks/repository.ts`, không đọc thẳng `catalog.json` (sang Supabase,
-  DB.5, chỉ file đó đổi). Hàm đọc dữ liệu công khai dùng `"use cache"` với `cacheTag(ARTWORKS_CACHE_TAG)`; dữ liệu
+- Trang và API lấy dữ liệu tranh qua `src/lib/artworks/repository.ts`, không đọc thẳng `sample.json` hay Supabase
+  (DB.5). Hàm đọc dữ liệu công khai dùng `"use cache"` với `cacheTag(ARTWORKS_CACHE_TAG)`; dữ liệu
   riêng một người (vd. `listMyArtworks`) không cache. Server Action làm đổi trang công khai thì gọi
   `publicPagesChanged()` (`src/lib/artworks/public-pages.ts`), không gọi `updateTag` thẳng: hàm này xoá cache thêm
   một lần sau vài giây, để `/gallery`, tour, phòng 3D không giữ bản render xong ngay sau thay đổi.
@@ -28,10 +28,10 @@ Cho cả người và AI agent. Cách chạy, cấu trúc thư mục: [README.md
   Thêm cỡ thì nêu lý do trong PR.
 - Phòng 3D: thứ đổi theo từng khung hình (vị trí, bản đồ nhỏ, người xem khác) cập nhật qua `ref` trong `useFrame` hoặc
   `requestAnimationFrame`, không qua state React. Thử nhiều tranh: `/gallery/3d?demo=300` (chỉ bản dev).
-- Ảnh và dữ liệu tranh do `npm run import:drive`, `npm run images` tạo. Sửa tay `catalog.json` được (tên, người vẽ,
-  mô tả, `rotate`, `status`); script không ghi đè các trường đó. Tranh đã chép vào Supabase (`npm run import:supabase`,
-  DB.6) thì trang đọc bản trong Supabase (`src/lib/artworks/sources.ts`): sửa ở `/admin/artworks`, sửa `catalog.json`
-  không còn tác dụng với mã đó.
+- Có Supabase thì trang chỉ đọc cơ sở dữ liệu; không có (máy mới clone, e2e thường của CI) thì chỉ đọc triển lãm mẫu
+  `src/lib/artworks/sample.json` (`sources.ts`), không bao giờ trộn hai nguồn. Sửa tranh trên bản thật ở
+  `/admin/artworks`; sửa `sample.json` chỉ đổi bản mẫu. Tranh mới từ Drive: `npm run import:drive` (ghi `sample.json`
+  và `public/artworks/`), rồi `npm run import:supabase` để chép lên project.
 
 ## Trẻ em và dữ liệu
 

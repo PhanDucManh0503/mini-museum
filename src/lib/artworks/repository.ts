@@ -1,10 +1,9 @@
 /**
  * Data access for artworks. Pages, route handlers and (later) server actions read data only through here.
- * Two sources until DB.6 is finished: the database (./published: students' approved works, and the catalog's works
- * once `npm run import:supabase` has copied them in) and ./catalog (catalog.json, the works imported from the
- * exhibition's Drive folder). For a code the database has, the database wins; the catalog fills in the rest
- * (./sources.ts). New codes never clash with the catalog's (./codes.ts). Commentaries admins set on /admin/narration
- * (./narrations, P3.7) replace a work's own, whichever source it is from.
+ * One source (DB.5): with Supabase configured, the database only (./published: students' approved works and the
+ * works imported from the exhibition's Drive folder, ./tours); without it, the sample exhibition (./sample.ts), so a
+ * fresh checkout and CI still have works to show. The two are never mixed (./sources.ts). Commentaries admins set on
+ * /admin/narration (./narrations, P3.7) replace a work's own.
  *
  * Every public read is wrapped in "use cache" and tagged "artworks", so approving, hiding or editing a work can
  * refresh pages with publicPagesChanged() (./public-pages.ts). The one exception is listMyArtworks: a student's own works, read
@@ -12,15 +11,15 @@
  */
 import { cacheLife, cacheTag } from "next/cache";
 import { getCurrentUserId } from "@/lib/auth/session";
-import { serverSupabase } from "@/lib/supabase/server";
-import { ARTWORKS, TOUR } from "./catalog";
+import { serverSupabase, supabaseConfig } from "@/lib/supabase/server";
 import { collectionSlug } from "./collections";
 import { fetchNarrations, withNarration } from "./narrations";
 import { isArtworkRowStatus, type ArtworkRowStatus } from "./owner-status";
-import { toPageStatus, type PageStatus } from "./page-status";
+import type { PageStatus } from "./page-status";
 import { fetchPublished, publishedCodeStatus, publishedStatuses } from "./published";
+import { SAMPLE_TOUR, samplePublished, sampleStatus } from "./sample";
 import { normalizeForSearch } from "./search";
-import { mergeSources, type Collection } from "./sources";
+import { toCollection, type Collection } from "./sources";
 import { thumbPath } from "./thumbnail";
 import { fetchTour, resolveStops } from "./tours";
 import {
@@ -31,6 +30,7 @@ import {
   type MediumId,
   type PublicArtwork,
   type ThemeId,
+  type Tour,
 } from "./schema";
 
 export const ARTWORKS_CACHE_TAG = "artworks";
@@ -60,16 +60,41 @@ function searchMatcher(q: string | undefined): (text: string) => boolean {
   return (text) => normalizeForSearch(text).includes(query);
 }
 
-/** Both sources put together (./sources.ts); the functions below read only this. */
+/** The exhibition from its one source (./sources.ts); the functions below read only this. */
 async function collection(): Promise<Collection> {
   "use cache";
   cacheTag(ARTWORKS_CACHE_TAG);
   cacheLife("hours");
 
-  const [published, narrations] = await Promise.all([fetchPublished(), fetchNarrations()]);
-  const result = mergeSources(ARTWORKS, published);
+  const [published, narrations] = await Promise.all([
+    supabaseConfig() ? fetchPublished() : samplePublished(),
+    fetchNarrations(),
+  ]);
+  const result = toCollection(published);
   result.works = result.works.map((a) => withNarration(a, narrations.get(a.code)));
   return result;
+}
+
+/**
+ * The tour as saved on /admin/tour (P3.6); the sample's while none is saved, and without Supabase. A project that
+ * imported the sample's works (`npm run import:supabase`) so keeps its tour until an admin saves one; in any other
+ * project the sample's stops are not on show and are skipped (getTour), so the tour is empty.
+ */
+async function currentTour(): Promise<Tour> {
+  if (!supabaseConfig()) return SAMPLE_TOUR;
+  return (await fetchTour())?.tour ?? SAMPLE_TOUR;
+}
+
+/**
+ * Codes of the works on show that belong to no account (imported from the exhibition's Drive folder), for the admin
+ * pages that mark them.
+ */
+export async function listImportedCodes(): Promise<string[]> {
+  "use cache";
+  cacheTag(ARTWORKS_CACHE_TAG);
+  cacheLife("hours");
+
+  return (await collection()).imported;
 }
 
 /** Words a visitor may search for: title, artist, section, medium, the game/anime it comes from, description. */
@@ -313,8 +338,8 @@ export async function getMyArtwork(code: string): Promise<MyArtworkDetails | nul
 
 /**
  * A student's approved works, newest first, for their public profile /artists/<publicCode> (P2.3). Looked up by the
- * profile's public code, never by account id, which stays inside the database. The catalog's imported works are by
- * "Ẩn danh" and belong to no account; linking them to accounts, if wanted, is DB.6.
+ * profile's public code, never by account id, which stays inside the database. Works imported from Drive
+ * are by "Ẩn danh" and belong to no account.
  */
 export async function listArtworksByArtist(publicCode: string): Promise<PublicArtwork[]> {
   "use cache";
@@ -357,38 +382,24 @@ export async function listPublicCodes(): Promise<string[]> {
  * With Cache Components a page's own notFound() runs after the page has started streaming with a 200, so a mistyped
  * code on a printed label would answer 200; and a cached page can still show a work an admin has just hidden (see
  * ./page-status.ts). So the proxy asks here first, on every request. Uncached and cheap on purpose: one lookup by
- * code in Supabase, never a full read. As in ./sources.ts, the database wins; a catalog work it does not have (not
- * imported yet) is answered from memory, and so is one whose lookup fails, so a printed QR code keeps working while
- * Supabase is down.
+ * code in Supabase, never a full read; the sample answers without Supabase.
  */
 export async function artworkPageStatus(code: string): Promise<PageStatus | null> {
-  const inCatalog = ARTWORKS.find((a) => a.code === code);
-  let inDatabase: PageStatus | null;
-  try {
-    inDatabase = await publishedCodeStatus(code);
-  } catch (error) {
-    if (!inCatalog) throw error;
-    console.error(`[artworks] ${code} answered from catalog.json:`, error instanceof Error ? error.message : error);
-    inDatabase = null;
-  }
-  return inDatabase ?? (inCatalog ? toPageStatus(inCatalog.status) : null);
+  return supabaseConfig() ? publishedCodeStatus(code) : sampleStatus(code);
 }
 
 /** Whether a tour step exists, for src/proxy.ts (same reason as artworkPageStatus). */
 export async function tourStepExists(step: string): Promise<boolean> {
   if (!/^[1-9]\d*$/.test(step)) return false;
   const n = Number(step);
-  const { stops } = (await fetchTour())?.tour ?? TOUR;
+  const { stops } = await currentTour();
   if (n > stops.length) return false;
-  // Same rule as getTour: stops whose work is not on show are skipped. One lookup for the stops' codes; as in
-  // ./sources.ts, the database wins and the catalog answers for codes it does not have.
-  const inDatabase = await publishedStatuses(stops.map((s) => s.code)).catch((error: unknown) => {
-    console.error("[artworks] tour steps answered from catalog.json:", error instanceof Error ? error.message : error);
-    return new Map<string, PageStatus>();
-  });
-  const inCatalog = new Set(ARTWORKS.filter((a) => a.status === "approved").map((a) => a.code));
-  const shown = (code: string) => (inDatabase.has(code) ? inDatabase.get(code) === "approved" : inCatalog.has(code));
-  return stops.filter((s) => shown(s.code)).length >= n;
+  // Same rule as getTour: stops whose work is not on show are skipped. One lookup for the stops' codes.
+  const codes = stops.map((s) => s.code);
+  const statuses = supabaseConfig()
+    ? await publishedStatuses(codes)
+    : new Map(codes.map((c) => [c, sampleStatus(c)] as const));
+  return stops.filter((s) => statuses.get(s.code) === "approved").length >= n;
 }
 
 export type ExhibitEntry = { number: number; note?: string; noteEn?: string; artwork: PublicArtwork };
@@ -412,8 +423,8 @@ export async function getExhibitionOrder(): Promise<ExhibitEntry[]> {
 }
 
 /**
- * The guided tour: the one admins saved on /admin/tour (P3.6), or the default in ./catalog.ts. Its stops may be any
- * work on show, the catalog's or a student's; stops whose work is no longer shown are skipped.
+ * The guided tour: the one admins saved on /admin/tour (P3.6), or the sample's without Supabase (currentTour). Its
+ * stops may be any work on show, imported or a student's; stops whose work is no longer shown are skipped.
  */
 export async function getTour(): Promise<{
   title: string;
@@ -426,8 +437,7 @@ export async function getTour(): Promise<{
   cacheTag(ARTWORKS_CACHE_TAG);
   cacheLife("hours");
 
-  const [stored, { works }] = await Promise.all([fetchTour(), collection()]);
-  const tour = stored?.tour ?? TOUR;
+  const [tour, { works }] = await Promise.all([currentTour(), collection()]);
   const stops: TourStop[] = resolveStops(tour, works).map((s) => ({ ...s, artwork: toPublic(s.artwork) }));
   return { title: tour.title, intro: tour.intro, titleEn: tour.titleEn, introEn: tour.introEn, stops };
 }

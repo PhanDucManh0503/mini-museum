@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Tour · Quản trị", robots: { ind
 export const instant = false;
 
 /**
- * P3.6: the guided tour. Add and remove stops (any work on show, the catalog's or a student's), change their order,
+ * P3.6: the guided tour. Add and remove stops (any work on show, imported or a student's), change their order,
  * and write what the guide says at each; saved in one go.
  */
 export default async function TourAdminPage() {

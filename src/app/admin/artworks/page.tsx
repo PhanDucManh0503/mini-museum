@@ -15,7 +15,7 @@ export const instant = false;
 /**
  * P3.4: the works students posted. Find one by title or code, correct its details, hide it, show it again or remove
  * it; the works whose student asked to take them down (P2.7) have their own list. The works imported from Drive are
- * here too once `npm run import:supabase` has copied them into the database (DB.6); until then, catalog.json.
+ * here too (DB.6).
  */
 export default async function WorksPage({
   searchParams,
@@ -36,9 +36,7 @@ export default async function WorksPage({
       <AdminNav current="/admin/artworks" />
 
       <p className="mt-6 text-sm text-ink-soft">
-        Tranh học sinh đăng, và tranh nhập từ Google Drive khi đã chuyển vào cơ sở dữ liệu (DB.6,{" "}
-        <code>npm run import:supabase</code>); tranh nhập chưa có ở đây thì sửa trong <code>catalog.json</code>. Tranh
-        chờ duyệt thì duyệt ở trang{" "}
+        Tranh học sinh đăng và tranh nhập từ Google Drive. Tranh chờ duyệt thì duyệt ở trang{" "}
         <Link href="/admin" className="underline underline-offset-2">
           Duyệt tranh
         </Link>

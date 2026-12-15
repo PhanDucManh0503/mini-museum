@@ -1,7 +1,6 @@
-import { ARTWORKS } from "@/lib/artworks/catalog";
 import { fetchNarrations, type StoredNarration } from "@/lib/artworks/narrations";
 import { fetchPublished } from "@/lib/artworks/published";
-import { listArtworks } from "@/lib/artworks/repository";
+import { listArtworks, listImportedCodes } from "@/lib/artworks/repository";
 import type { Artwork, PublicArtwork, ThemeId } from "@/lib/artworks/schema";
 
 /** A work on /admin/narration's list (P3.7): what it is, and what commentary it has now. */
@@ -42,7 +41,7 @@ const fields = (a: Pick<Artwork, "narration" | "narrationEn" | "audioUrl">, audi
 export function narrationRows(
   works: PublicArtwork[],
   stored: Map<string, StoredNarration>,
-  catalogCodes: Set<string>,
+  importedCodes: Set<string>,
 ): NarrationWork[] {
   const rank = { none: 0, text: 1, audio: 2 };
   return works
@@ -53,7 +52,7 @@ export function narrationRows(
         artist: a.artistName,
         theme: a.theme,
         thumbUrl: a.textureUrl ?? a.imageUrl,
-        source: catalogCodes.has(a.code) ? "catalog" : "student",
+        source: importedCodes.has(a.code) ? "catalog" : "student",
         has: a.audioUrl ? "audio" : a.narration ? "text" : "none",
         custom: stored.has(a.code),
       }),
@@ -66,8 +65,8 @@ export function narrationRows(
  * requireAdmin().
  */
 export async function loadNarrationList(): Promise<NarrationWork[]> {
-  const [works, stored] = await Promise.all([listArtworks(), fetchNarrations()]);
-  return narrationRows(works, stored, new Set(ARTWORKS.map((a) => a.code)));
+  const [works, stored, imported] = await Promise.all([listArtworks(), fetchNarrations(), listImportedCodes()]);
+  return narrationRows(works, stored, new Set(imported));
 }
 
 /**
@@ -75,16 +74,15 @@ export async function loadNarrationList(): Promise<NarrationWork[]> {
  * from the cache, so an admin never edits an old copy. Call after requireAdmin().
  */
 export async function loadNarrationEditor(code: string): Promise<NarrationEditor | null> {
-  const [works, stored] = await Promise.all([listArtworks(), fetchNarrations(code)]);
+  const [works, stored, imported] = await Promise.all([listArtworks(), fetchNarrations(code), listImportedCodes()]);
   const shown = works.find((a) => a.code === code);
   if (!shown) return null;
-  const inCatalog = ARTWORKS.find((a) => a.code === code);
-  const [work] = narrationRows([shown], stored, new Set(inCatalog ? [code] : []));
+  const [work] = narrationRows([shown], stored, new Set(imported));
   const saved = stored.get(code);
   if (!saved) return { work, current: fields(shown), base: "", own: null };
 
-  // The database's copy first: an imported work (DB.6) may have been edited there since.
-  const own = (await fetchPublished()).works.find((w) => w.artwork.code === code)?.artwork ?? inCatalog;
+  // The work's own commentary, as the database holds it.
+  const own = (await fetchPublished()).works.find((w) => w.artwork.code === code)?.artwork;
   return {
     work,
     current: fields(saved, saved.audioPath),

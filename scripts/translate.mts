@@ -2,7 +2,7 @@
  * P1.13: English descriptions and narrations, for visitors who switch the site to English.
  *
  * Sends each approved drawing whose `description` or `narration` has no English version yet to Gemini
- * (src/lib/ai/translate.ts) and writes the answer into `descriptionEn` / `narrationEn` in catalog.json, saving after
+ * (src/lib/ai/translate.ts) and writes the answer into `descriptionEn` / `narrationEn` in sample.json, saving after
  * each drawing. A field that already has English (a translation fixed by hand) is never replaced: to redo one, empty it.
  *
  *   npm run translate                    # every approved drawing still missing English
@@ -34,7 +34,7 @@ if (!dryRun && !apiKey) {
 const GAP_MS = 6000;
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const file = path.join(root, "src/lib/artworks/catalog.json");
+const file = path.join(root, "src/lib/artworks/sample.json");
 const catalog = JSON.parse(await readFile(file, "utf8")) as { artworks: Artwork[] };
 const unknown = [...codes].filter((code) => !catalog.artworks.some((a) => a.code === code));
 if (unknown.length) console.warn(`No drawing with code ${unknown.join(", ")}`);

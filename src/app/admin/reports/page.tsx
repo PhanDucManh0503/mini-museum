@@ -62,7 +62,7 @@ const STATUS_TEXT: Record<ReportedWorkEntry["work"]["status"], string> = {
 };
 
 function ReportCard({ entry: w }: { entry: ReportedWorkEntry }) {
-  const imported = w.work.artworkId === null;
+  const noRow = w.work.artworkId === null;
   return (
     <li className="grid gap-4 rounded-2xl border border-ink/10 bg-white/70 p-4 sm:grid-cols-[10rem_minmax(0,1fr)]">
       <div>
@@ -115,7 +115,7 @@ function ReportCard({ entry: w }: { entry: ReportedWorkEntry }) {
               Xem trang tranh
             </Link>
           )}
-          {!imported && (
+          {!noRow && (
             <>
               {w.work.status === "approved" && " · "}
               <Link href={`/admin/artworks?q=${w.code}`} className="underline underline-offset-2">
@@ -124,18 +124,11 @@ function ReportCard({ entry: w }: { entry: ReportedWorkEntry }) {
             </>
           )}
         </p>
-        {imported && w.work.status === "approved" && (
-          <p className="mt-2 text-xs text-ink-soft">
-            Tranh nhập từ Google Drive chưa chuyển vào cơ sở dữ liệu: muốn ẩn thì chạy{" "}
-            <code>npm run import:supabase</code> (DB.6) rồi ẩn ở đây, hoặc đổi <code>status</code> thành{" "}
-            <code>hidden</code> trong <code>catalog.json</code>; xong thì đánh dấu đã xử lý.
-          </p>
-        )}
         <ResolveForm
           code={w.code}
           title={w.work.title ?? w.code}
           artworkId={w.work.artworkId}
-          canHide={!imported && w.work.status === "approved"}
+          canHide={!noRow && w.work.status === "approved"}
         />
       </div>
     </li>

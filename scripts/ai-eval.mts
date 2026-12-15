@@ -1,7 +1,7 @@
 /**
  * P4.4: how often the AI check gets the section and medium right, and how often it flags a drawing that is fine.
  *
- * Runs the same call as the upload form (src/lib/ai) on every approved drawing in catalog.json, whose section and
+ * Runs the same call as the upload form (src/lib/ai) on every approved drawing in sample.json, whose section and
  * medium come from the Drive folders, and prints the accuracy to record in docs/PLAN.md. Every approved drawing is fine
  * to show, so each flag counts as a false alarm.
  *
@@ -58,7 +58,7 @@ async function check(input: CheckInput) {
 const gapMs = provider === "gemini" ? 6000 : 0;
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const catalog = JSON.parse(await readFile(path.join(root, "src/lib/artworks/catalog.json"), "utf8"));
+const catalog = JSON.parse(await readFile(path.join(root, "src/lib/artworks/sample.json"), "utf8"));
 const artworks = (catalog.artworks as Artwork[]).filter((a) => a.status === "approved").slice(0, limit);
 
 let themeRight = 0;

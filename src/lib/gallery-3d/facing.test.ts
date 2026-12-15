@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import catalog from "@/lib/artworks/catalog.json";
+import catalog from "@/lib/artworks/sample.json";
 import type { PublicArtwork } from "@/lib/artworks/schema";
 import { paintingInFront } from "./facing";
 import { layoutGallery, PHONE_STEP_BACK, stepBack, type ViewPoint } from "./layout";

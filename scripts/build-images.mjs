@@ -10,7 +10,7 @@
  *   src/app/opengraph-image.jpg       link preview for every other page: the first tour stops side by side.
  *   src/app/favicon.ico, src/app/apple-icon.png  the site icon, drawn from src/app/icon.svg.
  *
- * catalog.json gets `shareImageUrl` for each work that has a preview. import:drive runs this after it adds works.
+ * sample.json gets `shareImageUrl` for each work that has a preview. import:drive runs this after it adds works.
  */
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -19,7 +19,7 @@ import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const CATALOG = path.join(ROOT, "src/lib/artworks/catalog.json");
+const CATALOG = path.join(ROOT, "src/lib/artworks/sample.json");
 const PUBLIC = path.join(ROOT, "public");
 const APP = path.join(ROOT, "src/app");
 const SHARE_W = 1200;
@@ -27,7 +27,10 @@ const SHARE_H = 630;
 const PAD = 40;
 const WALL = "#f7f7f5";
 const FRAME = "#2a2d36";
-/** The tour's opening works, in tour order, for the site-wide preview. Kept in step with catalog.ts by hand. */
+/**
+ * The tour's opening works, in tour order, for the site-wide preview. Kept in step with the sample's tour
+ * (sample.json) by hand.
+ */
 const SITE_PREVIEW = ["lkvejq", "swv29f", "ectjcz", "bq4wf1", "ff6bnt"];
 
 const force = process.argv.includes("--force");
@@ -97,7 +100,7 @@ function icoFromPng(png, size) {
   return Buffer.concat([header, entry, png]);
 }
 
-/** Sets `key` right after `after`, so the field sits next to the other image fields in catalog.json. */
+/** Sets `key` right after `after`, so the field sits next to the other image fields in sample.json. */
 function setAfter(obj, key, value, after) {
   const entries = Object.entries(obj).filter(([k]) => k !== key);
   const at = entries.findIndex(([k]) => k === after);
