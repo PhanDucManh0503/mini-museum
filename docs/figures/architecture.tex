@@ -86,9 +86,10 @@
 \draw[zone=bz] (4.9,0.4) rectangle (13.0,9.4);
 \node[side] at (4.55,3.15) {Vercel};
 \node[anchor=north west] at (5.15,9.2) {\logo[0.36cm]{vercel}};
+\node[note, anchor=west] at (5.7,9.02) {máy chủ ở Singapore, cạnh cơ sở dữ liệu};
 \node[box, minimum width=2.7cm, minimum height=1cm] (pub) at (6.9,7.65) {Triển lãm\\[-1pt]{\scriptsize tranh, tour, phòng 3D}};
 \node[box, minimum width=2.7cm, minimum height=1cm] (acc) at (6.9,4.65) {Đăng tranh\\[-1pt]{\scriptsize chờ giáo viên duyệt}};
-\node[box, minimum width=2.7cm, minimum height=1cm] (adm) at (6.9,1.65) {Quản trị\\[-1pt]{\scriptsize chỉ admin}};
+\node[box, minimum width=2.7cm, minimum height=1cm] (adm) at (6.9,1.65) {Quản trị\\[-1pt]{\scriptsize chỉ admin, theo vai trò}};
 \draw[arr] (2.8,7.65) -- (pub.west);
 \draw[arr] (2.6,4.65) -- (acc.west);
 \draw[arr] (2.6,1.65) -- (adm.west);
@@ -101,14 +102,14 @@
 \draw[arr] (acc.east) -- ([yshift=-0.25cm]srv.west);
 \draw[arr] (adm.east) -- ++(0.55,0) |- ([yshift=-0.75cm]srv.west);
 
-% the 37 works imported from Drive live in the repo
+% the sample exhibition in the repo: read only when there is no Supabase (fresh clone, CI)
 \begin{scope}[xshift=-0.75cm]
 \draw[gold, fill=peach, line width=1pt] (10.1,7.25) -- (11.4,7.25) -- (11.4,8.55) -- (11.15,8.8) -- (10.1,8.8) -- cycle;
 \draw[gold, line width=0.8pt] (11.15,8.8) -- (11.15,8.55) -- (11.4,8.55);
 \foreach \k/\w in {1/0.8,2/0.6,3/0.75,4/0.5} \draw[dr!80, line width=1.5pt, line cap=round] (10.3,8.75-0.27*\k) -- ++(\w,0);
 \end{scope}
-\node[lbl, anchor=west] at (10.85,8.0) {catalog.json\\[-1pt]{\scriptsize 37 tranh}};
-\draw[arr] (10.0,6.05) -- (10.0,7.2);
+\node[lbl, anchor=west] at (10.85,8.0) {sample.json\\[-1pt]{\scriptsize chỉ khi không có}\\[-3pt]{\scriptsize Supabase}};
+\draw[arr, dash pattern=on 4pt off 3pt] (10.0,6.05) -- (10.0,7.2);
 
 \clock{10.75}{1.75}{0.42}
 \node[lbl, anchor=west] at (11.3,1.75) {Cron\\[-1pt]{\scriptsize hằng ngày}};
@@ -123,20 +124,20 @@
 
 % ======================= Supabase =======================
 \draw[zone=sg] (14.4,3.0) rectangle (19.6,9.4);
-\node[side, rotate=180] at (19.95,6.2) {Supabase};
+\node[side, rotate=180] at (19.95,6.2) {Supabase · Singapore};
 \node[anchor=north west] at (14.6,9.2) {\logo[0.4cm]{supabase}};
 \node[box, text width=3.5cm, minimum height=0.8cm] (auth) at (17.3,8.5) {Đăng nhập Google};
 \node[box, text width=3.5cm, minimum height=0.8cm] (rt) at (17.3,7.4) {Realtime {\scriptsize(xem cùng nhau)}};
 \cylinder{16.15}{5.2}{0.62}{0.55}
 \node at (16.15,5.05) {\logo[0.48cm]{postgresql}};
-\node[lbl, anchor=west] at (16.95,5.3) {\textbf{Postgres}\\[-1pt]{\scriptsize RLS kiểm lại quyền}};
+\node[lbl, anchor=west] at (16.95,5.3) {\textbf{Postgres}\\[-1pt]{\scriptsize tranh, tài khoản;}\\[-3pt]{\scriptsize RLS kiểm lại quyền}};
 \framedpic{15.95}{3.75}{0.8}\framedpic{16.25}{3.6}{0.8}
-\node[lbl, anchor=west] at (16.95,3.7) {Kho ảnh};
+\node[lbl, anchor=west] at (16.95,3.7) {Kho ảnh\\[-1pt]{\scriptsize và bản thu âm}};
 
 % ======================= AI =======================
 \draw[zone=tl] (14.4,0.4) rectangle (19.6,2.5);
 \robot{15.35}{1.45}{0.75}{tl}{dt}
-\node[lbl, anchor=west] at (16.15,1.45) {\logo[0.38cm]{googlegemini}\ Gemini\hspace{0.7em}\logo[0.38cm]{claude}\ Claude};
+\node[lbl, anchor=west, align=left] at (16.15,1.45) {\logo[0.38cm]{googlegemini}\ Gemini\\[3pt]\logo[0.38cm]{claude}\ Claude {\scriptsize(dự phòng)}};
 
 % ======================= browser straight to Supabase =======================
 \draw[arr, dash pattern=on 4pt off 3pt, draw=sg!70!black] (2.2,9.4) -- (2.2,10.0) -- (17.3,10.0) -- (17.3,8.95);
