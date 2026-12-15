@@ -19,6 +19,7 @@ function account(name: string, overrides: Partial<Account> = {}): Account {
     works: 0,
     canManage: true,
     canSetRole: false,
+    wantsAdmin: false,
     ...overrides,
   };
 }
@@ -28,6 +29,7 @@ const all = [
   account("new pending", { status: "pending", createdAt: "2026-12-12T00:00:00Z" }),
   account("renaming", { pendingDisplayName: "Tên mới", createdAt: "2026-12-11T12:00:00Z" }),
   account("old pending", { status: "pending", createdAt: "2026-12-11T00:00:00Z" }),
+  account("new teacher", { status: "pending", wantsAdmin: true, createdAt: "2026-12-10T18:00:00Z" }),
   account("removing bio", { pendingBio: "", createdAt: "2026-12-10T12:00:00Z" }),
   account("locked", { status: "locked" }),
   account("teacher", { role: "admin" }),
@@ -38,6 +40,8 @@ const names = (list: Account[]) => list.map((a) => a.displayName);
 describe("accountsInView", () => {
   it("lists accounts waiting for a teacher oldest first", () => {
     expect(names(accountsInView(all, "cho-xac-nhan"))).toEqual(["old pending", "new pending"]);
+    // Teachers who asked for admin rights wait apart: only the super admin answers them (P3.12).
+    expect(names(accountsInView(all, "xin-quyen"))).toEqual(["new teacher"]);
     // An empty pending bio is a change too: the student asked to remove theirs.
     expect(names(accountsInView(all, "cho-duyet-ho-so"))).toEqual(["removing bio", "renaming"]);
   });
@@ -49,7 +53,14 @@ describe("accountsInView", () => {
   });
 
   it("counts every tab", () => {
-    expect(viewCounts(all)).toEqual({ "cho-xac-nhan": 2, "cho-duyet-ho-so": 2, "dang-khoa": 1, admin: 2, "tat-ca": 7 });
+    expect(viewCounts(all)).toEqual({
+      "cho-xac-nhan": 2,
+      "xin-quyen": 1,
+      "cho-duyet-ho-so": 2,
+      "dang-khoa": 1,
+      admin: 2,
+      "tat-ca": 8,
+    });
   });
 });
 

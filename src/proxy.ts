@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { UNAVAILABLE_PATH, unavailablePath } from "@/lib/artworks/page-status";
 import { artworkPageStatus, tourStepExists } from "@/lib/artworks/repository";
+import { isAdmin } from "@/lib/auth/roles";
 import { getPublicProfile } from "@/lib/profile/public";
 import { supabaseConfig } from "@/lib/supabase/server";
 
@@ -13,15 +14,18 @@ import { supabaseConfig } from "@/lib/supabase/server";
  *    file-conventions/loading.md, "Status codes"). A printed QR code that points nowhere then shows up as a 404 in
  *    logs and search tools. Unknown paths are rewritten to a path no route matches, which renders
  *    src/app/not-found.tsx with a 404. A hidden or removed work's link is rewritten to its notice
- *    (src/app/khong-trung-bay), from the database on every request, so a cached page can never keep showing a work an
- *    admin has just hidden (src/lib/artworks/page-status.ts).
+ *    (src/app/(site)/khong-trung-bay), from the database on every request, so a cached page can never keep showing a
+ *    work an admin has just hidden (src/lib/artworks/page-status.ts).
  * 2. Keeps a signed-in person's session fresh: when the access token has expired, Supabase swaps it for a new one
- *    here and the new cookies go out with the response, before any page reads them. This only refreshes; it does
- *    not decide who may see what. Pages and actions check that through src/lib/auth/session.ts, and the database
- *    through row level security.
+ *    here and the new cookies go out with the response, before any page reads them.
+ * 3. Keeps the admin area (/admin) to active admins: a signed-out visitor goes to sign in, anyone else gets the same
+ *    real 404 as a wrong address, before the admin frame renders, so its menu never reaches them. Pages and actions
+ *    check again (src/lib/admin/access.ts), and the database a third time through row level security.
  */
 export async function proxy(request: NextRequest) {
-  const page = await pageFor(request.nextUrl.pathname);
+  const { pathname } = request.nextUrl;
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) return adminOnly(request);
+  const page = await pageFor(pathname);
   if (page === "not_found") return NextResponse.rewrite(new URL(NOT_FOUND, request.url));
   if (page !== "ok") {
     // Same search (an RSC request's own parameter included): only the route changes, the visitor's URL stays.
@@ -66,11 +70,43 @@ async function pageFor(pathname: string): Promise<Page> {
   return status === "approved" ? "ok" : { rewrite: unavailablePath(status) };
 }
 
-async function refreshSession(request: NextRequest) {
-  const config = supabaseConfig();
-  // Visitors who never signed in carry no Supabase cookie: let them through without calling Supabase.
-  if (!config || !request.cookies.getAll().some((c) => c.name.startsWith("sb-"))) return NextResponse.next();
+/** Section 3: signed-out visitors to /login, signed-in people who are not active admins to the 404. */
+async function adminOnly(request: NextRequest) {
+  // No accounts on this copy (a fresh clone, CI's plain e2e): the pages send visitors to /login themselves.
+  if (!supabaseConfig()) return NextResponse.next();
+  const { pathname } = request.nextUrl;
+  const toLogin = () => NextResponse.redirect(new URL(`/login?next=${encodeURIComponent(pathname)}`, request.url));
+  if (!hasSessionCookie(request)) return toLogin();
 
+  const session = sessionClient(request);
+  if (!session) return NextResponse.next();
+  const { data } = await session.supabase.auth.getClaims();
+  const userId = data?.claims.sub;
+  if (!userId) return toLogin();
+  // The person's own row, which row level security lets them read.
+  const { data: profile } = await session.supabase
+    .from("profiles")
+    .select("role, status")
+    .eq("id", userId)
+    .maybeSingle();
+  if (isAdmin(profile)) return session.response();
+  const notFound = NextResponse.rewrite(new URL(NOT_FOUND, request.url));
+  for (const cookie of session.response().cookies.getAll()) notFound.cookies.set(cookie);
+  return notFound;
+}
+
+/** Visitors who never signed in carry no Supabase cookie. */
+function hasSessionCookie(request: NextRequest): boolean {
+  return request.cookies.getAll().some((c) => c.name.startsWith("sb-"));
+}
+
+/**
+ * A Supabase client on this request's cookies. Reading the session refreshes it when needed; the fresh cookies go on
+ * the request (for the page) and on response() (for the browser).
+ */
+function sessionClient(request: NextRequest) {
+  const config = supabaseConfig();
+  if (!config) return null;
   let response = NextResponse.next({ request });
   const supabase = createServerClient(config.url, config.key, {
     cookies: {
@@ -83,7 +119,15 @@ async function refreshSession(request: NextRequest) {
       },
     },
   });
+  return { supabase, response: () => response };
+}
+
+async function refreshSession(request: NextRequest) {
+  // Visitors who never signed in carry no Supabase cookie: let them through without calling Supabase.
+  if (!hasSessionCookie(request)) return NextResponse.next();
+  const session = sessionClient(request);
+  if (!session) return NextResponse.next();
   // Loads the session from the cookies and refreshes it if needed; setAll above writes the result.
-  await supabase.auth.getClaims();
-  return response;
+  await session.supabase.auth.getClaims();
+  return session.response();
 }

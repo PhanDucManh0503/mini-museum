@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { io } from "next/cache";
 import { redirect } from "next/navigation";
+import { isAdmin, waitsForAdmin } from "@/lib/auth/roles";
 import { serverSupabase } from "@/lib/supabase/server";
 
 /**
@@ -24,6 +25,8 @@ export type Profile = {
   /** Changes waiting for a teacher. pendingBio "" means the bio is to be removed. */
   pendingDisplayName: string | null;
   pendingBio: string | null;
+  /** Asked for admin rights at the welcome step and not answered yet (P3.12): see waitsForAdmin in roles.ts. */
+  wantsAdmin: boolean;
 };
 
 /** The signed-in user's id, or null. Verified (getClaims checks the token's signature), not just read. */
@@ -45,7 +48,9 @@ export const getCurrentProfile = cache(async (): Promise<Profile | null> => {
   const supabase = await serverSupabase();
   const { data, error } = await supabase!
     .from("profiles")
-    .select("id, display_name, role, status, status_note, public_code, avatar, bio, pending_display_name, pending_bio")
+    // Every column of their own row: wants_admin (P3.12) is read only if it exists, so a deploy that lands before
+    // schema.sql has run again still signs people in.
+    .select("*")
     .eq("id", id)
     .maybeSingle();
   if (error) throw new Error(`Could not read profile: ${error.message}`);
@@ -61,6 +66,7 @@ export const getCurrentProfile = cache(async (): Promise<Profile | null> => {
     bio: data.bio,
     pendingDisplayName: data.pending_display_name,
     pendingBio: data.pending_bio,
+    wantsAdmin: data.wants_admin === true,
   };
 });
 
@@ -70,6 +76,17 @@ export async function requireProfile(returnTo: string): Promise<Profile> {
   if (!id) redirect(`/login?next=${encodeURIComponent(returnTo)}`);
   const profile = await getCurrentProfile();
   if (!profile) redirect(`/welcome?next=${encodeURIComponent(returnTo)}`);
+  return profile;
+}
+
+/**
+ * For the student's corner (/account and its tabs): requireProfile, and admins go to their own area (P3.12). A
+ * teacher still waiting for admin rights has only the waiting page, /account itself.
+ */
+export async function requireStudentCorner(returnTo: string): Promise<Profile> {
+  const profile = await requireProfile(returnTo);
+  if (isAdmin(profile)) redirect("/admin");
+  if (waitsForAdmin(profile) && returnTo !== "/account") redirect("/account");
   return profile;
 }
 

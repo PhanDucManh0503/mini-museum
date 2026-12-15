@@ -11,7 +11,10 @@
 export type PageStatus = "approved" | "hidden" | "removed";
 export type UnavailableReason = Exclude<PageStatus, "approved">;
 
-/** The notice pages: src/app/khong-trung-bay/[reason]. Reached only through the proxy; asked for directly, a 404. */
+/**
+ * The notice pages: src/app/(site)/khong-trung-bay/[reason]. Reached only through the proxy; asked for directly, a
+ * 404.
+ */
 export const UNAVAILABLE_PATH = "/khong-trung-bay";
 export const UNAVAILABLE_REASONS: readonly UnavailableReason[] = ["hidden", "removed"];
 

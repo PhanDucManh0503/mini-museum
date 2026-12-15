@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CircleUserRound } from "lucide-react";
+import { homeFor, isAdmin } from "@/lib/auth/roles";
 import { getCurrentProfile, getCurrentUserId } from "@/lib/auth/session";
 import { supabaseConfig } from "@/lib/supabase/server";
 
@@ -7,7 +8,8 @@ const CLASS =
   "flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-1.5 text-sm font-medium text-ink-soft transition hover:bg-wall-deep hover:text-ink sm:px-3";
 
 /**
- * The header's account entry: "Đăng nhập", or the person's display name. Reads the session cookie, so the
+ * The header's account entry: "Đăng nhập", or the person's display name, leading to their home: the admin area for
+ * admins, their own page for students. Reads the session cookie, so the
  * header renders it inside <Suspense> and every page keeps its prerendered shell.
  */
 export async function AccountLink() {
@@ -23,8 +25,13 @@ export async function AccountLink() {
   }
   const profile = await getCurrentProfile();
   const name = profile?.displayName ?? "Tài khoản";
+  const admin = isAdmin(profile);
   return (
-    <Link href={profile ? "/account" : "/welcome"} className={CLASS} aria-label={`Tài khoản: ${name}`}>
+    <Link
+      href={profile ? homeFor(profile) : "/welcome"}
+      className={CLASS}
+      aria-label={admin ? `Khu quản trị: ${name}` : `Tài khoản: ${name}`}
+    >
       <CircleUserRound aria-hidden className="size-5 text-accent" />
       <span className="hidden max-w-32 truncate sm:inline">{name}</span>
     </Link>

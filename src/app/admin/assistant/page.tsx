@@ -5,7 +5,6 @@ import { requireAdmin } from "@/lib/admin/access";
 import { readAssistantData } from "@/lib/admin/assistant/read";
 import { aiProvider } from "@/lib/ai";
 import { serverSupabase } from "@/lib/supabase/server";
-import { AdminNav } from "../admin-nav";
 import { AssistantChat } from "./assistant-chat";
 
 export const metadata: Metadata = { title: "Trợ lý · Quản trị", robots: { index: false } };
@@ -31,9 +30,8 @@ export default async function AssistantPage() {
   const aiOn = aiProvider() !== null;
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-12 sm:py-16">
+    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-8 sm:py-10">
       <h1 className="font-display text-3xl font-bold">Trợ lý</h1>
-      <AdminNav current="/admin/assistant" />
 
       <p className="mt-6 text-sm text-ink-soft">
         Hỏi về số liệu triển lãm (việc đang chờ, lượt xem, tranh theo khu, theo tháng, chi phí AI) hoặc cách làm một
@@ -46,8 +44,8 @@ export default async function AssistantPage() {
         <p role="status" className="mt-6 rounded-2xl border border-ink/10 bg-white/70 p-4 text-sm">
           Trợ lý chưa bật: máy chủ cần khoá AI (<code>GEMINI_API_KEY</code> hoặc <code>ANTHROPIC_API_KEY</code>). Số
           liệu vẫn xem được ở trang{" "}
-          <Link href="/admin/stats" className="underline underline-offset-2">
-            Thống kê
+          <Link href="/admin" className="underline underline-offset-2">
+            Tổng quan
           </Link>
           .
         </p>
@@ -56,7 +54,7 @@ export default async function AssistantPage() {
       <details className="mt-10 rounded-2xl border border-ink/10 bg-white/70 p-4 text-sm">
         <summary className="cursor-pointer font-semibold">Trợ lý đọc những số liệu nào?</summary>
         <p className="mt-2 text-xs text-ink-soft">
-          Đúng những câu dưới đây, tính từ cùng số liệu với trang Thống kê. Không có ảnh, tên học sinh hay thông tin
+          Đúng những câu dưới đây, tính từ cùng số liệu với trang Tổng quan. Không có ảnh, tên học sinh hay thông tin
           tài khoản nào; tên tranh là tên đang hiện công khai. Câu trả lời có con số không có ở đây thì không hiện.
         </p>
         <Suspense fallback={<p className="mt-3 text-ink-soft">Đang đọc số liệu…</p>}>

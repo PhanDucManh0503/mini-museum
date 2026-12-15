@@ -15,8 +15,8 @@ test("the other admin pages, the AI check and the export are behind the same sig
   });
   expect(check.status()).toBe(404);
   expect((await page.request.get("/api/admin/stats-xlsx")).status()).toBe(404);
-  await page.goto("/admin/stats");
-  await expect(page).toHaveURL(/\/login\?next=%2Fadmin%2Fstats$/);
+  await page.goto("/admin/review");
+  await expect(page).toHaveURL(/\/login\?next=%2Fadmin%2Freview$/);
   await page.goto("/admin/artworks?trang_thai=hidden");
   await expect(page).toHaveURL(/\/login\?next=%2Fadmin%2Fartworks$/);
   await page.goto("/admin/accounts?xem=tat-ca");

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Be_Vietnam_Pro, Lexend } from "next/font/google";
 import { TitleSync } from "@/components/i18n/title-sync";
-import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { LANG_SCRIPT } from "@/lib/i18n/lang";
 import { SITE_NAME, SITE_TAGLINE, siteUrl } from "@/lib/site";
 import "./globals.css";
@@ -40,9 +39,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="flex min-h-full flex-col font-sans">
         <TitleSync />
-        <SiteHeader />
-        <main className="flex-1">{children}</main>
-        <SiteFooter />
+        {/* The public site's header and footer are in src/app/(site)/layout.tsx; the admin area has its own frame. */}
+        {children}
       </body>
     </html>
   );

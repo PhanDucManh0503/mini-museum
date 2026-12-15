@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/admin/access";
 import { loadTourEditor } from "@/lib/admin/tour/read";
-import { AdminNav } from "../admin-nav";
 import { TourEditor } from "./tour-editor";
 
 export const metadata: Metadata = { title: "Tour · Quản trị", robots: { index: false } };
@@ -19,9 +18,8 @@ export default async function TourAdminPage() {
   const { tour, base, works } = await loadTourEditor();
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-12 sm:py-16">
+    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-8 sm:py-10">
       <h1 className="font-display text-3xl font-bold">Tour</h1>
-      <AdminNav current="/admin/tour" />
 
       <p className="mt-6 text-sm text-ink-soft">
         Tour người xem đi ở trang{" "}

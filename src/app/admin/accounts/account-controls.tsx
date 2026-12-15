@@ -13,6 +13,8 @@ type Props = {
   role: "student" | "admin" | "super_admin";
   hasChanges: boolean;
   canSetRole: boolean;
+  /** Asked for admin rights at the welcome step (P3.12): answered by the super admin, not confirmed as a student. */
+  wantsAdmin: boolean;
 };
 
 const PRIMARY =
@@ -27,7 +29,7 @@ const FIELD = "mt-1 w-full rounded-lg border border-ink/20 bg-white px-3 py-2 te
  * takes the account out of the tab shown (confirming one in "Chờ xác nhận", deleting) takes this card with it, so the
  * confirmation also goes to ActionNotices above the list (../action-notices.tsx).
  */
-export function AccountControls({ accountId, displayName, status, role, hasChanges, canSetRole }: Props) {
+export function AccountControls({ accountId, displayName, status, role, hasChanges, canSetRole, wantsAdmin }: Props) {
   const notify = useActionNotice(accountId);
   const [state, action, pending] = useActionState<AccountState, FormData>(async (previous, form) => {
     const next = await changeAccount(previous, form);
@@ -48,8 +50,36 @@ export function AccountControls({ accountId, displayName, status, role, hasChang
         </p>
       )}
 
+      {wantsAdmin && status === "pending" && (
+        <div className="mb-3 rounded-lg bg-wall-deep px-3 py-2 text-sm">
+          <p className="font-semibold">Người này xin quyền quản trị (giáo viên, cán bộ nhà trường).</p>
+          {canSetRole ? (
+            <>
+              <p className="mt-1 text-ink-soft">
+                Chỉ cấp khi chắc đây là giáo viên của trường: đối chiếu tên và email Google ở trên. Cấp quyền thì tài
+                khoản được xác nhận luôn; không cấp thì thành tài khoản học sinh chờ xác nhận.
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Op op="make_admin" action={action} accountId={accountId}>
+                  <button type="submit" disabled={pending} className={PRIMARY}>
+                    Cấp quyền quản trị
+                  </button>
+                </Op>
+                <Op op="make_student" action={action} accountId={accountId}>
+                  <button type="submit" disabled={pending} className={SECONDARY}>
+                    Không cấp
+                  </button>
+                </Op>
+              </div>
+            </>
+          ) : (
+            <p className="mt-1 text-ink-soft">Chỉ người giữ quyền cao nhất trả lời được yêu cầu này.</p>
+          )}
+        </div>
+      )}
+
       <div className="flex flex-wrap items-start gap-2">
-        {status === "pending" && (
+        {status === "pending" && !wantsAdmin && (
           <Op op="confirm" action={action} accountId={accountId}>
             <button type="submit" disabled={pending} className={PRIMARY}>
               Xác nhận

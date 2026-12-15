@@ -26,11 +26,11 @@ export async function askAssistantAction(question: unknown): Promise<AssistantRe
   if (!aiProvider()) return fail("Trợ lý chưa bật: máy chủ chưa có khoá AI.");
 
   const data = await readAssistantData(await serverSupabase());
-  if (!data) return fail("Chưa đọc được số liệu. Thử lại sau ít phút, hoặc xem trang Thống kê.");
+  if (!data) return fail("Chưa đọc được số liệu. Thử lại sau ít phút, hoặc xem trang Tổng quan.");
 
   const reply = await askAssistant(admin.id, assistantRequest(read.question, data));
   if (reply === "over-limit") {
-    return fail("Hôm nay đã hỏi nhiều quá, mai hỏi tiếp nhé. Số liệu vẫn có ở trang Thống kê.");
+    return fail("Hôm nay đã hỏi nhiều quá, mai hỏi tiếp nhé. Số liệu vẫn có ở trang Tổng quan.");
   }
   if (!reply) return fail("Trợ lý chưa trả lời được lúc này (dịch vụ AI lỗi). Thử lại sau ít phút.");
   if (!reply.result.ok) {
@@ -46,7 +46,7 @@ export async function askAssistantAction(question: unknown): Promise<AssistantRe
     console.warn(JSON.stringify({ ai: "admin-assistant", provider: reply.provider, dropped: "number not in data" }));
     return fail(
       "Trợ lý chưa trả lời chắc được câu này (câu trả lời có con số không có trong số liệu). Thử hỏi cách khác, " +
-        "hoặc xem trang Thống kê.",
+        "hoặc xem trang Tổng quan.",
     );
   }
   return { ok: true, text, sources: sourcesOf(sources, data), provider: reply.provider };

@@ -14,7 +14,6 @@ import {
 import { avatarOf } from "@/lib/profile/fields";
 import { day } from "@/lib/admin/format";
 import { ActionNotices } from "../action-notices";
-import { AdminNav } from "../admin-nav";
 import { AccountControls } from "./account-controls";
 
 export const metadata: Metadata = { title: "Tài khoản · Quản trị", robots: { index: false } };
@@ -24,7 +23,8 @@ export const instant = false;
 
 /**
  * P3.5: accounts. Teachers confirm a student once the school has the parents' consent form (D5), lock and unlock,
- * pick display names and approve name and bio changes (P2.3); the super_admin also makes and unmakes admins.
+ * pick display names and approve name and bio changes (P2.3); the super_admin also makes and unmakes admins, and
+ * answers teachers who asked for admin rights at the welcome step (P3.12).
  */
 export default async function AccountsPage({ searchParams }: { searchParams: Promise<{ xem?: string | string[] }> }) {
   const me = await requireAdmin("/admin/accounts");
@@ -34,9 +34,8 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
   const shown = accountsInView(accounts, view);
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-12 sm:py-16">
+    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-8 sm:py-10">
       <h1 className="font-display text-3xl font-bold">Tài khoản</h1>
-      <AdminNav current="/admin/accounts" />
 
       <p className="mt-6 text-sm text-ink-soft">
         Chỉ xác nhận khi nhà trường đã nhận giấy đồng ý của bố mẹ em đó: đối chiếu tên và email Google (chỉ admin
@@ -95,6 +94,9 @@ function AccountCard({ account: a, isMe }: { account: Account; isMe: boolean }) 
           <p className="mt-1 flex flex-wrap gap-1.5 text-xs">
             <span className={`rounded-full px-2 py-0.5 font-semibold ${status.className}`}>{status.label}</span>
             {ROLE[a.role] && <span className="rounded-full bg-ink px-2 py-0.5 font-semibold text-white">{ROLE[a.role]}</span>}
+            {a.wantsAdmin && a.status === "pending" && (
+              <span className="rounded-full bg-accent-soft px-2 py-0.5 font-semibold text-accent">Xin quyền quản trị</span>
+            )}
           </p>
           <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-sm">
             <dt className="text-ink-soft">Google</dt>
@@ -142,6 +144,7 @@ function AccountCard({ account: a, isMe }: { account: Account; isMe: boolean }) 
               role={a.role}
               hasChanges={hasProfileChanges(a)}
               canSetRole={a.canSetRole}
+              wantsAdmin={a.wantsAdmin}
             />
           ) : (
             !isMe && (

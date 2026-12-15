@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { avatarSchema, bioSchema, displayNameSchema } from "@/lib/profile/fields";
 import { getCurrentProfile, getCurrentUserId, safeNext } from "@/lib/auth/session";
+import { landingFor } from "@/lib/auth/roles";
 import { RULES_VERSION } from "@/lib/auth/rules";
 import { serverSupabase } from "@/lib/supabase/server";
 import { siteUrl } from "@/lib/site";
@@ -15,14 +16,15 @@ export async function signInWithGoogle(formData: FormData) {
   const supabase = await serverSupabase();
   if (!supabase) redirect("/login?error=config");
 
-  const next = safeNext(formData.get("next"));
+  // Empty when the sign-in page was opened without a page to return to: the callback then picks the person's home.
+  const next = safeNext(formData.get("next"), "");
   // Come back to the address the page was opened on (localhost in dev, the real domain in production).
   // It must be listed under Authentication → URL Configuration → Redirect URLs in Supabase.
   const origin = (await headers()).get("origin") ?? siteUrl();
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",
     options: {
-      redirectTo: `${origin}/auth/callback?next=${encodeURIComponent(next)}`,
+      redirectTo: `${origin}/auth/callback${next ? `?next=${encodeURIComponent(next)}` : ""}`,
       // Always show Google's account picker: on a shared school computer the last person's account
       // must not be reused silently.
       queryParams: { prompt: "select_account" },
@@ -40,6 +42,8 @@ export async function signOut() {
 
 const welcomeSchema = z.object({
   displayName: displayNameSchema,
+  // P3.12: a teacher or school staff member asks for admin rights here; the super admin grants them.
+  accountType: z.enum(["student", "teacher"]).default("student"),
   acceptRules: z.literal("on", { error: "Em cần đồng ý quy định để tiếp tục." }),
   next: z.string().optional(),
 });
@@ -54,13 +58,20 @@ export async function completeWelcome(_prev: WelcomeState, formData: FormData): 
   const parsed = welcomeSchema.safeParse(Object.fromEntries(formData));
   const typed = String(formData.get("displayName") ?? "");
   if (!parsed.success) return { error: parsed.error.issues[0].message, displayName: typed };
-  const next = safeNext(parsed.data.next);
+  const teacher = parsed.data.accountType === "teacher";
+  // A new account has no rights yet: a teacher waits on /account for the super admin, and nobody may go on to a page of
+  // the admin area, which would be a 404.
+  const next = teacher ? "/account" : landingFor(null, safeNext(parsed.data.next));
 
   if (!(await getCurrentProfile())) {
     const supabase = await serverSupabase();
-    const { error } = await supabase!
-      .from("profiles")
-      .insert({ id: userId, display_name: parsed.data.displayName, rules_version: RULES_VERSION });
+    const { error } = await supabase!.from("profiles").insert({
+      id: userId,
+      display_name: parsed.data.displayName,
+      rules_version: RULES_VERSION,
+      // Only sent when asked, so students can still sign up if schema.sql has not run again yet.
+      ...(teacher ? { wants_admin: true } : {}),
+    });
     // 23505 is a duplicate: usually the form sent twice, and then the profile exists and all is well. It could
     // also be the rare clash of two random public codes, so check rather than assume.
     if (error && !(error.code === "23505" && (await profileExists(userId)))) {

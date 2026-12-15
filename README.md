@@ -66,16 +66,20 @@ test, `test:check`, build, rồi Playwright trên bản build. Nên chạy lint,
 
 ```
 src/app/                  Trang (App Router)
-  page.tsx                Trang chủ
-  gallery/                Triển lãm: lọc theo khu, chất liệu, bộ sưu tập; gallery/3d là phòng tranh 3D
-  artworks/[code]/        Trang một bức tranh (trang mã QR mở ra)
-  tour/                   Tour có thuyết minh, từng bước
-  lab/process/            Công cụ căn ảnh chụp từng bước vẽ (thử nghiệm)
-  admin/                  Quản trị (chỉ admin): duyệt tranh; admin/artworks tranh đã đăng, admin/reports báo cáo
-                          của người xem, admin/accounts tài khoản,
+  (site)/                 Trang cho người xem và học sinh, chung header và footer của triển lãm (thư mục trong
+                          ngoặc không thành đường dẫn)
+    page.tsx              Trang chủ
+    gallery/              Triển lãm: lọc theo khu, chất liệu, bộ sưu tập; gallery/3d là phòng tranh 3D
+    artworks/[code]/      Trang một bức tranh (trang mã QR mở ra)
+    tour/                 Tour có thuyết minh, từng bước
+    account/              "Góc của em" của học sinh: trang của em, tác phẩm, đăng tranh, hồ sơ
+    lab/process/          Công cụ căn ảnh chụp từng bước vẽ (thử nghiệm)
+  admin/                  Quản trị (chỉ admin), khung riêng có thanh bên: admin là trang Tổng quan (việc cần làm,
+                          số liệu, biểu đồ); admin/review duyệt tranh và bản sửa; admin/artworks tranh đã đăng,
+                          admin/reports báo cáo của người xem, admin/accounts tài khoản,
                           admin/tour sửa tour, admin/narration thuyết minh, admin/labels in nhãn có mã QR,
-                          admin/stats thống kê, admin/assistant trợ lý hỏi đáp; admin/dashboard phần dùng chung
-                          của hai dashboard (thẻ số, biểu đồ, bảng sắp xếp được, chú thích khi rê chuột)
+                          admin/assistant trợ lý hỏi đáp; admin/dashboard phần dùng chung của dashboard (thẻ số,
+                          biểu đồ, bảng sắp xếp được, chú thích khi rê chuột)
   api/artworks/[code]/qr  Ảnh mã QR của một bức tranh
   api/keep-alive          Gọi hằng ngày (vercel.json) để Supabase không tự tạm dừng
   api/clean-drafts        Gọi hằng ngày: xoá tranh bỏ dở (chưa tải xong ảnh sau 24 giờ)

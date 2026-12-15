@@ -1,7 +1,7 @@
 /**
  * Straightening a photo of a drawing before upload: find the sheet of paper, map its four corners onto a frame of the
  * chosen shape, and optionally even out the paper's lighting. Pure math on pixel arrays; the browser part is
- * src/app/account/artworks/straighten.tsx, the warp itself `warp` in ./homography.
+ * src/app/(site)/account/artworks/straighten.tsx, the warp itself `warp` in ./homography.
  */
 import type { Gray, Pt, Quad } from "./homography";
 

@@ -3,7 +3,6 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/admin/access";
 import { dayTime, int } from "@/lib/admin/format";
 import { loadReportedWorks, type ReportedWorkEntry } from "@/lib/admin/reports/read";
-import { AdminNav } from "../admin-nav";
 import { ActionNotices } from "../action-notices";
 import { ResolveForm } from "./resolve-form";
 
@@ -22,9 +21,8 @@ export default async function ReportsPage() {
   const { works, readable } = await loadReportedWorks();
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-12 sm:py-16">
+    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-8 sm:py-10">
       <h1 className="font-display text-3xl font-bold">Báo cáo</h1>
-      <AdminNav current="/admin/reports" />
 
       <p className="mt-6 text-sm text-ink-soft">
         Người xem bấm &quot;Báo cáo&quot; dưới tranh và chọn một lý do có sẵn; không ghi ai gửi. Báo cáo về thông tin

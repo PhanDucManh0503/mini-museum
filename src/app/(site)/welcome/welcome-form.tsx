@@ -1,7 +1,25 @@
 "use client";
 
 import { useActionState } from "react";
+import { T } from "@/components/i18n/t";
 import { completeWelcome, type WelcomeState } from "@/lib/auth/actions";
+
+const ROLES = [
+  {
+    value: "student",
+    vi: "Học sinh",
+    en: "Student",
+    hintVi: "Đăng tranh của em lên triển lãm, sau khi giáo viên xác nhận tài khoản.",
+    hintEn: "Post your drawings once a teacher confirms your account.",
+  },
+  {
+    value: "teacher",
+    vi: "Giáo viên, cán bộ nhà trường",
+    en: "Teacher or school staff",
+    hintVi: "Xin quyền quản trị: duyệt tranh, xác nhận tài khoản học sinh. Chờ người quản trị cao nhất cấp quyền.",
+    hintEn: "Ask for admin rights to review drawings and confirm students. The head administrator grants them.",
+  },
+] as const;
 
 export function WelcomeForm({ next }: { next: string }) {
   const [state, action, pending] = useActionState<WelcomeState, FormData>(completeWelcome, {});
@@ -29,6 +47,36 @@ export function WelcomeForm({ next }: { next: string }) {
           className="mt-2 w-full rounded-lg border border-ink/20 bg-white px-4 py-3 text-base"
         />
       </div>
+
+      <fieldset>
+        <legend className="font-semibold">
+          <T vi="Bạn là" en="You are" />
+        </legend>
+        <div className="mt-2 grid gap-3 sm:grid-cols-2">
+          {ROLES.map((role) => (
+            <label
+              key={role.value}
+              className="flex cursor-pointer items-start gap-3 rounded-xl border border-ink/15 bg-white/60 p-4 transition has-[:checked]:border-accent has-[:checked]:bg-accent-soft/40"
+            >
+              <input
+                type="radio"
+                name="accountType"
+                value={role.value}
+                defaultChecked={role.value === "student"}
+                className="mt-1 size-4 shrink-0 accent-accent"
+              />
+              <span>
+                <span className="block font-semibold">
+                  <T vi={role.vi} en={role.en} />
+                </span>
+                <span className="mt-1 block text-sm text-ink-soft">
+                  <T vi={role.hintVi} en={role.hintEn} />
+                </span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
 
       <label className="flex items-start gap-3">
         <input type="checkbox" name="acceptRules" required className="mt-1 size-5 shrink-0 accent-accent" />

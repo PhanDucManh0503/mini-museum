@@ -3,7 +3,7 @@ import type { OpenReports } from "@/lib/admin/reports/group";
 import { aiSpentThisMonth, type DbStats } from "./read";
 import { AI_BUDGET_USD, budgetTone, TONE_ORDER, WAIT_HOURS, waitTone, type Tone } from "./thresholds";
 
-// ─── what needs doing: on /admin and at the top of /admin/stats ──────────────────────────────────────────────────────
+// ─── what needs doing: at the top of /admin ──────────────────────────────────────────────────────────────────────
 
 export type Alert = {
   id: string;
@@ -29,7 +29,7 @@ export type OtherWaiting = { removals?: RemovalRequests; reports?: OpenReports |
 /** What an admin should deal with, worst first. Empty when nothing is waiting. */
 export function alerts(stats: DbStats, { removals = null, reports = null, edits = null }: OtherWaiting = {}): Alert[] {
   const list: Alert[] = [];
-  const { works, accounts, profiles } = stats.waiting;
+  const { works, accounts, admin_requests: adminRequests, profiles } = stats.waiting;
 
   if (works.count > 0) {
     const oldest = hoursSince(works.oldest, stats.now);
@@ -40,7 +40,7 @@ export function alerts(stats: DbStats, { removals = null, reports = null, edits 
       title:
         late > 0 ? `${late}/${works.count} tranh chờ duyệt quá ${WAIT_HOURS.bad} giờ` : `${works.count} tranh chờ duyệt`,
       detail: `Tranh chờ lâu nhất: ${waited(oldest ?? 0)}. Mục tiêu: trả lời trong 2 ngày.`,
-      href: "/admin#queue",
+      href: "/admin/review#queue",
       action: "Duyệt tranh",
     });
   }
@@ -50,7 +50,7 @@ export function alerts(stats: DbStats, { removals = null, reports = null, edits 
       tone: "mid",
       title: `${works.flagged} tranh AI gắn cờ cần xem kỹ`,
       detail: "Trong số tranh đang chờ duyệt; lý do ghi ở từng tranh.",
-      href: "/admin#queue",
+      href: "/admin/review#queue",
       action: "Xem tranh",
     });
   }
@@ -79,7 +79,7 @@ export function alerts(stats: DbStats, { removals = null, reports = null, edits 
       tone: waitTone(oldest),
       title: `${edits.count} bản sửa tranh đang trưng bày chờ duyệt`,
       detail: `Chờ lâu nhất: ${waited(oldest ?? 0)}. Triển lãm vẫn hiện bản cũ tới khi duyệt.`,
-      href: "/admin#edits",
+      href: "/admin/review#edits",
       action: "Xem bản sửa",
     });
   }
@@ -105,6 +105,17 @@ export function alerts(stats: DbStats, { removals = null, reports = null, edits 
       action: "Xác nhận",
     });
   }
+  if (adminRequests && adminRequests.count > 0) {
+    const oldest = hoursSince(adminRequests.oldest, stats.now);
+    list.push({
+      id: "admin_requests",
+      tone: waitTone(oldest),
+      title: `${adminRequests.count} giáo viên xin quyền quản trị`,
+      detail: `Chờ lâu nhất: ${waited(oldest ?? 0)}. Chỉ người giữ quyền cao nhất cấp được quyền này.`,
+      href: "/admin/accounts?xem=xin-quyen",
+      action: "Xem",
+    });
+  }
   if (profiles > 0) {
     list.push({
       id: "profiles",
@@ -122,7 +133,7 @@ export function alerts(stats: DbStats, { removals = null, reports = null, edits 
       tone: budgetTone(spent),
       title: `Chi phí AI tháng này ${usd(spent)}`,
       detail: `${Math.round((spent / AI_BUDGET_USD) * 100)}% ngân sách ${AI_BUDGET_USD} USD/tháng.`,
-      href: "/admin/stats#overview",
+      href: "/admin#overview",
       action: "Xem chi phí",
     });
   }

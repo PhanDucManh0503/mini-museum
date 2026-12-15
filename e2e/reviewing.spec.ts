@@ -89,9 +89,24 @@ test("an admin approves a waiting work, which joins the exhibition; hidden, its 
   await page.goto(`/artworks/${code}`);
   await expect(page.getByRole("heading", { level: 1, name: "Không tìm thấy trang này" })).toBeVisible();
 
-  // The admin sees the drawing-process photos the student sent (QV.5), and approves it from the queue.
+  // The admin area is not the student's: the same 404 as a wrong address, without its menu.
+  await context.addCookies(student.cookies);
+  await page.goto("/admin/review");
+  await expect(page.getByRole("heading", { level: 1, name: "Không tìm thấy trang này" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Khu quản trị" })).toHaveCount(0);
+  await context.clearCookies();
+
+  // An admin lands on the admin home, in the admin's own frame (no exhibition header), and goes to the review desk.
   await context.addCookies(admin.cookies);
   await page.goto("/admin");
+  await expect(page.getByRole("heading", { level: 1, name: "Tổng quan" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Điều hướng chính" })).toHaveCount(0);
+  const adminMenu = page.getByRole("navigation", { name: "Khu quản trị" });
+  await adminMenu.getByRole("link", { name: "Duyệt tranh" }).click();
+  await expect(page).toHaveURL(/\/admin\/review$/);
+  await expect(adminMenu.getByRole("link", { name: "Duyệt tranh" })).toHaveAttribute("aria-current", "page");
+
+  // The admin sees the drawing-process photos the student sent (QV.5), and approves it from the queue.
   const process = page.getByRole("region", { name: `Quá trình vẽ của ${title}` });
   for (const step of [1, 2]) {
     const photo = process.getByRole("img", { name: `${title}: bước ${step}` });
@@ -148,9 +163,10 @@ test("an admin approves a waiting work, which joins the exhibition; hidden, its 
   await expect(onGallery).toHaveCount(0);
 });
 
-test("confirming an account and closing a work's reports: each confirmation stays after its card leaves the list", async ({
+test("confirming an account, closing a work's reports, granting a teacher admin rights: each confirmation stays", async ({
   page,
   context,
+  browser,
   baseURL,
 }, testInfo) => {
   const db = secretClient();
@@ -191,6 +207,45 @@ test("confirming an account and closing a work's reports: each confirmation stay
   await expect(page.getByRole("status").getByRole("listitem").filter({ hasText: reported.title })).toContainText(
     "Đã đánh dấu báo cáo đã xử lý.",
   );
+
+  // A teacher signs up and asks for admin rights (P3.12): a waiting page instead of the student's corner, and /admin
+  // stays a 404 until the super admin grants the rights; then /account sends them to the admin home.
+  const teacherName = `Cô Mới ${Math.random().toString(36).replace(/[^a-z]/g, "").slice(0, 8)}`;
+  const teacher = await signedInAccount(db, baseURL!, { withProfile: false });
+  const head = await signedInAccount(db, baseURL!, { role: "super_admin", displayName: "Thầy Quản Trị" });
+  await context.clearCookies();
+  await context.addCookies(teacher.cookies);
+  await page.goto("/account");
+  await expect(page).toHaveURL(/\/welcome/);
+  await page.getByLabel("Tên hiển thị").fill(teacherName);
+  await page.getByRole("radio", { name: /Giáo viên, cán bộ nhà trường/ }).check();
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Bắt đầu" }).click();
+  await expect(page.getByRole("heading", { name: "Đang chờ cấp quyền quản trị" })).toBeVisible({ timeout: 30_000 });
+  await expect(page).toHaveURL(/\/account$/);
+  await expect(page.getByRole("navigation", { name: "Góc của em" })).toHaveCount(0);
+  await page.goto("/admin");
+  await expect(page.getByRole("heading", { level: 1, name: "Không tìm thấy trang này" })).toBeVisible();
+
+  // The super admin grants the rights in another browser; the teacher's waiting page, still open, moves to the admin
+  // home by itself: nobody types /admin.
+  await page.goto("/account");
+  const headContext = await browser.newContext({ baseURL });
+  await headContext.addCookies(head.cookies);
+  const headPage = await headContext.newPage();
+  await headPage.goto("/admin/accounts?xem=xin-quyen");
+  const request = headPage
+    .getByRole("listitem")
+    .filter({ hasText: teacherName })
+    .filter({ has: headPage.getByRole("button", { name: "Cấp quyền quản trị" }) });
+  await request.getByRole("button", { name: "Cấp quyền quản trị" }).click();
+  await expect(request).toHaveCount(0, { timeout: 30_000 });
+  const granted = await db.from("profiles").select("role, status").eq("id", teacher.id).single();
+  expect(granted.data).toEqual({ role: "admin", status: "active" });
+  await headContext.close();
+
+  await expect(page).toHaveURL(/\/admin$/, { timeout: 45_000 });
+  await expect(page.getByRole("heading", { level: 1, name: "Tổng quan" })).toBeVisible();
 });
 
 test("a student edits a work on show: it stays as it was until an admin accepts the edit", async ({
@@ -216,7 +271,7 @@ test("a student edits a work on show: it stays as it was until an admin accepts 
 
   // On show the way every work gets there: an admin approves it (seeding it as approved would skip the cache refresh).
   await context.addCookies(admin.cookies);
-  await page.goto("/admin");
+  await page.goto("/admin/review");
   const approve = page.getByRole("form", { name: `Duyệt tranh ${title}` });
   await approve.getByRole("button", { name: "Duyệt" }).click();
   await expect(approve).toHaveCount(0, { timeout: 60_000 });
@@ -250,9 +305,9 @@ test("a student edits a work on show: it stays as it was until an admin accepts 
   await context.clearCookies();
   await visitorSees(title);
 
-  // The admin accepts it from the list of edits on /admin.
+  // The admin accepts it from the list of edits on /admin/review.
   await context.addCookies(admin.cookies);
-  await page.goto("/admin");
+  await page.goto("/admin/review");
   const review = page.getByRole("form", { name: `Duyệt bản sửa ${edited}` });
   await review.getByRole("button", { name: "Duyệt bản sửa" }).click();
   await expect(review).toHaveCount(0, { timeout: 30_000 });

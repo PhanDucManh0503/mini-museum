@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { requireProfile } from "@/lib/auth/session";
+import { requireStudentCorner } from "@/lib/auth/session";
 import { avatarOf, formatAvatar } from "@/lib/profile/fields";
 import { ProfileForm } from "./profile-form";
 
@@ -11,10 +11,10 @@ export const instant = false;
 
 /** P2.3: a student edits their avatar, display name and bio. Name and bio changes wait for a teacher. */
 export default async function EditProfilePage() {
-  const profile = await requireProfile("/account/profile");
+  const profile = await requireStudentCorner("/account/profile");
 
   return (
-    <div className="mx-auto max-w-lg px-4 py-12 sm:py-16">
+    <div className="mx-auto max-w-lg px-4 py-8 sm:py-10">
       <p className="text-sm">
         <Link href="/account" className="text-ink-soft underline underline-offset-2 hover:text-ink">
           ← Tài khoản

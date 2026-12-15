@@ -4,7 +4,7 @@ import { aiProvider } from "@/lib/ai";
 import { canEdit } from "@/lib/artworks/editing";
 import { OWNER_STATUS } from "@/lib/artworks/owner-status";
 import { getMyArtwork, listFandoms } from "@/lib/artworks/repository";
-import { requireProfile } from "@/lib/auth/session";
+import { requireStudentCorner } from "@/lib/auth/session";
 import { CancelEdit } from "./cancel-edit";
 import { EditForm } from "./edit-form";
 
@@ -23,7 +23,7 @@ export const instant = false;
  */
 export default async function EditArtworkPage({ params }: PageProps<"/account/artworks/[code]/edit">) {
   const { code } = await params;
-  const profile = await requireProfile(`/account/artworks/${code}/edit`);
+  const profile = await requireStudentCorner(`/account/artworks/${code}/edit`);
   const work = await getMyArtwork(code);
   // A work on show: start from the edit last sent (waiting, or refused so the student can fix it), else from the work.
   const edit = work?.status === "approved" ? work.edit : null;
@@ -40,7 +40,7 @@ export default async function EditArtworkPage({ params }: PageProps<"/account/ar
   }
 
   return (
-    <div className="mx-auto max-w-lg px-4 py-12 sm:py-16">
+    <div className="mx-auto max-w-lg px-4 py-8 sm:py-10">
       <p className="text-sm">
         <Link href="/account/artworks" className="text-ink-soft underline underline-offset-2 hover:text-ink">
           ← Tác phẩm của tôi

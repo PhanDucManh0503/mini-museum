@@ -5,7 +5,7 @@ import { OWNER_STATUS } from "@/lib/artworks/owner-status";
 import { removalKind } from "@/lib/artworks/removal";
 import { listMyArtworks } from "@/lib/artworks/repository";
 import { themeLabel } from "@/lib/artworks/schema";
-import { requireProfile } from "@/lib/auth/session";
+import { requireStudentCorner } from "@/lib/auth/session";
 import { RemovalControls } from "./removal-controls";
 
 export const metadata: Metadata = { title: "Tác phẩm của tôi", robots: { index: false } };
@@ -28,12 +28,12 @@ const DATE = new Intl.DateTimeFormat("vi-VN", { day: "numeric", month: "numeric"
  * where an edit of a work on show stands; P2.7: delete a work never shown, or ask for one on show to be taken down.
  */
 export default async function MyArtworksPage() {
-  const profile = await requireProfile("/account/artworks");
+  const profile = await requireStudentCorner("/account/artworks");
   const works = await listMyArtworks();
   const canPost = profile.status === "active";
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-12 sm:py-16">
+    <div className="mx-auto max-w-2xl px-4 py-8 sm:py-10">
       <p className="text-sm">
         <Link href="/account" className="text-ink-soft underline underline-offset-2 hover:text-ink">
           ← Tài khoản
