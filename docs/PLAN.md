@@ -21,36 +21,75 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
 3. Cần một hàm mà việc khác đang làm: thống nhất tên hàm và kiểu dữ liệu trước, tạm dùng dữ liệu mẫu, không ngồi chờ.
 4. Họp nhanh mỗi tuần (15 phút): xong gì, kẹt gì, tuần tới nhận việc nào; cập nhật file này.
 
-**Tiến độ chung** (14/12/2026)
+**Tiến độ chung** (15/12/2026)
 
 | Giai đoạn | Nội dung | Trạng thái |
 |---|---|---|
-| 1 | Website triển lãm, mã QR, tour | Gần xong: 37 tranh, tour, nhãn QR, tiếng Anh, bộ màu mới. Còn tên người vẽ và giấy đồng ý (D3), giáo viên duyệt tour (P1.2), thuyết minh lịch sử (D4, P1.3), deploy (P1.9) |
-| DB | Cơ sở dữ liệu Supabase | Gần xong: 8 bảng, RLS, 3 kho ảnh, keep-alive, dọn tranh bỏ dở. Có lệnh chép 37 tranh vào Supabase (DB.6 bước 1). Còn chép trên project thật, bỏ `catalog.json` (DB.5, DB.6 bước 2), thử sao lưu trên project thật (DB.7) |
+| 1 | Website triển lãm, mã QR, tour | Gần xong: 37 tranh, tour, nhãn QR, tiếng Anh, bộ màu mới; đã deploy (P1.9). Còn tên người vẽ và giấy đồng ý (D3), giáo viên duyệt tour (P1.2), thuyết minh lịch sử (D4, P1.3), thử link và QR thật (P1.4, P1.5) |
+| DB | Cơ sở dữ liệu Supabase | Gần xong: 8 bảng, RLS, 3 kho ảnh, keep-alive, dọn tranh bỏ dở; schema tự lên project thật (DB.10); 37 tranh đã chép vào project thật (DB.6 bước 1); sao lưu mỗi đêm đã chạy (DB.7). Còn bỏ `catalog.json` (DB.5, DB.6 bước 2), thử khôi phục bản sao lưu (DB.7), xem lịch keep-alive chạy thật (DB.8) |
 | 2 | Tài khoản học sinh, đăng tranh chờ duyệt | Gần xong: đăng nhập, hồ sơ, đăng/sửa tranh (cả tranh đã duyệt, P2.11), căn ảnh, xin gỡ, báo cáo. Còn duyệt bản quy định (P2.2) |
 | 3 | Khu quản trị | Xong: duyệt, tranh đã đăng, tài khoản, tour, thuyết minh, báo cáo, thống kê, trợ lý; test e2e admin duyệt và ẩn tranh (P3.10) |
 | 4 | Tích hợp AI | Xong phần chính: kiểm tranh, gợi ý khi đăng, sửa lời giới thiệu, dịch, giọng đọc, trợ lý. Còn tranh tương tự (P4.8, chưa quyết làm) |
-| 5 | Thử nghiệm với học sinh | Chưa bắt đầu: cần deploy (P1.9) và bản quy định đã duyệt (P2.2) |
+| 5 | Thử nghiệm với học sinh | Chưa bắt đầu: đã deploy; còn thử các luồng cần đăng nhập trên bản thật ([việc của Mạnh](#việc-của-mạnh)) và bản quy định đã duyệt (P2.2) |
 | 3D | Phòng tranh 3D | Xong bản dùng được: sảnh và 4 khu, tham quan nhiều người (3D.12), tour nhóm chỉ giáo viên dẫn (3D.13). Học sinh tự thu âm giới thiệu tranh (3D.7). Còn đo và thử trên điện thoại thật (3D.1, 3D.2, cả lớp cùng lúc) |
 | QV | Quá trình vẽ | Đã có trong triển lãm (1 tranh) và trong form đăng tranh: học sinh thêm tới 5 ảnh, tự căn khớp, lưu và lên triển lãm khi duyệt (QV.3, QV.4, QV.6). Admin xem các bước khi duyệt (QV.5). Còn thử trên điện thoại thật (QV.7) |
 
-**Còn lại** (14/12/2026). Chi tiết ở từng mục bên dưới.
+**Còn lại** (15/12/2026). Chi tiết ở từng mục bên dưới.
 
-- **Việc tay của Mạnh (giữ Supabase, Vercel):** thêm secret `SUPABASE_DB_URL` vào repo (một lần, DB.10) rồi bấm chạy
-  workflow "Database schema": từ đó `schema.sql` tự lên project thật sau mỗi lần CI trên `main` xanh (chưa chạy thì học
-  sinh không gửi được tranh: thiếu cột, hàm mới của P2.11, DB.6, 3D.13, QV.4, 3D.7); rồi `npm run import:supabase` (thử `-- --dry-run` trước) để chép 37
-  tranh; trên Vercel đặt `GEMINI_API_KEY`, `CRON_SECRET`, `NEXT_PUBLIC_SITE_URL` cùng các khóa Supabase rồi deploy lại
-  (P1.9, DB.8, P4.1); gỡ chặn deploy commit của người khác ([DEPLOY-VERCEL.md](DEPLOY-VERCEL.md)); bật "Require status
-  checks" cho `main` (P1.8); thêm secret `BACKUP_PASSPHRASE` cho sao lưu (DB.7).
+- **Đã xong trên bản thật (14–15/12/2026):** deploy https://trien-lam-tranh-thcs.vercel.app (gồm commit của người
+  khác); `schema.sql` tự lên project thật (DB.10); 37 tranh chép vào Supabase, ảnh lấy từ kho Supabase (DB.6 bước 1);
+  sao lưu mỗi đêm chạy được (DB.7). Đã thử không cần đăng nhập: các trang chính, mã sai trả 404, quá trình vẽ, phòng 3D
+  hai người cùng xem (realtime), nút EN, `/account` và `/admin` chuyển sang đăng nhập Google.
+- **Việc của Mạnh:** [danh sách bên dưới](#việc-của-mạnh): thử các luồng cần đăng nhập, khôi phục sao lưu, lịch cron,
+  bật kiểm tra bắt buộc cho `main`.
 - **Cần giáo viên, nhà trường:** tên người vẽ và giấy đồng ý của phụ huynh (D3, D5); ai duyệt thuyết minh lịch sử (D4,
   rồi P1.3); duyệt tour (P1.2) và bản quy định (P2.2); Gmail giữ vai trò `super_admin` và email liên hệ
   (`CONTACT_EMAIL`, P2.2).
 - **Thử bằng tay:** dán link vào Zalo, Facebook (P1.4); in nhãn A4 và quét QR (P1.5); điện thoại thật cho trang web,
   phòng 3D, căn ảnh, thu âm (P1.10, 3D.2, QV.7); tham quan và tour nhóm với cả lớp cùng lúc (3D.12, 3D.13).
-- **Việc code còn mở:** bỏ `catalog.json` sau khi đã chép tranh trên project thật (DB.5, DB.6 bước 2); đổi ảnh quá
+- **Việc code còn mở:** bỏ `catalog.json` (DB.5, DB.6 bước 2; project thật đã chép xong nên làm được); đổi ảnh quá
   trình vẽ và bản thu âm của tranh đang trưng bày (QV.3, 3D.7; nên chờ lớp thử nghiệm xem có cần không); tranh tương tự
   (P4.8, chưa quyết làm).
 - **Sau đó:** thử nghiệm với một lớp (P5).
+
+### Việc của Mạnh
+
+Soạn 15/12/2026, theo thứ tự nên làm. Mạnh giữ tài khoản Supabase, Vercel và quyền chủ repo; xong mục nào thì đánh
+`[x]` và ghi ngắn kết quả (lỗi gặp thì ghi lại để sửa).
+
+- [ ] **M1. Bật kiểm tra bắt buộc cho `main` (P1.8):** GitHub → Settings → Rules → ruleset của `main` (đang chặn xoá
+  và force-push) → thêm "Require status checks to pass", chọn hai job "Lint, typecheck, tests, build" và "Posting and
+  reviewing with Supabase". Từ đó commit làm đỏ CI không vào được `main`.
+- [ ] **M2. Chọn tài khoản `super_admin`:** tạm dùng Gmail của Mạnh để thử (đổi sang Gmail nhà trường chọn sau, P2.2).
+  Đăng nhập bản thật một lần, rồi trong SQL Editor chạy lệnh `update public.profiles set role = 'super_admin' …` ghi ở
+  mục D5 bên dưới. Xem `/admin/labels`: nếu báo "Mã QR đang trỏ về … Hãy chốt tên miền" thì `NEXT_PUBLIC_SITE_URL`
+  chưa đặt trên Vercel.
+- [ ] **M3. Thử luồng học sinh trên điện thoại** (một Gmail khác, chưa phải admin): đăng một tranh có căn ảnh, 2 ảnh
+  quá trình vẽ và một bản thu âm; sửa tên khi tranh đang chờ duyệt; làm lại ảnh quá trình, thu bản mới; rời trang rồi
+  quay lại thì form mở lại như mới.
+- [ ] **M4. Thử luồng admin:** ở `/admin` xem ô AI dưới tranh (không có ô AI thì `GEMINI_API_KEY` chưa chạy), xem ảnh
+  quá trình, nghe bản thu; duyệt → tranh lên `/gallery` và phòng 3D trong vài giây; ẩn → link tranh ra trang "không
+  trưng bày". Rồi với tranh đã duyệt: học sinh gửi bản sửa có ảnh mới, huỷ, gửi lại; admin xem bảng Trước/Sau và ô AI
+  của ảnh mới, rồi duyệt. Thử thêm "Không nhận" (bắt buộc lời nhắn) và trang báo cáo (người xem báo một tranh, admin
+  đóng báo cáo).
+- [ ] **M5. Thử tour nhóm (3D.13):** tài khoản giáo viên bấm "Dẫn nhóm" trong phòng 3D, một điện thoại khác (không đăng
+  nhập) nhập mã rồi đi theo; tài khoản học sinh thì không thấy nút "Dẫn nhóm".
+- [ ] **M6. Khôi phục sao lưu (DB.7):** tải artifact mới nhất của workflow "Database backup", giải mã bằng
+  `BACKUP_PASSPHRASE`, khôi phục vào một Postgres tạm hoặc project Supabase trống theo [cách
+  khôi phục](DATABASE.md#sao-lưu-db7), đếm số dòng bảng `artworks` (khoảng 37 cộng tranh thử). Cất passphrase ở một
+  chỗ ngoài GitHub.
+- [ ] **M7. Lịch cron (DB.8, DB.9):** Vercel → Settings → Cron Jobs: `/api/keep-alive` và `/api/clean-drafts` có lần
+  chạy thành công (200, không phải 401). 401 nghĩa là chưa đặt `CRON_SECRET` trên Vercel.
+- [ ] **M8. Link và QR thật (P1.4, P1.5):** dán link một tranh vào Zalo và Facebook (có ảnh và tên tranh); in một trang
+  nhãn A4 từ `/admin/labels`, quét bằng 2 loại điện thoại qua 4G.
+- [ ] **M9. Điện thoại thật (P1.10, 3D.2, QV.7):** một máy Android tầm trung và một iPhone: trang chủ, triển lãm, phòng
+  3D (đi lại, mở tranh, giọng đọc), thu âm trên iPhone (Safari ghi MP4), căn ảnh khi chụp tranh trên bàn. Ghi lại máy
+  nào giật hay lỗi.
+- [ ] **M10. Gặp giáo viên, nhà trường:** tên người vẽ và giấy đồng ý (D3, D5); người duyệt thuyết minh lịch sử (D4);
+  duyệt tour (P1.2) và bản quy định (P2.2, bản nháp 5 ở `/rules`); Gmail `super_admin` chính thức và `CONTACT_EMAIL`;
+  chọn một lớp thử nghiệm (P5).
+- [ ] **M11. Chi phí (X3):** cuối tháng xem mức dùng của Vercel, Supabase (dung lượng kho ảnh, băng thông) và Gemini;
+  ghi vào X3.
 
 ---
 
@@ -193,7 +232,9 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     (`npm run start`; test lỗi thì tải báo cáo lên Artifacts). Push mới hủy lần chạy cũ cùng nhánh. Build không cần
     khóa Supabase. Deploy vẫn do Vercel, không qua workflow này.
   - Còn: bật "Require status checks" cho nhánh `main` trên GitHub (chủ repo bật).
-- [ ] **P1.9. Deploy lên Vercel** và đặt `NEXT_PUBLIC_SITE_URL`. Cần: D1, D2.
+- [x] **P1.9. Deploy lên Vercel** và đặt `NEXT_PUBLIC_SITE_URL`. Cần: D1, D2.
+  - Xong (14/12/2026): Vercel deploy mỗi commit trên `main`, kể cả của người khác. Còn: xem `/admin/labels` để chắc
+    `NEXT_PUBLIC_SITE_URL` đã đặt trước khi in (M2), thử qua 4G (M8).
   - Xong khi: mở được trên điện thoại bằng 4G (không chung Wi-Fi), QR trỏ đúng tên miền thật.
   - Đã có bản https://trien-lam-tranh-thcs.vercel.app trong tài khoản Hobby của Mạnh. Hobby chỉ deploy commit của chủ
     tài khoản với repo private, nên commit của người khác bị chặn ("Deployment was blocked"). Cần chọn: chủ tài khoản
@@ -280,8 +321,7 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     `/admin/artworks` hiện tranh đã chép như tranh khác (người vẽ "Ẩn danh (nhập từ Drive)").
   - Test: job Supabase của CI chạy script hai lần (lần hai không chép gì) rồi luồng e2e `imported` (người xem nhận bản
     trong Supabase; admin ẩn → link hiện thông báo dù `catalog.json` ghi đã duyệt; hiện lại tạo ảnh từ ảnh gốc đã chép).
-  - **Cần làm trên project thật (Mạnh):** chạy lại `supabase/schema.sql`, rồi `npm run import:supabase` với khoá của
-    project (`-- --dry-run` để xem trước), xem `/gallery` đủ 37 tranh.
+  - Trên project thật (15/12/2026): đã chép; `/gallery` bản thật có 37 tranh, ảnh lấy từ kho Supabase.
   - Còn (bước 2): `import:drive` ghi thẳng vào Supabase; bỏ `catalog.json`, `public/artworks/` và tour viết sẵn trong
     `catalog.ts`; e2e thường cần dữ liệu khác thay `catalog.json`.
   - Cùng QV.4 (14/12/2026): lệnh chép mang theo ảnh quá trình vẽ của tranh trong catalog (`n6c2go`, 3 ảnh) như khi duyệt:
@@ -291,14 +331,14 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Đã làm (15/12/2026): gói Free không có bản sao lưu tải về, nên dùng workflow `.github/workflows/backup.yml`: 2 giờ
     sáng mỗi ngày `pg_dump` dữ liệu (`public`, `auth.users`, `auth.identities`), mã hoá gpg (repo công khai), lưu
     artifact 90 ngày ([cách khôi phục](DATABASE.md#sao-lưu-db7)). Đã thử cả vòng trên Postgres tạm.
-  - Còn: Mạnh thêm secret `BACKUP_PASSPHRASE` (cất thêm một bản ngoài GitHub), bấm chạy một lần, thử khôi phục vào
-    project trống. Ảnh trong Storage chưa được sao lưu.
+  - Trên project thật (14/12/2026): đã có secret, chạy tay một lần thành công (artifact 8 KB).
+  - Còn: thử khôi phục vào project trống (M6). Ảnh trong Storage chưa được sao lưu.
 - [ ] **DB.8. Không để project ngủ:** gói miễn phí tự tạm dừng sau 7 ngày không ai truy cập, làm mã QR đã in không mở
   được. Nâng gói Pro trong thời gian triển lãm hoặc đặt lịch gọi định kỳ.
   - Đã có (13/12/2026): `vercel.json` đặt lịch Vercel gọi `/api/keep-alive` mỗi ngày (một truy vấn nhỏ
     `get_public_profile` với mã rỗng; chỉ nhận lời gọi có `CRON_SECRET`). Đã thử truy vấn trên project thật.
-  - Còn: thêm `CRON_SECRET` trên Vercel, deploy, xem lịch chạy trong Settings → Cron Jobs ([hướng
-    dẫn](DEPLOY-VERCEL.md)).
+  - Còn: đã deploy (15/12/2026); xem lịch chạy thật trong Settings → Cron Jobs, chắc `CRON_SECRET` đã đặt (M7,
+    [hướng dẫn](DEPLOY-VERCEL.md)).
 - [x] **DB.9** · _nhantrnh_ · **Dọn tranh bỏ dở:** tranh `pending` mà sau 24 giờ vẫn chưa có ảnh (`original_path`
   trống: học sinh tắt máy giữa lúc tải lên) thì xoá, bằng `pg_cron` của Supabase (phải bật trong Dashboard) hoặc Vercel
   Cron. Chưa gấp: tranh bỏ dở không hiện ở đâu và không có file trong kho. Cần: P2.4.
@@ -1002,6 +1042,8 @@ vẽ.
 ## Việc làm xuyên suốt
 
 - [ ] **X1.** Mỗi thay đổi lớn đi qua PR, người kia review, CI xanh mới merge.
+  - Thực tế (14–15/12/2026): nhiều việc đã đẩy thẳng lên `main` rồi để CI kiểm. Cần thống nhất lại; bật kiểm tra bắt
+    buộc (M1) để ít nhất `main` không nhận commit làm đỏ CI.
 - [x] **X2.** Kiểm tra truy cập: ảnh có mô tả thay thế, dùng được bằng bàn phím, độ tương phản chữ đủ đọc.
   - Đã làm (12/12/2026): quét bằng axe (WCAG 2.2 AA) các trang chính trên máy tính và điện thoại, và phòng 3D. Đã sửa:
     link chủ đề chỉ khác chữ xung quanh ở màu (thêm gạch chân); khung 3D thêm `role="img"`; dòng "Máy chưa có giọng
