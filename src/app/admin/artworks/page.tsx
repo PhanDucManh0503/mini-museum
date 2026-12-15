@@ -1,7 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/admin/access";
-import { loadWorks, parseWorkSearch, parseWorkView, REMOVAL_VIEW, WORK_VIEWS, type AdminWork } from "@/lib/admin/works/read";
+import {
+  loadWorks,
+  parseWorkSearch,
+  parseWorkView,
+  REMOVAL_VIEW,
+  WORK_VIEWS,
+  WORKS_PAGE_SIZE,
+  type AdminWork,
+} from "@/lib/admin/works/read";
+import { pageCount, parsePage } from "@/lib/admin/paging";
+import { Pager } from "../pager";
 import { mediumLabel, themeLabel } from "@/lib/artworks/schema";
 import { day } from "@/lib/admin/format";
 import { WorkControls } from "./work-controls";
@@ -19,13 +29,15 @@ export const instant = false;
 export default async function WorksPage({
   searchParams,
 }: {
-  searchParams: Promise<{ trang_thai?: string | string[]; q?: string | string[] }>;
+  searchParams: Promise<{ trang_thai?: string | string[]; q?: string | string[]; trang?: string | string[] }>;
 }) {
   await requireAdmin("/admin/artworks");
   const params = await searchParams;
   const view = parseWorkView(params.trang_thai);
   const search = parseWorkSearch(params.q);
-  const { works, counts } = await loadWorks(view, search);
+  const page = parsePage(params.trang);
+  const { works, counts, total } = await loadWorks(view, search, page);
+  const pages = pageCount(total, WORKS_PAGE_SIZE);
   const removals = counts[REMOVAL_VIEW.id];
   const typed = typeof params.q === "string" ? params.q : "";
 
@@ -91,7 +103,7 @@ export default async function WorksPage({
         </p>
       )}
 
-      {works.length === 0 ? (
+      {total === 0 ? (
         <p className="mt-6 text-ink-soft">
           {search
             ? "Không tìm thấy tranh nào."
@@ -100,11 +112,21 @@ export default async function WorksPage({
               : "Không có tranh nào ở đây."}
         </p>
       ) : (
-        <ul className="mt-6 space-y-4">
-          {works.map((w) => (
-            <WorkCard key={w.id} work={w} />
-          ))}
-        </ul>
+        <>
+          <ul className="mt-6 space-y-4">
+            {works.map((w) => (
+              <WorkCard key={w.id} work={w} />
+            ))}
+          </ul>
+          <Pager
+            base="/admin/artworks"
+            query={{ trang_thai: view, q: typed || undefined }}
+            page={page}
+            pages={pages}
+            total={total}
+            size={WORKS_PAGE_SIZE}
+          />
+        </>
       )}
     </div>
   );

@@ -133,7 +133,7 @@ export function alerts(stats: DbStats, { removals = null, reports = null, edits 
       tone: budgetTone(spent),
       title: `Chi phí AI tháng này ${usd(spent)}`,
       detail: `${Math.round((spent / AI_BUDGET_USD) * 100)}% ngân sách ${AI_BUDGET_USD} USD/tháng.`,
-      href: "/admin#overview",
+      href: "/admin#numbers",
       action: "Xem chi phí",
     });
   }

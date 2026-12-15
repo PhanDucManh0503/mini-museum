@@ -1,3 +1,4 @@
+import { pageRange } from "@/lib/admin/paging";
 import { serverSupabase } from "@/lib/supabase/server";
 import { loadNotes, type AiNote } from "./ai";
 import { processPaths } from "@/lib/artworks/process";
@@ -36,8 +37,8 @@ export type QueueItem = {
 
 /** How long the queue's picture links work. The originals stay private: a link is made for each page load. */
 const LINK_SECONDS = 600;
-/** The oldest first; more than this at once is unlikely for one school, and the next ones show after a decision. */
-const QUEUE_SIZE = 30;
+/** Works per page of the queue, oldest first; each card is tall (picture, process, AI note). */
+export const QUEUE_PAGE_SIZE = 10;
 
 type QueueRow = {
   id: string;
@@ -56,25 +57,28 @@ type QueueRow = {
   owner: { display_name: string; public_code: string } | null;
 };
 
-/** Works waiting for review, oldest first, each with a short-lived link to its original. */
-export async function loadQueue(): Promise<QueueItem[]> {
+/** One page of the works waiting for review, oldest first, each with a short-lived link to its original. */
+export async function loadQueue(page = 1): Promise<{ items: QueueItem[]; total: number }> {
   const supabase = await serverSupabase();
-  if (!supabase) return [];
-  const { data, error } = await supabase
+  if (!supabase) return { items: [], total: 0 };
+  const [from, to] = pageRange(page, QUEUE_PAGE_SIZE);
+  const { data, error, count } = await supabase
     .from("artworks")
     .select(
       "id, code, title, theme, medium, fandom, description, original_path, process_steps, audio_path, image_width, " +
         "image_height, submitted_at, " +
         "owner:profiles!owner_id(display_name, public_code)",
+      { count: "exact" },
     )
     .eq("status", "pending")
     .not("original_path", "is", null)
     .order("submitted_at", { ascending: true })
-    .limit(QUEUE_SIZE)
+    .range(from, to)
     .overrideTypes<QueueRow[], { merge: false }>();
   if (error) throw new Error(`Could not read the review queue: ${error.message}`);
   const rows = data ?? [];
-  if (rows.length === 0) return [];
+  const total = count ?? rows.length;
+  if (rows.length === 0) return { items: [], total };
 
   const steps = new Map(rows.map((r) => [r.id, processPaths(r.original_path, r.process_steps)]));
   const { data: links, error: linkError } = await supabase.storage
@@ -90,7 +94,7 @@ export async function loadQueue(): Promise<QueueItem[]> {
     rows.map((r) => ({ id: r.id, originalPath: r.original_path })),
   );
 
-  return rows.map((r) => ({
+  const items = rows.map((r) => ({
     id: r.id,
     code: r.code,
     title: r.title,
@@ -107,6 +111,7 @@ export async function loadQueue(): Promise<QueueItem[]> {
     voiceUrl: r.audio_path ? (linkOf.get(r.audio_path) ?? null) : null,
     aiNote: notes.get(r.id) ?? null,
   }));
+  return { items, total };
 }
 
 /** Every step or none: a process with a step missing would mislead more than no process at all. */

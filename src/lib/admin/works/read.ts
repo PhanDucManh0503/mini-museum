@@ -1,3 +1,4 @@
+import { pageRange } from "@/lib/admin/paging";
 import { publicImageUrl } from "@/lib/artworks/published";
 import type { MediumId, ThemeId } from "@/lib/artworks/schema";
 import { serverSupabase, supabaseConfig } from "@/lib/supabase/server";
@@ -81,7 +82,8 @@ type Row = {
   owner: { display_name: string; public_code: string } | null;
 };
 
-const PAGE_SIZE = 60;
+/** Works per page of the admin list. */
+export const WORKS_PAGE_SIZE = 20;
 
 /** The removal requests still waiting for an admin, for "Việc cần làm". Null when they cannot be read. */
 export async function readRemovalRequests(
@@ -110,11 +112,12 @@ export async function readRemovalRequests(
 export async function loadWorks(
   view: WorkView,
   search: ReturnType<typeof parseWorkSearch>,
-): Promise<{ works: AdminWork[]; counts: Record<WorkView, number> }> {
+  page = 1,
+): Promise<{ works: AdminWork[]; counts: Record<WorkView, number>; total: number }> {
   const supabase = await serverSupabase();
   const config = supabaseConfig();
   const counts = Object.fromEntries(WORK_VIEWS.map((s) => [s.id, 0])) as Record<WorkView, number>;
-  if (!supabase || !config) return { works: [], counts };
+  if (!supabase || !config) return { works: [], counts, total: 0 };
 
   // Abandoned drafts (no picture yet) are not works; DB.9 cleans them up.
   let query = supabase
@@ -122,6 +125,7 @@ export async function loadWorks(
     .select(
       "id, code, title, theme, medium, fandom, description, status, review_note, submitted_at, removal_requested_at, " +
         "original_path, texture_path, artist_name, owner:profiles!owner_id(display_name, public_code)",
+      { count: "exact" },
     )
     .not("original_path", "is", null);
   const removals = view === REMOVAL_VIEW.id && !(search && "code" in search);
@@ -136,8 +140,9 @@ export async function loadWorks(
   const ordered = removals
     ? query.order("removal_requested_at", { ascending: true })
     : query.order("submitted_at", { ascending: false });
-  const [{ data, error }, removalCount, ...countResults] = await Promise.all([
-    ordered.limit(PAGE_SIZE).overrideTypes<Row[], { merge: false }>(),
+  const [from, to] = pageRange(page, WORKS_PAGE_SIZE);
+  const [{ data, error, count }, removalCount, ...countResults] = await Promise.all([
+    ordered.range(from, to).overrideTypes<Row[], { merge: false }>(),
     readRemovalRequests(supabase),
     ...WORK_STATUSES.map((s) =>
       supabase
@@ -179,5 +184,5 @@ export async function loadWorks(
     artistName: r.artist_name,
     thumbUrl: r.texture_path ? publicImageUrl(config.url, r.texture_path) : (links.get(r.original_path) ?? null),
   }));
-  return { works, counts };
+  return { works, counts, total: count ?? works.length };
 }

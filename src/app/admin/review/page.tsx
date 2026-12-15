@@ -4,7 +4,9 @@ import { connection } from "next/server";
 import { requireAdmin } from "@/lib/admin/access";
 import { dayTime, waited } from "@/lib/admin/format";
 import { loadEditQueue, type EditDetails, type EditItem } from "@/lib/admin/edits/read";
-import { loadQueue, type QueueItem } from "@/lib/admin/review/read";
+import { loadQueue, QUEUE_PAGE_SIZE, type QueueItem } from "@/lib/admin/review/read";
+import { pageCount, parsePage } from "@/lib/admin/paging";
+import { Pager } from "../pager";
 import { WAIT_LEGEND, waitTone } from "@/lib/admin/stats/thresholds";
 import { aiProvider } from "@/lib/ai";
 import { mediumLabel, themeLabel } from "@/lib/artworks/schema";
@@ -26,9 +28,10 @@ export const instant = false;
  * them and links here. Only for active admin accounts (src/proxy.ts and src/lib/admin/access.ts); organisers' page,
  * so Vietnamese only.
  */
-export default async function ReviewPage() {
+export default async function ReviewPage({ searchParams }: { searchParams: Promise<{ trang?: string | string[] }> }) {
   await requireAdmin("/admin/review");
-  const [queue, edits] = await Promise.all([loadQueue(), loadEditQueue()]);
+  const page = parsePage((await searchParams).trang);
+  const [{ items: queue, total }, edits] = await Promise.all([loadQueue(page), loadEditQueue()]);
   const aiOn = aiProvider() !== null;
   // How long each work has waited is counted from this request's time, never from a prerendered one.
   await connection();
@@ -43,11 +46,11 @@ export default async function ReviewPage() {
 
       <Section
         id="queue"
-        title={`Chờ duyệt${queue.length > 0 ? ` (${queue.length})` : ""}`}
+        title={`Chờ duyệt${total > 0 ? ` (${total})` : ""}`}
         lead="Tranh gửi trước đứng trước. Báo cáo của người xem ở trang Báo cáo."
       >
         <ActionNotices>
-          {queue.length === 0 ? (
+          {total === 0 ? (
             <p className="text-ink-soft">Không có tranh nào đang chờ duyệt.</p>
           ) : (
             <>
@@ -57,6 +60,14 @@ export default async function ReviewPage() {
                   <QueueCard key={item.id} item={item} aiOn={aiOn} now={now} />
                 ))}
               </ol>
+              <Pager
+                base="/admin/review"
+                hash="queue"
+                page={page}
+                pages={pageCount(total, QUEUE_PAGE_SIZE)}
+                total={total}
+                size={QUEUE_PAGE_SIZE}
+              />
             </>
           )}
         </ActionNotices>
