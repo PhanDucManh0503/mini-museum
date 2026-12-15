@@ -17,13 +17,13 @@ describe("what the admin assistant reads", () => {
   it("has what is waiting, each period of the statistics page, works on show, statuses, months and the guide", () => {
     expect(data.today).toBe("2026-12-13");
     expect(data.sections.map((s) => [s.id, s.href])).toEqual([
-      ["waiting", "/admin"],
-      ["period-7", "/admin/stats?ky=7"],
-      ["period-30", "/admin/stats?ky=30"],
-      ["period-90", "/admin/stats?ky=90"],
+      ["waiting", "/admin/review"],
+      ["period-7", "/admin?ky=7"],
+      ["period-30", "/admin?ky=30"],
+      ["period-90", "/admin?ky=90"],
       ["shown", "/admin/artworks"],
-      ["statuses", "/admin/stats"],
-      ["months", "/admin/stats"],
+      ["statuses", "/admin"],
+      ["months", "/admin"],
       ["guide", "/admin"],
     ]);
   });
@@ -110,8 +110,8 @@ describe("what is sent and what is shown", () => {
 
   it("links the sections an answer used, in the data's order, and ignores ids it does not know", () => {
     expect(sourcesOf(["months", "nope", "waiting", "months"], data)).toEqual([
-      { title: "Việc đang chờ admin", href: "/admin" },
-      { title: "Theo tháng, 12 tháng gần nhất", href: "/admin/stats" },
+      { title: "Việc đang chờ admin", href: "/admin/review" },
+      { title: "Theo tháng, 12 tháng gần nhất", href: "/admin" },
     ]);
   });
 });

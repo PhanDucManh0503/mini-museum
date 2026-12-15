@@ -40,7 +40,7 @@ describe("what needs doing", () => {
     expect(list).toEqual([
       expect.objectContaining({ id: "edits", tone: "bad", title: "1 bản sửa tranh đang trưng bày chờ duyệt" }),
     ]);
-    expect(list[0].href).toBe("/admin#edits");
+    expect(list[0].href).toBe("/admin/review#edits");
     expect(alerts(STATS, { edits: { count: 0, oldest: null } })).toEqual([]);
     expect(alerts(STATS, { edits: null })).toEqual([]);
   });

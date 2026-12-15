@@ -33,7 +33,7 @@ export default async function MyArtworksPage() {
   const canPost = profile.status === "active";
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-12 sm:py-16">
+    <div className="mx-auto max-w-2xl px-4 py-8 sm:py-10">
       <p className="text-sm">
         <Link href="/account" className="text-ink-soft underline underline-offset-2 hover:text-ink">
           ← Tài khoản

@@ -216,7 +216,7 @@ sequenceDiagram
   participant ORI as Storage originals
   participant PUB as Storage artworks
 
-  AD->>B: mở hàng chờ duyệt (/admin)
+  AD->>B: mở hàng chờ duyệt (/admin/review)
   B->>APP: danh sách tranh pending
   APP->>DB: kiểm tra vai trò admin, lấy tranh pending
   APP->>ORI: tạo link xem tạm 10 phút cho từng ảnh

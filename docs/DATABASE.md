@@ -170,7 +170,7 @@ Học sinh sửa tranh `approved` thì bản sửa chờ admin, tranh đang hi�
   Không nhận: bắt buộc lời nhắn, `status = 'rejected'`, bỏ đường dẫn ảnh mới. Ghi `audit_log` `approve_edit` /
   `reject_edit`. Tranh đã ẩn hay gỡ thì bản sửa không duyệt được (P0002).
 - `admin_list_edits()`: bản sửa đang chờ của tranh còn trưng bày, cũ nhất trước, kèm bản đang hiện và người vẽ; mục
-  "Bản sửa tranh đang trưng bày" ở `/admin` (`src/lib/admin/edits/`).
+  "Bản sửa tranh đang trưng bày" ở `/admin/review` (`src/lib/admin/edits/`).
 
 ## AI hỗ trợ duyệt (P4.3)
 

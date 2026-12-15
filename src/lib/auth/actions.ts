@@ -15,14 +15,15 @@ export async function signInWithGoogle(formData: FormData) {
   const supabase = await serverSupabase();
   if (!supabase) redirect("/login?error=config");
 
-  const next = safeNext(formData.get("next"));
+  // Empty when the sign-in page was opened without a page to return to: the callback then picks the person's home.
+  const next = safeNext(formData.get("next"), "");
   // Come back to the address the page was opened on (localhost in dev, the real domain in production).
   // It must be listed under Authentication → URL Configuration → Redirect URLs in Supabase.
   const origin = (await headers()).get("origin") ?? siteUrl();
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",
     options: {
-      redirectTo: `${origin}/auth/callback?next=${encodeURIComponent(next)}`,
+      redirectTo: `${origin}/auth/callback${next ? `?next=${encodeURIComponent(next)}` : ""}`,
       // Always show Google's account picker: on a shared school computer the last person's account
       // must not be reused silently.
       queryParams: { prompt: "select_account" },

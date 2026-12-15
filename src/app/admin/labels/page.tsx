@@ -4,7 +4,6 @@ import { PrintButton } from "@/components/print-button";
 import { requireAdmin } from "@/lib/admin/access";
 import { getExhibitionOrder } from "@/lib/artworks/repository";
 import { mediumLabel, themeLabel, type PublicArtwork } from "@/lib/artworks/schema";
-import { AdminNav } from "../admin-nav";
 
 export const metadata: Metadata = {
   title: "In nhãn tranh · Quản trị",
@@ -28,7 +27,6 @@ export default async function LabelsPage() {
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 print:m-0 print:max-w-none print:p-0">
       <div className="mb-8 space-y-3 print:hidden">
         <h1 className="font-display text-3xl font-bold">In nhãn tranh</h1>
-        <AdminNav current="/admin/labels" />
         <p className="max-w-2xl text-ink-soft">
           {entries.length} nhãn, 4 nhãn một tờ A4 ngang, cắt ra mỗi nhãn cỡ A6 (14,8 × 10,5 cm). Treo tranh với tâm tranh
           cao khoảng 1,45–1,5 m. Dán nhãn ở phía người xem đi tới trước, cách mép khung 5–10 cm, tâm nhãn cao khoảng

@@ -71,7 +71,8 @@ Soạn 15/12/2026, theo thứ tự nên làm. Mạnh giữ tài khoản Supabase
 - [ ] **M3. Thử luồng học sinh trên điện thoại** (một Gmail khác, chưa phải admin): đăng một tranh có căn ảnh, 2 ảnh
   quá trình vẽ và một bản thu âm; sửa tên khi tranh đang chờ duyệt; làm lại ảnh quá trình, thu bản mới; rời trang rồi
   quay lại thì form mở lại như mới.
-- [ ] **M4. Thử luồng admin:** ở `/admin` xem ô AI dưới tranh (không có ô AI thì `GEMINI_API_KEY` chưa chạy), xem ảnh
+- [ ] **M4. Thử luồng admin:** ở `/admin/review` xem ô AI dưới tranh
+  (không có ô AI thì `GEMINI_API_KEY` chưa chạy), xem ảnh
   quá trình, nghe bản thu; duyệt → tranh lên `/gallery` và phòng 3D trong vài giây; ẩn → link tranh ra trang "không
   trưng bày". Rồi với tranh đã duyệt: học sinh gửi bản sửa có ảnh mới, huỷ, gửi lại; admin xem bảng Trước/Sau và ô AI
   của ảnh mới, rồi duyệt. Thử thêm "Không nhận" (bắt buộc lời nhắn) và trang báo cáo (người xem báo một tranh, admin
@@ -693,6 +694,20 @@ mỗi việc đều thử trên tranh thật trước khi chốt.
 | Làm đẹp ảnh chụp bằng model sửa ảnh (Nano Banana 3, FLUX.2) | Không dùng lên tranh | Model vẽ lại cả nét và màu; chỉnh sáng, nắn thẳng bằng xử lý ảnh thông thường |
 | Hướng dẫn viên trò chuyện bằng giọng nói (Gemini Live, OpenAI Realtime) | Không làm | Học sinh nói chuyện với AI trả lời tự do, giọng các em bị ghi lại; dùng file thuyết minh tạo sẵn |
 
+- [x] **P3.11** · _nhantrnh_ · **Khu quản trị có khung và đường dẫn riêng:** admin và học sinh không còn chung giao
+  diện và chung `/account`. Cần: P3.1.
+  - Đã làm (15/12/2026): trang cho người xem và học sinh chuyển vào nhóm `src/app/(site)/` (đường dẫn giữ nguyên), khu
+    quản trị có khung riêng (`src/app/admin/layout.tsx`): thanh bên tối màu, menu chia nhóm (Tổng quan; Duyệt và xử lý;
+    Triển lãm; Công cụ), nút về trang triển lãm, tên admin và nút đăng xuất; không có header triển lãm.
+  - Đường dẫn: `/admin` là trang Tổng quan (dashboard của P3.9: việc cần làm, số liệu, biểu đồ; trước ở `/admin/stats`,
+    link cũ chuyển về đây kèm `?ky=`), hàng chờ duyệt và bản sửa chuyển sang `/admin/review`. "Việc cần làm" và trợ lý
+    trỏ theo đường dẫn mới.
+  - Đăng nhập xong mà không có trang đang chờ thì admin vào `/admin`, học sinh vào `/account`; link tên người trên
+    header của admin dẫn vào khu quản trị (`homeFor` trong `src/lib/auth/roles.ts`, có unit test). Học sinh có thanh
+    "Góc của em" trên mọi trang `/account` (trang của em, tác phẩm, đăng tranh, hồ sơ).
+  - `src/proxy.ts` chặn `/admin` trước khi vẽ: chưa đăng nhập thì sang `/login`, không phải admin thì 404 thật, nên menu
+    quản trị không tới tay học sinh. Luồng `reviewing` thêm bước: học sinh mở `/admin/review` thấy 404 không có menu,
+    admin mở `/admin` thấy khung riêng và đi tới Duyệt tranh từ menu. Chưa thử trên máy có Supabase: CI kiểm.
 - [x] **P4.1. Kết nối dịch vụ AI** (theo bảng chọn model ở trên) trong `src/lib/ai/`. Khóa API chỉ nằm ở máy chủ. Đặt
   giới hạn số lần gọi và theo dõi chi phí hằng tháng. Cần: D6.
   - Đã có code (12/12/2026): `checkUpload()` (xem P4.2). Có `GEMINI_API_KEY` thì dùng Gemini 3.5 Flash-Lite (gói miễn

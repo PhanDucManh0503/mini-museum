@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { signInWithGoogle } from "@/lib/auth/actions";
-import { getCurrentUserId, safeNext } from "@/lib/auth/session";
+import { homeFor } from "@/lib/auth/roles";
+import { getCurrentProfile, getCurrentUserId, safeNext } from "@/lib/auth/session";
 import { supabaseConfig } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Đăng nhập", robots: { index: false } };
@@ -19,8 +20,9 @@ const ERRORS: Record<string, string> = {
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const params = await searchParams;
-  const next = safeNext(params.next);
-  if (await getCurrentUserId()) redirect(next);
+  // Empty without a page to return to: after signing in, admins then land on /admin and students on /account.
+  const next = safeNext(params.next, "");
+  if (await getCurrentUserId()) redirect(next || homeFor(await getCurrentProfile()));
 
   const error = typeof params.error === "string" ? ERRORS[params.error] : undefined;
   const configured = supabaseConfig() !== null;

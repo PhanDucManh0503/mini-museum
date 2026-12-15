@@ -6,7 +6,6 @@ import { loadNarrationEditor, loadNarrationList } from "@/lib/admin/narration/re
 import { voiceAvailable } from "@/lib/ai";
 import { ArtworkCodeSchema } from "@/lib/artworks/schema";
 import { artworkPath } from "@/lib/site";
-import { AdminNav } from "../admin-nav";
 import { NarrationEditor } from "./narration-editor";
 import { NarrationList } from "./narration-list";
 
@@ -27,9 +26,8 @@ export default async function NarrationPage({ searchParams }: { searchParams: Pr
   const editor = code.success ? await loadNarrationEditor(code.data) : null;
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-12 sm:py-16">
+    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-8 sm:py-10">
       <h1 className="font-display text-3xl font-bold">Thuyết minh</h1>
-      <AdminNav current="/admin/narration" />
 
       {editor ? (
         <>

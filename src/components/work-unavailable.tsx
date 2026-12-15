@@ -4,7 +4,7 @@ import { T } from "@/components/i18n/t";
 import type { UnavailableReason } from "@/lib/artworks/page-status";
 
 /**
- * Shown for links and printed QR codes of works that were taken off display: by src/app/khong-trung-bay, where
+ * Shown for links and printed QR codes of works that were taken off display: by src/app/(site)/khong-trung-bay, where
  * src/proxy.ts sends them, and by the work's page itself if its cached data already says so.
  */
 export function WorkUnavailable({ reason }: { reason: UnavailableReason }) {

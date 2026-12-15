@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { avatarOf } from "@/lib/profile/fields";
 import { signOut } from "@/lib/auth/actions";
+import { isAdmin } from "@/lib/auth/roles";
 import { requireProfile } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Tài khoản", robots: { index: false } };
@@ -22,7 +23,8 @@ const STATUS: Record<string, { label: string; detail: string }> = {
 
 /**
  * The signed-in person's own page. Profile editing is /account/profile (P2.3), posting /account/artworks/new (P2.4),
- * their works /account/artworks (P2.5).
+ * their works /account/artworks (P2.5), all three in the tabs of layout.tsx. An admin who opens it is pointed to the
+ * admin area.
  */
 export default async function AccountPage() {
   const profile = await requireProfile("/account");
@@ -30,31 +32,31 @@ export default async function AccountPage() {
   const waiting = profile.pendingDisplayName !== null || profile.pendingBio !== null;
 
   return (
-    <div className="mx-auto max-w-lg px-4 py-12 sm:py-16">
+    <div className="mx-auto max-w-lg px-4 py-8 sm:py-10">
       <div className="flex items-center gap-4">
         <ProfileAvatar avatar={avatarOf(profile)} size={64} />
         <h1 className="font-display text-3xl font-bold">Xin chào, {profile.displayName}</h1>
       </div>
 
-      <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm">
-        {profile.status === "active" && (
-          <Link href="/account/artworks/new" className="font-semibold text-accent underline underline-offset-2">
-            Đăng tranh
+      {isAdmin(profile) && (
+        <p className="mt-6 rounded-xl bg-ink px-5 py-4 text-sm text-white">
+          Bạn là quản trị viên. Duyệt tranh, xem thống kê và quản lý triển lãm ở{" "}
+          <Link href="/admin" className="font-semibold underline underline-offset-2">
+            khu quản trị
           </Link>
-        )}
-        <Link href="/account/artworks" className="font-semibold text-accent underline underline-offset-2">
-          Tác phẩm của tôi
-        </Link>
-        <Link href="/account/profile" className="font-semibold text-accent underline underline-offset-2">
-          Sửa hồ sơ
-        </Link>
-        {/* Only confirmed accounts have a public page. */}
-        {profile.status === "active" && (
+          .
+        </p>
+      )}
+
+      {/* Posting, the works and the profile are the tabs above (account-tabs.tsx). Only confirmed accounts have a
+          public page. */}
+      {profile.status === "active" && (
+        <p className="mt-6 text-sm">
           <Link href={`/artists/${profile.publicCode}`} className="text-ink-soft underline underline-offset-2 hover:text-ink">
             Xem trang công khai của em
           </Link>
-        )}
-      </div>
+        </p>
+      )}
       {waiting && <p className="mt-2 text-sm text-ink-soft">Có thay đổi đang chờ giáo viên duyệt.</p>}
 
       <dl className="mt-8 rounded-xl border border-ink/10 bg-white/60 p-5">

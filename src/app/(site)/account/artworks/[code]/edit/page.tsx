@@ -40,7 +40,7 @@ export default async function EditArtworkPage({ params }: PageProps<"/account/ar
   }
 
   return (
-    <div className="mx-auto max-w-lg px-4 py-12 sm:py-16">
+    <div className="mx-auto max-w-lg px-4 py-8 sm:py-10">
       <p className="text-sm">
         <Link href="/account/artworks" className="text-ink-soft underline underline-offset-2 hover:text-ink">
           ← Tác phẩm của tôi

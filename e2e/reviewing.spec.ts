@@ -89,9 +89,24 @@ test("an admin approves a waiting work, which joins the exhibition; hidden, its 
   await page.goto(`/artworks/${code}`);
   await expect(page.getByRole("heading", { level: 1, name: "Không tìm thấy trang này" })).toBeVisible();
 
-  // The admin sees the drawing-process photos the student sent (QV.5), and approves it from the queue.
+  // The admin area is not the student's: the same 404 as a wrong address, without its menu.
+  await context.addCookies(student.cookies);
+  await page.goto("/admin/review");
+  await expect(page.getByRole("heading", { level: 1, name: "Không tìm thấy trang này" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Khu quản trị" })).toHaveCount(0);
+  await context.clearCookies();
+
+  // An admin lands on the admin home, in the admin's own frame (no exhibition header), and goes to the review desk.
   await context.addCookies(admin.cookies);
   await page.goto("/admin");
+  await expect(page.getByRole("heading", { level: 1, name: "Tổng quan" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Điều hướng chính" })).toHaveCount(0);
+  const adminMenu = page.getByRole("navigation", { name: "Khu quản trị" });
+  await adminMenu.getByRole("link", { name: "Duyệt tranh" }).click();
+  await expect(page).toHaveURL(/\/admin\/review$/);
+  await expect(adminMenu.getByRole("link", { name: "Duyệt tranh" })).toHaveAttribute("aria-current", "page");
+
+  // The admin sees the drawing-process photos the student sent (QV.5), and approves it from the queue.
   const process = page.getByRole("region", { name: `Quá trình vẽ của ${title}` });
   for (const step of [1, 2]) {
     const photo = process.getByRole("img", { name: `${title}: bước ${step}` });
@@ -216,7 +231,7 @@ test("a student edits a work on show: it stays as it was until an admin accepts 
 
   // On show the way every work gets there: an admin approves it (seeding it as approved would skip the cache refresh).
   await context.addCookies(admin.cookies);
-  await page.goto("/admin");
+  await page.goto("/admin/review");
   const approve = page.getByRole("form", { name: `Duyệt tranh ${title}` });
   await approve.getByRole("button", { name: "Duyệt" }).click();
   await expect(approve).toHaveCount(0, { timeout: 60_000 });
@@ -250,9 +265,9 @@ test("a student edits a work on show: it stays as it was until an admin accepts 
   await context.clearCookies();
   await visitorSees(title);
 
-  // The admin accepts it from the list of edits on /admin.
+  // The admin accepts it from the list of edits on /admin/review.
   await context.addCookies(admin.cookies);
-  await page.goto("/admin");
+  await page.goto("/admin/review");
   const review = page.getByRole("form", { name: `Duyệt bản sửa ${edited}` });
   await review.getByRole("button", { name: "Duyệt bản sửa" }).click();
   await expect(review).toHaveCount(0, { timeout: 30_000 });

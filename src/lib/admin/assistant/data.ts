@@ -9,7 +9,7 @@ import { themeLabel, type PublicArtwork } from "@/lib/artworks/schema";
 
 /**
  * What the admin assistant may read (P4.7), worked out here from the dashboard's own numbers: the same functions as
- * /admin/stats, so an answer never disagrees with the page. Nothing here writes anything, and nothing is about one
+ * /admin, so an answer never disagrees with the page. Nothing here writes anything, and nothing is about one
  * student: counts, percentages, section names and the titles of works on show (public already).
  *
  * The AI gets these sections and the question, and nothing else (src/lib/ai/admin-assistant.ts). An answer with a
@@ -51,7 +51,7 @@ function waitingSection(stats: DbStats): DataSection {
   ];
   if (works.oldest) lines.splice(1, 0, `Tranh chờ lâu nhất được gửi lúc ${since(works.oldest)}.`);
   if (accounts.oldest) lines.push(`Tài khoản chờ lâu nhất đăng ký lúc ${since(accounts.oldest)}.`);
-  return { id: "waiting", title: "Việc đang chờ admin", href: "/admin", lines };
+  return { id: "waiting", title: "Việc đang chờ admin", href: "/admin/review", lines };
 }
 
 function periodSection(stats: DbStats, works: PublicArtwork[]): DataSection {
@@ -93,7 +93,7 @@ function periodSection(stats: DbStats, works: PublicArtwork[]): DataSection {
   return {
     id: `period-${stats.days}`,
     title: `${ky} qua, từ ${stats.since} đến ${stats.today}`,
-    href: `/admin/stats?ky=${stats.days}`,
+    href: `/admin?ky=${stats.days}`,
     lines,
   };
 }
@@ -123,7 +123,7 @@ function statusSection(stats: DbStats): DataSection {
   return {
     id: "statuses",
     title: "Tranh và tài khoản theo trạng thái",
-    href: "/admin/stats",
+    href: "/admin",
     lines: [
       `Tranh học sinh gửi qua web (không tính tranh nhập từ Google Drive): ` +
         `${list(WORK_STATUSES, stats.works_by_status)}.`,
@@ -137,7 +137,7 @@ function monthSection(stats: DbStats): DataSection {
   return {
     id: "months",
     title: "Theo tháng, 12 tháng gần nhất",
-    href: "/admin/stats",
+    href: "/admin",
     lines: [
       ...monthRows(stats).map(
         (m) =>
@@ -157,8 +157,10 @@ const GUIDE: DataSection = {
   title: "Các trang quản trị và cách làm",
   href: "/admin",
   lines: [
-    "Trang Duyệt tranh (/admin): xem từng tranh chờ duyệt rồi bấm Duyệt, Yêu cầu sửa (kèm lời nhắn cho học sinh) " +
-      "hoặc Từ chối. Ô AI cho biết tranh nào cần xem kỹ và vì sao; AI không tự duyệt hay từ chối.",
+    "Trang Tổng quan (/admin): trang đầu của khu quản trị: việc cần làm, số liệu 7, 30 hoặc 90 ngày, tóm tắt bằng " +
+      "lời, nút Tải file Excel.",
+    "Trang Duyệt tranh (/admin/review): xem từng tranh chờ duyệt rồi bấm Duyệt, Yêu cầu sửa (kèm lời nhắn cho " +
+      "học sinh) hoặc Từ chối. Ô AI cho biết tranh nào cần xem kỹ và vì sao; AI không tự duyệt hay từ chối.",
     "Trang Tranh (/admin/artworks): tìm tranh theo tên hoặc mã; sửa tên, khu, chất liệu, mô tả; mục \"Ẩn khỏi " +
       "triển lãm\" (hiện lại được bất cứ lúc nào); mục \"Gỡ hẳn\" khi học sinh xin gỡ hoặc tranh vi phạm (không " +
       "hiện lại được, ảnh công khai bị xoá). Mã tranh và mã QR không bao giờ đổi.",
@@ -168,7 +170,6 @@ const GUIDE: DataSection = {
       "super_admin cấp hoặc thu quyền admin.",
     "Trang Tour (/admin/tour): thêm, bớt điểm dừng, kéo thả hoặc bấm lên, xuống để đổi thứ tự, sửa lời dẫn, rồi " +
       "bấm Lưu. Thứ tự tour cũng là số trên nhãn in và thứ tự tranh trong phòng 3D: đổi thì in lại nhãn.",
-    "Trang Thống kê (/admin/stats): số liệu 7, 30 hoặc 90 ngày, tóm tắt bằng lời, nút Tải file Excel.",
     "Trợ lý (/admin/assistant) chỉ đọc số liệu; nó không duyệt, sửa, xoá hay đổi quyền được.",
   ],
 };

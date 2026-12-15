@@ -19,6 +19,15 @@ Trình duyệt ──► src/app/ (trang, Server Action, route handler)
 - **`src/app/`**: mỗi thư mục một đường dẫn. `page.tsx` (Server Component) kiểm tra quyền, gọi `src/lib`, vẽ. Phần
   tương tác (form, nút, biểu đồ có chú thích): Client Component cạnh trang dùng nó. Thành phần chỉ một khu dùng để
   trong khu đó (vd. `src/app/admin/dashboard/`), nhiều khu dùng thì lên `src/components/`.
+- **Hai khung giao diện:** trang cho người xem và học sinh nằm trong nhóm `src/app/(site)/` (thư mục trong ngoặc không
+  thành đường dẫn), dùng chung header, footer của triển lãm (`(site)/layout.tsx`); trang của học sinh (`/account`) có
+  thêm thanh "Góc của em". Khu quản trị `src/app/admin/` có khung riêng: thanh bên tối màu, không có header triển lãm
+  (`admin/layout.tsx`). Trang 404 (`src/app/not-found.tsx`) nằm ngoài hai nhóm nên tự mang header, footer. Trang mới
+  cho người xem hay học sinh thì đặt trong `(site)/`; trang quản trị mới thì đặt trong `admin/` và thêm một dòng vào
+  menu `admin/admin-sidebar.tsx`.
+- **Quyền vào `/admin`:** `src/proxy.ts` chặn trước khi vẽ (chưa đăng nhập thì sang `/login`, không phải admin thì 404
+  thật), trang kiểm lại bằng `requireAdmin`, cơ sở dữ liệu kiểm lần ba. Đăng nhập xong mà không có trang nào đang chờ
+  thì admin vào `/admin`, học sinh vào `/account` (`homeFor` trong `src/lib/auth/roles.ts`).
 - **`src/lib/<miền>/`** (`artworks`, `admin`, `ai`, `auth`, `profile`, `gallery-3d`, `i18n`, `process`, `supabase`):
   logic, không vẽ. `searchParams` do trang đọc rồi truyền vào; cookie phiên chỉ đọc qua `src/lib/supabase/server.ts`.
 - **Cơ sở dữ liệu**: luật quan trọng (ai được làm gì, chuyển trạng thái nào hợp lệ) kiểm tra lại trong SQL; trang hay
@@ -79,7 +88,8 @@ Excel, tóm tắt luôn khớp. `written.ts`: AI viết ý chính thành một �
 - Chữ AI viết cho admin có con số: lọc bằng `onlyNumbersFrom` (`src/lib/admin/grounded.ts`), số không có trong dữ liệu
   đã gửi thì không hiện.
 - AI trong form của học sinh (P4.2, P4.5): Server Action `src/lib/artworks/ai-actions.ts` kiểm tra tài khoản như khi
-  đăng tranh rồi mới gọi; chỉ trả gợi ý, không lưu gì. Form (`src/app/account/artworks/ai-help.tsx`) chỉ điền khi học
+  đăng tranh rồi mới gọi; chỉ trả gợi ý, không lưu gì.
+  Form (`src/app/(site)/account/artworks/ai-help.tsx`) chỉ điền khi học
   sinh bấm "Dùng". Bản sửa chính tả khác chữ gốc quá nhiều (không tính dấu) thì bỏ (`keepsTheirWords`).
 - `voice.ts` (giọng đọc, 3D.8) không trả JSON: model đọc thành tiếng của Gemini qua Interactions API trả MP3; chỉ chạy
   khi có `GEMINI_API_KEY`.

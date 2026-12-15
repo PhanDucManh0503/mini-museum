@@ -14,7 +14,6 @@ import {
 import { avatarOf } from "@/lib/profile/fields";
 import { day } from "@/lib/admin/format";
 import { ActionNotices } from "../action-notices";
-import { AdminNav } from "../admin-nav";
 import { AccountControls } from "./account-controls";
 
 export const metadata: Metadata = { title: "Tài khoản · Quản trị", robots: { index: false } };
@@ -34,9 +33,8 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
   const shown = accountsInView(accounts, view);
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-12 sm:py-16">
+    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-8 sm:py-10">
       <h1 className="font-display text-3xl font-bold">Tài khoản</h1>
-      <AdminNav current="/admin/accounts" />
 
       <p className="mt-6 text-sm text-ink-soft">
         Chỉ xác nhận khi nhà trường đã nhận giấy đồng ý của bố mẹ em đó: đối chiếu tên và email Google (chỉ admin

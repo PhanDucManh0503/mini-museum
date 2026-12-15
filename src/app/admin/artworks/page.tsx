@@ -4,7 +4,6 @@ import { requireAdmin } from "@/lib/admin/access";
 import { loadWorks, parseWorkSearch, parseWorkView, REMOVAL_VIEW, WORK_VIEWS, type AdminWork } from "@/lib/admin/works/read";
 import { mediumLabel, themeLabel } from "@/lib/artworks/schema";
 import { day } from "@/lib/admin/format";
-import { AdminNav } from "../admin-nav";
 import { WorkControls } from "./work-controls";
 
 export const metadata: Metadata = { title: "Tranh · Quản trị", robots: { index: false } };
@@ -31,13 +30,12 @@ export default async function WorksPage({
   const typed = typeof params.q === "string" ? params.q : "";
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-12 sm:py-16">
+    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-8 sm:py-10">
       <h1 className="font-display text-3xl font-bold">Tranh</h1>
-      <AdminNav current="/admin/artworks" />
 
       <p className="mt-6 text-sm text-ink-soft">
         Tranh học sinh đăng và tranh nhập từ Google Drive. Tranh chờ duyệt thì duyệt ở trang{" "}
-        <Link href="/admin" className="underline underline-offset-2">
+        <Link href="/admin/review" className="underline underline-offset-2">
           Duyệt tranh
         </Link>
         .

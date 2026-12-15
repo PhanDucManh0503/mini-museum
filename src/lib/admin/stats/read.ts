@@ -3,8 +3,8 @@ import { z } from "zod";
 import { changePct } from "./thresholds";
 
 /**
- * The numbers behind the admin dashboards (P3.9): what is waiting (/admin) and how the exhibition is doing
- * (/admin/stats). The database adds up what it holds in one call (admin_stats() in supabase/schema.sql); the works on
+ * The numbers behind the admin dashboard (P3.9, the admin home /admin): what is waiting and how the exhibition is
+ * doing. The database adds up what it holds in one call (admin_stats() in supabase/schema.sql); the works on
  * show, the ones imported from Drive included, come from the repository. Everything here is plain functions of those two,
  * so every section, card and the Excel file agree.
  *

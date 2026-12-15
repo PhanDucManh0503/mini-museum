@@ -2,7 +2,7 @@ import { MEDIUMS, THEMES, type PublicArtwork, type ThemeId } from "@/lib/artwork
 import { everyDay, type DbStats } from "./read";
 import { changePct, changeTone, WAIT_HOURS, type Tone } from "./thresholds";
 
-/** Each section of /admin/stats below the alerts, as plain data the page draws: review flow, trends, detail. */
+/** Each section of the admin home (/admin) below the alerts, as plain data the page draws: review, trends, detail. */
 
 // ─── overview cards and the review flow ──────────────────────────────────────────────────────────────────────────────
 

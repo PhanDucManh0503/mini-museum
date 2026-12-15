@@ -36,7 +36,7 @@ async function openRows(supabase: SupabaseClient): Promise<OpenReportRow[] | nul
   return data ?? [];
 }
 
-/** For "Việc cần làm" on /admin and /admin/stats. Null when the reports cannot be read. */
+/** For "Việc cần làm" on the admin home (/admin). Null when the reports cannot be read. */
 export async function readOpenReports(supabase: SupabaseClient | null): Promise<OpenReports | null> {
   if (!supabase) return null;
   const rows = await openRows(supabase);
