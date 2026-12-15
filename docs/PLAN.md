@@ -21,14 +21,14 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
 3. Cần một hàm mà việc khác đang làm: thống nhất tên hàm và kiểu dữ liệu trước, tạm dùng dữ liệu mẫu, không ngồi chờ.
 4. Họp nhanh mỗi tuần (15 phút): xong gì, kẹt gì, tuần tới nhận việc nào; cập nhật file này.
 
-**Tiến độ chung** (15/12/2026)
+**Tiến độ chung** (15/12/2026, cập nhật tối)
 
 | Giai đoạn | Nội dung | Trạng thái |
 |---|---|---|
 | 1 | Website triển lãm, mã QR, tour | Gần xong: 37 tranh, tour, nhãn QR, tiếng Anh, bộ màu mới; đã deploy (P1.9). Còn tên người vẽ và giấy đồng ý (D3), giáo viên duyệt tour (P1.2), thuyết minh lịch sử (D4, P1.3), thử link và QR thật (P1.4, P1.5) |
 | DB | Cơ sở dữ liệu Supabase | Gần xong: 8 bảng, RLS, 3 kho ảnh, keep-alive, dọn tranh bỏ dở; schema tự lên project thật (DB.10); 37 tranh đã chép vào project thật (DB.6 bước 1); sao lưu mỗi đêm đã chạy (DB.7). Trang chỉ đọc Supabase (DB.5). Còn `import:drive` ghi thẳng vào Supabase (DB.6 bước 2), thử khôi phục bản sao lưu (DB.7), xem lịch keep-alive chạy thật (DB.8) |
 | 2 | Tài khoản học sinh, đăng tranh chờ duyệt | Gần xong: đăng nhập, hồ sơ, đăng/sửa tranh (cả tranh đã duyệt, P2.11), căn ảnh, xin gỡ, báo cáo. Còn duyệt bản quy định (P2.2) |
-| 3 | Khu quản trị | Xong: duyệt, tranh đã đăng, tài khoản, tour, thuyết minh, báo cáo, thống kê, trợ lý; test e2e admin duyệt và ẩn tranh (P3.10) |
+| 3 | Khu quản trị | Xong: duyệt, tranh đã đăng, tài khoản, tour, thuyết minh, báo cáo, thống kê, trợ lý; test e2e admin duyệt và ẩn tranh (P3.10); khu admin có khung và đường dẫn riêng (P3.11); giáo viên xin quyền, mỗi vai trò vào đúng chỗ (P3.12); máy chủ ở Singapore, dashboard theo tab, danh sách có phân trang (P3.13). Còn Mạnh review và thử trên bản thật (M14) |
 | 4 | Tích hợp AI | Xong phần chính: kiểm tranh, gợi ý khi đăng, sửa lời giới thiệu, dịch, giọng đọc, trợ lý. Còn tranh tương tự (P4.8, chưa quyết làm) |
 | 5 | Thử nghiệm với học sinh | Chưa bắt đầu: đã deploy; còn thử các luồng cần đăng nhập trên bản thật ([việc của Mạnh](#việc-của-mạnh)) và bản quy định đã duyệt (P2.2) |
 | 3D | Phòng tranh 3D | Xong bản dùng được: sảnh và 4 khu, tham quan nhiều người (3D.12), tour nhóm chỉ giáo viên dẫn (3D.13). Học sinh tự thu âm giới thiệu tranh (3D.7). Còn đo và thử trên điện thoại thật (3D.1, 3D.2, cả lớp cùng lúc) |
@@ -40,14 +40,16 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
   khác); `schema.sql` tự lên project thật (DB.10); 37 tranh chép vào Supabase, ảnh lấy từ kho Supabase (DB.6 bước 1);
   sao lưu mỗi đêm chạy được (DB.7). Đã thử không cần đăng nhập: các trang chính, mã sai trả 404, quá trình vẽ, phòng 3D
   hai người cùng xem (realtime), nút EN, `/account` và `/admin` chuyển sang đăng nhập Google.
-- **Việc của Mạnh:** [danh sách bên dưới](#việc-của-mạnh): thử các luồng cần đăng nhập, khôi phục sao lưu, lịch cron,
-  bật kiểm tra bắt buộc cho `main`.
+- **Việc của Mạnh:** [danh sách bên dưới](#việc-của-mạnh): thử các luồng cần đăng nhập (M3–M5), khôi phục sao lưu
+  (M6), lịch cron (M7), sao lưu ảnh trong Storage (M13), review PR #14–#17 (M14), kịch bản thử và phiếu góp ý cho lớp
+  thử nghiệm (M15). M1 (kiểm tra bắt buộc cho `main`) và M2 đã xong.
 - **Cần giáo viên, nhà trường:** tên người vẽ và giấy đồng ý của phụ huynh (D3, D5); ai duyệt thuyết minh lịch sử (D4,
   rồi P1.3); duyệt tour (P1.2) và bản quy định (P2.2); Gmail giữ vai trò `super_admin` và email liên hệ
   (`CONTACT_EMAIL`, P2.2).
 - **Thử bằng tay:** dán link vào Zalo, Facebook (P1.4); in nhãn A4 và quét QR (P1.5); điện thoại thật cho trang web,
   phòng 3D, căn ảnh, thu âm (P1.10, 3D.2, QV.7); tham quan và tour nhóm với cả lớp cùng lúc (3D.12, 3D.13).
-- **Việc code còn mở:** `import:drive` ghi thẳng vào Supabase (DB.6 bước 2; giao Mạnh, M12); đổi ảnh quá
+- **Việc code còn mở:** `import:drive` ghi thẳng vào Supabase (DB.6 bước 2; giao Mạnh, M12); sao lưu ảnh trong
+  Storage (DB.7; giao Mạnh, M13); đổi ảnh quá
   trình vẽ và bản thu âm của tranh đang trưng bày (QV.3, 3D.7; nên chờ lớp thử nghiệm xem có cần không); tranh tương tự
   (P4.8, chưa quyết làm).
 - **Sau đó:** thử nghiệm với một lớp (P5).
@@ -100,6 +102,28 @@ Soạn 15/12/2026, theo thứ tự nên làm. Mạnh giữ tài khoản Supabase
   `src/lib/artworks/sample.json` và `public/artworks/`) rồi `npm run import:supabase`. Cần: `import:drive` ghi thẳng
   dòng `artworks` và ảnh vào kho như `scripts/import-catalog.mjs` (giữ mã tính từ id file Drive, bỏ qua mã đã có),
   không sửa `sample.json`; test bằng job Supabase của CI. Chi tiết ở DB.6 bên dưới.
+- [ ] **M13. Sao lưu ảnh trong Storage (DB.7, việc code):** bản sao lưu mỗi đêm hiện chỉ có dữ liệu; ảnh tranh, ảnh quá
+  trình vẽ và bản thu âm của học sinh mất là không lấy lại được. Làm trước khi học sinh đăng tranh thật (P5).
+  - Thêm một bước vào `.github/workflows/backup.yml`: tải mọi file của 3 kho (thêm `SUPABASE_SECRET_KEY` thành
+    secret của repo; khoá này ghi được nên bước đó chỉ tải xuống), nén, mã hoá gpg bằng `BACKUP_PASSPHRASE` như bản
+    dữ liệu (repo công khai, mà kho riêng có ảnh chưa duyệt và giọng học sinh), lưu artifact riêng. Có thể chạy mỗi
+    tuần thay vì mỗi đêm nếu artifact lớn.
+  - Ghi cách khôi phục ảnh vào [DATABASE.md](DATABASE.md#sao-lưu-db7); thử cả vòng một lần (cùng M6).
+- [ ] **M14. Review các PR đã merge mà chưa ai review (X1):** #14 (khu admin riêng, giáo viên xin quyền quản trị),
+  #15 (máy chủ Singapore, dashboard theo tab, phân trang), #16 (cố định Supabase CLI trong CI), #17 (hình kiến trúc).
+  Đọc diff, rồi thử trên bản thật bằng tài khoản `super_admin`:
+  - Đăng nhập: admin vào thẳng `/admin`; học sinh vào `/account`; Gmail mới vào `/welcome`.
+  - Một Gmail khác chọn "Giáo viên, cán bộ nhà trường": thấy trang chờ; Mạnh cấp quyền ở `/admin/accounts` → trang
+    chờ tự chuyển sang `/admin` trong vòng 15 giây.
+  - Dashboard: 4 tab, kỳ 7/30/90 ngày, lọc khu, nút Excel; danh sách tranh, tài khoản, báo cáo có nút trang khi quá
+    20 mục (hàng chờ duyệt: 10).
+  - Bấm tên ở trang chủ tới `/admin`: có vòng xoay và khung trang hiện ngay; ghi lại mất bao lâu để mở xong.
+  - Gặp lỗi hay chỗ khó dùng thì ghi vào đây hoặc mở Issue.
+- [ ] **M15. Chuẩn bị cho lớp thử nghiệm (P5.2, P5.3):** soạn sẵn để dùng ngay khi nhà trường đồng ý (M10).
+  - Kịch bản thử từng bước cho học sinh và cho giáo viên (đăng nhập, đăng tranh có ảnh quá trình, xem trạng thái,
+    xem triển lãm, quét QR, đi tour nhóm), mỗi bước ghi "xong khi".
+  - Phiếu góp ý Google Form ngắn (dưới 10 câu): dễ dùng không, bước nào khó, lỗi gặp phải. Không hỏi tên thật, lớp,
+    trường của học sinh.
 
 ---
 
@@ -348,7 +372,7 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     sáng mỗi ngày `pg_dump` dữ liệu (`public`, `auth.users`, `auth.identities`), mã hoá gpg (repo công khai), lưu
     artifact 90 ngày ([cách khôi phục](DATABASE.md#sao-lưu-db7)). Đã thử cả vòng trên Postgres tạm.
   - Trên project thật (14/12/2026): đã có secret, chạy tay một lần thành công (artifact 8 KB).
-  - Còn: thử khôi phục vào project trống (M6). Ảnh trong Storage chưa được sao lưu.
+  - Còn: thử khôi phục vào project trống (M6). Ảnh trong Storage chưa được sao lưu (giao Mạnh, M13).
 - [ ] **DB.8. Không để project ngủ:** gói miễn phí tự tạm dừng sau 7 ngày không ai truy cập, làm mã QR đã in không mở
   được. Nâng gói Pro trong thời gian triển lãm hoặc đặt lịch gọi định kỳ.
   - Đã có (13/12/2026): `vercel.json` đặt lịch Vercel gọi `/api/keep-alive` mỗi ngày (một truy vấn nhỏ
@@ -823,8 +847,9 @@ mỗi việc đều thử trên tranh thật trước khi chốt.
 ## Giai đoạn 5: Thử nghiệm với học sinh
 
 - [ ] **P5.1.** Chọn nhóm thử nghiệm (vd. 1 lớp, 10–20 học sinh) và 1–2 giáo viên làm admin.
-- [ ] **P5.2.** Viết kịch bản thử: đăng nhập, đăng tranh, xem trạng thái, xem triển lãm, quét QR, đi tour.
-- [ ] **P5.3.** Phiếu góp ý (Google Form): dễ dùng không, chỗ nào khó, lỗi gặp phải.
+- [ ] **P5.2** · _PhanDucManh0503_ (M15) · Viết kịch bản thử: đăng nhập, đăng tranh, xem trạng thái, xem triển lãm,
+  quét QR, đi tour.
+- [ ] **P5.3** · _PhanDucManh0503_ (M15) · Phiếu góp ý (Google Form): dễ dùng không, chỗ nào khó, lỗi gặp phải.
 - [ ] **P5.4.** Ghi lỗi vào GitHub Issues và sửa; ai làm việc nào thì ưu tiên sửa lỗi của việc đó.
 - [ ] **P5.5.** Tổng kết: số người tham gia, tỷ lệ hoàn thành từng bước, các góp ý chính, việc làm tiếp.
 - [ ] **P5.6. Chuẩn bị triển lãm thực tế:** in mã QR (P1.5) và thử quét tại chỗ trước ngày khai mạc; nâng gói Supabase
@@ -1103,8 +1128,9 @@ vẽ.
 ## Việc làm xuyên suốt
 
 - [ ] **X1.** Mỗi thay đổi lớn đi qua PR, người kia review, CI xanh mới merge.
-  - Thực tế (14–15/12/2026): nhiều việc đã đẩy thẳng lên `main` rồi để CI kiểm. Cần thống nhất lại; bật kiểm tra bắt
-    buộc (M1) để ít nhất `main` không nhận commit làm đỏ CI.
+  - Thực tế (14–15/12/2026): nhiều việc đã đẩy thẳng lên `main` rồi để CI kiểm. Từ khi bật M1, `main` chỉ nhận qua PR
+    có CI xanh (PR #14–#17). Còn thiếu "người kia review": các PR của nhantrnh từ #14 đã merge khi CI xanh, Mạnh
+    review sau (M14). Từ nay PR của ai thì người kia review trước khi merge, trừ việc gấp chỉ sửa tài liệu hay CI.
 - [x] **X2.** Kiểm tra truy cập: ảnh có mô tả thay thế, dùng được bằng bàn phím, độ tương phản chữ đủ đọc.
   - Đã làm (12/12/2026): quét bằng axe (WCAG 2.2 AA) các trang chính trên máy tính và điện thoại, và phòng 3D. Đã sửa:
     link chủ đề chỉ khác chữ xung quanh ở màu (thêm gạch chân); khung 3D thêm `role="img"`; dòng "Máy chưa có giọng
