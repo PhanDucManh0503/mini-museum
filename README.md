@@ -12,6 +12,9 @@ Bản đang chạy: https://trien-lam-tranh-thcs.vercel.app · Kế hoạch và 
 - Mọi trang gọi `src/lib` trên máy chủ để kiểm quyền; Postgres kiểm lại lần nữa (RLS).
 - Trình duyệt chỉ nối thẳng Supabase bằng khoá công khai: đăng nhập, tải ảnh, Realtime. Khoá bí mật và khoá AI chỉ ở
   máy chủ.
+- Máy chủ Vercel chạy ở Singapore (`sin1` trong `vercel.json`), cùng vùng với Supabase, để mỗi lần đọc dữ liệu không
+  phải đi vòng qua Mỹ (P3.13).
+- AI dùng Gemini; Claude chỉ là dự phòng khi máy chủ không có `GEMINI_API_KEY`.
 - Có Supabase thì trang chỉ đọc cơ sở dữ liệu: tranh học sinh gửi và 37 tranh đầu đã chép bằng
   `npm run import:supabase` (DB.6). Không có Supabase (máy mới clone, CI) thì trang hiện triển lãm mẫu trong repo
   (`sample.json`); hai nguồn không bao giờ trộn.
