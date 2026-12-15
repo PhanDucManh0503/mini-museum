@@ -204,6 +204,11 @@ Học sinh sửa tranh `approved` thì bản sửa chờ admin, tranh đang hi�
 - `admin_list_accounts()`: mọi tài khoản kèm email, tên Google (từ `auth.users`); chỉ admin gọi.
 - `admin_set_account_status`, `admin_rename_account`, `admin_review_profile`, `set_role`: mỗi hàm đổi một tài khoản,
   ghi `audit_log` cùng bước. `set_role` chỉ `super_admin` gọi.
+- P3.12: `profiles.wants_admin` (mặc định `false`) bật khi người mới chọn "Giáo viên, cán bộ nhà trường" ở
+  `/welcome`; chỉ ghi được lúc tạo hồ sơ, chủ tài khoản không tự đổi. `set_role(..., 'admin')` cấp cho tài khoản đã
+  xác nhận, hoặc cho tài khoản chờ đã xin quyền (xác nhận luôn trong cùng bước); `set_role(..., 'student')` thu quyền
+  admin hoặc từ chối yêu cầu (tài khoản thành học sinh chờ xác nhận). `admin_list_accounts()` trả thêm `wants_admin`,
+  `admin_stats()` đếm riêng `waiting.admin_requests`, không gộp vào tài khoản học sinh chờ xác nhận.
 - `admin_account_for_deletion()`: kiểm tra có được xoá, trả mã các tranh để máy chủ xoá ảnh công khai. Xoá (ảnh, tài
   khoản đăng nhập, rồi hồ sơ và tranh theo `on delete cascade`) dùng khoá bí mật, ở `src/lib/admin/accounts/apply.ts`.
 

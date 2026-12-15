@@ -13,7 +13,7 @@
     { "id": "profile", "name": "Hồ sơ: mã sai → 404; sửa hồ sơ cần đăng nhập", "plan": ["P2.3"], "maxTests": 2 },
     { "id": "submit", "name": "Đăng, xem và sửa tranh của tôi: cần đăng nhập", "plan": ["P2.4", "P2.5", "P2.6"], "maxTests": 2 },
     { "id": "posting", "name": "Học sinh đăng tranh (có căn ảnh, ảnh quá trình vẽ, tự thu âm), sửa lại hai phần đó → chờ duyệt → người xem không thấy", "plan": ["P2.10", "P2.12", "P2.6", "QV.3", "QV.4", "3D.7"], "maxTests": 1, "needsSupabase": true },
-    { "id": "reviewing", "name": "Khung quản trị riêng, học sinh vào /admin nhận 404; admin duyệt tranh → lên triển lãm; ẩn → link cũ hiện thông báo; xác nhận tài khoản, đóng báo cáo; sửa tranh đang trưng bày chờ duyệt, huỷ bản sửa; xem quá trình vẽ khi duyệt", "plan": ["P3.10", "P3.11", "P3.5", "P3.8", "P2.11", "QV.5", "3D.7"], "maxTests": 3, "needsSupabase": true },
+    { "id": "reviewing", "name": "Khung quản trị riêng, học sinh vào /admin nhận 404; admin duyệt tranh → lên triển lãm; ẩn → link cũ hiện thông báo; xác nhận tài khoản, đóng báo cáo; giáo viên xin quyền quản trị → chờ → được cấp, vào /admin; sửa tranh đang trưng bày chờ duyệt, huỷ bản sửa; xem quá trình vẽ khi duyệt", "plan": ["P3.10", "P3.11", "P3.12", "P3.5", "P3.8", "P2.11", "QV.5", "3D.7"], "maxTests": 3, "needsSupabase": true },
     { "id": "imported", "name": "Tranh nhập từ Drive đọc từ cơ sở dữ liệu: admin ẩn → link hiện thông báo; hiện lại", "plan": ["DB.5", "DB.6"], "maxTests": 1, "needsSupabase": true },
     { "id": "report", "name": "Báo cáo tranh: chọn lý do trong danh sách", "plan": ["P2.8"], "maxTests": 1 },
     { "id": "admin", "name": "Khu quản trị: cần đăng nhập bằng tài khoản admin", "plan": ["P3.1", "P3.4", "P3.5", "P3.6", "P3.7", "P3.9", "P4.3", "P4.7"], "maxTests": 2 },

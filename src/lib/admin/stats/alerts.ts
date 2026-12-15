@@ -29,7 +29,7 @@ export type OtherWaiting = { removals?: RemovalRequests; reports?: OpenReports |
 /** What an admin should deal with, worst first. Empty when nothing is waiting. */
 export function alerts(stats: DbStats, { removals = null, reports = null, edits = null }: OtherWaiting = {}): Alert[] {
   const list: Alert[] = [];
-  const { works, accounts, profiles } = stats.waiting;
+  const { works, accounts, admin_requests: adminRequests, profiles } = stats.waiting;
 
   if (works.count > 0) {
     const oldest = hoursSince(works.oldest, stats.now);
@@ -103,6 +103,17 @@ export function alerts(stats: DbStats, { removals = null, reports = null, edits 
       detail: `Chờ lâu nhất: ${waited(oldest ?? 0)}. Chưa xác nhận thì học sinh chưa đăng tranh được.`,
       href: "/admin/accounts?xem=cho-xac-nhan",
       action: "Xác nhận",
+    });
+  }
+  if (adminRequests && adminRequests.count > 0) {
+    const oldest = hoursSince(adminRequests.oldest, stats.now);
+    list.push({
+      id: "admin_requests",
+      tone: waitTone(oldest),
+      title: `${adminRequests.count} giáo viên xin quyền quản trị`,
+      detail: `Chờ lâu nhất: ${waited(oldest ?? 0)}. Chỉ người giữ quyền cao nhất cấp được quyền này.`,
+      href: "/admin/accounts?xem=xin-quyen",
+      action: "Xem",
     });
   }
   if (profiles > 0) {

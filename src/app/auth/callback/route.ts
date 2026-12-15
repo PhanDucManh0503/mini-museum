@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { homeFor } from "@/lib/auth/roles";
+import { landingFor } from "@/lib/auth/roles";
 import { safeNext } from "@/lib/auth/session";
 import { serverSupabase } from "@/lib/supabase/server";
 
@@ -26,6 +26,6 @@ export async function GET(request: NextRequest) {
     .select("role, status")
     .eq("id", data.user.id)
     .maybeSingle();
-  const target = profile ? asked || homeFor(profile) : `/welcome?next=${encodeURIComponent(asked || "/account")}`;
+  const target = profile ? landingFor(profile, asked) : `/welcome?next=${encodeURIComponent(asked || "/account")}`;
   return NextResponse.redirect(new URL(target, origin));
 }

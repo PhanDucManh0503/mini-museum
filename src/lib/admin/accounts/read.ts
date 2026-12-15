@@ -21,6 +21,8 @@ export type Account = {
   /** Whether the signed-in admin may change this account, and its role. */
   canManage: boolean;
   canSetRole: boolean;
+  /** A new account that chose "Giáo viên, cán bộ nhà trường" at the welcome step and waits for admin rights (P3.12). */
+  wantsAdmin: boolean;
 };
 
 /** Every status an account can have, as the dashboards name it. */
@@ -32,6 +34,7 @@ export const ACCOUNT_STATUSES = [
 
 export const ACCOUNT_VIEWS = [
   { id: "cho-xac-nhan", label: "Chờ xác nhận" },
+  { id: "xin-quyen", label: "Xin quyền quản trị" },
   { id: "cho-duyet-ho-so", label: "Đổi tên, giới thiệu" },
   { id: "dang-khoa", label: "Đang khoá" },
   { id: "admin", label: "Admin" },
@@ -52,7 +55,9 @@ export function accountsInView(accounts: Account[], view: AccountView): Account[
   const oldestFirst = (list: Account[]) => [...list].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   switch (view) {
     case "cho-xac-nhan":
-      return oldestFirst(accounts.filter((a) => a.status === "pending"));
+      return oldestFirst(accounts.filter((a) => a.status === "pending" && !a.wantsAdmin));
+    case "xin-quyen":
+      return oldestFirst(accounts.filter((a) => a.status === "pending" && a.wantsAdmin));
     case "cho-duyet-ho-so":
       return oldestFirst(accounts.filter(hasProfileChanges));
     case "dang-khoa":
@@ -89,6 +94,7 @@ type Row = {
   works: number;
   can_manage: boolean;
   can_set_role: boolean;
+  wants_admin: boolean | null;
 };
 
 /** Every account, newest first, read as the signed-in admin (the database refuses anyone else). Call after requireAdmin(). */
@@ -114,5 +120,6 @@ export async function loadAccounts(): Promise<Account[]> {
     works: r.works,
     canManage: r.can_manage,
     canSetRole: r.can_set_role,
+    wantsAdmin: r.wants_admin === true,
   }));
 }

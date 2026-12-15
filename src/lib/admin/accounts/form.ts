@@ -54,7 +54,7 @@ export const OP_DONE: Record<AccountOpName, string> = {
   accept_profile: "Đã duyệt tên và giới thiệu mới.",
   reject_profile: "Đã bỏ tên và giới thiệu mới, giữ bản cũ.",
   make_admin: "Đã cấp quyền admin.",
-  make_student: "Đã thu quyền admin.",
+  make_student: "Đã thu quyền admin, hoặc không cấp quyền theo yêu cầu.",
   delete: "Đã xoá tài khoản, tranh và ảnh của em ấy.",
 };
 
@@ -66,8 +66,8 @@ export const OP_STALE: Record<AccountOpName, string> = {
   rename: "Không đổi được tên.",
   accept_profile: "Không còn thay đổi nào đang chờ duyệt.",
   reject_profile: "Không còn thay đổi nào đang chờ duyệt.",
-  make_admin: "Chỉ tài khoản đã xác nhận, chưa phải admin, mới cấp quyền admin được.",
-  make_student: "Tài khoản này không phải admin.",
+  make_admin: "Chỉ tài khoản đã xác nhận, hoặc đã xin quyền quản trị, mới cấp quyền admin được.",
+  make_student: "Tài khoản này không phải admin và không xin quyền quản trị.",
   delete: "Không tìm thấy tài khoản này.",
 };
 

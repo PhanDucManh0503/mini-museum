@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { requireProfile } from "@/lib/auth/session";
+import { requireStudentCorner } from "@/lib/auth/session";
 import { avatarOf, formatAvatar } from "@/lib/profile/fields";
 import { ProfileForm } from "./profile-form";
 
@@ -11,7 +11,7 @@ export const instant = false;
 
 /** P2.3: a student edits their avatar, display name and bio. Name and bio changes wait for a teacher. */
 export default async function EditProfilePage() {
-  const profile = await requireProfile("/account/profile");
+  const profile = await requireStudentCorner("/account/profile");
 
   return (
     <div className="mx-auto max-w-lg px-4 py-8 sm:py-10">

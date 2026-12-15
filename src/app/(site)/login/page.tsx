@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { signInWithGoogle } from "@/lib/auth/actions";
-import { homeFor } from "@/lib/auth/roles";
+import { landingFor } from "@/lib/auth/roles";
 import { getCurrentProfile, getCurrentUserId, safeNext } from "@/lib/auth/session";
 import { supabaseConfig } from "@/lib/supabase/server";
 
@@ -22,7 +22,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const params = await searchParams;
   // Empty without a page to return to: after signing in, admins then land on /admin and students on /account.
   const next = safeNext(params.next, "");
-  if (await getCurrentUserId()) redirect(next || homeFor(await getCurrentProfile()));
+  if (await getCurrentUserId()) redirect(landingFor(await getCurrentProfile(), next));
 
   const error = typeof params.error === "string" ? ERRORS[params.error] : undefined;
   const configured = supabaseConfig() !== null;

@@ -353,6 +353,48 @@ select test.yes((select role = 'admin' from public.profiles where id = '00000000
   'the super admin makes someone admin');
 reset role;
 
+-- ─── a teacher asking for admin rights at the welcome step (P3.12) ──────────────────────────────────────
+insert into auth.users (id, email) values
+  ('00000000-0000-0000-0000-0000000000b1', 'teacher-new@example.com'),
+  ('00000000-0000-0000-0000-0000000000b2', 'teacher-other@example.com');
+set role authenticated;
+select set_config('test.uid', '00000000-0000-0000-0000-0000000000b1', false);
+insert into public.profiles (id, display_name, rules_version, wants_admin)
+  values ('00000000-0000-0000-0000-0000000000b1', 'Cô Mới', 'v', true);
+select test.yes((select status = 'pending' and role = 'student' and wants_admin from public.profiles
+  where id = '00000000-0000-0000-0000-0000000000b1'), 'asking for admin rights grants nothing yet');
+select test.yes(not public.is_admin(), 'a teacher waiting for admin rights is not an admin');
+select test.refused($$update public.profiles set wants_admin = false where id = '00000000-0000-0000-0000-0000000000b1'$$,
+  'a person changes their own admin request');
+select set_config('test.uid', '00000000-0000-0000-0000-0000000000b2', false);
+select test.refused($$insert into public.profiles (id, display_name, rules_version, role)
+  values ('00000000-0000-0000-0000-0000000000b2', 'Thầy Khác', 'v', 'admin')$$, 'a new account makes itself admin');
+insert into public.profiles (id, display_name, rules_version, wants_admin)
+  values ('00000000-0000-0000-0000-0000000000b2', 'Thầy Khác', 'v', true);
+
+select set_config('test.uid', '00000000-0000-0000-0000-0000000000aa', false);
+select test.yes((select wants_admin from public.admin_list_accounts() where id = '00000000-0000-0000-0000-0000000000b1'),
+  'an admin sees who asks for admin rights');
+select test.eq((public.admin_stats() -> 'waiting' -> 'admin_requests' ->> 'count')::int, 2, 'the statistics count admin requests');
+select test.refused($$select public.set_role('00000000-0000-0000-0000-0000000000b1', 'admin')$$,
+  'an admin (not the super admin) answers an admin request');
+
+select set_config('test.uid', '00000000-0000-0000-0000-0000000000a5', false);
+select public.set_role('00000000-0000-0000-0000-0000000000b1', 'admin');
+select test.yes((select role = 'admin' and status = 'active' and not wants_admin from public.profiles
+  where id = '00000000-0000-0000-0000-0000000000b1'), 'granting an admin request confirms the account in one step');
+select public.set_role('00000000-0000-0000-0000-0000000000b2', 'student');
+select test.yes((select role = 'student' and status = 'pending' and not wants_admin from public.profiles
+  where id = '00000000-0000-0000-0000-0000000000b2'), 'turning an admin request down leaves a new student account');
+do $$
+begin
+  perform public.set_role('00000000-0000-0000-0000-0000000000b2', 'admin');
+  raise exception 'FAIL: the super admin made an unconfirmed account admin without a request';
+exception when no_data_found then null;
+end $$;
+select test.eq((select count(*) from public.audit_log where action = 'set_role'), 3, 'role changes are in the audit log');
+reset role;
+
 -- ─── group tours in the 3D room (3D.13) ──────────────────────────────────────────────────────────────────
 select set_config('realtime.topic', 'museum:group:12345', false);
 set role anon;

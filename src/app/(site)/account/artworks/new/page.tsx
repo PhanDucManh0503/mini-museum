@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { aiProvider } from "@/lib/ai";
 import { listFandoms } from "@/lib/artworks/repository";
-import { requireProfile } from "@/lib/auth/session";
+import { requireStudentCorner } from "@/lib/auth/session";
 import { SubmitForm } from "./submit-form";
 
 export const metadata: Metadata = { title: "Đăng tranh", robots: { index: false } };
@@ -12,7 +12,7 @@ export const instant = false;
 
 /** P2.4: a confirmed student posts a drawing. It waits for a teacher and is not public until approved. */
 export default async function NewArtworkPage() {
-  const profile = await requireProfile("/account/artworks/new");
+  const profile = await requireStudentCorner("/account/artworks/new");
 
   return (
     <div className="mx-auto max-w-lg px-4 py-8 sm:py-10">

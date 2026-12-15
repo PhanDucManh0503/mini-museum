@@ -27,7 +27,9 @@ Trình duyệt ──► src/app/ (trang, Server Action, route handler)
   menu `admin/admin-sidebar.tsx`.
 - **Quyền vào `/admin`:** `src/proxy.ts` chặn trước khi vẽ (chưa đăng nhập thì sang `/login`, không phải admin thì 404
   thật), trang kiểm lại bằng `requireAdmin`, cơ sở dữ liệu kiểm lần ba. Đăng nhập xong mà không có trang nào đang chờ
-  thì admin vào `/admin`, học sinh vào `/account` (`homeFor` trong `src/lib/auth/roles.ts`).
+  thì admin vào `/admin`, người khác vào `/account`; trang đang chờ là trang quản trị mà người đó chưa có quyền thì cũng
+  về `/account` (`landingFor` trong `src/lib/auth/roles.ts`). Các trang `/account` dùng `requireStudentCorner`: admin
+  chuyển sang `/admin`, giáo viên đang chờ quyền quản trị (P3.12) chỉ có trang chờ ở `/account`.
 - **`src/lib/<miền>/`** (`artworks`, `admin`, `ai`, `auth`, `profile`, `gallery-3d`, `i18n`, `process`, `supabase`):
   logic, không vẽ. `searchParams` do trang đọc rồi truyền vào; cookie phiên chỉ đọc qua `src/lib/supabase/server.ts`.
 - **Cơ sở dữ liệu**: luật quan trọng (ai được làm gì, chuyển trạng thái nào hợp lệ) kiểm tra lại trong SQL; trang hay

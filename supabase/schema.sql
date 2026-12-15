@@ -31,6 +31,10 @@ alter table public.profiles drop constraint if exists profiles_role_check;
 alter table public.profiles add constraint profiles_role_check check (role in ('student', 'admin', 'super_admin'));
 -- Why an account is locked, shown to its owner on /account. Written by a teacher, never by the student.
 alter table public.profiles add column if not exists status_note text check (char_length(status_note) <= 200);
+-- P3.12: a teacher or school staff member who chose "Giáo viên, cán bộ nhà trường" at the welcome step. They wait,
+-- like any new account, until the super admin grants `admin` (set_role) or turns the request down; they cannot post
+-- works meanwhile. Set once at the welcome step and never by its owner afterwards.
+alter table public.profiles add column if not exists wants_admin boolean not null default false;
 
 -- P2.3: the public profile.
 -- public_code: 6 letters or digits in /artists/<code>, so a profile link never shows the account's id. Made here,
@@ -59,13 +63,13 @@ alter table public.profiles add column if not exists pending_bio text check (cha
 
 alter table public.profiles enable row level security;
 
--- Column privileges decide what a signed-in person may write. At the welcome step: their name and which rules they
--- accepted. Afterwards: their avatar, and changes to name and bio that wait for a teacher (P2.3), never display_name
+-- Column privileges decide what a signed-in person may write. At the welcome step: their name, which rules they
+-- accepted and whether they ask for admin rights (P3.12). Afterwards: their avatar, and changes to name and bio that wait for a teacher (P2.3), never display_name
 -- or bio directly. role, status and the timestamps keep their defaults, so nobody can make themselves admin or
 -- skip approval.
 revoke all on public.profiles from anon, authenticated;
 grant select on public.profiles to authenticated;
-grant insert (id, display_name, rules_version) on public.profiles to authenticated;
+grant insert (id, display_name, rules_version, wants_admin) on public.profiles to authenticated;
 grant update (avatar, pending_display_name, pending_bio) on public.profiles to authenticated;
 
 -- Rows: each person sees and writes only their own. Admin access comes with DB.3 / P3.
@@ -401,11 +405,13 @@ grant execute on function public.can_manage_account(uuid) to authenticated;
 
 -- Every account for the admin's list, with what only admins may see: the Google sign-in's email and name, to match
 -- against the class list and the parents' consent forms (D5). Never shown anywhere else.
+-- The returned columns changed (wants_admin, P3.12): a function's result type can only change by dropping it.
+drop function if exists public.admin_list_accounts();
 create or replace function public.admin_list_accounts()
 returns table (
   id uuid, public_code text, display_name text, role text, status text, status_note text, avatar text, bio text,
   pending_display_name text, pending_bio text, created_at timestamptz, email text, google_name text,
-  works int, can_manage boolean, can_set_role boolean
+  works int, can_manage boolean, can_set_role boolean, wants_admin boolean
 )
 language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -421,7 +427,8 @@ begin
       coalesce(u.raw_user_meta_data ->> 'full_name', u.raw_user_meta_data ->> 'name'),
       (select count(*)::int from public.artworks a where a.owner_id = p.id and a.original_path is not null),
       public.can_manage_account(p.id),
-      super and p.id <> (select auth.uid()) and p.role <> 'super_admin'
+      super and p.id <> (select auth.uid()) and p.role <> 'super_admin',
+      p.wants_admin
     from public.profiles p
     left join auth.users u on u.id = p.id
     order by p.created_at desc;
@@ -520,9 +527,16 @@ begin
   if new_role not in ('student', 'admin') then
     raise exception 'unknown role %', new_role using errcode = '22023';
   end if;
-  update public.profiles p set role = new_role
-  where p.id = account_id and p.id <> (select auth.uid()) and p.role <> 'super_admin' and p.role <> new_role
-    and (new_role = 'student' or p.status = 'active');
+  -- Granting `admin`: to a confirmed account, or in one step to a new account that asked for it at the welcome step
+  -- (P3.12), which is confirmed with it. 'student' takes `admin` away, or turns such a request down: the account stays
+  -- as it was, a new account still waiting for a teacher's confirmation.
+  update public.profiles p
+  set role = new_role, status = case when new_role = 'admin' then 'active' else p.status end, wants_admin = false
+  where p.id = account_id and p.id <> (select auth.uid()) and p.role <> 'super_admin'
+    and case new_role
+      when 'admin' then p.role = 'student' and (p.status = 'active' or (p.status = 'pending' and p.wants_admin))
+      else p.role = 'admin' or (p.status = 'pending' and p.wants_admin)
+    end;
   if not found then
     raise exception 'this account cannot get that role' using errcode = 'P0002';
   end if;
@@ -820,7 +834,12 @@ begin
       ),
       'accounts', (
         select jsonb_build_object('count', count(*), 'oldest', min(p.created_at))
-        from public.profiles p where p.status = 'pending'
+        from public.profiles p where p.status = 'pending' and not p.wants_admin
+      ),
+      -- Teachers waiting for admin rights (P3.12), apart: only the super admin can answer them.
+      'admin_requests', (
+        select jsonb_build_object('count', count(*), 'oldest', min(p.created_at))
+        from public.profiles p where p.status = 'pending' and p.wants_admin
       ),
       'profiles', (
         select count(*) from public.profiles p

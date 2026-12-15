@@ -1,18 +1,18 @@
-import Link from "next/link";
 import { LogOut } from "lucide-react";
 import { signOut } from "@/lib/auth/actions";
 import { getCurrentProfile } from "@/lib/auth/session";
 
-/** The signed-in admin at the foot of the side bar: their name, their own account page, and signing out. */
+/** The signed-in admin at the foot of the side bar: their name and role, and signing out. */
 export async function AdminAccount() {
   const profile = await getCurrentProfile();
   if (!profile) return null;
   return (
     <div className="mt-2 flex items-center justify-between gap-2 rounded-lg bg-white/5 px-3 py-2.5">
-      <Link href="/account" className="min-w-0 text-sm hover:underline" title="Trang tài khoản của bạn">
+      {/* Not a link: admins have no student's corner, /account sends them back here (P3.12). */}
+      <p className="min-w-0 text-sm">
         <span className="block truncate font-semibold">{profile.displayName}</span>
         <span className="block text-xs text-white/55">{profile.role === "super_admin" ? "Quản trị chính" : "Quản trị"}</span>
-      </Link>
+      </p>
       <form action={signOut}>
         <button
           type="submit"

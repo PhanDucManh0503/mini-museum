@@ -37,6 +37,8 @@ const DbStatsSchema = z.object({
   waiting: z.object({
     works: z.object({ count, oldest: at, over_24h: count, over_48h: count, flagged: count }),
     accounts: z.object({ count, oldest: at }),
+    // Teachers waiting for admin rights (P3.12); missing until schema.sql has run again.
+    admin_requests: z.object({ count, oldest: at }).optional(),
     profiles: count,
   }),
   decisions: z.record(z.string(), count),

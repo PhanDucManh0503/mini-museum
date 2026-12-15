@@ -708,6 +708,22 @@ mỗi việc đều thử trên tranh thật trước khi chốt.
   - `src/proxy.ts` chặn `/admin` trước khi vẽ: chưa đăng nhập thì sang `/login`, không phải admin thì 404 thật, nên menu
     quản trị không tới tay học sinh. Luồng `reviewing` thêm bước: học sinh mở `/admin/review` thấy 404 không có menu,
     admin mở `/admin` thấy khung riêng và đi tới Duyệt tranh từ menu. Chưa thử trên máy có Supabase: CI kiểm.
+- [x] **P3.12** · _nhantrnh_ · **Giáo viên mới xin quyền quản trị; mỗi vai trò vào đúng chỗ:** tài khoản mới nào cũng
+  chưa có quyền, giáo viên cần biết mình đang chờ gì và vào đâu khi được cấp. Cần: P3.5, P3.11.
+  - Đã làm (15/12/2026): ở `/welcome` chọn "Học sinh" hoặc "Giáo viên, cán bộ nhà trường"; chọn giáo viên thì cột mới
+    `profiles.wants_admin` bật. Giáo viên chờ thấy trang "Đang chờ cấp quyền quản trị" ở `/account` (3 bước), không có
+    thanh "Góc của em", không đăng tranh được; các trang con của `/account` đưa về trang chờ. Trang chờ tự kiểm tra lại
+    mỗi 15 giây và khi quay lại tab: được cấp quyền là tự sang `/admin`, không ai phải gõ đường dẫn.
+  - Ai chưa có quyền mà mở `/admin` vẫn nhận 404 như trước (cả giáo viên đang chờ). Đăng nhập xong mà trang đang chờ là
+    trang quản trị thì người chưa có quyền về `/account` thay vì gặp 404 (`landingFor` trong `src/lib/auth/roles.ts`).
+  - Admin mở `/account` hay trang con của nó thì chuyển sang `/admin`; tên admin ở thanh bên không còn là link.
+  - `/admin/accounts` có mục "Xin quyền quản trị" (tách khỏi "Chờ xác nhận"): người giữ quyền cao nhất bấm "Cấp quyền
+    quản trị" (cấp và xác nhận tài khoản trong một bước) hoặc "Không cấp" (thành tài khoản học sinh chờ xác nhận); admin
+    khác chỉ thấy ghi chú. Tổng quan có thêm dòng "Việc cần làm" khi có giáo viên chờ.
+  - `set_role` trong `supabase/schema.sql` cho cấp quyền một bước với tài khoản đã xin; thu quyền vẫn như cũ. Thêm test
+    cơ sở dữ liệu (xin, cấp, không cấp, tự đổi yêu cầu bị chặn), unit test, và bước e2e trong luồng `reviewing` (giáo
+    viên đăng ký → trang chờ, `/admin` 404 → được cấp ở trình duyệt khác → trang chờ tự sang `/admin`). Phần e2e chỉ CI
+    chạy được.
 - [x] **P4.1. Kết nối dịch vụ AI** (theo bảng chọn model ở trên) trong `src/lib/ai/`. Khóa API chỉ nằm ở máy chủ. Đặt
   giới hạn số lần gọi và theo dõi chi phí hằng tháng. Cần: D6.
   - Đã có code (12/12/2026): `checkUpload()` (xem P4.2). Có `GEMINI_API_KEY` thì dùng Gemini 3.5 Flash-Lite (gói miễn

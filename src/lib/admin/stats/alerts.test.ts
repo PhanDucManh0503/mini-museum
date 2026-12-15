@@ -25,6 +25,18 @@ describe("what needs doing", () => {
     expect(list[3].detail).toContain("2 giờ");
   });
 
+  it("lists teachers waiting for admin rights apart from students (P3.12)", () => {
+    const stats = waiting(
+      { count: 0, oldest: null },
+      { admin_requests: { count: 1, oldest: "2026-12-10T07:00:00Z" } },
+    );
+    const list = alerts(stats);
+    expect(list).toEqual([
+      expect.objectContaining({ id: "admin_requests", tone: "bad", title: "1 giáo viên xin quyền quản trị" }),
+    ]);
+    expect(list[0].href).toBe("/admin/accounts?xem=xin-quyen");
+  });
+
   it("lists the works students asked to take down, coloured by the oldest request", () => {
     const list = alerts(STATS, { removals: { count: 2, oldest: "2026-12-10T07:00:00Z" } });
     expect(list).toEqual([expect.objectContaining({ id: "removals", tone: "bad", title: "2 tranh học sinh xin gỡ" })]);

@@ -31,7 +31,14 @@ export async function signedInAccount(
     role = "student",
     status = "active",
     displayName = "Bạn Thử",
-  }: { role?: "student" | "admin"; status?: "pending" | "active"; displayName?: string } = {},
+    withProfile = true,
+  }: {
+    role?: "student" | "admin" | "super_admin";
+    status?: "pending" | "active";
+    displayName?: string;
+    /** false: signed in with Google but not past /welcome yet, so the test goes through the welcome step itself. */
+    withProfile?: boolean;
+  } = {},
 ) {
   const email = `e2e-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
   const password = `pw-${crypto.randomUUID()}`;
@@ -39,10 +46,12 @@ export async function signedInAccount(
   if (created.error) throw created.error;
   const id = created.data.user.id;
   // As /welcome makes it (pending), then confirmed by a teacher; an admin is a confirmed account given the role (D5).
-  const profile = await db
-    .from("profiles")
-    .insert({ id, display_name: displayName, rules_version: RULES_VERSION, status, role });
-  if (profile.error) throw profile.error;
+  if (withProfile) {
+    const profile = await db
+      .from("profiles")
+      .insert({ id, display_name: displayName, rules_version: RULES_VERSION, status, role });
+    if (profile.error) throw profile.error;
+  }
 
   const cookies: { name: string; value: string }[] = [];
   const session = createServerClient(url, publishable, {

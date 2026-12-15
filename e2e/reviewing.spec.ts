@@ -163,9 +163,10 @@ test("an admin approves a waiting work, which joins the exhibition; hidden, its 
   await expect(onGallery).toHaveCount(0);
 });
 
-test("confirming an account and closing a work's reports: each confirmation stays after its card leaves the list", async ({
+test("confirming an account, closing a work's reports, granting a teacher admin rights: each confirmation stays", async ({
   page,
   context,
+  browser,
   baseURL,
 }, testInfo) => {
   const db = secretClient();
@@ -206,6 +207,45 @@ test("confirming an account and closing a work's reports: each confirmation stay
   await expect(page.getByRole("status").getByRole("listitem").filter({ hasText: reported.title })).toContainText(
     "Đã đánh dấu báo cáo đã xử lý.",
   );
+
+  // A teacher signs up and asks for admin rights (P3.12): a waiting page instead of the student's corner, and /admin
+  // stays a 404 until the super admin grants the rights; then /account sends them to the admin home.
+  const teacherName = `Cô Mới ${Math.random().toString(36).replace(/[^a-z]/g, "").slice(0, 8)}`;
+  const teacher = await signedInAccount(db, baseURL!, { withProfile: false });
+  const head = await signedInAccount(db, baseURL!, { role: "super_admin", displayName: "Thầy Quản Trị" });
+  await context.clearCookies();
+  await context.addCookies(teacher.cookies);
+  await page.goto("/account");
+  await expect(page).toHaveURL(/\/welcome/);
+  await page.getByLabel("Tên hiển thị").fill(teacherName);
+  await page.getByRole("radio", { name: /Giáo viên, cán bộ nhà trường/ }).check();
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Bắt đầu" }).click();
+  await expect(page.getByRole("heading", { name: "Đang chờ cấp quyền quản trị" })).toBeVisible({ timeout: 30_000 });
+  await expect(page).toHaveURL(/\/account$/);
+  await expect(page.getByRole("navigation", { name: "Góc của em" })).toHaveCount(0);
+  await page.goto("/admin");
+  await expect(page.getByRole("heading", { level: 1, name: "Không tìm thấy trang này" })).toBeVisible();
+
+  // The super admin grants the rights in another browser; the teacher's waiting page, still open, moves to the admin
+  // home by itself: nobody types /admin.
+  await page.goto("/account");
+  const headContext = await browser.newContext({ baseURL });
+  await headContext.addCookies(head.cookies);
+  const headPage = await headContext.newPage();
+  await headPage.goto("/admin/accounts?xem=xin-quyen");
+  const request = headPage
+    .getByRole("listitem")
+    .filter({ hasText: teacherName })
+    .filter({ has: headPage.getByRole("button", { name: "Cấp quyền quản trị" }) });
+  await request.getByRole("button", { name: "Cấp quyền quản trị" }).click();
+  await expect(request).toHaveCount(0, { timeout: 30_000 });
+  const granted = await db.from("profiles").select("role, status").eq("id", teacher.id).single();
+  expect(granted.data).toEqual({ role: "admin", status: "active" });
+  await headContext.close();
+
+  await expect(page).toHaveURL(/\/admin$/, { timeout: 45_000 });
+  await expect(page.getByRole("heading", { level: 1, name: "Tổng quan" })).toBeVisible();
 });
 
 test("a student edits a work on show: it stays as it was until an admin accepts the edit", async ({
