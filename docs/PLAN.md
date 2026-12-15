@@ -57,13 +57,17 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
 Soạn 15/12/2026, theo thứ tự nên làm. Mạnh giữ tài khoản Supabase, Vercel và quyền chủ repo; xong mục nào thì đánh
 `[x]` và ghi ngắn kết quả (lỗi gặp thì ghi lại để sửa).
 
-- [ ] **M1. Bật kiểm tra bắt buộc cho `main` (P1.8):** GitHub → Settings → Rules → ruleset của `main` (đang chặn xoá
+- [x] **M1. Bật kiểm tra bắt buộc cho `main` (P1.8):** GitHub → Settings → Rules → ruleset của `main` (đang chặn xoá
   và force-push) → thêm "Require status checks to pass", chọn hai job "Lint, typecheck, tests, build" và "Posting and
   reviewing with Supabase". Từ đó commit làm đỏ CI không vào được `main`.
-- [ ] **M2. Chọn tài khoản `super_admin`:** tạm dùng Gmail của Mạnh để thử (đổi sang Gmail nhà trường chọn sau, P2.2).
+  - Xong (16/12/2026): ruleset `main` chặn xoá, force-push và đòi hai job trên đạt (không bật "up to date", không ai
+    được bỏ qua). Push thẳng lên `main` bị từ chối: đẩy lên nhánh, mở PR, CI xanh rồi merge.
+- [x] **M2. Chọn tài khoản `super_admin`:** tạm dùng Gmail của Mạnh để thử (đổi sang Gmail nhà trường chọn sau, P2.2).
   Đăng nhập bản thật một lần, rồi trong SQL Editor chạy lệnh `update public.profiles set role = 'super_admin' …` ghi ở
   mục D5 bên dưới. Xem `/admin/labels`: nếu báo "Mã QR đang trỏ về … Hãy chốt tên miền" thì `NEXT_PUBLIC_SITE_URL`
   chưa đặt trên Vercel.
+  - Xong (16/12/2026): tài khoản Mimi2026 là `super_admin` (active). `NEXT_PUBLIC_SITE_URL` có tác dụng: sitemap bản
+    thật trỏ về https://trien-lam-tranh-thcs.vercel.app.
 - [ ] **M3. Thử luồng học sinh trên điện thoại** (một Gmail khác, chưa phải admin): đăng một tranh có căn ảnh, 2 ảnh
   quá trình vẽ và một bản thu âm; sửa tên khi tranh đang chờ duyệt; làm lại ảnh quá trình, thu bản mới; rời trang rồi
   quay lại thì form mở lại như mới.
@@ -236,7 +240,7 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     báo), `npm run typecheck` (`next typegen` rồi `tsc`), `npm run build`, rồi Playwright trên bản build đó
     (`npm run start`; test lỗi thì tải báo cáo lên Artifacts). Push mới hủy lần chạy cũ cùng nhánh. Build không cần
     khóa Supabase. Deploy vẫn do Vercel, không qua workflow này.
-  - Còn: bật "Require status checks" cho nhánh `main` trên GitHub (chủ repo bật).
+  - Đã bật (16/12/2026) "Require status checks" cho nhánh `main` (M1).
 - [x] **P1.9. Deploy lên Vercel** và đặt `NEXT_PUBLIC_SITE_URL`. Cần: D1, D2.
   - Xong (14/12/2026): Vercel deploy mỗi commit trên `main`, kể cả của người khác. Còn: xem `/admin/labels` để chắc
     `NEXT_PUBLIC_SITE_URL` đã đặt trước khi in (M2), thử qua 4G (M8).
