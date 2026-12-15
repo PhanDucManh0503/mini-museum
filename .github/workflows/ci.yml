@@ -127,9 +127,11 @@ jobs:
           node-version: 24
           cache: npm
 
+      # A fixed version: "latest" asks the GitHub API for the newest release, which fails when the runner hits its
+      # rate limit. Raise it by hand when a newer CLI is needed.
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.6.0
 
       # Only what these flows need: database, sign-in, REST, storage, Realtime (group tours, 3D.13) and the gateway.
       - name: Start Supabase
