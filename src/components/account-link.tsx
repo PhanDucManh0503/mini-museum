@@ -3,6 +3,7 @@ import { CircleUserRound } from "lucide-react";
 import { homeFor, isAdmin } from "@/lib/auth/roles";
 import { getCurrentProfile, getCurrentUserId } from "@/lib/auth/session";
 import { supabaseConfig } from "@/lib/supabase/server";
+import { LinkPending } from "./link-pending";
 
 const CLASS =
   "flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-1.5 text-sm font-medium text-ink-soft transition hover:bg-wall-deep hover:text-ink sm:px-3";
@@ -34,6 +35,7 @@ export async function AccountLink() {
     >
       <CircleUserRound aria-hidden className="size-5 text-accent" />
       <span className="hidden max-w-32 truncate sm:inline">{name}</span>
+      <LinkPending className="size-3.5 text-accent" />
     </Link>
   );
 }

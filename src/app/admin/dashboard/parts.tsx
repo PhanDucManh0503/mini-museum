@@ -77,13 +77,17 @@ export function Section({
   );
 }
 
-/** A card with one number: its name, the number, how it compares, and its trend when there is one. */
+/**
+ * A card with one number: its name, the number, how it compares, and its trend when there is one. A judged number
+ * colours the card's edge with its tone; a card with `href` opens the part of the report behind it.
+ */
 export function Kpi({
   label,
   value,
   tone,
   compare,
   spark,
+  href,
   children,
 }: {
   label: string;
@@ -92,12 +96,24 @@ export function Kpi({
   /** "+12% so 30 ngày trước", "mục tiêu dưới 48 giờ". */
   compare?: string;
   spark?: number[];
+  href?: string;
   children?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col rounded-xl border border-ink/10 bg-white/70 px-4 py-3.5">
-      <dt className="text-[10.5px] font-semibold tracking-wide text-ink-soft uppercase">{label}</dt>
-      <dd className="mt-1 flex items-center gap-2 font-display text-2xl font-bold tabular-nums">
+    <div
+      className="relative flex flex-col rounded-xl border border-l-4 border-ink/10 bg-white px-4 py-3.5 shadow-sm transition has-[a:hover]:shadow-md"
+      style={{ borderLeftColor: tone ? TONE_COLOR[tone] : "#3D5AB8" }}
+    >
+      <dt className="text-[10.5px] font-semibold tracking-wide text-ink-soft uppercase">
+        {href ? (
+          <Link href={href} className="after:absolute after:inset-0 hover:text-ink">
+            {label}
+          </Link>
+        ) : (
+          label
+        )}
+      </dt>
+      <dd className="mt-1 flex items-center gap-2 font-display text-3xl font-bold tabular-nums">
         {tone && <ToneIcon tone={tone} className="size-5" />}
         {value}
       </dd>
@@ -254,21 +270,3 @@ export function Bullet({ value, target, tone }: { value: number; target: number;
 }
 
 /** The period choice, one row above everything it changes. */
-export function PeriodPicker({ current, periods }: { current: number; periods: readonly number[] }) {
-  return (
-    <nav aria-label="Khoảng thời gian" className="flex flex-wrap items-center gap-2 text-xs">
-      <span className="text-ink-soft">Xem</span>
-      {periods.map((p) => (
-        <Link
-          key={p}
-          href={`?ky=${p}`}
-          scroll={false}
-          aria-current={p === current ? "true" : undefined}
-          className="rounded-full border border-ink/15 px-3 py-1 font-semibold transition hover:bg-wall-deep aria-[current=true]:border-[#3D5AB8] aria-[current=true]:bg-[#3D5AB8] aria-[current=true]:text-white"
-        >
-          {p} ngày
-        </Link>
-      ))}
-    </nav>
-  );
-}

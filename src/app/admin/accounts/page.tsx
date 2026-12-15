@@ -15,6 +15,11 @@ import { avatarOf } from "@/lib/profile/fields";
 import { day } from "@/lib/admin/format";
 import { ActionNotices } from "../action-notices";
 import { AccountControls } from "./account-controls";
+import { pageOf, parsePage } from "@/lib/admin/paging";
+import { Pager } from "../pager";
+
+/** Accounts per page. */
+const ACCOUNTS_PAGE_SIZE = 20;
 
 export const metadata: Metadata = { title: "Tài khoản · Quản trị", robots: { index: false } };
 
@@ -26,12 +31,17 @@ export const instant = false;
  * pick display names and approve name and bio changes (P2.3); the super_admin also makes and unmakes admins, and
  * answers teachers who asked for admin rights at the welcome step (P3.12).
  */
-export default async function AccountsPage({ searchParams }: { searchParams: Promise<{ xem?: string | string[] }> }) {
+export default async function AccountsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ xem?: string | string[]; trang?: string | string[] }>;
+}) {
   const me = await requireAdmin("/admin/accounts");
-  const view = parseAccountView((await searchParams).xem);
+  const params = await searchParams;
+  const view = parseAccountView(params.xem);
   const accounts = await loadAccounts();
   const counts = viewCounts(accounts);
-  const shown = accountsInView(accounts, view);
+  const shown = pageOf(accountsInView(accounts, view), parsePage(params.trang), ACCOUNTS_PAGE_SIZE);
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-8 sm:py-10">
@@ -57,14 +67,17 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
 
       <div className="mt-6">
         <ActionNotices>
-          {shown.length === 0 ? (
+          {shown.total === 0 ? (
             <p className="text-ink-soft">Không có tài khoản nào ở đây.</p>
           ) : (
-            <ul className="space-y-4">
-              {shown.map((a) => (
-                <AccountCard key={a.id} account={a} isMe={a.id === me.id} />
-              ))}
-            </ul>
+            <>
+              <ul className="space-y-4">
+                {shown.items.map((a) => (
+                  <AccountCard key={a.id} account={a} isMe={a.id === me.id} />
+                ))}
+              </ul>
+              <Pager base="/admin/accounts" query={{ xem: view }} {...shown} />
+            </>
           )}
         </ActionNotices>
       </div>

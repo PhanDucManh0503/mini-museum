@@ -724,6 +724,21 @@ mỗi việc đều thử trên tranh thật trước khi chốt.
     cơ sở dữ liệu (xin, cấp, không cấp, tự đổi yêu cầu bị chặn), unit test, và bước e2e trong luồng `reviewing` (giáo
     viên đăng ký → trang chờ, `/admin` 404 → được cấp ở trình duyệt khác → trang chờ tự sang `/admin`). Phần e2e chỉ CI
     chạy được.
+- [x] **P3.13** · _nhantrnh_ · **Khu quản trị nhanh hơn, dashboard gọn, danh sách có phân trang:** bấm tên ở trang chủ
+  tới `/admin` chậm và không có dấu hiệu đang tải; dashboard dài, phải kéo nhiều; danh sách tranh, tài khoản, báo cáo
+  chưa chia trang. Cần: P3.9, P3.11.
+  - Đã làm (15/12/2026): nguyên nhân chính là máy chủ web chạy ở Washington (`iad1`) còn cơ sở dữ liệu ở Singapore, mỗi
+    lần đọc mất hơn 200 ms. `vercel.json` đặt `"regions": ["sin1"]` cho máy chủ chạy cạnh cơ sở dữ liệu.
+  - Có khung đang tải (`loading.tsx`) cho `/admin` và `/account`; link ở thanh bên, link tên người ở trang chủ và nút
+    phân trang có vòng xoay nhỏ khi trang đang tới (`src/components/link-pending.tsx`).
+  - Dashboard chia 4 phần, mỗi lần xem một phần (`?xem=`): Tổng quan (4 thẻ số, việc cần làm, tóm tắt), Lượt xem (theo
+    ngày, theo khu, từng bức tranh; lọc theo khu `?khu=`), Duyệt tranh, Triển lãm & tài khoản. Thanh trên cùng (tab, kỳ,
+    khu, Excel) luôn hiện khi cuộn. Thẻ số bấm được để sang phần chi tiết. Bảng có ô tìm và nút trang, không cuộn trong
+    hộp nữa (`src/lib/admin/stats/views.ts`, `src/app/admin/dashboard/toolbar.tsx`).
+  - Phân trang `?trang=N` (`src/lib/admin/paging.ts`, `src/app/admin/pager.tsx`): `/admin/artworks` 20 tranh mỗi trang
+    (đếm chính xác trong cơ sở dữ liệu), `/admin/accounts` và `/admin/reports` 20 mục, hàng chờ ở `/admin/review` 10
+    tranh (tiêu đề ghi tổng số đang chờ). Có unit test cho phân trang và cách đọc `?xem=&ky=&khu=`.
+  - Còn: xem tốc độ thật sau khi Vercel deploy ở `sin1`.
 - [x] **P4.1. Kết nối dịch vụ AI** (theo bảng chọn model ở trên) trong `src/lib/ai/`. Khóa API chỉ nằm ở máy chủ. Đặt
   giới hạn số lần gọi và theo dõi chi phí hằng tháng. Cần: D6.
   - Đã có code (12/12/2026): `checkUpload()` (xem P4.2). Có `GEMINI_API_KEY` thì dùng Gemini 3.5 Flash-Lite (gói miễn

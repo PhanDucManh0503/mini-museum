@@ -5,6 +5,11 @@ import { dayTime, int } from "@/lib/admin/format";
 import { loadReportedWorks, type ReportedWorkEntry } from "@/lib/admin/reports/read";
 import { ActionNotices } from "../action-notices";
 import { ResolveForm } from "./resolve-form";
+import { pageOf, parsePage } from "@/lib/admin/paging";
+import { Pager } from "../pager";
+
+/** Reported works per page. */
+const REPORTS_PAGE_SIZE = 20;
 
 export const metadata: Metadata = { title: "Báo cáo · Quản trị", robots: { index: false } };
 
@@ -16,9 +21,10 @@ export const instant = false;
  * unsuitable content), then the most reported. The admin looks at the work, hides it if needed, and marks the reports
  * handled. Reports say nothing about who sent them.
  */
-export default async function ReportsPage() {
+export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ trang?: string | string[] }> }) {
   await requireAdmin("/admin/reports");
-  const { works, readable } = await loadReportedWorks();
+  const [{ works: all, readable }, params] = await Promise.all([loadReportedWorks(), searchParams]);
+  const works = pageOf(all, parsePage(params.trang), REPORTS_PAGE_SIZE);
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-8 sm:py-10">
@@ -36,14 +42,17 @@ export default async function ReportsPage() {
             <p role="alert" className="rounded-lg bg-amber-50 p-4 text-sm text-amber-900">
               Chưa đọc được báo cáo (cần chạy lại <code>supabase/schema.sql</code>).
             </p>
-          ) : works.length === 0 ? (
+          ) : works.total === 0 ? (
             <p className="text-ink-soft">Không có báo cáo nào đang chờ.</p>
           ) : (
-            <ol className="space-y-4">
-              {works.map((w) => (
-                <ReportCard key={w.code} entry={w} />
-              ))}
-            </ol>
+            <>
+              <ol className="space-y-4">
+                {works.items.map((w) => (
+                  <ReportCard key={w.code} entry={w} />
+                ))}
+              </ol>
+              <Pager base="/admin/reports" {...works} />
+            </>
           )}
         </ActionNotices>
       </div>

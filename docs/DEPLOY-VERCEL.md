@@ -43,6 +43,12 @@ vercel --prod                    # build trên Vercel và đưa lên trang thậ
 Lần sau: `git pull` rồi `vercel --prod`. Vercel không cam kết cách này luôn qua; bị chặn thì xem "Lâu dài".
 ([Vercel CLI: deploy](https://vercel.com/docs/cli/deploy))
 
+## Máy chủ chạy ở Singapore
+
+Cơ sở dữ liệu Supabase của project ở Singapore (`ap-southeast-1`). `vercel.json` đặt `"regions": ["sin1"]` để máy chủ
+web chạy cùng nơi; để mặc định (`iad1`, Washington) thì mỗi lần đọc dữ liệu mất thêm hơn 200 ms và khu quản trị rất
+chậm. Đổi project Supabase sang vùng khác thì đổi `regions` theo.
+
 ## Biến môi trường (một lần, rồi deploy lại)
 
 Project → **Settings** → **Environment Variables**, thêm cho **Production** (và Preview nếu muốn):

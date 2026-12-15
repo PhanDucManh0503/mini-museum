@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { LinkPending } from "@/components/link-pending";
 import {
   AudioLines,
   ClipboardCheck,
@@ -93,6 +94,7 @@ export function AdminSidebar({ account }: { account: React.ReactNode }) {
                     >
                       <Icon aria-hidden className="size-4 shrink-0" />
                       {label}
+                      <LinkPending className="ml-auto size-3.5" />
                     </Link>
                   </li>
                 ))}

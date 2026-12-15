@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { pageLinks } from "@/lib/admin/paging";
 import { int, num, signedPct, usd } from "@/lib/admin/format";
 import { TONE_COLOR, type Tone } from "@/lib/admin/stats/thresholds";
 import { Sparkline } from "./sparkline";
@@ -40,30 +41,71 @@ function sortValue(cell: Cell): number | string | null {
 
 /**
  * A table of the numbers behind a chart, or a list to act on (docs: the chart-selection rules for tables). Click a
- * header to sort: ascending, descending, back to the original order. Long tables scroll inside a box with the header
- * kept on top, so the page does not grow.
+ * header to sort: ascending, descending, back to the original order. Long tables show `pageSize` rows a page, and a
+ * table given `search` has a box that keeps only the rows whose cell in that column contains what is typed.
  */
-export function DataTable({ columns, rows, caption }: { columns: Column[]; rows: Row[]; caption: string }) {
+export function DataTable({
+  columns,
+  rows,
+  caption,
+  pageSize = 12,
+  search,
+}: {
+  columns: Column[];
+  rows: Row[];
+  caption: string;
+  pageSize?: number;
+  /** The column the search box looks in, and what the box says. */
+  search?: { key: string; placeholder: string };
+}) {
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null);
-  const shown = sort
-    ? [...rows].sort((a, b) => {
+  const [page, setPage] = useState(1);
+  const [query, setQuery] = useState("");
+  const wanted = query.trim().toLocaleLowerCase("vi");
+  const found =
+    search && wanted
+      ? rows.filter((r) => {
+          const cell = r[search.key];
+          const text = cell && typeof cell === "object" && "text" in cell ? `${cell.text} ${cell.sub ?? ""}` : cell;
+          return String(text ?? "").toLocaleLowerCase("vi").includes(wanted);
+        })
+      : rows;
+  const sorted = sort
+    ? [...found].sort((a, b) => {
         const x = sortValue(a[sort.key]);
         const y = sortValue(b[sort.key]);
         if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
         return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y))) * sort.dir;
       })
-    : rows;
+    : found;
+  const pages = Math.max(1, Math.ceil(sorted.length / pageSize));
+  const current = Math.min(page, pages);
+  const shown = sorted.slice((current - 1) * pageSize, current * pageSize);
   const barMax = Object.fromEntries(
     columns.filter((c) => c.bar).map((c) => [c.key, Math.max(1, ...rows.map((r) => Number(sortValue(r[c.key])) || 0))]),
   );
 
   function cycle(key: string) {
     setSort((s) => (s?.key !== key ? { key, dir: 1 } : s.dir === 1 ? { key, dir: -1 } : null));
+    setPage(1);
   }
 
   return (
     <div>
-      <div className="max-h-[480px] overflow-auto rounded-lg border border-ink/10 bg-white/70">
+      {search && (
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setPage(1);
+          }}
+          placeholder={search.placeholder}
+          aria-label={search.placeholder}
+          className="mb-2 w-full max-w-xs rounded-full border border-ink/20 bg-white px-3 py-1.5 text-xs"
+        />
+      )}
+      <div className="overflow-x-auto rounded-lg border border-ink/10 bg-white/70">
         <table className="w-full text-xs tabular-nums">
           <caption className="sr-only">{caption}</caption>
           <thead className="sticky top-0 z-10 bg-wall">
@@ -109,8 +151,30 @@ export function DataTable({ columns, rows, caption }: { columns: Column[]; rows:
           </tbody>
         </table>
       </div>
-      {rows.length > 12 && (
-        <p className="mt-1 text-[10px] text-ink-soft">{rows.length} dòng · cuộn trong bảng để xem hết</p>
+      {sorted.length === 0 && <p className="px-2 py-3 text-xs text-ink-soft">Không có dòng nào khớp.</p>}
+      {pages > 1 && (
+        <nav aria-label={`Trang của bảng ${caption}`} className="mt-2 flex flex-wrap items-center gap-1 text-[11px]">
+          <span className="mr-2 text-ink-soft">
+            {(current - 1) * pageSize + 1}–{Math.min(current * pageSize, sorted.length)} trên {sorted.length}
+          </span>
+          {pageLinks(current, pages).map((p, i) =>
+            p === null ? (
+              <span key={`gap-${i}`} aria-hidden className="px-1 text-ink-soft">
+                …
+              </span>
+            ) : (
+              <button
+                key={p}
+                type="button"
+                onClick={() => setPage(p)}
+                aria-current={p === current ? "page" : undefined}
+                className="min-w-7 rounded-full border border-ink/15 px-2 py-0.5 tabular-nums transition hover:bg-wall-deep aria-[current=page]:border-[#3D5AB8] aria-[current=page]:bg-[#3D5AB8] aria-[current=page]:text-white"
+              >
+                {p}
+              </button>
+            ),
+          )}
+        </nav>
       )}
     </div>
   );

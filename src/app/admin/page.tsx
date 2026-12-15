@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { Download } from "lucide-react";
 import { requireAdmin } from "@/lib/admin/access";
 import { dayTime, int, pct, usd, waited } from "@/lib/admin/format";
-import { aiSpentThisMonth, everyDay, monthRows, parsePeriod, PERIODS, periodViews, readDbStats } from "@/lib/admin/stats/read";
+import { aiSpentThisMonth, everyDay, monthRows, PERIODS, periodViews, readDbStats } from "@/lib/admin/stats/read";
+import { parseDashboardQuery, type DashboardQuery } from "@/lib/admin/stats/views";
 import { alerts, type RemovalRequests, type WaitingEdits } from "@/lib/admin/stats/alerts";
 import type { OpenReports } from "@/lib/admin/reports/group";
 import { countShown, DECISIONS, reviewBands, reviewTime, themeRows, worksWithViews } from "@/lib/admin/stats/report";
@@ -22,15 +22,16 @@ import { ACCOUNT_STATUSES } from "@/lib/admin/accounts/read";
 import { readOpenReports } from "@/lib/admin/reports/read";
 import { readRemovalRequests, WORK_STATUSES } from "@/lib/admin/works/read";
 import { readWaitingEdits } from "@/lib/admin/edits/read";
-import { themeLabel } from "@/lib/artworks/schema";
+import { THEMES, themeLabel } from "@/lib/artworks/schema";
 import { listArtworks } from "@/lib/artworks/repository";
 import { artworkPath } from "@/lib/site";
 import { aiProvider } from "@/lib/ai";
 import { serverSupabase } from "@/lib/supabase/server";
 import { ChartOrTable } from "./dashboard/chart-or-table";
 import { DataTable } from "./dashboard/data-table";
-import { AlertList, Bullet, DailyColumns, HBars, Kpi, Legend, PeriodPicker, Section } from "./dashboard/parts";
+import { AlertList, Bullet, DailyColumns, HBars, Kpi, Legend, Section } from "./dashboard/parts";
 import { StatsSummary } from "./dashboard/summary";
+import { DashboardToolbar } from "./dashboard/toolbar";
 
 export const metadata: Metadata = { title: "Tổng quan · Quản trị", robots: { index: false } };
 
@@ -39,140 +40,88 @@ export const instant = false;
 
 /**
  * The admin home and dashboard (P3.9, at /admin; /admin/stats redirects here): how the exhibition is doing, for the
- * organisers. Laid out as the chart-selection playbook orders a report:
- * what needs doing, the overview (four numbers, each against a benchmark), the trend, the review flow, then the
- * detail per work. One period for the whole page, chosen at the top. Organisers' page, so Vietnamese only.
+ * organisers. One part at a time (`?xem=`), so nothing needs a long scroll: the overview (what needs doing, four
+ * numbers against a benchmark, the summary), the views (trend, by section, each work; filter by section), the review
+ * flow, and what is on show with the accounts. One period for every part, chosen in the bar at the top that stays in
+ * view. Organisers' page, so Vietnamese only.
  */
-export default async function AdminHome({ searchParams }: { searchParams: Promise<{ ky?: string | string[] }> }) {
+export default async function AdminHome({
+  searchParams,
+}: {
+  searchParams: Promise<{ xem?: string | string[]; ky?: string | string[]; khu?: string | string[] }>;
+}) {
   await requireAdmin("/admin");
-  const period = parsePeriod((await searchParams).ky);
+  const query = parseDashboardQuery(await searchParams);
+  const overview = query.view === "tong-quan";
   const supabase = await serverSupabase();
+  // Only the overview lists what needs doing; the other parts skip those reads.
   const [stats, removals, reports, edits, works] = await Promise.all([
-    readDbStats(supabase, period),
-    readRemovalRequests(supabase),
-    readOpenReports(supabase),
-    readWaitingEdits(supabase),
+    readDbStats(supabase, query.period),
+    overview ? readRemovalRequests(supabase) : null,
+    overview ? readOpenReports(supabase) : null,
+    overview ? readWaitingEdits(supabase) : null,
     listArtworks(),
   ]);
-  const shown = countShown(works);
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-8 sm:py-10">
-      <h1 className="font-display text-3xl font-bold">Tổng quan</h1>
-
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-        <PeriodPicker current={period} periods={PERIODS} />
-        <a
-          href="/api/admin/stats-xlsx"
-          download
-          className="inline-flex items-center gap-2 rounded-full border border-ink/15 px-3 py-1 text-xs font-semibold transition hover:bg-wall-deep"
-        >
-          <Download aria-hidden className="size-3.5" /> Tải file Excel
-        </a>
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-10">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h1 className="font-display text-3xl font-bold">Tổng quan</h1>
+        {stats && (
+          <p className="text-[11px] text-ink-soft">
+            {stats.since} → {stats.today} (giờ Việt Nam) · số liệu lúc {dayTime(stats.now)} · so với {stats.days} ngày
+            ngay trước đó
+          </p>
+        )}
       </div>
-      {stats ? (
-        <p className="mt-2 text-[11px] text-ink-soft">
-          Từ {stats.since} đến {stats.today} (giờ Việt Nam) · số liệu lúc {dayTime(stats.now)} · so với {stats.days} ngày
-          ngay trước đó.
-        </p>
-      ) : (
+
+      <DashboardToolbar query={query} periods={PERIODS} themes={query.view === "luot-xem" ? THEMES : undefined} />
+
+      {!stats && (
         <p role="alert" className="mt-4 rounded-lg bg-amber-50 p-4 text-sm text-amber-900">
           Chưa đọc được số liệu trong cơ sở dữ liệu (cần chạy lại <code>supabase/schema.sql</code>). Dưới đây chỉ có số
           tranh đang triển lãm.
         </p>
       )}
 
-      {stats && <Dashboard stats={stats} removals={removals} reports={reports} edits={edits} works={works} />}
-
-      <Section
-        id="shown"
-        title="Tranh đang triển lãm"
-        lead={`${int(works.length)} tranh · theo khu và chất liệu · tính cả 37 tranh nhập từ Google Drive`}
-      >
-        <div className="grid gap-8 sm:grid-cols-2">
-          {(
-            [
-              ["Theo khu", shown.byTheme],
-              ["Theo chất liệu", shown.byMedium],
-            ] as const
-          ).map(([title, counts]) => (
-            <div key={title}>
-              <h3 className="mb-2 text-[13px] font-semibold">{title}</h3>
-              <HBars
-                rows={counts.map((c) => ({
-                  id: c.id || "none",
-                  label: c.label,
-                  value: c.count,
-                  tip: {
-                    title: c.label,
-                    rows: [
-                      ["Tranh", int(c.count)],
-                      ["Phần của triển lãm", pct(c.count / Math.max(1, works.length))],
-                    ],
-                  },
-                }))}
-              />
-            </div>
-          ))}
-        </div>
-      </Section>
+      {stats && query.view === "tong-quan" && (
+        <OverviewPart stats={stats} removals={removals} reports={reports} edits={edits ?? null} works={works} />
+      )}
+      {stats && query.view === "luot-xem" && <ViewsPart stats={stats} works={works} query={query} />}
+      {stats && query.view === "duyet" && <ReviewPart stats={stats} />}
+      {(query.view === "trien-lam" || !stats) && <ShownPart stats={stats} works={works} />}
     </div>
   );
 }
 
-function Dashboard({
+type Stats = NonNullable<Awaited<ReturnType<typeof readDbStats>>>;
+type Works = Awaited<ReturnType<typeof listArtworks>>;
+
+function OverviewPart({
   stats,
   removals,
   reports,
   edits,
   works,
 }: {
-  stats: NonNullable<Awaited<ReturnType<typeof readDbStats>>>;
+  stats: Stats;
   removals: RemovalRequests;
   reports: OpenReports | null;
   edits: WaitingEdits;
-  works: Awaited<ReturnType<typeof listArtworks>>;
+  works: Works;
 }) {
   const days = everyDay(stats.since, stats.today, stats.views_by_day);
   const { views, change: viewsChange } = periodViews(stats);
   const review = reviewTime(stats.review_hours);
   const spent = aiSpentThisMonth(stats);
-  const sections = themeRows(works, stats);
-  const viewed = worksWithViews(works, stats.views_by_code);
-  const unseen = viewed.filter((w) => w.recent === 0).length;
-  const decided = DECISIONS.reduce((s, d) => s + (stats.decisions[d.id] ?? 0), 0);
   const kyText = `${stats.days} ngày`;
   const facts = summaryFacts(stats, works);
 
   return (
     <>
       <Section
-        id="summary"
-        title="Tóm tắt"
-        lead={`${kyText} qua, so với ${kyText} trước đó · những ý chính của trang này`}
-        how={
-          <>
-            <p>
-              Các ý chính do máy chủ tính từ đúng số liệu của các phần bên dưới. Khi có khoá AI, AI viết lại chúng thành
-              một đoạn ngắn; đoạn nào có con số không nằm trong các ý thì bị bỏ, chỉ hiện các ý.
-            </p>
-            <p>
-              Gửi cho AI chỉ có số liệu tổng, tên khu và tên tranh (đã công khai): không có ảnh, không có tên học sinh.
-              Cùng một bộ số liệu thì dùng lại đoạn đã viết trong vài giờ, không gọi AI lại.
-            </p>
-          </>
-        }
-      >
-        <StatsSummary facts={facts} input={summaryInput(stats, facts)} aiOn={aiProvider() !== null} />
-      </Section>
-
-      <Section id="todo" title="Việc cần làm" lead="Những gì đang chờ admin, việc trễ nhất trước">
-        <AlertList alerts={alerts(stats, { removals, reports, edits })} />
-      </Section>
-
-      <Section
-        id="overview"
-        title="Tổng quan"
+        id="numbers"
+        title="Bốn con số chính"
         lead={`${kyText} qua, so với ${kyText} trước đó`}
         how={
           <>
@@ -202,11 +151,13 @@ function Dashboard({
                 : `${viewsChange >= 0 ? "+" : "−"}${Math.abs(viewsChange).toFixed(1)}% so kỳ trước (${int(stats.views_prev)})`
             }
             spark={days.map((d) => d.views)}
+            href="/admin?xem=luot-xem"
           />
           <Kpi
             label={`Tranh được duyệt ${kyText}`}
             value={int(stats.period.approved)}
             compare={`Học sinh gửi ${int(stats.period.sent)} · kỳ trước duyệt ${int(stats.period.approved_prev)}`}
+            href="/admin?xem=duyet"
           />
           <Kpi
             label="Thời gian chờ duyệt"
@@ -217,6 +168,7 @@ function Dashboard({
                 ? "Chưa có tranh nào được quyết định trong kỳ"
                 : `Trung vị · P90 ${waited(review.p90Hours!)} · ${int(review.decided)} tranh`
             }
+            href="/admin?xem=duyet"
           />
           <Kpi
             label="Chi phí AI tháng này"
@@ -227,27 +179,74 @@ function Dashboard({
             <Bullet value={spent} target={AI_BUDGET_USD} tone={budgetTone(spent)} />
           </Kpi>
         </dl>
-        <Legend title="Lượt xem so kỳ trước:" items={CHANGE_LEGEND} />
-        <Legend title="Chờ duyệt:" items={WAIT_LEGEND} />
-        <Legend title="Chi phí AI:" items={BUDGET_LEGEND} />
+        <details className="mt-2 text-[11px] text-ink-soft">
+          <summary className="cursor-pointer select-none">Màu nghĩa là gì</summary>
+          <Legend title="Lượt xem so kỳ trước:" items={CHANGE_LEGEND} />
+          <Legend title="Chờ duyệt:" items={WAIT_LEGEND} />
+          <Legend title="Chi phí AI:" items={BUDGET_LEGEND} />
+        </details>
       </Section>
 
+      <div className="grid gap-x-8 lg:grid-cols-2">
+        <Section id="todo" title="Việc cần làm" lead="Những gì đang chờ admin, việc trễ nhất trước">
+          <AlertList alerts={alerts(stats, { removals, reports, edits })} />
+        </Section>
+
+        <Section
+          id="summary"
+          title="Tóm tắt"
+          lead={`${kyText} qua, so với ${kyText} trước đó`}
+          how={
+            <>
+              <p>
+                Các ý chính do máy chủ tính từ đúng số liệu của báo cáo. Khi có khoá AI, AI viết lại chúng thành một đoạn
+                ngắn; đoạn nào có con số không nằm trong các ý thì bị bỏ, chỉ hiện các ý.
+              </p>
+              <p>
+                Gửi cho AI chỉ có số liệu tổng, tên khu và tên tranh (đã công khai): không có ảnh, không có tên học sinh.
+                Cùng một bộ số liệu thì dùng lại đoạn đã viết trong vài giờ, không gọi AI lại.
+              </p>
+            </>
+          }
+        >
+          <StatsSummary facts={facts} input={summaryInput(stats, facts)} aiOn={aiProvider() !== null} />
+        </Section>
+      </div>
+    </>
+  );
+}
+
+function ViewsPart({ stats, works, query }: { stats: Stats; works: Works; query: DashboardQuery }) {
+  const allDays = everyDay(stats.since, stats.today, stats.views_by_day);
+  const sections = themeRows(works, stats);
+  const picked = query.theme ? sections.find((r) => r.id === query.theme) : undefined;
+  const days = picked ? allDays.map((d, i) => ({ ...d, views: picked.daily[i] ?? 0 })) : allDays;
+  const total = days.reduce((sum, d) => sum + d.views, 0);
+  const previous = picked ? picked.prev : stats.views_prev;
+  const inScope = query.theme ? works.filter((w) => w.theme === query.theme) : works;
+  const viewed = worksWithViews(inScope, stats.views_by_code);
+  const unseen = viewed.filter((w) => w.recent === 0).length;
+  const kyText = `${stats.days} ngày`;
+  const scope = picked ? `khu ${picked.label}` : "mọi tranh đang triển lãm";
+
+  return (
+    <>
       <Section
         id="trend"
-        title="Xu hướng lượt xem"
-        lead={`Lượt mở trang tranh mỗi ngày · ${stats.since} → ${stats.today} · mọi tranh đang triển lãm`}
+        title={picked ? `Lượt xem khu ${picked.label} mỗi ngày` : "Lượt xem mỗi ngày"}
+        lead={`Lượt mở trang tranh · ${stats.since} → ${stats.today} · ${scope} · ${int(total)} lượt`}
         how={
           <p>
-            Vạch gạch: trung bình mỗi ngày của kỳ này; vạch chấm: của kỳ trước. Theo khu: lượt xem của các tranh đang
-            triển lãm trong khu đó; &quot;Lượt/tranh&quot; chia cho số tranh của khu, để so các khu lớn nhỏ khác nhau.
+            Vạch gạch: trung bình mỗi ngày của kỳ này; vạch chấm: của kỳ trước. Chọn một khu ở thanh trên để chỉ xem tranh
+            của khu đó.
           </p>
         }
       >
-        {views === 0 ? (
+        {total === 0 ? (
           <p className="text-sm text-ink-soft">Chưa có lượt xem nào trong kỳ (chỉ đếm trên trang chính thức).</p>
         ) : (
           <ChartOrTable
-            chart={<DailyColumns days={days} unit="lượt" previousAverage={stats.views_prev / stats.days} />}
+            chart={<DailyColumns days={days} unit="lượt" previousAverage={previous / stats.days} />}
             table={
               <DataTable
                 caption="Lượt xem mỗi ngày"
@@ -260,30 +259,71 @@ function Dashboard({
             }
           />
         )}
-
-        <h3 className="mt-8 mb-2 text-[13px] font-semibold">Theo khu</h3>
-        <DataTable
-          caption="Lượt xem theo khu"
-          columns={[
-            { key: "khu", label: "Khu" },
-            { key: "works", label: "Tranh", kind: "number" },
-            { key: "views", label: "Lượt xem", kind: "number", bar: true },
-            { key: "change", label: "So kỳ trước", kind: "change" },
-            { key: "perWork", label: "Lượt/tranh", kind: "number", decimals: 1 },
-            { key: "trend", label: "Xu hướng", kind: "spark" },
-          ]}
-          rows={sections.map((r) => ({
-            khu: r.label,
-            works: r.works,
-            views: r.views,
-            change: { change: r.change, tone: r.tone },
-            perWork: r.perWork,
-            trend: { spark: r.daily },
-          }))}
-        />
-        <Legend title="So kỳ trước:" items={CHANGE_LEGEND} />
       </Section>
 
+      <div className={picked ? "" : "grid gap-x-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]"}>
+        {!picked && (
+          <Section
+            id="by-theme"
+            title="Theo khu"
+            lead="Cột Lượt/tranh chia cho số tranh của khu, để so các khu lớn nhỏ khác nhau"
+          >
+            <DataTable
+              caption="Lượt xem theo khu"
+              columns={[
+                { key: "khu", label: "Khu" },
+                { key: "views", label: "Lượt xem", kind: "number" },
+                { key: "change", label: "So kỳ trước", kind: "change" },
+                { key: "perWork", label: "Lượt/tranh", kind: "number", decimals: 1 },
+              ]}
+              rows={sections.map((r) => ({
+                khu: r.label,
+                views: r.views,
+                change: { change: r.change, tone: r.tone },
+                perWork: r.perWork,
+              }))}
+            />
+          </Section>
+        )}
+
+        <Section
+          id="works"
+          title="Từng bức tranh"
+          lead={`${kyText} qua, so kỳ trước · ${int(unseen)}/${int(viewed.length)} tranh chưa có lượt xem nào trong kỳ`}
+        >
+          <DataTable
+            caption="Lượt xem từng bức tranh"
+            search={{ key: "work", placeholder: "Tìm tên tranh hoặc người vẽ" }}
+            pageSize={10}
+            columns={[
+              { key: "work", label: "Tranh" },
+              ...(picked ? [] : [{ key: "khu", label: "Khu" }]),
+              { key: "recent", label: "Lượt xem", kind: "number", bar: true },
+              { key: "change", label: "So kỳ trước", kind: "change" },
+              { key: "total", label: "Từ đầu", kind: "number" },
+            ]}
+            rows={viewed.map((w) => ({
+              work: { text: w.title, href: artworkPath(w.code), sub: w.artist },
+              khu: themeLabel(w.theme),
+              recent: w.recent,
+              change: { change: w.change, tone: changeTone(w.change) },
+              total: w.total,
+            }))}
+          />
+        </Section>
+      </div>
+      <Legend title="So kỳ trước:" items={CHANGE_LEGEND} />
+    </>
+  );
+}
+
+function ReviewPart({ stats }: { stats: Stats }) {
+  const review = reviewTime(stats.review_hours);
+  const decided = DECISIONS.reduce((s, d) => s + (stats.decisions[d.id] ?? 0), 0);
+  const kyText = `${stats.days} ngày`;
+
+  return (
+    <>
       <Section
         id="flow"
         title="Quy trình duyệt"
@@ -343,8 +383,9 @@ function Dashboard({
             />
           </div>
         </div>
+      </Section>
 
-        <h3 className="mt-8 mb-2 text-[13px] font-semibold">Theo tháng</h3>
+      <Section id="months" title="Theo tháng" lead="Tranh gửi, được duyệt và chi phí AI mỗi tháng">
         <DataTable
           caption="Tranh gửi, được duyệt và chi phí AI theo tháng"
           columns={[
@@ -363,54 +404,71 @@ function Dashboard({
           }))}
         />
       </Section>
+    </>
+  );
+}
 
+function ShownPart({ stats, works }: { stats: Stats | null; works: Works }) {
+  const shown = countShown(works);
+  return (
+    <>
       <Section
-        id="works"
-        title="Từng bức tranh"
-        lead={`Lượt xem ${kyText} qua, so kỳ trước · ${int(unseen)}/${int(viewed.length)} tranh chưa có lượt xem nào trong kỳ`}
+        id="shown"
+        title="Tranh đang triển lãm"
+        lead={`${int(works.length)} tranh · theo khu và chất liệu · tính cả 37 tranh nhập từ Google Drive`}
       >
-        <DataTable
-          caption="Lượt xem từng bức tranh"
-          columns={[
-            { key: "work", label: "Tranh" },
-            { key: "khu", label: "Khu" },
-            { key: "recent", label: "Lượt xem", kind: "number", bar: true },
-            { key: "prev", label: "Kỳ trước", kind: "number" },
-            { key: "change", label: "So kỳ trước", kind: "change" },
-            { key: "total", label: "Từ đầu", kind: "number" },
-          ]}
-          rows={viewed.map((w) => ({
-            work: { text: w.title, href: artworkPath(w.code), sub: w.artist },
-            khu: themeLabel(w.theme),
-            recent: w.recent,
-            prev: w.prev,
-            change: { change: w.change, tone: changeTone(w.change) },
-            total: w.total,
-          }))}
-        />
-        <Legend title="So kỳ trước:" items={CHANGE_LEGEND} />
-
-        <div className="mt-8 grid gap-8 sm:grid-cols-2">
+        <div className="grid gap-8 sm:grid-cols-2">
           {(
             [
-              ["Tranh học sinh gửi, theo trạng thái", WORK_STATUSES, stats.works_by_status, "Tranh"],
-              ["Tài khoản", ACCOUNT_STATUSES, stats.accounts_by_status, "Tài khoản"],
+              ["Theo khu", shown.byTheme],
+              ["Theo chất liệu", shown.byMedium],
             ] as const
-          ).map(([title, statuses, counted, unit]) => (
+          ).map(([title, counts]) => (
             <div key={title}>
               <h3 className="mb-2 text-[13px] font-semibold">{title}</h3>
               <HBars
-                rows={statuses.map((s) => ({
-                  id: s.id,
-                  label: s.label,
-                  value: counted[s.id] ?? 0,
-                  tip: { title: s.label, rows: [[unit, int(counted[s.id] ?? 0)]] },
+                rows={counts.map((c) => ({
+                  id: c.id || "none",
+                  label: c.label,
+                  value: c.count,
+                  tip: {
+                    title: c.label,
+                    rows: [
+                      ["Tranh", int(c.count)],
+                      ["Phần của triển lãm", pct(c.count / Math.max(1, works.length))],
+                    ],
+                  },
                 }))}
               />
             </div>
           ))}
         </div>
       </Section>
+
+      {stats && (
+        <Section id="statuses" title="Tranh và tài khoản theo trạng thái" lead="Mọi tranh học sinh gửi, mọi tài khoản">
+          <div className="grid gap-8 sm:grid-cols-2">
+            {(
+              [
+                ["Tranh học sinh gửi", WORK_STATUSES, stats.works_by_status, "Tranh"],
+                ["Tài khoản", ACCOUNT_STATUSES, stats.accounts_by_status, "Tài khoản"],
+              ] as const
+            ).map(([title, statuses, counted, unit]) => (
+              <div key={title}>
+                <h3 className="mb-2 text-[13px] font-semibold">{title}</h3>
+                <HBars
+                  rows={statuses.map((s) => ({
+                    id: s.id,
+                    label: s.label,
+                    value: counted[s.id] ?? 0,
+                    tip: { title: s.label, rows: [[unit, int(counted[s.id] ?? 0)]] },
+                  }))}
+                />
+              </div>
+            ))}
+          </div>
+        </Section>
+      )}
     </>
   );
 }
