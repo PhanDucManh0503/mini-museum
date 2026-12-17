@@ -119,6 +119,11 @@ Soạn 15/12/2026, theo thứ tự nên làm. Mạnh giữ tài khoản Supabase
     20 mục (hàng chờ duyệt: 10).
   - Bấm tên ở trang chủ tới `/admin`: có vòng xoay và khung trang hiện ngay; ghi lại mất bao lâu để mở xong.
   - Gặp lỗi hay chỗ khó dùng thì ghi vào đây hoặc mở Issue.
+  - Đã đọc diff #14–#17 (17/12/2026). Lỗi tìm được: admin xoá một tài khoản khi người đó còn đăng nhập thì phiên cũ
+    còn hạn tới 1 giờ, `/welcome` báo "Chưa lưu được…" mãi và không có nút đăng xuất (chỉ thoát được bằng xoá
+    cookie). Đã sửa: `/welcome` hỏi Supabase Auth, tài khoản đã xoá thì hiện thông báo và nút đăng xuất; lỗi khi lưu
+    vì tài khoản không còn thì tự đăng xuất về `/login`; thêm nút "Dùng Gmail khác".
+  - Còn: thử tay các bước trên bản thật.
 - [ ] **M15. Chuẩn bị cho lớp thử nghiệm (P5.2, P5.3):** soạn sẵn để dùng ngay khi nhà trường đồng ý (M10).
   - Kịch bản thử từng bước cho học sinh và cho giáo viên (đăng nhập, đăng tranh có ảnh quá trình, xem trạng thái,
     xem triển lãm, quét QR, đi tour nhóm), mỗi bước ghi "xong khi".
