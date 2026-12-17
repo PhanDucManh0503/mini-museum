@@ -1,13 +1,17 @@
-# Backs up the real Supabase project's data every night (DB.7): the free plan keeps no backup we can download.
+# Backs up the real Supabase project every night (DB.7): the free plan keeps no backup we can download.
 # See docs/DATABASE.md, "Sao lưu".
 #
-# - Data only (public tables, and auth.users / auth.identities, which profiles point to). The schema comes from
-#   supabase/schema.sql in git. Pictures in Storage are not included.
-# - Encrypted before upload: the repository is public, so anyone signed in to GitHub can download its artifacts, and
-#   the dump holds students' accounts. Kept 90 days (the most GitHub allows for a public repository).
-# - Needs two repository secrets: SUPABASE_DB_URL (Session pooler connection string, as in schema.yml) and
-#   BACKUP_PASSPHRASE (a long random string; without it a backup cannot be opened, so keep a copy outside GitHub).
-#   Without either the job does nothing.
+# - Job "backup", data: public tables, and auth.users / auth.identities, which profiles point to. The schema comes from
+#   supabase/schema.sql in git. Kept 90 days (the most GitHub allows for a public repository).
+# - Job "storage", files (M13): every file of every Storage bucket (pictures, drawing-process photos, students' voice
+#   recordings, narrations), by scripts/backup-storage.mts, which only lists and downloads. Kept 30 days: it is the
+#   larger artifact (about 60 MB at 40 works) and a month of nightly copies is enough to undo a mistake.
+# - Both encrypted before upload: the repository is public, so anyone signed in to GitHub can download its artifacts,
+#   and they hold students' accounts, unapproved pictures and voices.
+# - Secrets: BACKUP_PASSPHRASE for both (a long random string; without it a backup cannot be opened, so keep a copy
+#   outside GitHub); SUPABASE_DB_URL (Session pooler connection string, as in schema.yml) for the data; SUPABASE_URL
+#   (the project's https://<ref>.supabase.co) and SUPABASE_SECRET_KEY for the files. A job whose secrets are missing
+#   does nothing.
 name: Database backup
 
 on:
@@ -66,4 +70,60 @@ jobs:
           name: ${{ steps.secret.outputs.name }}
           path: backup.sql.gz.gpg
           retention-days: 90
+          if-no-files-found: error
+
+  storage:
+    name: Back up Storage files
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - name: Secrets present?
+        id: secret
+        run: |
+          if [ -z "$NEXT_PUBLIC_SUPABASE_URL" ] || [ -z "$SUPABASE_SECRET_KEY" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::notice::SUPABASE_URL, SUPABASE_SECRET_KEY or BACKUP_PASSPHRASE is not set: no Storage backup was made. Add them in Settings → Secrets and variables → Actions."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+            echo "name=supabase-storage-$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.secret.outputs.ok == 'true'
+
+      - uses: actions/setup-node@v7
+        if: steps.secret.outputs.ok == 'true'
+        with:
+          node-version: 24
+          cache: npm
+
+      # The script needs only @supabase/supabase-js, but the lockfile installs everything; no install scripts (no
+      # browsers, no native builds) keeps it quick.
+      - name: Install
+        if: steps.secret.outputs.ok == 'true'
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Download, pack and encrypt
+        if: steps.secret.outputs.ok == 'true'
+        run: |
+          set -o pipefail
+          node scripts/backup-storage.mts "$RUNNER_TEMP/storage-backup"
+          tar -C "$RUNNER_TEMP" -czf - storage-backup \
+            | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 \
+              -o storage-backup.tar.gz.gpg 3<<< "$BACKUP_PASSPHRASE"
+          rm -rf "$RUNNER_TEMP/storage-backup"
+          echo "Storage backup: $(du -h storage-backup.tar.gz.gpg | cut -f1)"
+
+      - uses: actions/upload-artifact@v7
+        if: steps.secret.outputs.ok == 'true'
+        with:
+          name: ${{ steps.secret.outputs.name }}
+          path: storage-backup.tar.gz.gpg
+          retention-days: 30
+          # Already compressed (and encrypted): zipping it again only costs time.
+          compression-level: 0
           if-no-files-found: error

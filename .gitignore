@@ -46,3 +46,6 @@ next-env.d.ts
 
 # originals downloaded by scripts/import-drive.mjs
 /.cache/
+
+# Storage backups made by scripts/backup-storage.mts: students' pictures and voices, never commit (M13)
+/storage-backup/

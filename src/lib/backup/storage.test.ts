@@ -1,0 +1,109 @@
+import { describe, expect, it } from "vitest";
+import { backupProblem, listFiles, localPath, PAGE_SIZE, summarize, type ListEntry, type StoredFile } from "./storage";
+
+const file = (name: string, size = 10, mimetype = "image/webp"): ListEntry => ({
+  name,
+  id: name,
+  metadata: { size, mimetype },
+});
+const folder = (name: string): ListEntry => ({ name, id: null });
+
+/** A fake list() over a tree of folders: each key is a prefix, each value that folder's entries. */
+function fakeList(tree: Record<string, ListEntry[]>) {
+  const calls: [string, number][] = [];
+  const listPage = async (prefix: string, offset: number) => {
+    calls.push([prefix, offset]);
+    return (tree[prefix] ?? []).slice(offset, offset + PAGE_SIZE);
+  };
+  return { listPage, calls };
+}
+
+describe("listFiles", () => {
+  it("walks into sub-folders and returns every file with its size and type", async () => {
+    const { listPage } = fakeList({
+      "": [folder("abc123"), file("readme.txt", 3, "text/plain")],
+      abc123: [folder("v1")],
+      "abc123/v1": [file("display.webp", 100), file("process-1.webp", 50)],
+    });
+    expect(await listFiles("artworks", listPage)).toEqual([
+      { bucket: "artworks", path: "abc123/v1/display.webp", size: 100, contentType: "image/webp" },
+      { bucket: "artworks", path: "abc123/v1/process-1.webp", size: 50, contentType: "image/webp" },
+      { bucket: "artworks", path: "readme.txt", size: 3, contentType: "text/plain" },
+    ]);
+  });
+
+  it("reads a folder with more entries than one page holds", async () => {
+    const many = Array.from({ length: PAGE_SIZE + 5 }, (_, i) => file(`f${String(i).padStart(5, "0")}.jpg`));
+    const { listPage, calls } = fakeList({ "": many });
+    const files = await listFiles("originals", listPage);
+    expect(files).toHaveLength(PAGE_SIZE + 5);
+    expect(calls).toEqual([
+      ["", 0],
+      ["", PAGE_SIZE],
+    ]);
+  });
+
+  it("asks for one more page when a page is exactly full, and stops at the empty one", async () => {
+    const { listPage, calls } = fakeList({ "": Array.from({ length: PAGE_SIZE }, (_, i) => file(`f${i}`)) });
+    expect(await listFiles("originals", listPage)).toHaveLength(PAGE_SIZE);
+    expect(calls).toHaveLength(2);
+  });
+
+  it("skips Supabase's empty-folder placeholder and files without metadata get safe defaults", async () => {
+    const { listPage } = fakeList({ "": [{ name: ".emptyFolderPlaceholder", id: "x" }, { name: "a.bin", id: "a" }] });
+    expect(await listFiles("narrations", listPage)).toEqual([
+      { bucket: "narrations", path: "a.bin", size: 0, contentType: "application/octet-stream" },
+    ]);
+  });
+});
+
+describe("localPath", () => {
+  it("puts a file under its bucket's folder", () => {
+    expect(localPath({ bucket: "originals", path: "u1/abc123/original.jpg" })).toBe("originals/u1/abc123/original.jpg");
+  });
+
+  it.each(["../etc/passwd", "a/../../b", "/abs", "a//b", "./a"])("refuses %s", (path) => {
+    expect(() => localPath({ bucket: "artworks", path })).toThrow(/Unsafe path/);
+  });
+
+  it("refuses an unsafe bucket name", () => {
+    expect(() => localPath({ bucket: "..", path: "a.jpg" })).toThrow(/Unsafe path/);
+  });
+});
+
+describe("summarize", () => {
+  it("counts files and bytes per bucket", () => {
+    const files: StoredFile[] = [
+      { bucket: "originals", path: "a", size: 5, contentType: "image/jpeg" },
+      { bucket: "artworks", path: "b", size: 2, contentType: "image/webp" },
+      { bucket: "originals", path: "c", size: 7, contentType: "audio/webm" },
+    ];
+    expect(summarize(files)).toEqual([
+      { bucket: "artworks", files: 1, bytes: 2 },
+      { bucket: "originals", files: 2, bytes: 12 },
+    ]);
+  });
+});
+
+describe("backupProblem", () => {
+  const ok: StoredFile[] = [
+    { bucket: "artworks", path: "a", size: 1, contentType: "image/webp" },
+    { bucket: "originals", path: "b", size: 1, contentType: "image/jpeg" },
+  ];
+
+  it("accepts a backup with both required buckets and nothing failed", () => {
+    expect(backupProblem(["artworks", "originals", "narrations"], ok, 0)).toBeNull();
+  });
+
+  it("flags a required bucket missing from the project", () => {
+    expect(backupProblem(["artworks"], ok, 0)).toMatch(/originals not found/);
+  });
+
+  it("flags a required bucket with no files", () => {
+    expect(backupProblem(["artworks", "originals"], ok.slice(0, 1), 0)).toMatch(/originals is empty/);
+  });
+
+  it("flags files that could not be downloaded", () => {
+    expect(backupProblem(["artworks", "originals"], ok, 2)).toMatch(/2 file\(s\)/);
+  });
+});

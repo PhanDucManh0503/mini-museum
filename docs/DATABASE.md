@@ -26,7 +26,7 @@ Việt Nam): `pg_dump` dữ liệu các bảng `public` cùng `auth.users`, `aut
 hoá bằng gpg rồi lưu thành artifact `supabase-backup-<ngày>`, giữ 90 ngày. Chạy tay: Actions → Database backup → Run
 workflow.
 
-- Chỉ có dữ liệu: cấu trúc bảng lấy từ `schema.sql`. **Ảnh trong Storage không có trong bản sao lưu.**
+- Chỉ có dữ liệu: cấu trúc bảng lấy từ `schema.sql`. File trong Storage sao lưu ở job riêng (dưới đây).
 - Phải mã hoá vì repo công khai: ai đăng nhập GitHub cũng tải được artifact, mà bản dump có email và tài khoản học
   sinh.
 - Cần 2 secret của repo: `SUPABASE_DB_URL` (như mục trên) và `BACKUP_PASSPHRASE` (chuỗi ngẫu nhiên dài, vd.
@@ -43,6 +43,33 @@ psql "<chuỗi Session pooler của project mới>" -v ON_ERROR_STOP=1 -c "set s
 `session_replication_role = replica` tắt trigger và khoá ngoại trong lúc chép, để thứ tự bảng không làm lỗi. Đã thử cả
 vòng (dump, mã hoá, giải mã, khôi phục vào database mới) trên Postgres tạm dựng từ `schema.sql`; còn thử một lần với
 project thật.
+
+### File trong Storage (M13)
+
+Cùng workflow, job "Back up Storage files" tải mọi file của 3 kho (`originals`, `artworks`, `narrations`) bằng
+`scripts/backup-storage.mts`, nén, mã hoá gpg bằng cùng `BACKUP_PASSPHRASE`, lưu thành artifact
+`supabase-storage-<ngày>`, giữ 30 ngày (khoảng 60 MB mỗi bản lúc 12/2026). Kho riêng có ảnh chưa duyệt và giọng học
+sinh nên cũng phải mã hoá.
+
+- Cần thêm 2 secret của repo: `SUPABASE_URL` (vd. `https://<mã>.supabase.co`) và `SUPABASE_SECRET_KEY`. Khoá này ghi
+  được, nhưng job chỉ liệt kê và tải xuống. Thiếu secret thì job bỏ qua.
+- Job báo lỗi khi thiếu kho `artworks` hay `originals`, một trong hai rỗng, hoặc có file tải không được: bản sao lưu
+  thiếu thì phải thấy ngay.
+- Chạy trên máy: `npm run backup:storage` (ghi vào `storage-backup/`, đã có trong `.gitignore`).
+
+Khôi phục, **sau khi** đã khôi phục dữ liệu ở trên (đường dẫn file có id của tranh và tài khoản): tải artifact, giải
+nén zip, rồi
+
+```sh
+gpg -d storage-backup.tar.gz.gpg | tar -xzf -          # ra thư mục storage-backup/
+npm run restore:storage -- storage-backup              # chỉ in project đích và số file, chưa chép
+npm run restore:storage -- storage-backup --yes        # chép thật
+```
+
+`restore:storage` chép vào project của `NEXT_PUBLIC_SUPABASE_URL` trong `.env.local` (kiểm tra kỹ project ở dòng đầu khi
+chạy thử), cần các kho đã có (`schema.sql` tạo), không ghi đè file đã có nên chạy lại được. Xong thì xoá
+`storage-backup/` và file giải mã. Đã thử trên máy: tải 218 file từ project thật, mã hoá, giải mã, so lại giống hệt,
+chạy thử khôi phục; còn chép thật vào project trống (cùng M6).
 
 ## Bảng `artworks` (P2.4)
 

@@ -61,6 +61,8 @@ Xin khóa qua tin nhắn riêng, đừng dán vào repo hay nhóm chat. Khóa AI
 | `npm run images` | Tạo ảnh xem trước khi chia sẻ link và favicon từ ảnh đã có |
 | `npm run translate` | Dịch sang tiếng Anh mô tả và thuyết minh của tranh đã duyệt chưa có bản dịch, ghi vào `sample.json` (Gemini, khóa trong `.env.local`); tranh đã chép vào Supabase thì không ăn theo. `-- --dry-run` chỉ liệt kê; `-- <mã>` chỉ dịch tranh đó |
 | `npm run ai:eval` | AI đoán khu và chất liệu của tranh đã duyệt, in tỉ lệ đúng và chi phí (P4.4). Khóa trong `.env.local`; `-- claude` để dùng Claude |
+| `npm run backup:storage` | Tải mọi file trong 3 kho Storage về `storage-backup/` (hoặc `-- <thư mục>`), kèm `manifest.json`. Cần `SUPABASE_SECRET_KEY`; chỉ đọc kho. Thư mục có ảnh và giọng học sinh chưa duyệt: không commit, xoá khi xong ([chi tiết](docs/DATABASE.md#sao-lưu-db7)) |
+| `npm run restore:storage -- <thư mục>` | Chép bản sao lưu ở trên vào kho của project trong `.env.local`, bỏ qua file đã có. Không có `--yes` thì chỉ in sẽ chép gì |
 
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) chạy khi push lên `main` hay mở PR: lint, typecheck, unit
 test, `test:check`, build, rồi Playwright trên bản build. Nên chạy lint, typecheck, `npm test` trên máy trước khi push.
