@@ -113,8 +113,9 @@ Soạn 15/12/2026, theo thứ tự nên làm. Mạnh giữ tài khoản Supabase
     artifact `supabase-storage-<ngày>` giữ 30 ngày; lệnh `npm run backup:storage` và `npm run restore:storage`
     (`src/lib/backup/storage.ts`, có unit test). Đã thử trên máy: sao lưu 218 file của project thật, mã hoá, giải mã
     ra giống hệt, chạy thử khôi phục.
-  - Còn: thêm secret `SUPABASE_URL`, `SUPABASE_SECRET_KEY` rồi chạy tay workflow một lần; chép thật vào project trống
-    (cùng M6).
+  - Trên GitHub (17/12/2026): đã thêm secret `SUPABASE_URL`, `SUPABASE_SECRET_KEY`; chạy tay workflow, cả hai job
+    xanh, có artifact `supabase-storage-<ngày>`.
+  - Còn: chép thật vào project trống (cùng M6).
 - [ ] **M14. Review các PR đã merge mà chưa ai review (X1):** #14 (khu admin riêng, giáo viên xin quyền quản trị),
   #15 (máy chủ Singapore, dashboard theo tab, phân trang), #16 (cố định Supabase CLI trong CI), #17 (hình kiến trúc).
   Đọc diff, rồi thử trên bản thật bằng tài khoản `super_admin`:
