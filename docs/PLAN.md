@@ -85,8 +85,11 @@ Soạn 15/12/2026, theo thứ tự nên làm. Mạnh giữ tài khoản Supabase
   `BACKUP_PASSPHRASE`, khôi phục vào một Postgres tạm hoặc project Supabase trống theo [cách
   khôi phục](DATABASE.md#sao-lưu-db7), đếm số dòng bảng `artworks` (khoảng 37 cộng tranh thử). Cất passphrase ở một
   chỗ ngoài GitHub.
-- [ ] **M7. Lịch cron (DB.8, DB.9):** Vercel → Settings → Cron Jobs: `/api/keep-alive` và `/api/clean-drafts` có lần
+- [x] **M7. Lịch cron (DB.8, DB.9):** Vercel → Settings → Cron Jobs: `/api/keep-alive` và `/api/clean-drafts` có lần
   chạy thành công (200, không phải 401). 401 nghĩa là chưa đặt `CRON_SECRET` trên Vercel.
+  - Đã xong (12/2026): Vercel Logs có lần chạy theo lịch của cả hai đường dẫn trả 200. Mở đường dẫn bằng trình duyệt
+    thì luôn 401 (không có `CRON_SECRET`), đó không phải lỗi; lần chạy của cron có biểu tượng lịch trong Logs. Gói
+    Hobby chỉ giữ log khoảng 1 giờ, nên muốn xem thì bấm Run trong Settings → Cron Jobs rồi mở Logs ngay.
 - [ ] **M8. Link và QR thật (P1.4, P1.5):** dán link một tranh vào Zalo và Facebook (có ảnh và tên tranh); in một trang
   nhãn A4 từ `/admin/labels`, quét bằng 2 loại điện thoại qua 4G.
 - [ ] **M9. Điện thoại thật (P1.10, 3D.2, QV.7):** một máy Android tầm trung và một iPhone: trang chủ, triển lãm, phòng
@@ -395,8 +398,7 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   được. Nâng gói Pro trong thời gian triển lãm hoặc đặt lịch gọi định kỳ.
   - Đã có (13/12/2026): `vercel.json` đặt lịch Vercel gọi `/api/keep-alive` mỗi ngày (một truy vấn nhỏ
     `get_public_profile` với mã rỗng; chỉ nhận lời gọi có `CRON_SECRET`). Đã thử truy vấn trên project thật.
-  - Còn: đã deploy (15/12/2026); xem lịch chạy thật trong Settings → Cron Jobs, chắc `CRON_SECRET` đã đặt (M7,
-    [hướng dẫn](DEPLOY-VERCEL.md)).
+  - Đã deploy (15/12/2026); lịch chạy thật trả 200, `CRON_SECRET` đã đặt (M7, [hướng dẫn](DEPLOY-VERCEL.md)).
 - [x] **DB.9** · _nhantrnh_ · **Dọn tranh bỏ dở:** tranh `pending` mà sau 24 giờ vẫn chưa có ảnh (`original_path`
   trống: học sinh tắt máy giữa lúc tải lên) thì xoá, bằng `pg_cron` của Supabase (phải bật trong Dashboard) hoặc Vercel
   Cron. Chưa gấp: tranh bỏ dở không hiện ở đâu và không có file trong kho. Cần: P2.4.
