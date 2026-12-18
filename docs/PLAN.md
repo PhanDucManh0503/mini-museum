@@ -119,7 +119,7 @@ Soạn 15/12/2026, theo thứ tự nên làm. Mạnh giữ tài khoản Supabase
   - Trên GitHub (17/12/2026): đã thêm secret `SUPABASE_URL`, `SUPABASE_SECRET_KEY`; chạy tay workflow, cả hai job
     xanh, có artifact `supabase-storage-<ngày>`.
   - Còn: chép thật vào project trống (cùng M6).
-- [ ] **M14. Review các PR đã merge mà chưa ai review (X1):** #14 (khu admin riêng, giáo viên xin quyền quản trị),
+- [x] **M14. Review các PR đã merge mà chưa ai review (X1):** #14 (khu admin riêng, giáo viên xin quyền quản trị),
   #15 (máy chủ Singapore, dashboard theo tab, phân trang), #16 (cố định Supabase CLI trong CI), #17 (hình kiến trúc).
   Đọc diff, rồi thử trên bản thật bằng tài khoản `super_admin`:
   - Đăng nhập: admin vào thẳng `/admin`; học sinh vào `/account`; Gmail mới vào `/welcome`.
@@ -139,7 +139,9 @@ Soạn 15/12/2026, theo thứ tự nên làm. Mạnh giữ tài khoản Supabase
     đã bị xoá" và nút Đăng xuất, về `/login?error=deleted`, đăng nhập lại tạo tài khoản mới được. Tất cả đạt.
   - Không sửa tay `status` trong Supabase để "duyệt" giáo viên: tài khoản thành học sinh `active` mà không thành
     admin; cấp quyền ở `/admin/accounts` → tab "Xin quyền".
-  - Còn: admin vào thẳng `/admin`; dashboard (4 tab, kỳ, lọc khu, Excel, phân trang); vòng xoay khi mở `/admin`.
+  - Thử tiếp (18/12/2026), tất cả đạt: `super_admin` đăng nhập vào thẳng `/admin`; dashboard đổi được 4 tab, kỳ
+    7/30/90 ngày (số đổi theo), lọc khu ở tab Lượt xem, tải được file Excel; `/admin/artworks` có nút trang (55 tranh);
+    bấm tên ở trang chủ có vòng xoay, khung trang hiện ngay, mở xong `/admin` khoảng 2 giây.
 - [ ] **M15. Chuẩn bị cho lớp thử nghiệm (P5.2, P5.3):** soạn sẵn để dùng ngay khi nhà trường đồng ý (M10).
   - Kịch bản thử từng bước cho học sinh và cho giáo viên (đăng nhập, đăng tranh có ảnh quá trình, xem trạng thái,
     xem triển lãm, quét QR, đi tour nhóm), mỗi bước ghi "xong khi".
