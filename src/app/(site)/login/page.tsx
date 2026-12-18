@@ -16,6 +16,7 @@ const ERRORS: Record<string, string> = {
   callback: "Đăng nhập không thành công, có thể do liên kết đã hết hạn. Em thử lại nhé.",
   start: "Chưa kết nối được với Google. Em thử lại sau ít phút.",
   config: "Trang web chưa được cấu hình đăng nhập.",
+  deleted: "Tài khoản này đã bị xoá. Em đăng nhập lại để tạo tài khoản mới nhé.",
 };
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {

@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { avatarSchema, bioSchema, displayNameSchema } from "@/lib/profile/fields";
 import { getCurrentProfile, getCurrentUserId, safeNext } from "@/lib/auth/session";
+import { accountGone } from "@/lib/auth/account-gone";
 import { landingFor } from "@/lib/auth/roles";
 import { RULES_VERSION } from "@/lib/auth/rules";
 import { serverSupabase } from "@/lib/supabase/server";
@@ -38,6 +39,20 @@ export async function signOut() {
   const supabase = await serverSupabase();
   await supabase?.auth.signOut();
   redirect("/");
+}
+
+/** "Use another Gmail" on /welcome: signs out and goes straight back to the sign-in page. */
+export async function switchAccount() {
+  const supabase = await serverSupabase();
+  await supabase?.auth.signOut();
+  redirect("/login");
+}
+
+/** The account was deleted while its owner was still signed in (see accountGone): sign out and say so. */
+export async function signOutDeletedAccount(): Promise<never> {
+  const supabase = await serverSupabase();
+  await supabase?.auth.signOut();
+  redirect("/login?error=deleted");
 }
 
 const welcomeSchema = z.object({
@@ -74,6 +89,8 @@ export async function completeWelcome(_prev: WelcomeState, formData: FormData): 
     });
     // 23505 is a duplicate: usually the form sent twice, and then the profile exists and all is well. It could
     // also be the rare clash of two random public codes, so check rather than assume.
+    // The account was deleted by an admin after this session began: saving can never work, so sign out.
+    if (accountGone(error)) await signOutDeletedAccount();
     if (error && !(error.code === "23505" && (await profileExists(userId)))) {
       return { error: "Chưa lưu được, em thử lại sau ít phút nhé.", displayName: typed };
     }
