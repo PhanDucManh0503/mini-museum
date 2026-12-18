@@ -109,6 +109,13 @@ Soạn 15/12/2026, theo thứ tự nên làm. Mạnh giữ tài khoản Supabase
     dữ liệu (repo công khai, mà kho riêng có ảnh chưa duyệt và giọng học sinh), lưu artifact riêng. Có thể chạy mỗi
     tuần thay vì mỗi đêm nếu artifact lớn.
   - Ghi cách khôi phục ảnh vào [DATABASE.md](DATABASE.md#sao-lưu-db7); thử cả vòng một lần (cùng M6).
+  - Đã làm (17/12/2026): job `storage` trong `backup.yml` chạy mỗi đêm cùng bản dữ liệu (cả 3 kho chỉ khoảng 56 MB),
+    artifact `supabase-storage-<ngày>` giữ 30 ngày; lệnh `npm run backup:storage` và `npm run restore:storage`
+    (`src/lib/backup/storage.ts`, có unit test). Đã thử trên máy: sao lưu 218 file của project thật, mã hoá, giải mã
+    ra giống hệt, chạy thử khôi phục.
+  - Trên GitHub (17/12/2026): đã thêm secret `SUPABASE_URL`, `SUPABASE_SECRET_KEY`; chạy tay workflow, cả hai job
+    xanh, có artifact `supabase-storage-<ngày>`.
+  - Còn: chép thật vào project trống (cùng M6).
 - [ ] **M14. Review các PR đã merge mà chưa ai review (X1):** #14 (khu admin riêng, giáo viên xin quyền quản trị),
   #15 (máy chủ Singapore, dashboard theo tab, phân trang), #16 (cố định Supabase CLI trong CI), #17 (hình kiến trúc).
   Đọc diff, rồi thử trên bản thật bằng tài khoản `super_admin`:
@@ -383,7 +390,7 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     sáng mỗi ngày `pg_dump` dữ liệu (`public`, `auth.users`, `auth.identities`), mã hoá gpg (repo công khai), lưu
     artifact 90 ngày ([cách khôi phục](DATABASE.md#sao-lưu-db7)). Đã thử cả vòng trên Postgres tạm.
   - Trên project thật (14/12/2026): đã có secret, chạy tay một lần thành công (artifact 8 KB).
-  - Còn: thử khôi phục vào project trống (M6). Ảnh trong Storage chưa được sao lưu (giao Mạnh, M13).
+  - Còn: thử khôi phục vào project trống (M6). File trong Storage: M13.
 - [ ] **DB.8. Không để project ngủ:** gói miễn phí tự tạm dừng sau 7 ngày không ai truy cập, làm mã QR đã in không mở
   được. Nâng gói Pro trong thời gian triển lãm hoặc đặt lịch gọi định kỳ.
   - Đã có (13/12/2026): `vercel.json` đặt lịch Vercel gọi `/api/keep-alive` mỗi ngày (một truy vấn nhỏ

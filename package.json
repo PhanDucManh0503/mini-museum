@@ -16,7 +16,9 @@
     "test:check": "node scripts/check-tests.mjs",
     "test:db": "node scripts/test-db.mjs",
     "ai:eval": "node --env-file-if-exists=.env.local scripts/ai-eval.mts",
-    "translate": "node --env-file-if-exists=.env.local scripts/translate.mts"
+    "translate": "node --env-file-if-exists=.env.local scripts/translate.mts",
+    "backup:storage": "node --env-file-if-exists=.env.local scripts/backup-storage.mts",
+    "restore:storage": "node --env-file-if-exists=.env.local scripts/restore-storage.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

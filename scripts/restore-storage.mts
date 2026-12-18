@@ -1,0 +1,73 @@
+/**
+ * M13 (DB.7): puts the files of a Storage backup (made by scripts/backup-storage.mts, after decrypting and unpacking
+ * the artifact: docs/DATABASE.md) back into a project's buckets, with their original content type.
+ *
+ *   npm run restore:storage -- storage-backup          # dry run: what would be uploaded, to which project
+ *   npm run restore:storage -- storage-backup --yes    # upload
+ *
+ * Uploads to the project of NEXT_PUBLIC_SUPABASE_URL with SUPABASE_SECRET_KEY (from .env.local, or the environment):
+ * check the project the dry run names before adding --yes. Never overwrites: a file already in the bucket is skipped,
+ * so running it twice, or on a project that lost only some files, is safe. Buckets must exist first (schema.sql makes
+ * them). Run it after the database restore, so the rows that point to these files are there too.
+ */
+import { createClient } from "@supabase/supabase-js";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { localPath, summarize, type Manifest } from "../src/lib/backup/storage.ts";
+
+const args = process.argv.slice(2);
+const apply = args.includes("--yes");
+const folder = args.find((a) => !a.startsWith("-"));
+if (!folder) {
+  console.error("Usage: npm run restore:storage -- <unpacked backup folder> [--yes]");
+  process.exit(1);
+}
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const key = process.env.SUPABASE_SECRET_KEY;
+if (!url || !key) {
+  console.error("NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SECRET_KEY is not set. Nothing was uploaded.");
+  process.exit(1);
+}
+
+const root = path.resolve(folder);
+const manifest = JSON.parse(await readFile(path.join(root, "manifest.json"), "utf8")) as Manifest;
+const target = new URL(url).host;
+console.log(`Backup of ${manifest.project}, made ${manifest.createdAt}, into ${target}:`);
+for (const row of summarize(manifest.files)) {
+  console.log(`  ${row.bucket}: ${row.files} files, ${(row.bytes / 1048576).toFixed(1)} MB`);
+}
+if (!apply) {
+  console.log("Dry run: nothing was uploaded. Add --yes to upload.");
+  process.exit(0);
+}
+
+const supabase = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+const { data: bucketList, error: bucketError } = await supabase.storage.listBuckets();
+if (bucketError) {
+  console.error(`Could not list the buckets: ${bucketError.message}`);
+  process.exit(1);
+}
+const missing = [...new Set(manifest.files.map((f) => f.bucket))].filter((b) => !bucketList.some((x) => x.id === b));
+if (missing.length) {
+  console.error(`Bucket ${missing.join(", ")} does not exist in ${target}: run supabase/schema.sql first.`);
+  process.exit(1);
+}
+
+let uploaded = 0;
+let skipped = 0;
+let failed = 0;
+for (const file of manifest.files) {
+  const body = await readFile(path.join(root, localPath(file)));
+  const { error } = await supabase.storage
+    .from(file.bucket)
+    .upload(file.path, body, { contentType: file.contentType, upsert: false });
+  if (!error) uploaded += 1;
+  // Already there: keep the file the project has.
+  else if (/exists|duplicate/i.test(error.message)) skipped += 1;
+  else {
+    failed += 1;
+    console.error(`Could not upload ${file.bucket}/${file.path}: ${error.message}`);
+  }
+}
+console.log(`Uploaded ${uploaded}, already there ${skipped}, failed ${failed}.`);
+if (failed) process.exit(1);
