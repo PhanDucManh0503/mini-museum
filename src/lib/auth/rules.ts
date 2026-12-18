@@ -5,7 +5,7 @@
  * (profile pictures in P2.3, AI in P4…), update it here and change RULES_VERSION: each profile records the
  * version its owner accepted.
  */
-export const RULES_VERSION = "2026-12-14-draft-5";
+export const RULES_VERSION = "2026-12-18-draft-6";
 
 /** True until a teacher has approved the text (docs/PLAN.md P2.2): the page then says it is a draft. */
 export const RULES_DRAFT = true;
@@ -77,6 +77,7 @@ export const RULE_SECTIONS: readonly RuleSection[] = [
         "Tên hiển thị, hình đại diện, lời giới thiệu (cả bản em mới sửa đang chờ duyệt), trạng thái tài khoản (chờ xác nhận, đang hoạt động, bị khoá) và ngày em đồng ý quy định.",
         "Tranh em đăng, tên tranh và lời giới thiệu, cùng ảnh quá trình vẽ và bản thu âm giọng em nếu em gửi. Bản thu âm chỉ giáo viên nghe được cho tới khi tranh được duyệt; xoá tranh thì bản thu âm cũng bị xoá.",
       ],
+      "Mỗi đêm Mini Museum sao lưu các thông tin trên, cả ảnh và bản thu âm, để khôi phục được khi có sự cố. Bản sao lưu được mã hoá, chỉ người quản lý trang web mở được, và tự xoá sau tối đa 90 ngày: thông tin em đã xoá vẫn có thể còn trong bản sao lưu cho tới lúc đó, nhưng không hiện ra ở đâu.",
       "Người xem không có tài khoản thì Mini Museum không lưu gì về họ. Trong phòng tranh 3D, mỗi người chỉ là một nhân vật với tên ngẫu nhiên; vị trí và biểu cảm chỉ được gửi cho những người cùng khu lúc đó, không được lưu lại, và không có ô trò chuyện.",
       "Trang web chỉ dùng cookie để giữ em đăng nhập.",
     ],
@@ -118,7 +119,7 @@ export const RULE_SECTIONS: readonly RuleSection[] = [
     blocks: [
       "Em hoặc bố mẹ em có thể xin xoá tranh, hoặc xoá cả tài khoản, bất cứ lúc nào: báo cho giáo viên mỹ thuật hoặc gửi email tới địa chỉ liên hệ bên dưới.",
       "Với từng bức tranh, em tự làm được ở trang \"Tác phẩm của tôi\": tranh chưa được trưng bày thì em xoá ngay; tranh đang trưng bày thì em bấm \"Xin gỡ tranh\" và giáo viên sẽ gỡ. Không cần nói lý do. Tài khoản bị khoá vẫn làm được.",
-      "Khi tài khoản bị xoá, tên hiển thị, thông tin đăng nhập và tranh của em cũng bị xoá khỏi Mini Museum. Mã QR đã in của tranh sẽ không còn mở ra tranh đó.",
+      "Khi tài khoản bị xoá, tên hiển thị, thông tin đăng nhập và tranh của em cũng bị xoá khỏi Mini Museum; bản sao lưu cũ tự xoá sau tối đa 90 ngày. Mã QR đã in của tranh sẽ không còn mở ra tranh đó.",
     ],
   },
   {
@@ -128,6 +129,7 @@ export const RULE_SECTIONS: readonly RuleSection[] = [
       [
         "Google: để em đăng nhập; Gemini của Google: AI gợi ý khi đăng tranh và giúp giáo viên duyệt tranh.",
         "Supabase: nơi lưu tài khoản và tranh.",
+        "GitHub: nơi giữ bản sao lưu đã mã hoá.",
         "Vercel: nơi chạy trang web; như mọi trang web, máy chủ ghi lại nhật ký truy cập trong thời gian ngắn để xử lý lỗi.",
       ],
     ],

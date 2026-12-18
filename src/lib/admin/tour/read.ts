@@ -56,7 +56,8 @@ export function toTourWork(a: PublicArtwork, importedCodes: Set<string>): TourWo
 }
 
 /**
- * What /admin/tour starts from: the saved tour (none yet: an empty one), and every work on show to choose from. The tour is read fresh, never from the cache, so an admin never edits an old copy. Call after requireAdmin().
+ * What /admin/tour starts from: the saved tour, or unsavedTour() while none is saved, and every work on show to choose
+ * from. The tour is read fresh, never from the cache, so an admin never edits an old copy. Call after requireAdmin().
  */
 export async function loadTourEditor(): Promise<TourEditor> {
   const [stored, works, imported] = await Promise.all([fetchTour(), listArtworks(), listImportedCodes()]);
