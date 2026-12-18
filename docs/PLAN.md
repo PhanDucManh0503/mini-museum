@@ -123,7 +123,13 @@ Soạn 15/12/2026, theo thứ tự nên làm. Mạnh giữ tài khoản Supabase
     còn hạn tới 1 giờ, `/welcome` báo "Chưa lưu được…" mãi và không có nút đăng xuất (chỉ thoát được bằng xoá
     cookie). Đã sửa: `/welcome` hỏi Supabase Auth, tài khoản đã xoá thì hiện thông báo và nút đăng xuất; lỗi khi lưu
     vì tài khoản không còn thì tự đăng xuất về `/login`; thêm nút "Dùng Gmail khác".
-  - Còn: thử tay các bước trên bản thật.
+  - Thử trên bản thật (18/12/2026, sau #19): Gmail mới vào `/welcome`, học sinh mới vào `/account` (chờ xác nhận);
+    Gmail chọn giáo viên thấy trang chờ, `super_admin` cấp quyền thì trang chờ tự sang `/admin` trong khoảng 15 giây
+    (tài khoản thành `admin`, `active`). Xoá tài khoản đang đăng nhập rồi tải lại `/welcome`: hiện "Tài khoản này
+    đã bị xoá" và nút Đăng xuất, về `/login?error=deleted`, đăng nhập lại tạo tài khoản mới được. Tất cả đạt.
+  - Không sửa tay `status` trong Supabase để "duyệt" giáo viên: tài khoản thành học sinh `active` mà không thành
+    admin; cấp quyền ở `/admin/accounts` → tab "Xin quyền".
+  - Còn: admin vào thẳng `/admin`; dashboard (4 tab, kỳ, lọc khu, Excel, phân trang); vòng xoay khi mở `/admin`.
 - [ ] **M15. Chuẩn bị cho lớp thử nghiệm (P5.2, P5.3):** soạn sẵn để dùng ngay khi nhà trường đồng ý (M10).
   - Kịch bản thử từng bước cho học sinh và cho giáo viên (đăng nhập, đăng tranh có ảnh quá trình, xem trạng thái,
     xem triển lãm, quét QR, đi tour nhóm), mỗi bước ghi "xong khi".
