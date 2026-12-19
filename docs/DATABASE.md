@@ -153,7 +153,9 @@ Action quên kiểm tra thì học sinh vẫn bị chặn.
   `changes_requested`; `reject` → `rejected`; hai cái sau bắt buộc lời nhắn, lưu vào `review_note`. Ghi `audit_log`
   cùng bước. Tranh hết `pending` thì báo lỗi, nên bấm hai lần chỉ có hiệu lực một lần.
 - `audit_log`: `actor_id` (→ `profiles`, `on delete set null`), `action` (`approve` `request_changes` `reject`; ẩn,
-  hiện lại, gỡ, sửa ở P3.4), `artwork_id`, `note`, `at`. Không ai sửa, xoá được từ web.
+  hiện lại, gỡ, sửa ở P3.4), `artwork_id`, `note`, `at`. Không ai sửa, xoá được từ web. Admin đọc ở `/admin/history`
+  (P3.14), mới nhất trước, lọc theo loại việc, người làm, khoảng ngày (index `audit_log_at`, `audit_log_actor_at`).
+  Thêm thao tác mới vào `audit_log_action_check` thì thêm tên của nó ở `src/lib/admin/history/labels.ts`.
 - `list_public_artworks()`: phần người xem thấy của `artworks` (DB.5, phần đầu), gọi bằng khoá công khai. Tranh
   `approved`: đủ cột trang cần, tên người vẽ = tên hiển thị hiện tại của chủ, mã hồ sơ công khai. Tranh `hidden`,
   `removed`: chỉ mã và trạng thái. Tranh của tài khoản không `active` không hiện, như trang hồ sơ.
