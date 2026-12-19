@@ -290,6 +290,9 @@ grant select on public.audit_log to authenticated;
 drop policy if exists "audit_log: admins read" on public.audit_log;
 create policy "audit_log: admins read" on public.audit_log
   for select to authenticated using ((select public.is_admin()));
+-- /admin/history lists it newest first, by one admin or not (P3.14).
+create index if not exists audit_log_at on public.audit_log (at desc);
+create index if not exists audit_log_actor_at on public.audit_log (actor_id, at desc);
 
 -- The decision on a work waiting for review, with its log line, in one step. Only a work that is pending and has
 -- its picture can be reviewed, so a double click or two admins at once decide it only once. Approving also records

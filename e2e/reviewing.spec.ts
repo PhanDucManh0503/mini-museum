@@ -153,6 +153,16 @@ test("an admin approves a waiting work, which joins the exhibition; hidden, its 
   await page.getByRole("button", { name: "Ẩn", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Đã ẩn" })).toBeVisible({ timeout: 30_000 });
 
+  // Both decisions are in the history (P3.14), newest first, with who made them; the admin's name filters it.
+  await adminMenu.getByRole("link", { name: "Lịch sử thao tác" }).click();
+  const lines = page.getByRole("list", { name: "Thao tác, mới nhất trước" }).getByRole("listitem");
+  const ofWork = lines.filter({ hasText: code });
+  await expect(ofWork.first()).toContainText("Ẩn tranh");
+  await expect(ofWork.nth(1)).toContainText("Duyệt tranh");
+  await ofWork.first().getByRole("link", { name: "Cô Duyệt" }).click();
+  await expect(page.getByLabel("Người làm")).toHaveValue(admin.id);
+  await expect(lines).toHaveCount(2);
+
   // Its old link (and printed QR code) now shows the notice, and the exhibition no longer has it.
   await context.clearCookies();
   await page.goto(`/artworks/${code}`);

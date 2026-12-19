@@ -174,6 +174,8 @@ const GUIDE: DataSection = {
       "chọn \"Nhận tranh mới\" để học sinh không chọn khu đó cho tranh mới (tranh cũ vẫn trưng bày); rồi bấm Lưu. " +
       "Chuyển hết tranh của một khu sang khu khác; chỉ xoá được khu không còn tranh. Đổi chữ cái hay chuyển tranh " +
       "thì mã phòng 3D đổi: in lại nhãn.",
+    "Trang Lịch sử thao tác (/admin/history): ai đã làm gì, lúc nào, với tranh hay tài khoản nào; lọc theo loại " +
+      "việc, người làm, khoảng ngày. Chỉ xem, không sửa hay xoá được.",
     "Trợ lý (/admin/assistant) chỉ đọc số liệu; nó không duyệt, sửa, xoá hay đổi quyền được.",
   ],
 };

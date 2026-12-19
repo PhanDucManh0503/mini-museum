@@ -8,6 +8,7 @@ import {
   ClipboardCheck,
   ExternalLink,
   Flag,
+  History,
   Images,
   LayoutGrid,
   Landmark,
@@ -42,7 +43,13 @@ const GROUPS: { title: string | null; items: Item[] }[] = [
       { href: "/admin/labels", label: "In nhãn", icon: QrCode },
     ],
   },
-  { title: "Công cụ", items: [{ href: "/admin/assistant", label: "Trợ lý AI", icon: Sparkles }] },
+  {
+    title: "Công cụ",
+    items: [
+      { href: "/admin/assistant", label: "Trợ lý AI", icon: Sparkles },
+      { href: "/admin/history", label: "Lịch sử thao tác", icon: History },
+    ],
+  },
 ];
 
 /** /admin is current only on itself; every other page also on the pages under it. */
