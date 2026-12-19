@@ -253,8 +253,11 @@ Học sinh sửa tranh `approved` thì bản sửa chờ admin, tranh đang hi�
   được. Thay cho `check (theme in (...))` cũ, nên thêm khu không cần sửa schema.
 - `schema.sql` chỉ tạo 4 khu đầu (anime, manga, game, chan-dung) khi bảng trống: chạy lại file (DB.10) không đem lại
   khu đã xoá hay ghi đè tên đã sửa. `npm run test:db` chạy `schema.sql` hai lần để giữ điều này.
-- Chưa có trang cho admin sửa (DB.11 bước 3). Trước bước 2 đừng thêm khu: code còn danh sách 4 khu cố định, tranh
-  của khu mới sẽ không hiện.
+- Trang đọc danh sách qua `listSections()` (`src/lib/artworks/repository.ts`, cache như tranh); mỗi tranh mang sẵn tên,
+  chữ cái, bộ màu của khu mình (`section`), nên thẻ tranh, nhãn in, phòng 3D không cần danh sách. Không có Supabase thì
+  danh sách là `sections` trong `sample.json`.
+- Chưa có trang cho admin sửa (DB.11 bước 3); tới lúc đó sửa bằng SQL Editor, rồi đợi cache (vài giờ) hoặc làm một
+  thay đổi bất kỳ ở `/admin` để trang cập nhật. Bộ màu có sẵn: `co-dien`, `pastel`, `game-toi`, `trang-den`.
 
 ## Tour (P3.6)
 

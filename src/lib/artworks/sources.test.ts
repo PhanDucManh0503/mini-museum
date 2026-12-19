@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SAMPLE_ARTWORKS, SAMPLE_TOUR, samplePublished, sampleStatus } from "./sample";
+import { SAMPLE_ARTWORKS, SAMPLE_SECTIONS, SAMPLE_TOUR, samplePublished, sampleStatus } from "./sample";
 import type { Artwork } from "./schema";
 import { toCollection } from "./sources";
 
@@ -27,7 +27,7 @@ describe("toCollection", () => {
         { artwork: work("stu002"), artistCode: "k3j9x2" },
       ],
       gone: [{ code: "stu003", status: "removed" }],
-    });
+    }, SAMPLE_SECTIONS);
     expect(collection.works.map((w) => w.code)).toEqual(["aaa111", "stu001", "stu002"]);
     expect(collection.byArtist).toEqual({ k3j9x2: ["stu001", "stu002"] });
     expect(collection.imported).toEqual(["aaa111"]);
@@ -35,13 +35,27 @@ describe("toCollection", () => {
   });
 
   it("shows nothing from an empty database: the sample is never mixed in", () => {
-    expect(toCollection({ works: [], gone: [] })).toEqual({ works: [], gone: {}, byArtist: {}, imported: [] });
+    expect(toCollection({ works: [], gone: [] }, SAMPLE_SECTIONS)).toEqual({
+      works: [],
+      gone: {},
+      byArtist: {},
+      imported: [],
+    });
+  });
+
+  it("gives each work its section's name, room letter and colours", () => {
+    const one = (artwork: Artwork) => ({ works: [{ artwork, artistCode: null }], gone: [] });
+    const [shown] = toCollection(one(work("aaa111")), SAMPLE_SECTIONS).works;
+    expect(shown.section).toEqual({ name: { vi: "Anime", en: "Anime" }, letter: "A", palette: "pastel" });
+    // A section the list no longer has: named by its id, so the work still shows.
+    const [stray] = toCollection(one(work("aaa112", { theme: "fanart" })), []).works;
+    expect(stray.section.name).toEqual({ vi: "fanart", en: "fanart" });
   });
 });
 
 describe("the sample", () => {
   it("shows its approved works, none of them with an account", () => {
-    const collection = toCollection(samplePublished());
+    const collection = toCollection(samplePublished(), SAMPLE_SECTIONS);
     const approved = SAMPLE_ARTWORKS.filter((a) => a.status === "approved").map((a) => a.code);
     expect(collection.works.map((w) => w.code)).toEqual(approved);
     expect(collection.imported).toEqual(approved);
@@ -51,6 +65,11 @@ describe("the sample", () => {
   it("answers a link's status for its own codes only", () => {
     expect(sampleStatus(SAMPLE_ARTWORKS[0].code)).toBe(SAMPLE_ARTWORKS[0].status);
     expect(sampleStatus("zzzzzz")).toBeNull();
+  });
+
+  it("lists the sections of all its works", () => {
+    const ids = new Set(SAMPLE_SECTIONS.map((s) => s.id));
+    for (const a of SAMPLE_ARTWORKS) expect(ids.has(a.theme), a.code).toBe(true);
   });
 
   it("has a tour whose stops are all sample works", () => {

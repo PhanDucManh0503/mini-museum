@@ -12,7 +12,7 @@ import { T } from "@/components/i18n/t";
 import { TourKeys } from "@/components/tour-keys";
 import { WorkUnavailable } from "@/components/work-unavailable";
 import { getArtworkByCode, getExhibitionOrder, listArtworks, listPublicCodes } from "@/lib/artworks/repository";
-import { summarizeArtwork, themeText } from "@/lib/artworks/schema";
+import { summarizeArtwork } from "@/lib/artworks/schema";
 import { artworkPath } from "@/lib/site";
 
 /**
@@ -113,8 +113,8 @@ export default async function ArtworkPage({ params }: PageProps<"/artworks/[code
         <section aria-labelledby="related-heading" className="mt-12 sm:mt-16">
           <h2 id="related-heading" className="mb-4 font-display text-xl font-bold sm:mb-6 sm:text-2xl">
             <T
-              vi={`Cùng khu ${themeText(artwork.theme).vi}`}
-              en={`More from the ${themeText(artwork.theme).en} section`}
+              vi={`Cùng khu ${artwork.section.name.vi}`}
+              en={`More from the ${artwork.section.name.en} section`}
             />
           </h2>
           <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 sm:gap-x-6 sm:gap-y-10 lg:grid-cols-4">

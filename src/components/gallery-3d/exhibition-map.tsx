@@ -2,12 +2,11 @@
 
 import { useEffect, useRef, type RefObject } from "react";
 import { DoorOpen, Map as MapIcon, MapPin, X } from "lucide-react";
-import { PALETTES } from "@/components/gallery-3d/palettes";
+import { paletteOf } from "@/components/gallery-3d/palettes";
 import type { Pose, RemotePose } from "@/components/gallery-3d/live-visitors";
 import { T } from "@/components/i18n/t";
 import { useLang, useT } from "@/components/i18n/use-lang";
 import { roomLabel, type GalleryLayout, type RoomId, type RoomLayout } from "@/lib/gallery-3d/layout";
-import { localName } from "@/lib/i18n/names";
 
 /**
  * Wayfinding for the 3D gallery, the way a museum does it: a printed-style plan of the whole exhibition (the hall
@@ -51,7 +50,7 @@ export function ExhibitionMap({
   const currentSection = current === "lobby" ? null : currentRoom?.section;
 
   const card = (room: RoomLayout, wall: "north" | "south") => {
-    const palette = PALETTES[room.section ?? "lobby"];
+    const palette = paletteOf(room.palette);
     const subs = layout.rooms.filter((r) => r.kind === "sub" && r.section === room.section);
     const here = room.section === currentSection;
     return (
@@ -74,7 +73,7 @@ export function ExhibitionMap({
               {tourOrder(room.id)}
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block font-semibold leading-tight">{localName(room.title, lang)}</span>
+              <span className="block font-semibold leading-tight">{room.title[lang]}</span>
               <span className="block text-xs text-ink-soft">
                 {t(
                   `${room.total} tác phẩm${subs.length ? ` · ${subs.length} phòng nhỏ` : ""}`,
@@ -99,7 +98,7 @@ export function ExhibitionMap({
                     }`}
                   >
                     {current === sub.id && <MapPin aria-hidden className="size-3" />}
-                    <span className="font-semibold">{sub.code}</span> {localName(sub.title, lang)} · {sub.items.length}
+                    <span className="font-semibold">{sub.code}</span> {sub.title[lang]} · {sub.items.length}
                   </button>
                 </li>
               ))}
@@ -129,7 +128,7 @@ export function ExhibitionMap({
             <p className="text-xs text-ink-soft sm:text-sm">
               <T vi="Bạn đang ở:" en="You are in:" />{" "}
               <strong className="text-ink">
-                {localName(currentRoom ? roomLabel(currentRoom) : layout.lobby.title, lang)}
+                {roomLabel(currentRoom ?? layout.lobby, lang)}
               </strong>
               .{" "}
               <T
@@ -293,7 +292,7 @@ export function Minimap({
           <line
             key={`${door.wall}${door.along}${door.to}`}
             {...along(door.wall, door.along, door.width)}
-            stroke={PALETTES[door.toSection ?? "lobby"].accent}
+            stroke={paletteOf(door.palette).accent}
             strokeWidth={1.1}
           />
         ))}

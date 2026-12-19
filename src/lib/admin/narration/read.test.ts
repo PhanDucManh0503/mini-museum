@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { StoredNarration } from "@/lib/artworks/narrations";
+import { work as statsWork } from "@/lib/admin/stats/fixture";
 import type { PublicArtwork } from "@/lib/artworks/schema";
 import { narrationRows } from "./read";
 
 const work = (code: string, title: string, extra: Partial<PublicArtwork> = {}) =>
-  ({ code, title, theme: "anime", artistName: "Ẩn danh", imageUrl: `/a/${code}.webp`, ...extra }) as PublicArtwork;
+  statsWork(code, { title, artistName: "Ẩn danh", imageUrl: `/a/${code}.webp`, ...extra });
 
 describe("the commentary list", () => {
   it("puts works with no commentary first, then text only, then recordings, each by title", () => {
@@ -24,5 +25,6 @@ describe("the commentary list", () => {
     ]);
     expect(rows[3].thumbUrl).toBe("/t/aaaaa1.webp");
     expect(rows[0].thumbUrl).toBe("/a/aaaaa3.webp");
+    expect(rows[0].section).toBe("Anime");
   });
 });

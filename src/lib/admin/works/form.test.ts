@@ -40,7 +40,8 @@ describe("readWorkOp", () => {
         description: undefined,
       },
     });
-    expect(readWorkOp(form({ ...edit, theme: "space" }))).toHaveProperty("error");
+    expect(readWorkOp(form({ ...edit, theme: "Phong cảnh" }))).toHaveProperty("error");
+    expect(readWorkOp(form({ ...edit, theme: "" }))).toHaveProperty("error");
     expect(readWorkOp(form({ ...edit, title: "" }))).toHaveProperty("error");
   });
 

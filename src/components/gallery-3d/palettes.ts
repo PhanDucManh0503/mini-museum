@@ -1,6 +1,8 @@
-import type { ThemeId } from "@/lib/artworks/schema";
-
-/** The 3D gallery's colours: one palette per room (a section's rooms share it), and the frames and labels. */
+/**
+ * The 3D gallery's colours: one palette per room (a section's rooms share it), and the frames and labels. A section
+ * names its palette (`themes.palette`, DB.11), so admins pick one of these for a new section; a name that is not here
+ * gets DEFAULT_PALETTE.
+ */
 
 /** Picture frames and wall labels look the same in every room. */
 export const COLORS = {
@@ -27,7 +29,7 @@ export type RoomPalette = {
   bannerSub: string;
 };
 
-export const PALETTES: Record<"lobby" | ThemeId, RoomPalette> = {
+export const PALETTES: Record<string, RoomPalette> = {
   lobby: {
     wall: "#f3f4f3",
     accent: "#2747b8",
@@ -41,8 +43,8 @@ export const PALETTES: Record<"lobby" | ThemeId, RoomPalette> = {
     bannerText: "#ffffff",
     bannerSub: "#e0e6fa",
   },
-  // Portraits: a classic museum room, deep burgundy and dark wood.
-  "chan-dung": {
+  // A classic museum room, deep burgundy and dark wood (portraits).
+  "co-dien": {
     wall: "#ece3d3",
     accent: "#6e2b2b",
     floor: "#7a5236",
@@ -55,8 +57,8 @@ export const PALETTES: Record<"lobby" | ThemeId, RoomPalette> = {
     bannerText: "#fbefe0",
     bannerSub: "#e8c9c0",
   },
-  // Anime: soft pastel pink, light wood.
-  anime: {
+  // Soft pastel pink, light wood (anime).
+  pastel: {
     wall: "#f6e9f0",
     accent: "#c4507c",
     floor: "#c79a72",
@@ -69,8 +71,8 @@ export const PALETTES: Record<"lobby" | ThemeId, RoomPalette> = {
     bannerText: "#fff4f8",
     bannerSub: "#ffd3e3",
   },
-  // Game: a dark room with violet light, so the spotlit paintings glow like screens.
-  game: {
+  // A dark room with violet light, so the spotlit paintings glow like screens (games).
+  "game-toi": {
     wall: "#262b45",
     accent: "#6a4cff",
     floor: "#2f2b3a",
@@ -83,8 +85,8 @@ export const PALETTES: Record<"lobby" | ThemeId, RoomPalette> = {
     bannerText: "#f1edff",
     bannerSub: "#c9bfff",
   },
-  // Manga: black and white, like the page of a comic.
-  manga: {
+  // Black and white, like the page of a comic (manga).
+  "trang-den": {
     wall: "#efefec",
     accent: "#1c1c1c",
     floor: "#9a9792",
@@ -99,7 +101,13 @@ export const PALETTES: Record<"lobby" | ThemeId, RoomPalette> = {
   },
 };
 
-/** A room's colours: its section's (sub-rooms share them, so a wing reads as one place), or the hall's. */
-export function paletteOf(section: ThemeId | null): RoomPalette {
-  return PALETTES[section ?? "lobby"];
+/** For a section whose palette name is not above. */
+export const DEFAULT_PALETTE = "co-dien";
+
+/**
+ * A room's colours by palette name: its section's (sub-rooms share them, so a wing reads as one place), or "lobby"
+ * for the hall's.
+ */
+export function paletteOf(name: string): RoomPalette {
+  return Object.hasOwn(PALETTES, name) ? PALETTES[name] : PALETTES[DEFAULT_PALETTE];
 }

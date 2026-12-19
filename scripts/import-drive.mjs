@@ -97,6 +97,7 @@ async function download(driveId) {
 }
 
 // ---------- Folder path → theme, medium, fandom ----------
+// The section ids below must be sections in sample.json ("sections"; sample.ts checks at build).
 
 const plain = (s) =>
   s

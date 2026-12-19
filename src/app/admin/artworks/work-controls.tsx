@@ -3,7 +3,8 @@
 import { useActionState, type ReactNode } from "react";
 import { REVIEW_NOTE_MAX } from "@/lib/admin/review/form";
 import { changeWork, type WorkState } from "@/lib/admin/works/actions";
-import { MEDIUMS, THEMES } from "@/lib/artworks/schema";
+import { MEDIUMS } from "@/lib/artworks/schema";
+import type { Section } from "@/lib/artworks/sections";
 import { DESCRIPTION_MAX, FANDOM_MAX, TITLE_MAX } from "@/lib/artworks/submission";
 import type { AdminWork } from "@/lib/admin/works/read";
 
@@ -18,7 +19,8 @@ const REMOVED_ON_REQUEST = "Gỡ theo yêu cầu của em.";
  * also asks to tick a box, because it cannot be undone. A work its student asked to take down (P2.7) has "Gỡ hẳn"
  * already open.
  */
-export function WorkControls({ work }: { work: AdminWork }) {
+/** `sections`: every section, closed ones too: an admin may file a work anywhere (DB.11). */
+export function WorkControls({ work, sections }: { work: AdminWork; sections: Section[] }) {
   const [state, action, pending] = useActionState<WorkState, FormData>(changeWork, {});
   const op = (name: string) => ({ name, action, artworkId: work.id });
 
@@ -53,9 +55,10 @@ export function WorkControls({ work }: { work: AdminWork }) {
             <label className="mt-2 block">
               Khu
               <select name="theme" defaultValue={work.theme} className={FIELD}>
-                {THEMES.map((t) => (
+                {sections.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.label}
+                    {t.accepting ? "" : " (ngừng nhận tranh)"}
                   </option>
                 ))}
               </select>

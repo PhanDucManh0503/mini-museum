@@ -74,7 +74,7 @@ export function GalleryScene({
   /** The visitor's own character, shown in the view from behind. */
   selfAvatar: AvatarId;
 }) {
-  const palette = paletteOf(room.section);
+  const palette = paletteOf(room.palette);
   useEffect(() => {
     if (!nextRoomTextures.length) return;
     useTexture.preload(nextRoomTextures);
@@ -101,7 +101,7 @@ export function GalleryScene({
           key={`${door.wall}-${door.along}-${door.to}`}
           door={door}
           room={room}
-          to={paletteOf(door.toSection)}
+          to={paletteOf(door.palette)}
           toLobby={door.to === "lobby"}
           onEnter={onDoor}
         />

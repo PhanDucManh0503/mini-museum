@@ -2,10 +2,8 @@ import { Suspense, useEffect, useMemo } from "react";
 import type { ThreeEvent } from "@react-three/fiber";
 import { useTexture } from "@react-three/drei";
 import * as THREE from "three";
-import { themeText } from "@/lib/artworks/schema";
 import { useLang } from "@/components/i18n/use-lang";
 import type { Lang } from "@/lib/i18n/lang";
-import { localName } from "@/lib/i18n/names";
 import { doorPlacement, type Door, type RoomLayout, type WallId } from "@/lib/gallery-3d/layout";
 import { glowTexture, textTexture, VISTA_H, VISTA_W, vistaTexture } from "@/components/gallery-3d/canvas-textures";
 import { Bystander, Character, EXTRAS, Model, MODELS, Walker } from "@/components/gallery-3d/figures";
@@ -88,7 +86,7 @@ export function Room({
           ])
         : textTexture(1024, 280, null, [
             {
-              text: localName(room.title, lang).toUpperCase(),
+              text: room.title[lang].toUpperCase(),
               font: "700 104px system-ui, sans-serif",
               color: palette.bannerText,
               gap: 22,
@@ -98,8 +96,8 @@ export function Room({
               text: [
                 room.code,
                 room.kind === "sub" &&
-                  room.section &&
-                  (en ? `${themeText(room.section).en} section` : `Khu ${themeText(room.section).vi}`),
+                  room.sectionName &&
+                  (en ? `${room.sectionName.en} section` : `Khu ${room.sectionName.vi}`),
                 worksCount(room.total, lang),
               ]
                 .filter(Boolean)
@@ -109,7 +107,7 @@ export function Room({
               gap: 0,
             },
           ]),
-    [isLobby, palette, room.title, room.code, room.kind, room.section, room.total, lang, en],
+    [isLobby, palette, room.title, room.code, room.kind, room.sectionName, room.total, lang, en],
   );
   const letteringSize: [number, number] = isLobby ? [6, 2.81] : [3.4, 0.93];
   const letteringY = isLobby ? H - 2.2 : H - 0.95;
@@ -462,7 +460,7 @@ export function Doorway({
     () =>
       textTexture(768, 192, to.accent, [
         {
-          text: localName(title, lang).toUpperCase(),
+          text: title[lang].toUpperCase(),
           font: `700 ${arch ? 56 : 64}px system-ui, sans-serif`,
           color: to.bannerText,
           gap: count === undefined ? 0 : 10,

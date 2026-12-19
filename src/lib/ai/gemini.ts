@@ -5,7 +5,7 @@ import {
   type GoogleGenAI,
   type Part,
 } from "@google/genai";
-import { asCheck, CHECK_TASK, studentText, type ArtworkCheck, type CheckInput } from "./artwork-check.ts";
+import { asCheck, checkTask, studentText, type ArtworkCheck, type CheckInput } from "./artwork-check.ts";
 import { costUsd, type AiModel } from "./pricing.ts";
 import { readJson, type Ending, type JsonResult, type JsonTask } from "./task.ts";
 
@@ -51,7 +51,7 @@ export async function geminiJson<T>(
 /** The upload check (P4.2, P4.3) on Gemini: the drawing, then the student's own words. */
 export async function checkWithGemini(client: ModelsClient, input: CheckInput): Promise<ArtworkCheck> {
   const image = { inlineData: { mimeType: input.image.mediaType, data: input.image.data } };
-  return asCheck(await geminiJson(client, CHECK_TASK, [image, { text: studentText(input) }]));
+  return asCheck(await geminiJson(client, checkTask(input.sections), [image, { text: studentText(input) }]));
 }
 
 /** How the answer ended: in full, cut short (token limit and the like), or stopped by a safety filter. */

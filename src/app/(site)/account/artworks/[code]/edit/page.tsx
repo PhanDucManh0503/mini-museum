@@ -3,7 +3,8 @@ import Link from "next/link";
 import { aiProvider } from "@/lib/ai";
 import { canEdit } from "@/lib/artworks/editing";
 import { OWNER_STATUS } from "@/lib/artworks/owner-status";
-import { getMyArtwork, listFandoms } from "@/lib/artworks/repository";
+import { getMyArtwork, listFandoms, listSections } from "@/lib/artworks/repository";
+import { mayChooseSection } from "@/lib/artworks/sections";
 import { requireStudentCorner } from "@/lib/auth/session";
 import { CancelEdit } from "./cancel-edit";
 import { EditForm } from "./edit-form";
@@ -85,6 +86,8 @@ export default async function EditArtworkPage({ params }: PageProps<"/account/ar
             key={edit?.status === "pending" ? edit.submittedAt : "work"}
             code={work.code}
             mode={work.status === "approved" ? "propose" : work.status === "changes_requested" ? "resubmit" : "save"}
+            // Open sections, and the one the work is in even if it has closed since (DB.11).
+            sections={(await listSections()).filter((s) => mayChooseSection([s], s.id, { current: work.theme }))}
             fandoms={await listFandoms()}
             currentImageUrl={work.thumbUrl}
             extras={{

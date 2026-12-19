@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { FileAudio, MessageSquareText } from "lucide-react";
 import type { NarrationWork } from "@/lib/admin/narration/read";
-import { themeLabel } from "@/lib/artworks/schema";
 import { normalizeForSearch } from "@/lib/artworks/search";
 
 const HAS = {
@@ -20,7 +19,7 @@ export function NarrationList({ works }: { works: NarrationWork[] }) {
     const q = normalizeForSearch(query);
     if (!q) return works;
     return works.filter((w) =>
-      normalizeForSearch(`${w.title} ${w.code} ${w.artist} ${themeLabel(w.theme)}`).includes(q),
+      normalizeForSearch(`${w.title} ${w.code} ${w.artist} ${w.section}`).includes(q),
     );
   }, [query, works]);
   const count = (has: NarrationWork["has"]) => works.filter((w) => w.has === has).length;
@@ -52,7 +51,7 @@ export function NarrationList({ works }: { works: NarrationWork[] }) {
               <span className="min-w-0 flex-1 text-sm">
                 <span className="block truncate font-semibold">{w.title}</span>
                 <span className="block truncate text-xs text-ink-soft">
-                  {w.artist} · {themeLabel(w.theme)} · mã {w.code}
+                  {w.artist} · {w.section} · mã {w.code}
                   {w.source === "catalog" ? " · nhập từ Drive" : ""}
                 </span>
               </span>

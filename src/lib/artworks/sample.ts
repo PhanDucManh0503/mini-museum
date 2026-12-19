@@ -4,15 +4,17 @@ import type { PageStatus } from "./page-status";
 import { toPageStatus } from "./page-status";
 import type { Published } from "./published";
 import { ArtworkSchema, TourSchema, type Artwork, type Tour } from "./schema";
+import { SectionSchema, type Section } from "./sections";
 
 /**
  * The sample exhibition: what the site shows when Supabase is not configured (a fresh checkout, CI's usual job, e2e
  * tests on a laptop). The real site never reads it: with Supabase configured, works and the tour come from the
  * database only (./repository.ts), and admins change them on /admin.
  *
- * sample.json holds the 37 works first imported from the exhibition's Google Drive folder (`npm run import:drive`,
- * pictures in public/artworks/) and the first tour. It is also what `npm run import:supabase` copies into a project
- * (the works it does not have yet, and the tour if none is saved), so a new project starts from the same exhibition.
+ * sample.json holds the exhibition's first sections (in the database: the `themes` table), the 37 works first imported
+ * from the exhibition's Google Drive folder (`npm run import:drive`, pictures in public/artworks/) and the first tour.
+ * It is also what `npm run import:supabase` copies into a project (the works it does not have yet, and the tour if none
+ * is saved), so a new project starts from the same exhibition.
  *
  * Validated at load, so a typo or a failed image (imageWidth 0) fails the build loudly. Import-only fields (`drive`)
  * are dropped by the schema.
@@ -20,6 +22,12 @@ import { ArtworkSchema, TourSchema, type Artwork, type Tour } from "./schema";
 export const SAMPLE_ARTWORKS: Artwork[] = z.array(ArtworkSchema).parse(sample.artworks);
 
 export const SAMPLE_TOUR: Tour = TourSchema.parse(sample.tour);
+
+export const SAMPLE_SECTIONS: Section[] = z.array(SectionSchema).parse(sample.sections);
+
+const sectionIds = new Set(SAMPLE_SECTIONS.map((s) => s.id));
+const strays = SAMPLE_ARTWORKS.filter((a) => !sectionIds.has(a.theme)).map((a) => a.code);
+if (strays.length) throw new Error(`Sample works in a section sample.json does not list: ${strays.join(", ")}`);
 
 const known = new Set(SAMPLE_ARTWORKS.map((a) => a.code));
 const unknown = SAMPLE_TOUR.stops.filter((s) => !known.has(s.code)).map((s) => s.code);
