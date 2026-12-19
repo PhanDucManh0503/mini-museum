@@ -131,7 +131,39 @@ select test.eq((select count(*) from public.get_public_profile('stud02')), 1, 'v
 select test.eq((select count(*) from public.get_public_profile('stud03')), 0, 'visitor sees no unconfirmed profile');
 select test.eq((select count(*) from public.get_public_profile('lock01')), 0, 'visitor sees no locked profile');
 select test.eq((select count(*) from public.tours), 0, 'visitor may read tours');
+select test.eq((select count(*) from public.themes where accepting), 4, 'visitor reads the four first sections');
+select test.refused('select updated_by from public.themes', 'visitor reads who changed a section');
+select test.refused($$update public.themes set label = 'X' where id = 'anime'$$, 'visitor renames a section');
 reset role;
+
+-- Sections (DB.11): a work's section must exist; a section with works cannot be deleted.
+do $$ begin
+  update public.artworks set theme = 'khong-co' where code = 'one001';
+  raise exception 'FAIL: a work was put in a section that does not exist';
+exception when foreign_key_violation then null;
+end $$;
+do $$ begin
+  update public.artwork_edits set theme = 'khong-co' where artwork_id = '10000000-0000-0000-0000-000000000003';
+  raise exception 'FAIL: an edit was put in a section that does not exist';
+exception when foreign_key_violation then null;
+end $$;
+do $$ begin
+  delete from public.themes where id = 'anime';
+  raise exception 'FAIL: a section with works was deleted';
+exception when foreign_key_violation then null;
+end $$;
+do $$ begin
+  insert into public.themes (id, label, label_en, letter, palette) values ('lobby', 'Sảnh', 'Lobby', 'L', 'x');
+  raise exception 'FAIL: a section took the 3D lobby''s id';
+exception when check_violation then null;
+end $$;
+-- The old list of four is gone: a work may be in a new section.
+insert into public.themes (id, label, label_en, letter, palette, position)
+  values ('danh-nhan', 'Danh nhân', 'Famous people', 'D', 'co-dien', 5);
+update public.artworks set theme = 'danh-nhan' where code = 'thr005';
+select test.eq((select count(*) from public.artworks where theme = 'danh-nhan'), 1, 'a work moved to a new section');
+update public.artworks set theme = 'anime' where code = 'thr005';
+delete from public.themes where id = 'danh-nhan';
 
 -- ─── student s1 ─────────────────────────────────────────────────────────────────────────────────────────
 set role authenticated;

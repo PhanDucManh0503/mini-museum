@@ -3,9 +3,10 @@
 -- New query → paste → Run. Safe to run again: keep every change that way (if not exists, create or replace, drop … if
 -- exists), since the whole file runs each time.
 --
--- So far: profiles (P2.1–P2.3), artworks with its private storage bucket (P2.4), and the admin side: review,
--- audit_log, public pictures, works, accounts (P3.1–P3.5), AI review help (P4.3), statistics (P3.9), tours (P3.6)
--- narrations (P3.7), removal requests (P2.7) and reports from visitors (P2.8), resolved by admins (P3.8).
+-- So far: profiles (P2.1–P2.3), the exhibition's sections (DB.11), artworks with its private storage bucket (P2.4),
+-- and the admin side: review, audit_log, public pictures, works, accounts (P3.1–P3.5), AI review help (P4.3),
+-- statistics (P3.9), tours (P3.6) narrations (P3.7), removal requests (P2.7) and reports from visitors (P2.8), resolved
+-- by admins (P3.8).
 
 -- ─── profiles ────────────────────────────────────────────────────────────────────────────────────────────
 -- One row per signed-in person, created at the welcome step once they have picked a display name and
@@ -101,6 +102,49 @@ $$;
 revoke all on function public.get_public_profile(text) from public;
 grant execute on function public.get_public_profile(text) to anon, authenticated;
 
+-- ─── themes: the exhibition's sections (DB.11) ─────────────────────────────────────────────────────────────
+-- Every work belongs to one section (artworks.theme), which is one area of the gallery and of the 3D rooms. Kept here
+-- rather than in the code, so the section list can change without a deploy. Everyone may read it, except who changed
+-- it. `letter` starts the room codes in the 3D gallery ("G.2"); `palette` names one of the room colour sets in
+-- src/components/gallery-3d/palettes.ts (an unknown name gets the default set). A section that is not `accepting`
+-- cannot be picked for a new work; its works stay on show. A section with works cannot be deleted (artworks.theme
+-- references it).
+create table if not exists public.themes (
+  id text primary key
+    check (id ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and char_length(id) between 2 and 30 and id <> 'lobby'),
+  label text not null check (char_length(btrim(label)) between 1 and 40),
+  label_en text not null check (char_length(btrim(label_en)) between 1 and 40),
+  -- What belongs here, for students picking a section and for the AI suggesting one.
+  description text check (char_length(description) <= 300),
+  letter text not null unique check (letter ~ '^[A-Z]$'),
+  palette text not null check (palette ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and char_length(palette) <= 30),
+  position int not null default 0,
+  accepting boolean not null default true,
+  updated_at timestamptz not null default now(),
+  updated_by uuid references public.profiles (id) on delete set null
+);
+alter table public.themes enable row level security;
+revoke all on public.themes from anon, authenticated;
+grant select (id, label, label_en, description, letter, palette, position, accepting) on public.themes
+  to anon, authenticated;
+drop policy if exists "themes: everyone reads" on public.themes;
+create policy "themes: everyone reads" on public.themes for select to anon, authenticated using (true);
+
+-- The four sections the site started with, only into an empty table: this file runs again after every change, and
+-- must not bring back a section an admin deleted or undo their edits.
+insert into public.themes (id, label, label_en, description, letter, palette, position)
+select * from (values
+  ('anime', 'Anime', 'Anime', 'Nhân vật trong phim hoạt hình anime, vẽ theo phong cách anime.', 'A', 'pastel', 1),
+  ('manga', 'Manga', 'Manga',
+    'Vẽ như một trang truyện tranh manga: khung truyện, tram hoặc mực đen trắng như truyện in, hoặc bìa truyện.',
+    'M', 'trang-den', 2),
+  ('game', 'Game', 'Games',
+    'Nhân vật trong trò chơi điện tử (vd. Genshin Impact, Honkai: Star Rail, Zenless Zone Zero).', 'G', 'game-toi', 3),
+  ('chan-dung', 'Chân dung', 'Portraits', 'Chân dung người thật, vẽ giống thật, kể cả người hoá trang cosplay.', 'C',
+    'co-dien', 4)
+) as seed (id, label, label_en, description, letter, palette, position)
+where not exists (select 1 from public.themes);
+
 -- ─── artworks ────────────────────────────────────────────────────────────────────────────────────────────
 -- One row per drawing (P2.4). Why each column: docs/DATABASE.md. Image files: docs/IMAGE-STORAGE.md.
 -- Students never write here directly: the server checks sign-in, account status, the form and the daily limit, then
@@ -117,7 +161,8 @@ create table if not exists public.artworks (
   -- Only for works without an owner. Works with one show the owner's current display name.
   artist_name text check (char_length(artist_name) between 1 and 60),
   title text not null check (char_length(title) between 1 and 120),
-  theme text not null check (theme in ('anime', 'manga', 'game', 'chan-dung')),
+  -- A section in public.themes (the foreign key is added below).
+  theme text not null,
   medium text check (medium in ('but-bi-xanh', 'but-bi-mau', 'chi-mau', 'chi-than', 'mau-nuoc')),
   fandom text check (char_length(fandom) between 1 and 80),
   description text check (char_length(description) <= 2000),
@@ -159,6 +204,20 @@ alter table public.artworks add column if not exists process_steps smallint not 
 alter table public.artworks drop constraint if exists artworks_audio_path_voice;
 alter table public.artworks add constraint artworks_audio_path_voice
   check (audio_path ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}/voice\.(webm|m4a|ogg)$');
+
+-- DB.11: the section must be one of public.themes. Until then a check listed the four sections; Postgres named it
+-- itself, so it is found by what it checks. The same for artwork_edits, below.
+do $$
+declare c record;
+begin
+  for c in select conname from pg_constraint
+    where conrelid = 'public.artworks'::regclass and contype = 'c' and pg_get_constraintdef(oid) like '%(theme = ANY%'
+  loop
+    execute format('alter table public.artworks drop constraint %I', c.conname);
+  end loop;
+end $$;
+alter table public.artworks drop constraint if exists artworks_theme_fkey;
+alter table public.artworks add constraint artworks_theme_fkey foreign key (theme) references public.themes (id);
 
 alter table public.artworks enable row level security;
 
@@ -1230,7 +1289,8 @@ grant execute on function public.admin_resolve_reports(text) to authenticated;
 create table if not exists public.artwork_edits (
   artwork_id uuid primary key references public.artworks (id) on delete cascade,
   title text not null check (char_length(title) between 1 and 120),
-  theme text not null check (theme in ('anime', 'manga', 'game', 'chan-dung')),
+  -- A section in public.themes (the foreign key is added below).
+  theme text not null,
   medium text check (medium in ('but-bi-xanh', 'but-bi-mau', 'chi-mau', 'chi-than', 'mau-nuoc')),
   fandom text check (char_length(fandom) between 1 and 80),
   description text check (char_length(description) <= 2000),
@@ -1246,6 +1306,21 @@ create table if not exists public.artwork_edits (
   check ((original_path is null) = (image_width is null) and (original_path is null) = (image_height is null))
 );
 create index if not exists artwork_edits_waiting on public.artwork_edits (submitted_at) where status = 'pending';
+
+-- DB.11: as for artworks, above.
+do $$
+declare c record;
+begin
+  for c in select conname from pg_constraint
+    where conrelid = 'public.artwork_edits'::regclass and contype = 'c'
+      and pg_get_constraintdef(oid) like '%(theme = ANY%'
+  loop
+    execute format('alter table public.artwork_edits drop constraint %I', c.conname);
+  end loop;
+end $$;
+alter table public.artwork_edits drop constraint if exists artwork_edits_theme_fkey;
+alter table public.artwork_edits add constraint artwork_edits_theme_fkey
+  foreign key (theme) references public.themes (id);
 
 alter table public.artwork_edits enable row level security;
 revoke all on public.artwork_edits from anon, authenticated;
