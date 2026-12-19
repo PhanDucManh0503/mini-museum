@@ -132,7 +132,7 @@ describe("the kept looks", () => {
       state: "fine",
       suggestion,
     });
-    expect(noteOf({ outcome: "ok", needs_review: true, reason: null, suggestion: { theme: "space" } })).toEqual({
+    expect(noteOf({ outcome: "ok", needs_review: true, reason: null, suggestion: { theme: "Không gian" } })).toEqual({
       state: "flagged",
       reason: undefined,
       suggestion: undefined,

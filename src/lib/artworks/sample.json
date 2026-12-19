@@ -3,6 +3,44 @@
     "folderId": "19Ntjf9pAj-7deQgs1AmwH9YY5QCBNFPb",
     "importedAt": "2026-12-10T16:38:48.086Z"
   },
+  "sections": [
+    {
+      "id": "anime",
+      "label": "Anime",
+      "en": "Anime",
+      "description": "Nhân vật trong phim hoạt hình anime, vẽ theo phong cách anime.",
+      "letter": "A",
+      "palette": "pastel",
+      "accepting": true
+    },
+    {
+      "id": "manga",
+      "label": "Manga",
+      "en": "Manga",
+      "description": "Vẽ như một trang truyện tranh manga: khung truyện, tram hoặc mực đen trắng như truyện in, hoặc bìa truyện.",
+      "letter": "M",
+      "palette": "trang-den",
+      "accepting": true
+    },
+    {
+      "id": "game",
+      "label": "Game",
+      "en": "Games",
+      "description": "Nhân vật trong trò chơi điện tử (vd. Genshin Impact, Honkai: Star Rail, Zenless Zone Zero).",
+      "letter": "G",
+      "palette": "game-toi",
+      "accepting": true
+    },
+    {
+      "id": "chan-dung",
+      "label": "Chân dung",
+      "en": "Portraits",
+      "description": "Chân dung người thật, vẽ giống thật, kể cả người hoá trang cosplay.",
+      "letter": "C",
+      "palette": "co-dien",
+      "accepting": true
+    }
+  ],
   "artworks": [
     {
       "code": "n6c2go",

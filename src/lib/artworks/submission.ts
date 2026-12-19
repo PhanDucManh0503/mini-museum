@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { findContactInfo, tidy } from "@/lib/profile/fields";
-import { MediumIdSchema, THEMES, type ThemeId } from "./schema";
+import { MediumIdSchema } from "./schema";
+import { SectionIdSchema } from "./sections";
 
 /**
  * What a student fills in to post a drawing (P2.4), checked the same way in the form and in the Server Actions.
@@ -70,10 +71,14 @@ const descriptionSchema = z
 
 const emptyToUndefined = (s: string) => (s === "" ? undefined : s);
 
+const PICK_SECTION = "Em hãy chọn khu trưng bày.";
+
 /** What the student writes about a work: the same when posting (P2.4) and editing (P2.6). */
 export const artworkDetailsSchema = z.object({
   title: titleSchema,
-  theme: z.enum(THEMES.map((t) => t.id) as [ThemeId, ...ThemeId[]], { error: "Em hãy chọn khu trưng bày." }),
+  // Only the id's form here (this schema also runs in the browser): whether the section takes new works is checked
+  // by the server action against the section list (posting.ts, sectionRefusal).
+  theme: z.string({ error: PICK_SECTION }).min(1, PICK_SECTION).pipe(SectionIdSchema),
   medium: z
     .string()
     .optional()

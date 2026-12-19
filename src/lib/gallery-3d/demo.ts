@@ -5,6 +5,7 @@ import type { PublicArtwork, ThemeId } from "@/lib/artworks/schema";
  * /gallery/3d?demo=300 on the dev server. The real works are repeated under invented collections, and given codes
  * starting with "demo" so they never collide with real ones. Never used in production builds.
  */
+// By the sample's sections (sample.json); works in any other section are left out of the demo.
 const COLLECTIONS: Record<ThemeId, [string | undefined, number][]> = {
   // Weights: big collections get sub-rooms (one big enough to split in two), small ones stay in the section room.
   anime: [

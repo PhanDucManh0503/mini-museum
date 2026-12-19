@@ -28,10 +28,8 @@ import { GalleryScene, useHoverCursorReset } from "@/components/gallery-3d/scene
 import type { CameraView } from "@/components/gallery-3d/camera-rig";
 import type { ProcessPlay, SpawnRequest, WalkRequest } from "@/components/gallery-3d/scene-types";
 import type { PublicArtwork } from "@/lib/artworks/schema";
-import { themeText } from "@/lib/artworks/schema";
 import { T } from "@/components/i18n/t";
 import { useLang, useT } from "@/components/i18n/use-lang";
-import { localName } from "@/lib/i18n/names";
 import {
   arrivalPoint,
   layoutGallery,
@@ -80,11 +78,11 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
   const room = roomById(layout, roomId);
   const lang = useLang();
   const t = useT();
-  const nameOf = (r: Pick<RoomLayout, "title" | "code">) => localName(roomLabel(r), lang);
+  const nameOf = (r: Pick<RoomLayout, "title" | "code">) => roomLabel(r, lang);
   // For the help: the sections' names, and whether any has rooms for its collections.
   const { sections, hasSubRooms } = useMemo(
     () => ({
-      sections: layout.rooms.flatMap((r) => (r.kind === "section" && r.section ? [themeText(r.section)] : [])),
+      sections: layout.rooms.flatMap((r) => (r.kind === "section" && r.sectionName ? [r.sectionName] : [])),
       hasSubRooms: layout.rooms.some((r) => r.kind === "sub"),
     }),
     [layout],
@@ -506,11 +504,11 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
             // A native select is as wide as its longest option: keep long sub-room names from covering the buttons beside it.
             className="max-w-[34vw] cursor-pointer truncate rounded-full bg-transparent py-0.5 pr-1 font-semibold outline-offset-2 sm:max-w-[18rem]"
           >
-            <option value="lobby">{localName(layout.lobby.title, lang)}</option>
+            <option value="lobby">{layout.lobby.title[lang]}</option>
             {/* Sub-rooms are listed under their section, indented. */}
             {layout.rooms.map((r) => (
               <option key={r.id} value={r.id}>
-                {r.kind === "sub" ? `\u00a0\u00a0\u00a0${nameOf(r)}` : localName(r.title, lang)} ({r.items.length})
+                {r.kind === "sub" ? `\u00a0\u00a0\u00a0${nameOf(r)}` : r.title[lang]} ({r.items.length})
               </option>
             ))}
           </select>
@@ -676,7 +674,7 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
         >
           <div className="flex items-start justify-between gap-2">
             <p className="text-xs font-semibold uppercase tracking-wider text-accent">
-              <T {...themeText(current.artwork.theme)} />
+              <T {...current.artwork.section.name} />
             </p>
             <button
               type="button"

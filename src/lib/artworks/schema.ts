@@ -1,39 +1,22 @@
 import { z } from "zod";
 import type { Text } from "../i18n/lang.ts";
+import { SectionIdSchema, SectionTagSchema, type SectionId, type SectionTag } from "./sections.ts";
 
-/** Exhibition sections, from the Drive folder layout (2D/anime, 2D/manga, 2D/game, Chân dung). Field name kept as `theme`. */
-export const THEMES = [
-  { id: "anime", label: "Anime", en: "Anime" },
-  { id: "manga", label: "Manga", en: "Manga" },
-  { id: "game", label: "Game", en: "Games" },
-  { id: "chan-dung", label: "Chân dung", en: "Portraits" },
-] as const;
-
-export const ThemeIdSchema = z.enum(THEMES.map((t) => t.id) as [ThemeId, ...ThemeId[]]);
-export type ThemeId = (typeof THEMES)[number]["id"];
-
-export function themeLabel(id: ThemeId): string {
-  return THEMES.find((t) => t.id === id)?.label ?? id;
-}
-
-/** The section's name in both interface languages. */
-export function themeText(id: ThemeId): Text {
-  const theme = THEMES.find((t) => t.id === id);
-  return { vi: theme?.label ?? id, en: theme?.en ?? id };
-}
-
-export function isThemeId(value: unknown): value is ThemeId {
-  return ThemeIdSchema.safeParse(value).success;
-}
+export type ThemeId = SectionId;
 
 /** Artist name used until the real name is confirmed (and for students who prefer not to be named). */
 export const ANONYMOUS_ARTIST = "Ẩn danh";
 
 /** One-line summary for search results and link previews when the student wrote no description. */
-export function summarizeArtwork(a: { title: string; theme: ThemeId; medium?: MediumId; artistName: string }): string {
+export function summarizeArtwork(a: {
+  title: string;
+  section: SectionTag;
+  medium?: MediumId;
+  artistName: string;
+}): string {
   const medium = a.medium ? `, vẽ bằng ${mediumLabel(a.medium).toLowerCase()}` : "";
   const artist = a.artistName === ANONYMOUS_ARTIST ? "" : `, của ${a.artistName}`;
-  return `${a.title}: tranh khu ${themeLabel(a.theme)}${medium}${artist}.`;
+  return `${a.title}: tranh khu ${a.section.name.vi}${medium}${artist}.`;
 }
 
 /** What the work is drawn with: a second way to browse, across sections. */
@@ -80,7 +63,8 @@ export const ArtworkCodeSchema = z.string().regex(/^[a-z0-9]{6}$/, "Mã tác ph�
 export const ArtworkSchema = z.object({
   code: ArtworkCodeSchema,
   title: z.string().trim().min(1).max(120),
-  theme: ThemeIdSchema,
+  /** The section's id (./sections.ts). Field name kept from when sections were fixed themes. */
+  theme: SectionIdSchema,
   medium: MediumIdSchema.optional(),
   /** The game, anime or manga the character comes from, for fan art (e.g. "Genshin Impact"). */
   fandom: z.string().trim().min(1).max(80).optional(),
@@ -111,8 +95,11 @@ export const ArtworkSchema = z.object({
 });
 export type Artwork = z.infer<typeof ArtworkSchema>;
 
-/** What the public site and API may expose: approved works, without moderation fields. */
-export const PublicArtworkSchema = ArtworkSchema.omit({ status: true });
+/**
+ * What the public site and API may expose: approved works, without moderation fields, with what pages show of their
+ * section.
+ */
+export const PublicArtworkSchema = ArtworkSchema.omit({ status: true }).extend({ section: SectionTagSchema });
 export type PublicArtwork = z.infer<typeof PublicArtworkSchema>;
 
 export const TourSchema = z.object({

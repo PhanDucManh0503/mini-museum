@@ -22,8 +22,8 @@ import { ACCOUNT_STATUSES } from "@/lib/admin/accounts/read";
 import { readOpenReports } from "@/lib/admin/reports/read";
 import { readRemovalRequests, WORK_STATUSES } from "@/lib/admin/works/read";
 import { readWaitingEdits } from "@/lib/admin/edits/read";
-import { THEMES, themeLabel } from "@/lib/artworks/schema";
-import { listArtworks } from "@/lib/artworks/repository";
+import { listArtworks, listSections } from "@/lib/artworks/repository";
+import type { Section as ExhibitSection } from "@/lib/artworks/sections";
 import { artworkPath } from "@/lib/site";
 import { aiProvider } from "@/lib/ai";
 import { serverSupabase } from "@/lib/supabase/server";
@@ -51,7 +51,8 @@ export default async function AdminHome({
   searchParams: Promise<{ xem?: string | string[]; ky?: string | string[]; khu?: string | string[] }>;
 }) {
   await requireAdmin("/admin");
-  const query = parseDashboardQuery(await searchParams);
+  const sections = await listSections();
+  const query = parseDashboardQuery(await searchParams, sections.map((s) => s.id));
   const overview = query.view === "tong-quan";
   const supabase = await serverSupabase();
   // Only the overview lists what needs doing; the other parts skip those reads.
@@ -75,7 +76,7 @@ export default async function AdminHome({
         )}
       </div>
 
-      <DashboardToolbar query={query} periods={PERIODS} themes={query.view === "luot-xem" ? THEMES : undefined} />
+      <DashboardToolbar query={query} periods={PERIODS} themes={query.view === "luot-xem" ? sections : undefined} />
 
       {!stats && (
         <p role="alert" className="mt-4 rounded-lg bg-amber-50 p-4 text-sm text-amber-900">
@@ -87,9 +88,11 @@ export default async function AdminHome({
       {stats && query.view === "tong-quan" && (
         <OverviewPart stats={stats} removals={removals} reports={reports} edits={edits ?? null} works={works} />
       )}
-      {stats && query.view === "luot-xem" && <ViewsPart stats={stats} works={works} query={query} />}
+      {stats && query.view === "luot-xem" && (
+        <ViewsPart stats={stats} works={works} query={query} sections={sections} />
+      )}
       {stats && query.view === "duyet" && <ReviewPart stats={stats} />}
-      {(query.view === "trien-lam" || !stats) && <ShownPart stats={stats} works={works} />}
+      {(query.view === "trien-lam" || !stats) && <ShownPart stats={stats} works={works} sections={sections} />}
     </div>
   );
 }
@@ -216,9 +219,19 @@ function OverviewPart({
   );
 }
 
-function ViewsPart({ stats, works, query }: { stats: Stats; works: Works; query: DashboardQuery }) {
+function ViewsPart({
+  stats,
+  works,
+  query,
+  sections: list,
+}: {
+  stats: Stats;
+  works: Works;
+  query: DashboardQuery;
+  sections: ExhibitSection[];
+}) {
   const allDays = everyDay(stats.since, stats.today, stats.views_by_day);
-  const sections = themeRows(works, stats);
+  const sections = themeRows(works, stats, list);
   const picked = query.theme ? sections.find((r) => r.id === query.theme) : undefined;
   const days = picked ? allDays.map((d, i) => ({ ...d, views: picked.daily[i] ?? 0 })) : allDays;
   const total = days.reduce((sum, d) => sum + d.views, 0);
@@ -304,7 +317,7 @@ function ViewsPart({ stats, works, query }: { stats: Stats; works: Works; query:
             ]}
             rows={viewed.map((w) => ({
               work: { text: w.title, href: artworkPath(w.code), sub: w.artist },
-              khu: themeLabel(w.theme),
+              khu: w.section,
               recent: w.recent,
               change: { change: w.change, tone: changeTone(w.change) },
               total: w.total,
@@ -408,8 +421,8 @@ function ReviewPart({ stats }: { stats: Stats }) {
   );
 }
 
-function ShownPart({ stats, works }: { stats: Stats | null; works: Works }) {
-  const shown = countShown(works);
+function ShownPart({ stats, works, sections }: { stats: Stats | null; works: Works; sections: ExhibitSection[] }) {
+  const shown = countShown(works, sections);
   return (
     <>
       <Section

@@ -21,7 +21,8 @@
  * Camera yaw: 0 looks toward -z (north), PI toward +z (south), -PI/2 toward +x (east), PI/2 toward -x (west).
  */
 import { planSection, type SubRoomPlan } from "@/lib/artworks/collections";
-import { themeLabel, type PublicArtwork, type ThemeId } from "@/lib/artworks/schema";
+import type { PublicArtwork } from "@/lib/artworks/schema";
+import type { Lang, Text } from "@/lib/i18n/lang";
 import type { Box } from "./obstacles";
 
 export const EYE_HEIGHT = 1.6;
@@ -107,10 +108,10 @@ export type PlacedArtwork = {
 export type Door = {
   to: RoomId;
   kind: "door" | "arch";
-  /** Section of the room behind it (its colours), or null for the hall. */
-  toSection: ThemeId | null;
+  /** Colours of the room behind it: its section's palette, or "lobby" for the hall. */
+  palette: string;
   /** On the sign above it. */
-  title: string;
+  title: Text;
   count?: number;
   wall: WallId;
   /** Position along the wall: z on the west and east walls, x on the north and south walls. */
@@ -154,10 +155,14 @@ function footprint(f: Furniture): Box {
 export type RoomLayout = {
   id: RoomId;
   kind: RoomKind;
-  /** Null for the hall. */
-  section: ThemeId | null;
+  /** The section's id; null for the hall. */
+  section: string | null;
+  /** The section's name, for the sign of its rooms; null for the hall. */
+  sectionName: Text | null;
+  /** Its colours (src/components/gallery-3d/palettes.ts): the section's, or "lobby" for the hall. */
+  palette: string;
   /** "Khu Game", "Genshin Impact". */
-  title: string;
+  title: Text;
   /** Sub-rooms only: "G.1". */
   code?: string;
   /** Works in this room, or in the whole section for a section room. */
@@ -189,6 +194,16 @@ export type GalleryLayout = {
 
 type Entry = { artwork: PublicArtwork; note?: string; noteEn?: string };
 
+/** A section as the layout needs it: from its works' section tag. */
+type Section = { id: string; name: Text; letter: string; palette: string };
+
+const MAIN_HALL: Text = { vi: "Sảnh chính", en: "Main hall" };
+
+/** The sign of a section's own room, and of the doors to it. */
+function sectionTitle(name: Text): Text {
+  return { vi: `Khu ${name.vi}`, en: `${name.en} section` };
+}
+
 export function paintingSize(
   imageWidth: number,
   imageHeight: number,
@@ -215,8 +230,8 @@ type Link = Omit<Door, "wall" | "along" | "width" | "height">;
 type RoomSpec = {
   id: RoomId;
   kind: "section" | "sub";
-  section: ThemeId;
-  title: string;
+  section: Section;
+  title: Text;
   code?: string;
   total: number;
   entries: Entry[];
@@ -336,7 +351,9 @@ function galleryRoom(spec: RoomSpec, firstIndex: number): RoomLayout {
   return {
     id: spec.id,
     kind: spec.kind,
-    section: spec.section,
+    section: spec.section.id,
+    sectionName: spec.section.name,
+    palette: spec.section.palette,
     title: spec.title,
     code: spec.code,
     total: spec.total,
@@ -389,7 +406,9 @@ function hall(links: Link[]): RoomLayout {
     id: "lobby",
     kind: "lobby",
     section: null,
-    title: "Sảnh chính",
+    sectionName: null,
+    palette: "lobby",
+    title: MAIN_HALL,
     total: 0,
     length,
     width: HALL_WIDTH,
@@ -408,7 +427,7 @@ function hall(links: Link[]): RoomLayout {
 const imageOf = (entry: Entry | undefined) => entry && (entry.artwork.textureUrl ?? entry.artwork.imageUrl);
 
 export function layoutGallery(entries: Entry[]): GalleryLayout {
-  const bySection = new Map<ThemeId, Entry[]>();
+  const bySection = new Map<string, Entry[]>();
   for (const entry of entries) {
     const list = bySection.get(entry.artwork.theme) ?? [];
     list.push(entry);
@@ -424,7 +443,14 @@ export function layoutGallery(entries: Entry[]): GalleryLayout {
     if (list[0] !== closing) list.push(...list.splice(list.indexOf(closing), 1));
     order.push(...order.splice(order.indexOf(id), 1));
   }
-  const plans = order.map((id) => planSection(id, bySection.get(id)!));
+  // Each work carries its section's name, letter and colours (src/lib/artworks/sections.ts).
+  const sections = new Map(
+    order.map((id) => {
+      const { name, letter, palette } = bySection.get(id)![0].artwork.section;
+      return [id, { id, name, letter, palette }];
+    }),
+  );
+  const plans = order.map((id) => planSection(sections.get(id)!, bySection.get(id)!));
   if (closing) {
     // Keep the closing work out of every collection: it stays in the section's own room, last.
     const plan = plans[plans.length - 1];
@@ -435,16 +461,17 @@ export function layoutGallery(entries: Entry[]): GalleryLayout {
 
   const sectionLink = (i: number): Link => {
     const plan = plans[i];
+    const section = sections.get(plan.section)!;
     return {
       to: plan.section,
       kind: "door",
-      toSection: plan.section,
-      title: `Khu ${themeLabel(plan.section)}`,
+      palette: section.palette,
+      title: sectionTitle(section.name),
       count: plan.total,
       peek: imageOf(plan.entries[0]),
     };
   };
-  const lobbyLink: Link = { to: "lobby", kind: "door", toSection: null, title: "Sảnh chính" };
+  const lobbyLink: Link = { to: "lobby", kind: "door", palette: "lobby", title: MAIN_HALL };
 
   const rooms: RoomLayout[] = [];
   let firstIndex = 0;
@@ -453,12 +480,13 @@ export function layoutGallery(entries: Entry[]): GalleryLayout {
     firstIndex += room.items.length;
   };
   plans.forEach((plan, i) => {
-    const sectionTitle = `Khu ${themeLabel(plan.section)}`;
+    const section = sections.get(plan.section)!;
+    const title = sectionTitle(section.name);
     const subLink = (sub: SubRoomPlan<Entry>): Link => ({
       to: sub.id,
       kind: "arch",
-      toSection: plan.section,
-      title: roomLabel(sub),
+      palette: section.palette,
+      title: roomName(sub),
       count: sub.entries.length,
       peek: imageOf(sub.entries[0]),
     });
@@ -469,7 +497,7 @@ export function layoutGallery(entries: Entry[]): GalleryLayout {
         {
           id: sub.id,
           kind: "sub",
-          section: plan.section,
+          section,
           title: sub.title,
           code: sub.code,
           total: sub.entries.length,
@@ -477,7 +505,7 @@ export function layoutGallery(entries: Entry[]): GalleryLayout {
           arches: [],
           entrance: previous
             ? subLink(previous)
-            : { to: plan.section, kind: "arch", toSection: plan.section, title: sectionTitle, peek: imageOf(plan.entries[0]) },
+            : { to: plan.section, kind: "arch", palette: section.palette, title, peek: imageOf(plan.entries[0]) },
           onward: following ? subLink(following) : undefined,
         },
         0,
@@ -491,7 +519,7 @@ export function layoutGallery(entries: Entry[]): GalleryLayout {
         const codes = parts.length > 1 ? `${parts[0].code}–${parts[parts.length - 1].code}` : sub.code;
         return {
           ...subLink(sub),
-          title: `${codes} · ${sub.name}`,
+          title: { vi: `${codes} · ${sub.name.vi}`, en: `${codes} · ${sub.name.en}` },
           count: parts.reduce((sum, other) => sum + other.entries.length, 0),
         };
       });
@@ -500,8 +528,8 @@ export function layoutGallery(entries: Entry[]): GalleryLayout {
         {
           id: plan.section,
           kind: "section",
-          section: plan.section,
-          title: sectionTitle,
+          section,
+          title,
           total: plan.total,
           entries: plan.entries,
           arches: collectionArches,
@@ -526,8 +554,13 @@ export function layoutGallery(entries: Entry[]): GalleryLayout {
 }
 
 /** Name of a room for signs and menus: "Sảnh chính", "Khu Game", "G.1 · Genshin Impact". */
-export function roomLabel(room: Pick<RoomLayout, "title" | "code">): string {
-  return room.code ? `${room.code} · ${room.title}` : room.title;
+export function roomName(room: { title: Text; code?: string }): Text {
+  if (!room.code) return room.title;
+  return { vi: `${room.code} · ${room.title.vi}`, en: `${room.code} · ${room.title.en}` };
+}
+
+export function roomLabel(room: { title: Text; code?: string }, lang: Lang): string {
+  return roomName(room)[lang];
 }
 
 export function roomById(layout: GalleryLayout, id: RoomId): RoomLayout {

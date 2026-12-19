@@ -5,7 +5,6 @@ import { ArrowDown, ArrowUp, GripVertical, Plus, X } from "lucide-react";
 import { saveTourAction, type TourState } from "@/lib/admin/tour/actions";
 import { TOUR_LIMITS, tourKey, type TourForm } from "@/lib/admin/tour/form";
 import type { TourWork } from "@/lib/admin/tour/read";
-import { themeLabel } from "@/lib/artworks/schema";
 import { normalizeForSearch } from "@/lib/artworks/search";
 
 const FIELD = "mt-1 w-full rounded-lg border border-ink/20 bg-white px-3 py-2 text-sm";
@@ -46,7 +45,7 @@ export function TourEditor({ saved, base, works }: { saved: TourForm; base: stri
     const inTour = new Set(tour.stops.map((s) => s.code));
     return works
       .filter((w) => !inTour.has(w.code))
-      .filter((w) => normalizeForSearch(`${w.title} ${w.code} ${w.artist} ${themeLabel(w.theme)}`).includes(q))
+      .filter((w) => normalizeForSearch(`${w.title} ${w.code} ${w.artist} ${w.section}`).includes(q))
       .slice(0, PICKS);
   }, [query, works, tour.stops]);
 
@@ -179,7 +178,7 @@ export function TourEditor({ saved, base, works }: { saved: TourForm; base: stri
                       <>
                         <p className="font-semibold">{work.title}</p>
                         <p className="text-xs text-ink-soft">
-                          {work.artist} · {themeLabel(work.theme)} · <code>{work.code}</code> ·{" "}
+                          {work.artist} · {work.section} · <code>{work.code}</code> ·{" "}
                           {work.source === "catalog" ? "tranh nhập từ Drive" : "tranh học sinh đăng"}
                         </p>
                       </>
@@ -271,7 +270,7 @@ export function TourEditor({ saved, base, works }: { saved: TourForm; base: stri
                   <span className="min-w-0 flex-1 text-sm">
                     <span className="font-semibold">{w.title}</span>{" "}
                     <span className="text-xs text-ink-soft">
-                      {w.artist} · {themeLabel(w.theme)} · <code>{w.code}</code>
+                      {w.artist} · {w.section} · <code>{w.code}</code>
                     </span>
                   </span>
                   <button

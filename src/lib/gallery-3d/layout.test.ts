@@ -1,16 +1,15 @@
 import { describe, expect, test } from "vitest";
-import catalog from "@/lib/artworks/sample.json";
+import { SAMPLE_SECTIONS, samplePublished } from "@/lib/artworks/sample";
 import { MAX_ARCHES, ROOM_MAX } from "@/lib/artworks/collections";
 import type { PublicArtwork } from "@/lib/artworks/schema";
+import { toCollection } from "@/lib/artworks/sources";
 import { demoEntries } from "./demo";
 import { arrivalPoint, layoutGallery, PHONE_STEP_BACK, stepBack, type GalleryLayout, type RoomLayout } from "./layout";
 import { BODY_RADIUS, grow, inside, stepToward, type Point } from "./obstacles";
 
 type Entry = { artwork: PublicArtwork; note?: string };
 
-const real: Entry[] = (catalog.artworks as (PublicArtwork & { status: string })[])
-  .filter((a) => a.status === "approved")
-  .map((artwork) => ({ artwork }));
+const real: Entry[] = toCollection(samplePublished(), SAMPLE_SECTIONS).works.map((artwork) => ({ artwork }));
 // A tour stop with a note, in the middle of the list: as the tour's last stop with a note, it must end the 3D tour.
 const closing = real[5];
 closing.note = "closing";
@@ -119,4 +118,27 @@ describe.each(sizes)("layoutGallery with %s", (_, entries) => {
 
 test("ends the 3D tour on the tour's closing work, wherever it is in the list", () => {
   expect(layoutGallery(real).items.at(-1)!.artwork.code).toBe(closing.artwork.code);
+});
+
+test("names rooms in both languages and colours and numbers them from their section", () => {
+  const layout = layoutGallery(real);
+  expect(layout.lobby).toMatchObject({ title: { vi: "Sảnh chính", en: "Main hall" }, palette: "lobby" });
+  expect(layout.rooms.find((r) => r.id === "game")).toMatchObject({
+    title: { vi: "Khu Game", en: "Games section" },
+    sectionName: { vi: "Game", en: "Games" },
+    palette: "game-toi",
+  });
+  expect(layout.lobby.doors.find((d) => d.to === "game")).toMatchObject({ palette: "game-toi" });
+
+  // A section admins added (DB.11): its own name, letter and colours, with nothing about it in the code.
+  const added = { name: { vi: "Danh nhân", en: "Famous people" }, letter: "D", palette: "co-dien" };
+  const big = demoEntries(real, 300).map((e) => ({
+    ...e,
+    artwork: { ...e.artwork, theme: "danh-nhan", section: added },
+  }));
+  const rooms = layoutGallery(big).rooms;
+  expect(rooms[0]).toMatchObject({ id: "danh-nhan", title: { vi: "Khu Danh nhân", en: "Famous people section" } });
+  const subs = rooms.filter((r) => r.kind === "sub");
+  expect(subs.length).toBeGreaterThan(0);
+  expect(subs.every((r) => r.code?.startsWith("D.") && r.palette === "co-dien")).toBe(true);
 });

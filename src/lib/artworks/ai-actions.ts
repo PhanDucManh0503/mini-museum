@@ -4,7 +4,9 @@ import sharp from "sharp";
 import { z } from "zod";
 import { aiProvider, checkUpload, helpWithDescription, type ArtworkSuggestion } from "@/lib/ai";
 import { poster } from "./posting";
-import { mediumLabel, MediumIdSchema, themeLabel, ThemeIdSchema } from "./schema";
+import { listSections } from "./repository";
+import { mediumLabel, MediumIdSchema } from "./schema";
+import { acceptingSections, SectionIdSchema, sectionLabel } from "./sections";
 import { DESCRIPTION_MAX, FANDOM_MAX, IMAGE_TYPES, TITLE_MAX } from "./submission";
 
 /**
@@ -49,7 +51,9 @@ export async function suggestFromPicture(form: FormData): Promise<PictureSuggest
     return { note: NO_SUGGESTION };
   }
 
-  const check = await checkUpload(who.profile.id, { image: { data, mediaType: "image/webp" } });
+  const sections = acceptingSections(await listSections());
+  if (sections.length === 0) return { note: NO_SUGGESTION };
+  const check = await checkUpload(who.profile.id, { image: { data, mediaType: "image/webp" }, sections });
   if (!check?.ok) return { note: NO_SUGGESTION };
   return { suggestion: check.suggestion };
 }
@@ -59,7 +63,7 @@ const optional = (max: number) => z.string().max(max).optional();
 const HelpSchema = z.object({
   kind: z.enum(["fix", "ideas"]),
   title: optional(TITLE_MAX),
-  theme: ThemeIdSchema.optional(),
+  theme: SectionIdSchema.optional(),
   medium: MediumIdSchema.optional(),
   fandom: optional(FANDOM_MAX),
   description: optional(DESCRIPTION_MAX),
@@ -86,7 +90,7 @@ export async function helpWithIntroduction(fields: Record<string, string>): Prom
   const answer = await helpWithDescription(who.profile.id, {
     kind,
     title,
-    section: theme && themeLabel(theme),
+    section: theme && sectionLabel(await listSections(), theme),
     medium: medium && mediumLabel(medium),
     fandom,
     description,

@@ -1,4 +1,4 @@
-import { mediumLabel, themeLabel, type PublicArtwork } from "@/lib/artworks/schema";
+import { mediumLabel, type PublicArtwork } from "@/lib/artworks/schema";
 import { everyDay, monthRows, type DbStats } from "./read";
 import { worksWithViews } from "./report";
 import type { Sheet } from "./xlsx";
@@ -20,7 +20,7 @@ export function statsSheets(stats: DbStats | null, works: PublicArtwork[]): Shee
         ...views.map((v) => {
           const w = byCode.get(v.code)!;
           const medium = w.medium ? mediumLabel(w.medium) : null;
-          return [v.code, v.title, v.artist, themeLabel(w.theme), medium, w.fandom ?? null, v.recent, v.prev, v.total];
+          return [v.code, v.title, v.artist, w.section.name.vi, medium, w.fandom ?? null, v.recent, v.prev, v.total];
         }),
       ],
     },

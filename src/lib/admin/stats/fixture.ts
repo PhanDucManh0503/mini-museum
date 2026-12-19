@@ -1,10 +1,16 @@
+import { SAMPLE_SECTIONS } from "@/lib/artworks/sample";
 import type { PublicArtwork } from "@/lib/artworks/schema";
+import { sectionTag } from "@/lib/artworks/sections";
 import type { DbStats } from "./read";
 
 /** Shared test data for the statistics modules: three days of numbers and a few works on show. Tests only. */
 
-export const work = (code: string, extra: Partial<PublicArtwork> = {}) =>
-  ({ code, title: `Tranh ${code}`, theme: "anime", artistName: "Minh Anh", ...extra }) as PublicArtwork;
+/** A work on show in the sample's section `extra.theme` (anime by default). */
+export const work = (code: string, extra: Partial<PublicArtwork> = {}) => {
+  const theme = extra.theme ?? "anime";
+  const section = sectionTag(SAMPLE_SECTIONS, theme);
+  return { code, title: `Tranh ${code}`, theme, artistName: "Minh Anh", section, ...extra } as PublicArtwork;
+};
 
 export const STATS: DbStats = {
   now: "2026-12-13T07:00:00Z",

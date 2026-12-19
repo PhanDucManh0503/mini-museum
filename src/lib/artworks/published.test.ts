@@ -87,7 +87,8 @@ describe("readPublishedRows", () => {
     const rows = [
       row({ code: "nopic1", display_path: null }),
       row({ code: "nosiz1", image_width: null }),
-      row({ code: "theme1", theme: "landscape" }),
+      // Any section id the database has is fine (it checks them, DB.11); one that is not an id at all is not.
+      row({ code: "theme1", theme: "Phong cảnh" }),
       row({ code: "pend12", status: "pending" }),
       row({ code: "BAD", status: "hidden" }),
     ];

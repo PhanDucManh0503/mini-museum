@@ -8,19 +8,10 @@ import { SrName } from "@/components/i18n/sr-name";
 import { T } from "@/components/i18n/t";
 import { WorkCount } from "@/components/i18n/work-count";
 import type { Text } from "@/lib/i18n/lang";
-import { nameText } from "@/lib/i18n/names";
 import { collectionSlug, planSection } from "@/lib/artworks/collections";
-import { getExhibitionOrder, listArtworks } from "@/lib/artworks/repository";
-import {
-  MEDIUMS,
-  THEMES,
-  isMediumId,
-  isThemeId,
-  mediumText,
-  themeText,
-  type MediumId,
-  type ThemeId,
-} from "@/lib/artworks/schema";
+import { getExhibitionOrder, listArtworks, listSections } from "@/lib/artworks/repository";
+import { MEDIUMS, isMediumId, mediumText, type MediumId, type ThemeId } from "@/lib/artworks/schema";
+import { SectionIdSchema, sectionOf, sectionText, type Section } from "@/lib/artworks/sections";
 import { SearchInput } from "./search-input";
 
 export const metadata: Metadata = {
@@ -43,7 +34,8 @@ function galleryHref({ theme, medium, collection, q }: Filter): string {
 }
 
 function readFilter(sp: Record<string, string | string[] | undefined>): Filter {
-  const theme = typeof sp.theme === "string" && isThemeId(sp.theme) ? sp.theme : undefined;
+  // Checked against the sections in GalleryResults: an unknown one shows the whole exhibition.
+  const theme = SectionIdSchema.safeParse(sp.theme).success ? (sp.theme as string) : undefined;
   const medium = typeof sp.medium === "string" && isMediumId(sp.medium) ? sp.medium : undefined;
   const q = typeof sp.q === "string" && sp.q.trim() ? sp.q.trim().slice(0, 100) : undefined;
   // A collection only makes sense inside its section ("bo" = bộ sưu tập).
@@ -76,10 +68,12 @@ export default function GalleryPage({ searchParams }: PageProps<"/gallery">) {
  * A section's collections: the same groups, names and room codes as its sub-rooms in the 3D gallery (planSection),
  * so "G.1 · Genshin Impact" means the same thing everywhere. Empty while the section fits in one room.
  */
-async function sectionCollections(theme: ThemeId) {
-  const entries = (await getExhibitionOrder()).filter((e) => e.artwork.theme === theme);
-  const plan = planSection(theme, entries);
-  const byCollection = new Map<string, { slug: string; name: string; code: string; count: number; cover: (typeof entries)[number]["artwork"] }>();
+async function sectionCollections(section: Section) {
+  const entries = (await getExhibitionOrder()).filter((e) => e.artwork.theme === section.id);
+  const name = { vi: section.label, en: section.en };
+  const plan = planSection({ id: section.id, name, letter: section.letter }, entries);
+  type Cover = (typeof entries)[number]["artwork"];
+  const byCollection = new Map<string, { slug: string; name: Text; code: string; count: number; cover: Cover }>();
   for (const room of plan.subRooms) {
     if (!room.collection || byCollection.has(room.collection)) continue;
     // Counted like the filtered list below: every work of the collection, including one hung as the section's
@@ -91,11 +85,19 @@ async function sectionCollections(theme: ThemeId) {
 }
 
 async function GalleryResults({ filter }: { filter: Promise<Filter> }) {
-  const { theme, medium, collection, q } = await filter;
+  const asked = await filter;
+  const [sections, all] = await Promise.all([listSections(), listArtworks()]);
+  const theme = sections.some((s) => s.id === asked.theme) ? asked.theme : undefined;
+  const { medium, q } = asked;
+  const collection = theme ? asked.collection : undefined;
+  // Sections with works on show: a new or emptied one gets no chip of its own.
+  const withWorks = new Set(all.map((a) => a.theme));
+  const chips = sections.filter((s) => withWorks.has(s.id) || s.id === theme);
   const [artworks, collections] = await Promise.all([
     listArtworks({ theme, medium, collection, q }),
-    theme ? sectionCollections(theme) : Promise.resolve([]),
+    theme ? sectionCollections(sectionOf(sections, theme)) : Promise.resolve([]),
   ]);
+  const themeText = (id: ThemeId) => sectionText(sections, id);
   const current = collections.find((c) => c.slug === collection);
 
   return (
@@ -108,7 +110,7 @@ async function GalleryResults({ filter }: { filter: Promise<Filter> }) {
             className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0"
           >
             <ThemeChip href={galleryHref({ medium, q })} active={!theme} label={{ vi: "Tất cả", en: "All" }} />
-            {THEMES.map((t) => (
+            {chips.map((t) => (
               <ThemeChip
                 key={t.id}
                 href={galleryHref({ theme: t.id, medium, q })}
@@ -185,7 +187,7 @@ async function GalleryResults({ filter }: { filter: Promise<Filter> }) {
                     />
                     <span className="min-w-0">
                       <span className="block truncate font-semibold">
-                        <T {...nameText(c.name)} />
+                        <T {...c.name} />
                       </span>
                       <span className={`block text-xs ${active ? "text-white/75" : "text-ink-soft"}`}>
                         {c.code} · <WorkCount count={c.count} />
@@ -212,7 +214,7 @@ async function GalleryResults({ filter }: { filter: Promise<Filter> }) {
           </Link>
           <ChevronRight aria-hidden className="size-3.5" />
           <span aria-current="page" className="font-semibold text-ink">
-            <T {...nameText(current.name)} />
+            <T {...current.name} />
           </span>
         </nav>
       )}
@@ -221,14 +223,14 @@ async function GalleryResults({ filter }: { filter: Promise<Filter> }) {
         <T
           vi={[
             `${artworks.length} tác phẩm`,
-            current ? ` trong bộ sưu tập ${current.name}` : theme ? ` trong khu ${themeText(theme).vi}` : "",
+            current ? ` trong bộ sưu tập ${current.name.vi}` : theme ? ` trong khu ${themeText(theme).vi}` : "",
             medium ? `, vẽ bằng ${mediumText(medium).vi.toLowerCase()}` : "",
             q ? ` khớp với “${q}”` : "",
           ].join("")}
           en={[
             `${artworks.length} ${artworks.length === 1 ? "work" : "works"}`,
             current
-              ? ` in the ${nameText(current.name).en} collection`
+              ? ` in the ${current.name.en} collection`
               : theme
                 ? ` in the ${themeText(theme).en} section`
                 : "",

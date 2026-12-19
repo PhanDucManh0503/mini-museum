@@ -1,4 +1,5 @@
-import { MEDIUMS, THEMES, type PublicArtwork, type ThemeId } from "@/lib/artworks/schema";
+import { MEDIUMS, type PublicArtwork, type ThemeId } from "@/lib/artworks/schema";
+import type { Section } from "@/lib/artworks/sections";
 import { everyDay, type DbStats } from "./read";
 import { changePct, changeTone, WAIT_HOURS, type Tone } from "./thresholds";
 
@@ -71,15 +72,20 @@ export type ThemeRow = {
   daily: number[];
 };
 
-/** Each section's views in the period against the period before, with its own daily line; most viewed first. */
-export function themeRows(works: PublicArtwork[], stats: DbStats): ThemeRow[] {
+/**
+ * Each section's views in the period against the period before, with its own daily line; most viewed first. Every
+ * section in the list (DB.11), and any other a work is in.
+ */
+export function themeRows(works: PublicArtwork[], stats: DbStats, sections: readonly Section[] = []): ThemeRow[] {
   const themeOf = new Map(works.map((w) => [w.code, w.theme]));
   const days = everyDay(stats.since, stats.today, []).map((d) => d.day);
   const dayIndex = new Map(days.map((d, i) => [d, i]));
-  const rows = new Map(
-    THEMES.map((t) => [t.id, { id: t.id, label: t.label, works: 0, views: 0, prev: 0, daily: days.map(() => 0) }]),
-  );
-  for (const w of works) rows.get(w.theme)!.works++;
+  const row = (id: ThemeId, label: string) => ({ id, label, works: 0, views: 0, prev: 0, daily: days.map(() => 0) });
+  const rows = new Map(sections.map((s) => [s.id, row(s.id, s.label)]));
+  for (const w of works) {
+    if (!rows.has(w.theme)) rows.set(w.theme, row(w.theme, w.section.name.vi));
+    rows.get(w.theme)!.works++;
+  }
   for (const v of stats.views_by_code) {
     const theme = themeOf.get(v.code);
     const row = theme && rows.get(theme);
@@ -105,8 +111,11 @@ export function themeRows(works: PublicArtwork[], stats: DbStats): ThemeRow[] {
 
 export type Count = { id: string; label: string; count: number };
 
-/** Works on show per section and per medium, most first; works with no medium last. */
-export function countShown(works: PublicArtwork[]): { byTheme: Count[]; byMedium: Count[] } {
+/** Works on show per section (every section in the list) and per medium, most first; works with no medium last. */
+export function countShown(
+  works: PublicArtwork[],
+  sections: readonly Section[] = [],
+): { byTheme: Count[]; byMedium: Count[] } {
   const tally = (pick: (w: PublicArtwork) => string | undefined) => {
     const counts = new Map<string, number>();
     for (const w of works) {
@@ -118,8 +127,10 @@ export function countShown(works: PublicArtwork[]): { byTheme: Count[]; byMedium
   const themes = tally((w) => w.theme);
   const mediums = tally((w) => w.medium);
   const byCount = (a: Count, b: Count) => b.count - a.count;
+  const labels = new Map(sections.map((s) => [s.id, s.label]));
+  for (const w of works) if (!labels.has(w.theme)) labels.set(w.theme, w.section.name.vi);
   return {
-    byTheme: THEMES.map((t) => ({ id: t.id, label: t.label, count: themes.get(t.id) ?? 0 })).sort(byCount),
+    byTheme: [...labels].map(([id, label]) => ({ id, label, count: themes.get(id) ?? 0 })).sort(byCount),
     byMedium: [
       ...MEDIUMS.map((m) => ({ id: m.id, label: m.label, count: mediums.get(m.id) ?? 0 })).sort(byCount),
       { id: "", label: "Không rõ", count: mediums.get("") ?? 0 },
@@ -132,6 +143,8 @@ export type ViewedWork = {
   title: string;
   artist: string;
   theme: ThemeId;
+  /** The section's name. */
+  section: string;
   recent: number;
   prev: number;
   change: number | null;
@@ -154,6 +167,7 @@ export function worksWithViews(works: PublicArtwork[], views: DbStats["views_by_
         title: w.title,
         artist: w.artistName,
         theme: w.theme,
+        section: w.section.name.vi,
         recent,
         prev,
         change: changePct(recent, prev),

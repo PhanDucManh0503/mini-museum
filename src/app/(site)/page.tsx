@@ -3,14 +3,15 @@ import { ArrowRight, Footprints } from "lucide-react";
 import { ArtworkGrid } from "@/components/artwork-card";
 import { T } from "@/components/i18n/t";
 import { WorkCount } from "@/components/i18n/work-count";
-import { listArtworks } from "@/lib/artworks/repository";
-import { THEMES } from "@/lib/artworks/schema";
+import { listArtworks, listSections } from "@/lib/artworks/repository";
 import { SITE_TAGLINE, SITE_TAGLINE_EN } from "@/lib/site";
 
 export default async function HomePage() {
-  const artworks = await listArtworks();
+  const [artworks, sections] = await Promise.all([listArtworks(), listSections()]);
   const countByTheme = new Map<string, number>();
   for (const a of artworks) countByTheme.set(a.theme, (countByTheme.get(a.theme) ?? 0) + 1);
+  // Sections with works on show, in the order admins set (DB.11).
+  const shown = sections.filter((s) => countByTheme.has(s.id));
 
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-6">
@@ -51,7 +52,7 @@ export default async function HomePage() {
           <T vi="Các khu trưng bày" en="Sections" />
         </h2>
         <ul className="mt-4 grid grid-cols-2 gap-2.5 sm:mt-5 sm:grid-cols-4 sm:gap-3">
-          {THEMES.map((theme) => (
+          {shown.map((theme) => (
             <li key={theme.id}>
               <Link
                 href={`/gallery?theme=${theme.id}`}

@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { SAMPLE_SECTIONS } from "@/lib/artworks/sample";
 import { STATS, work } from "./fixture";
 import { countShown, quantile, reviewBands, reviewTime, themeRows, worksWithViews } from "./report";
 
 describe("statistics page sections", () => {
   it("counts the works on show by section and medium, most first, unknown medium last", () => {
-    const { byTheme, byMedium } = countShown([work("a"), work("b", { theme: "game", medium: "chi-mau" })]);
+    const { byTheme, byMedium } = countShown(
+      [work("a"), work("b", { theme: "game", medium: "chi-mau" })],
+      SAMPLE_SECTIONS,
+    );
     expect(byTheme.map((t) => [t.id, t.count])).toEqual([
       ["anime", 1],
       ["game", 1],
@@ -12,6 +16,8 @@ describe("statistics page sections", () => {
       ["chan-dung", 0],
     ]);
     expect(byMedium.find((m) => m.id === "chi-mau")?.count).toBe(1);
+    // Without the list, only the sections that have works.
+    expect(countShown([work("a")]).byTheme.map((t) => t.id)).toEqual(["anime"]);
     expect(byMedium.at(-1)).toEqual({ id: "", label: "Không rõ", count: 1 });
   });
 
@@ -44,11 +50,20 @@ describe("statistics page sections", () => {
   });
 
   it("adds up each section's views from its works on show, with a line per day", () => {
-    const rows = themeRows([work("aaaaa1"), work("aaaaa2"), work("bbbbb1", { theme: "game" })], STATS);
+    const works = [work("aaaaa1"), work("aaaaa2"), work("bbbbb1", { theme: "game" })];
+    const rows = themeRows(works, STATS, SAMPLE_SECTIONS);
     expect(rows[0]).toMatchObject({ id: "anime", works: 2, views: 7, prev: 20, change: -65, tone: "bad", perWork: 3.5 });
     expect(rows[0].daily).toEqual([0, 5, 0]);
     // A work no longer on show counts for no section; an empty section reads 0 per work, not NaN.
     expect(rows.reduce((s, r) => s + r.views, 0)).toBe(7);
     expect(rows.find((r) => r.id === "manga")).toMatchObject({ works: 0, views: 0, perWork: 0, tone: "none" });
+  });
+
+  it("names a section a work is in that the list no longer has by the work's own section", () => {
+    const section = { name: { vi: "Fanart", en: "Fan art" }, letter: "F", palette: "x" };
+    const stray = work("ccccc1", { theme: "fanart", section });
+    const rows = themeRows([stray], STATS, SAMPLE_SECTIONS);
+    expect(rows.find((r) => r.id === "fanart")).toMatchObject({ label: "Fanart", works: 1 });
+    expect(countShown([stray], SAMPLE_SECTIONS).byTheme[0]).toEqual({ id: "fanart", label: "Fanart", count: 1 });
   });
 });
