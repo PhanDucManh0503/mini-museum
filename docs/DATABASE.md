@@ -37,10 +37,13 @@ Khôi phục vào một project trống: chạy `schema.sql` trước, rồi
 
 ```sh
 gpg -d backup.sql.gz.gpg | gunzip > backup.sql
-psql "<chuỗi Session pooler của project mới>" -v ON_ERROR_STOP=1 -c "set session_replication_role = replica" -f backup.sql
+psql "<chuỗi Session pooler của project mới>" -v ON_ERROR_STOP=1 -c "set session_replication_role = replica" \
+  -c "delete from public.themes" -f backup.sql
 ```
 
-`session_replication_role = replica` tắt trigger và khoá ngoại trong lúc chép, để thứ tự bảng không làm lỗi. Đã thử cả
+`session_replication_role = replica` tắt trigger và khoá ngoại trong lúc chép, để thứ tự bảng không làm lỗi.
+`delete from public.themes` bỏ 4 khu `schema.sql` vừa tạo, vì bản sao lưu đã có danh sách khu (DB.11); không dùng
+`truncate … cascade`, lệnh này xoá theo cả `artworks`. Đã thử cả
 vòng (dump, mã hoá, giải mã, khôi phục vào database mới) trên Postgres tạm dựng từ `schema.sql`; còn thử một lần với
 project thật.
 
@@ -86,7 +89,7 @@ trang và phòng 3D không phải sửa. Kiểu có `?`: có thể trống.
 | `owner_id` | uuid? → `profiles.id` | người đăng; trống với tranh nhập từ Drive (DB.6). Xoá tài khoản thì xoá tranh (`on delete cascade`), như trang quy định đã hứa | (không có) |
 | `artist_name` | text? | chỉ cho tranh không chủ (nhập từ Drive): "Ẩn danh" hoặc tên đã được đồng ý (D3). Tranh có chủ lấy tên hiển thị hiện tại của chủ, không chép vào đây (đổi tên là đổi ở mọi tranh) | `artistName` = tên của chủ, không thì `artist_name`, không thì "Ẩn danh" |
 | `title` | text, 1–120 ký tự | | `title` |
-| `theme` | text: `anime` `manga` `game` `chan-dung` | khu trưng bày | `theme` |
+| `theme` | text → `themes.id` | khu trưng bày (DB.11); khu còn tranh thì không xoá được | `theme` |
 | `medium` | text?: 5 chất liệu đang có | | `medium` |
 | `fandom` | text?, ≤ 80 | "nhân vật từ" (Genshin Impact…), để gom bộ sưu tập | `fandom` |
 | `description` | text?, ≤ 2000 | lời giới thiệu của học sinh | `description` |
@@ -238,6 +241,23 @@ Học sinh sửa tranh `approved` thì bản sửa chờ admin, tranh đang hi�
   `admin_stats()` đếm riêng `waiting.admin_requests`, không gộp vào tài khoản học sinh chờ xác nhận.
 - `admin_account_for_deletion()`: kiểm tra có được xoá, trả mã các tranh để máy chủ xoá ảnh công khai. Xoá (ảnh, tài
   khoản đăng nhập, rồi hồ sơ và tranh theo `on delete cascade`) dùng khoá bí mật, ở `src/lib/admin/accounts/apply.ts`.
+
+## Khu trưng bày (DB.11)
+
+- `themes`: mỗi khu một dòng: `id` (chữ thường, gạch nối, không được là `lobby`: id sảnh 3D), tên Việt và Anh,
+  `description` (≤ 300 ký tự: cho học sinh chọn khu và gợi ý AI), `letter` (một chữ hoa, duy nhất: mã phòng 3D "G.2"),
+  `palette` (tên bộ màu phòng trong `src/components/gallery-3d/palettes.ts`; tên lạ thì màu mặc định), `position`
+  (thứ tự hiện), `accepting` (tắt: không chọn được khi đăng tranh mới, tranh cũ vẫn trưng bày). Ai cũng đọc, trừ
+  `updated_by`, `updated_at`.
+- `artworks.theme`, `artwork_edits.theme` là khoá ngoại tới `themes.id`: không có khu lạ, khu còn tranh thì không xoá
+  được. Thay cho `check (theme in (...))` cũ, nên thêm khu không cần sửa schema.
+- `schema.sql` chỉ tạo 4 khu đầu (anime, manga, game, chan-dung) khi bảng trống: chạy lại file (DB.10) không đem lại
+  khu đã xoá hay ghi đè tên đã sửa. `npm run test:db` chạy `schema.sql` hai lần để giữ điều này.
+- Trang đọc danh sách qua `listSections()` (`src/lib/artworks/repository.ts`, cache như tranh); mỗi tranh mang sẵn tên,
+  chữ cái, bộ màu của khu mình (`section`), nên thẻ tranh, nhãn in, phòng 3D không cần danh sách. Không có Supabase thì
+  danh sách là `sections` trong `sample.json`.
+- Chưa có trang cho admin sửa (DB.11 bước 3); tới lúc đó sửa bằng SQL Editor, rồi đợi cache (vài giờ) hoặc làm một
+  thay đổi bất kỳ ở `/admin` để trang cập nhật. Bộ màu có sẵn: `co-dien`, `pastel`, `game-toi`, `trang-den`.
 
 ## Tour (P3.6)
 

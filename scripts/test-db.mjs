@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Access tests for the database (DB.3): loads supabase/tests/stubs.sql and supabase/schema.sql into a new, empty
- * database, then runs supabase/tests/rls.sql, which stops at the first failed check.
+ * database, then runs supabase/tests/rls.sql, which stops at the first failed check, then runs schema.sql again over
+ * that data (supabase/tests/rerun.sql).
  *
  *   npm run test:db
  *
@@ -15,9 +16,16 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
-const FILES = ["supabase/tests/stubs.sql", "supabase/schema.sql", "supabase/tests/rls.sql"].map((f) =>
-  path.join(ROOT, f),
-);
+// schema.sql runs twice, as on the real project after every change (DB.10): rerun.sql changes what admins may change
+// in between, and rerun-check.sql checks the second run kept it.
+const FILES = [
+  "supabase/tests/stubs.sql",
+  "supabase/schema.sql",
+  "supabase/tests/rls.sql",
+  "supabase/tests/rerun.sql",
+  "supabase/schema.sql",
+  "supabase/tests/rerun-check.sql",
+].map((f) => path.join(ROOT, f));
 
 function run(cmd, args, opts = {}) {
   const r = spawnSync(cmd, args, { stdio: opts.quiet ? "pipe" : "inherit", encoding: "utf8", ...opts });

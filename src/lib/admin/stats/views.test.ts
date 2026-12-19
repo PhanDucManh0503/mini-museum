@@ -1,21 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { dashboardHref, parseDashboardQuery } from "./views";
 
+const IDS = ["anime", "manga", "game", "chan-dung"];
+
 describe("parseDashboardQuery", () => {
   it("defaults to the overview, 30 days, every section", () => {
-    expect(parseDashboardQuery({})).toEqual({ view: "tong-quan", period: 30, theme: null });
-    expect(parseDashboardQuery({ xem: "nope", ky: "12" })).toEqual({ view: "tong-quan", period: 30, theme: null });
+    expect(parseDashboardQuery({}, IDS)).toEqual({ view: "tong-quan", period: 30, theme: null });
+    expect(parseDashboardQuery({ xem: "nope", ky: "12" }, IDS)).toEqual({ view: "tong-quan", period: 30, theme: null });
   });
   it("reads a part, a period and a section", () => {
-    expect(parseDashboardQuery({ xem: "luot-xem", ky: "7", khu: "anime" })).toEqual({
+    expect(parseDashboardQuery({ xem: "luot-xem", ky: "7", khu: "anime" }, IDS)).toEqual({
       view: "luot-xem",
       period: 7,
       theme: "anime",
     });
   });
   it("keeps the section filter to the views part only", () => {
-    expect(parseDashboardQuery({ xem: "duyet", khu: "anime" }).theme).toBeNull();
-    expect(parseDashboardQuery({ xem: "luot-xem", khu: "khong-co" }).theme).toBeNull();
+    expect(parseDashboardQuery({ xem: "duyet", khu: "anime" }, IDS).theme).toBeNull();
+    expect(parseDashboardQuery({ xem: "luot-xem", khu: "khong-co" }, IDS).theme).toBeNull();
   });
 });
 

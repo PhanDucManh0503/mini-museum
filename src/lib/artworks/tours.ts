@@ -69,12 +69,17 @@ export async function fetchTour(id: string = MAIN_TOUR_ID): Promise<StoredTour |
   return data ? readTourRow(data) : null;
 }
 
-export type ResolvedStop = { step: number; note?: string; noteEn?: string; artwork: Artwork };
+export type ResolvedStop<A extends Pick<Artwork, "code"> = Artwork> = {
+  step: number;
+  note?: string;
+  noteEn?: string;
+  artwork: A;
+};
 
 /** The tour's stops whose work is on show, numbered from 1; the others are skipped (a hidden work leaves no gap). */
-export function resolveStops(tour: Tour, works: Artwork[]): ResolvedStop[] {
+export function resolveStops<A extends Pick<Artwork, "code">>(tour: Tour, works: A[]): ResolvedStop<A>[] {
   const byCode = new Map(works.map((a) => [a.code, a]));
-  const stops: ResolvedStop[] = [];
+  const stops: ResolvedStop<A>[] = [];
   for (const stop of tour.stops) {
     const artwork = byCode.get(stop.code);
     if (artwork) stops.push({ step: stops.length + 1, note: stop.note, noteEn: stop.noteEn, artwork });

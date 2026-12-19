@@ -2,7 +2,7 @@ import { Suspense, useEffect, useMemo, useRef } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import { useTexture } from "@react-three/drei";
 import * as THREE from "three";
-import { mediumText, themeText } from "@/lib/artworks/schema";
+import { mediumText } from "@/lib/artworks/schema";
 import { useLang } from "@/components/i18n/use-lang";
 import type { PlacedArtwork } from "@/lib/gallery-3d/layout";
 import { frameAt, totalMs } from "@/lib/process/timeline";
@@ -56,7 +56,7 @@ export function Painting({
         { text: item.artwork.title, font: "700 44px system-ui, sans-serif", color: "#1c1f2a", gap: 22, wrap: 560 },
         { text: item.artwork.artistName, font: "500 34px system-ui, sans-serif", color: "#555b6b", gap: 14 },
         {
-          text: [themeText(item.artwork.theme)[lang], item.artwork.medium && mediumText(item.artwork.medium)[lang]]
+          text: [item.artwork.section.name[lang], item.artwork.medium && mediumText(item.artwork.medium)[lang]]
             .filter(Boolean)
             .join(" · ")
             .toUpperCase(),

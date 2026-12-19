@@ -2,8 +2,13 @@ import { FinishReason, type GenerateContentParameters } from "@google/genai";
 import { describe, expect, it, vi } from "vitest";
 import type { CheckInput } from "./artwork-check";
 import { checkWithGemini } from "./gemini";
+import { SAMPLE_SECTIONS } from "../artworks/sample";
 
-const input: CheckInput = { image: { data: "aGk=", mediaType: "image/webp" }, description: "Vẽ Furina" };
+const input: CheckInput = {
+  image: { data: "aGk=", mediaType: "image/webp" },
+  sections: SAMPLE_SECTIONS,
+  description: "Vẽ Furina",
+};
 const usageMetadata = { promptTokenCount: 1_000_000, candidatesTokenCount: 100_000, thoughtsTokenCount: 300_000 };
 const answer = JSON.stringify({
   theme: "game",

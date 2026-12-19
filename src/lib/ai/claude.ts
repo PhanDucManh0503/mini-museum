@@ -1,6 +1,6 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
-import { asCheck, CHECK_TASK, studentText, type ArtworkCheck, type CheckInput } from "./artwork-check.ts";
+import { asCheck, checkTask, studentText, type ArtworkCheck, type CheckInput } from "./artwork-check.ts";
 import { costUsd, type AiModel } from "./pricing.ts";
 import { readJson, type Ending, type JsonResult, type JsonTask } from "./task.ts";
 
@@ -38,5 +38,6 @@ export async function claudeJson<T>(
 export async function checkWithClaude(client: MessagesClient, input: CheckInput): Promise<ArtworkCheck> {
   const { mediaType, data } = input.image;
   const image = { type: "image" as const, source: { type: "base64" as const, media_type: mediaType, data } };
-  return asCheck(await claudeJson(client, CHECK_TASK, [image, { type: "text", text: studentText(input) }]));
+  const task = checkTask(input.sections);
+  return asCheck(await claudeJson(client, task, [image, { type: "text", text: studentText(input) }]));
 }

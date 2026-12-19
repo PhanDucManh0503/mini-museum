@@ -3,7 +3,8 @@
 import { Sparkles, TriangleExclamationPoint } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { AiNote } from "@/lib/admin/review/ai";
-import { mediumLabel, themeLabel, type ThemeId } from "@/lib/artworks/schema";
+import { mediumLabel, type ThemeId } from "@/lib/artworks/schema";
+import { sectionLabel, type Section } from "@/lib/artworks/sections";
 
 /**
  * The AI's look at a work in the review queue (P4.3). Shown from what was kept; when there is none yet and AI is on,
@@ -39,6 +40,7 @@ export function AiNoteBox({
   kept,
   canAsk,
   chosenTheme,
+  sections,
 }: {
   artworkId: string;
   kept: AiNote | null;
@@ -46,6 +48,8 @@ export function AiNoteBox({
   canAsk: boolean;
   /** The section the student picked, to point out when the AI sees another. */
   chosenTheme: ThemeId;
+  /** For the sections' names. */
+  sections: Section[];
 }) {
   const [shown, setShown] = useState<Shown>(kept ?? (canAsk ? "asking" : null));
 
@@ -93,10 +97,10 @@ export function AiNoteBox({
       </p>
       {suggestion && (
         <p className="mt-1 pl-6 text-ink-soft">
-          AI đoán: khu {themeLabel(suggestion.theme)}
+          AI đoán: khu {sectionLabel(sections, suggestion.theme)}
           {suggestion.medium && <>, {mediumLabel(suggestion.medium).toLowerCase()}</>}
           {suggestion.fandom && <>, nhân vật từ {suggestion.fandom}</>}.
-          {suggestion.theme !== chosenTheme && <> Học sinh chọn khu {themeLabel(chosenTheme)}.</>}
+          {suggestion.theme !== chosenTheme && <> Học sinh chọn khu {sectionLabel(sections, chosenTheme)}.</>}
         </p>
       )}
       <p className="mt-1 pl-6 text-xs text-ink-soft">Chỉ là gợi ý, người duyệt quyết định.</p>

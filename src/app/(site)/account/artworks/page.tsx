@@ -3,8 +3,8 @@ import Link from "next/link";
 import { canEdit } from "@/lib/artworks/editing";
 import { OWNER_STATUS } from "@/lib/artworks/owner-status";
 import { removalKind } from "@/lib/artworks/removal";
-import { listMyArtworks } from "@/lib/artworks/repository";
-import { themeLabel } from "@/lib/artworks/schema";
+import { listMyArtworks, listSections } from "@/lib/artworks/repository";
+import { sectionLabel } from "@/lib/artworks/sections";
 import { requireStudentCorner } from "@/lib/auth/session";
 import { RemovalControls } from "./removal-controls";
 
@@ -29,7 +29,7 @@ const DATE = new Intl.DateTimeFormat("vi-VN", { day: "numeric", month: "numeric"
  */
 export default async function MyArtworksPage() {
   const profile = await requireStudentCorner("/account/artworks");
-  const works = await listMyArtworks();
+  const [works, sections] = await Promise.all([listMyArtworks(), listSections()]);
   const canPost = profile.status === "active";
 
   return (
@@ -81,7 +81,7 @@ export default async function MyArtworksPage() {
                 <div className="min-w-0 flex-1">
                   <h2 className="font-semibold break-words">{w.title}</h2>
                   <p className="mt-0.5 text-sm text-ink-soft">
-                    Khu {themeLabel(w.theme)} · gửi ngày {DATE.format(new Date(w.submittedAt))} · mã{" "}
+                    Khu {sectionLabel(sections, w.theme)} · gửi ngày {DATE.format(new Date(w.submittedAt))} · mã{" "}
                     <span className="font-mono">{w.code}</span>
                   </p>
                   <p className="mt-2">

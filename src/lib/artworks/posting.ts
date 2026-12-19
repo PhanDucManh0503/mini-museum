@@ -1,6 +1,8 @@
 import "server-only";
 import { getCurrentProfile, type Profile } from "@/lib/auth/session";
 import { adminSupabase } from "@/lib/supabase/admin";
+import { listSections } from "./repository";
+import { mayChooseSection } from "./sections";
 import { makeThumbnail, thumbPath } from "./thumbnail";
 
 /** What posting (actions.ts, P2.4) and editing (edit-actions.ts, P2.6) share. Server only. */
@@ -17,6 +19,15 @@ export type AdminClient = NonNullable<ReturnType<typeof adminSupabase>>;
 export function failed(step: string, error?: { message: string; code?: string } | null): { error: string } {
   console.error(`[submit] ${step} failed`, error ? `${error.code ?? ""} ${error.message}`.trim() : "");
   return { error: TRY_LATER };
+}
+
+/**
+ * Whether a work may go in section `theme` (DB.11): one open to new works, or `current`, the section the work is
+ * already in (it may have closed since). The form offers only those; this stops a stale form or a crafted request.
+ */
+export async function sectionRefusal(theme: string, current?: string): Promise<{ error: string } | null> {
+  if (mayChooseSection(await listSections(), theme, { current })) return null;
+  return { error: "Khu này đang không nhận tranh mới. Em tải lại trang rồi chọn khu khác nhé." };
 }
 
 /** The account may post or edit only once a teacher has confirmed it (D5). */

@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
-import { listArtworks } from "@/lib/artworks/repository";
-import { isMediumId, isThemeId } from "@/lib/artworks/schema";
+import { listArtworks, listSections } from "@/lib/artworks/repository";
+import { isMediumId } from "@/lib/artworks/schema";
 
 /** GET /api/artworks?theme=<theme id>&medium=<medium id>&q=<search text>: approved works, newest first. */
 export async function GET(request: NextRequest) {
@@ -9,6 +9,8 @@ export async function GET(request: NextRequest) {
   const mediumParam = params.get("medium");
   const q = params.get("q")?.slice(0, 100) ?? undefined;
 
+  const sections = await listSections();
+  const isThemeId = (id: string) => sections.some((s) => s.id === id);
   if (themeParam && !isThemeId(themeParam)) {
     return Response.json({ error: "invalid_theme" }, { status: 400 });
   }

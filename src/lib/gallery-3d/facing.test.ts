@@ -1,12 +1,10 @@
 import { describe, expect, test } from "vitest";
-import catalog from "@/lib/artworks/sample.json";
-import type { PublicArtwork } from "@/lib/artworks/schema";
+import { SAMPLE_SECTIONS, samplePublished } from "@/lib/artworks/sample";
+import { toCollection } from "@/lib/artworks/sources";
 import { paintingInFront } from "./facing";
 import { layoutGallery, PHONE_STEP_BACK, stepBack, type ViewPoint } from "./layout";
 
-const entries = (catalog.artworks as (PublicArtwork & { status: string })[])
-  .filter((a) => a.status === "approved")
-  .map((artwork) => ({ artwork }));
+const entries = toCollection(samplePublished(), SAMPLE_SECTIONS).works.map((artwork) => ({ artwork }));
 const layout = layoutGallery(entries);
 
 describe("paintingInFront", () => {

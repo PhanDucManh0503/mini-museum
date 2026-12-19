@@ -3,7 +3,7 @@ import { LabelQr, PrintedAddress, PrintedOriginNotice } from "@/components/label
 import { PrintButton } from "@/components/print-button";
 import { requireAdmin } from "@/lib/admin/access";
 import { getExhibitionOrder } from "@/lib/artworks/repository";
-import { mediumLabel, themeLabel, type PublicArtwork } from "@/lib/artworks/schema";
+import { mediumLabel, type PublicArtwork } from "@/lib/artworks/schema";
 
 export const metadata: Metadata = {
   title: "In nhãn tranh · Quản trị",
@@ -55,7 +55,7 @@ function Label({ number, artwork }: { number: number; artwork: PublicArtwork }) 
     // 148 × 105 mm on paper; on screen the same proportions as a preview.
     <article className="label-sheet-item flex aspect-[148/105] break-inside-avoid flex-col justify-between bg-white p-[6%] text-ink shadow-sm ring-1 ring-ink/10 print:shadow-none print:ring-0">
       <header className="flex items-baseline justify-between gap-4 text-[0.95rem] font-semibold uppercase tracking-wider text-ink-soft print:text-[12pt]">
-        <span>{themeLabel(artwork.theme)}</span>
+        <span>{artwork.section.name.vi}</span>
         <span className="tabular-nums">Số {number}</span>
       </header>
 
