@@ -64,7 +64,8 @@ Admin duyệt, ẩn, sửa tranh bằng phiên của mình; cơ sở dữ liệu
 - Trang đọc qua `src/lib/artworks/repository.ts`: tranh (có Supabase: chỉ cơ sở dữ liệu, gồm tranh học sinh đã
   duyệt và tranh đã chép từ `sample.json`; không có: chỉ `sample.json`, `sources.ts`), tour (tour admin đã lưu,
   `tours.ts`; chưa có thì tour của `sample.json`), thuyết minh admin đặt (`narrations.ts`, thay
-  thuyết minh gốc).
+  thuyết minh gốc), các khu trưng bày (`listSections()`: bảng `themes` qua `themes.ts`, không có Supabase thì
+  `sections` của `sample.json`; DB.11).
 - Hàm đọc dùng `"use cache"` + `cacheTag(ARTWORKS_CACHE_TAG)`; action duyệt, ẩn, sửa tranh gọi
   `updateTag(ARTWORKS_CACHE_TAG)` để trang công khai đọc lại. Trang admin, học sinh đọc theo phiên, không cache.
 - Mã tranh sai phải trả 404 thật: `src/proxy.ts` kiểm tra trước khi trang chạy (CLAUDE.md). Link của tranh đã ẩn

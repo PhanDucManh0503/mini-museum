@@ -2,7 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import sharp from "sharp";
 import { z } from "zod";
 import type { AiProvider, ArtworkCheck, ArtworkSuggestion, CheckInput } from "@/lib/ai";
-import { MEDIUMS, THEMES, type MediumId, type ThemeId } from "@/lib/artworks/schema";
+import { MEDIUMS, type MediumId } from "@/lib/artworks/schema";
+import { SectionIdSchema } from "@/lib/artworks/sections";
 
 /**
  * AI help for the review queue (P4.3): a look at each waiting work saying whether an admin should check it closely,
@@ -23,10 +24,13 @@ export type AiNote =
 /** The same size the upload check and `npm run ai:eval` send: enough to judge, and cheap. */
 export const REVIEW_IMAGE_SIDE = 1024;
 
-/** `key` names what is looked at, for the per-work limit: a waiting work, or a waiting edit of one (`edit:` + id). */
+/**
+ * `key` names what is looked at, for the per-work limit: a waiting work, or a waiting edit of one (`edit:` + id). The
+ * caller adds the sections to offer (all of them: an admin may file a work anywhere).
+ */
 export type ReviewChecker = (
   key: string,
-  input: CheckInput,
+  input: Omit<CheckInput, "sections">,
 ) => Promise<{ provider: AiProvider; result: ArtworkCheck } | null>;
 
 export type ReviewCheckResult =
@@ -36,7 +40,8 @@ export type ReviewCheckResult =
   | { ok: false; reason: "stale" | "no_picture" | "unavailable" };
 
 const SuggestionSchema = z.object({
-  theme: z.enum(THEMES.map((t) => t.id) as [ThemeId, ...ThemeId[]]),
+  // A section deleted since keeps its id: the note shows the id.
+  theme: SectionIdSchema,
   medium: z.enum(MEDIUMS.map((m) => m.id) as [MediumId, ...MediumId[]]).optional(),
   title: z.string(),
   fandom: z.string().optional(),

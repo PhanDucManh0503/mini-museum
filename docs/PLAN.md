@@ -428,6 +428,10 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Bước 1 (schema): bảng `themes` (4 khu đầu), `artworks.theme` và `artwork_edits.theme` thành khoá ngoại tới khu,
     lệnh khôi phục sao lưu mới ([DATABASE.md](DATABASE.md#khu-trưng-bày-db11)). Code chưa đổi.
   - Bước 2: code đọc danh sách khu từ bảng (hoặc `sample.json` khi không có Supabase) thay cho danh sách cố định.
+    Đã làm (19/12/2026): `listSections()` trong repository; mỗi tranh mang tên, chữ cái mã phòng, bộ màu của khu; bộ
+    lọc, trang chủ, form đăng/sửa, thống kê, gợi ý AI (mô tả khu làm gợi ý), phòng 3D (tên phòng hai thứ tiếng) đọc
+    danh sách. Đăng tranh chỉ chọn được khu đang nhận; học sinh sửa tranh giữ được khu cũ đã đóng; admin chọn mọi khu.
+    Thứ tự phòng 3D vẫn theo tour. Gợi ý AI đổi sang mô tả tiếng Việt của khu: cần chạy lại `npm run ai:eval` (P4.4).
   - Bước 3: trang `/admin/themes` và các hàm ghi (lưu cả danh sách, chuyển tranh sang khu khác, xoá khu trống).
 ---
 

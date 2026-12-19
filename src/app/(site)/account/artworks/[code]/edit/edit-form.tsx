@@ -7,6 +7,7 @@ import { finishEdit, saveEdit, startEdit, type EditOutcome, type EditResult } fr
 import { PROCESS_TYPE } from "@/lib/artworks/process";
 import { artworkDetailsSchema } from "@/lib/artworks/submission";
 import { browserSupabase } from "@/lib/supabase/browser";
+import type { Section } from "@/lib/artworks/sections";
 import { ArtworkFields, DETAIL_FIELDS, isAcceptedImage, shrinkImage, type ArtworkDefaults } from "../../artwork-fields";
 import type { Voice } from "../../new/voice-recorder";
 import { ProcessChoice, VoiceChoice, type VoiceMode } from "./extras";
@@ -33,6 +34,7 @@ export type WorkExtras = {
 export function EditForm({
   code,
   mode,
+  sections,
   fandoms,
   defaults,
   currentImageUrl,
@@ -42,6 +44,8 @@ export function EditForm({
   code: string;
   /** save: a work waiting for review; resubmit: one a teacher asked to change; propose: one on show (P2.11). */
   mode: Mode;
+  /** Open sections, and the work's own (DB.11). */
+  sections: Section[];
   fandoms: string[];
   defaults: ArtworkDefaults;
   currentImageUrl: string | null;
@@ -176,6 +180,7 @@ export function EditForm({
   return (
     <form onSubmit={submit} className="mt-8 space-y-8" aria-busy={busy}>
       <ArtworkFields
+        sections={sections}
         fandoms={fandoms}
         defaults={defaults}
         currentImage={{ url: currentImageUrl }}

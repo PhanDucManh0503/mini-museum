@@ -4,7 +4,7 @@ import { ArtworkFigure } from "@/components/artwork-figure";
 import { NarrationPlayer } from "@/components/narration-player";
 import { lookingPrompts } from "@/lib/artworks/looking";
 import type { PublicArtwork } from "@/lib/artworks/schema";
-import { mediumText, themeText } from "@/lib/artworks/schema";
+import { mediumText } from "@/lib/artworks/schema";
 import { T } from "@/components/i18n/t";
 
 /**
@@ -41,7 +41,7 @@ export function ArtworkView({
             href={`/gallery?theme=${artwork.theme}`}
             className="text-accent underline decoration-accent/40 underline-offset-2 hover:decoration-accent"
           >
-            <T {...themeText(artwork.theme)} />
+            <T {...artwork.section.name} />
           </Link>
           {eyebrow && <> · {eyebrow}</>}
         </p>

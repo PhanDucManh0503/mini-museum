@@ -4,7 +4,8 @@ import imageCompression from "browser-image-compression";
 import { Crop } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { T } from "@/components/i18n/t";
-import { MEDIUMS, THEMES } from "@/lib/artworks/schema";
+import { MEDIUMS } from "@/lib/artworks/schema";
+import type { Section } from "@/lib/artworks/sections";
 import { DESCRIPTION_MAX, FANDOM_MAX, IMAGE_TYPES, MAX_IMAGE_SIDE, TITLE_MAX } from "@/lib/artworks/submission";
 import { DescriptionHelpBox, PictureSuggestionBox, usePictureSuggestion } from "./ai-help";
 import { Straightener } from "./straighten";
@@ -35,12 +36,15 @@ export function isAcceptedImage(file: File): boolean {
 }
 
 export function ArtworkFields({
+  sections,
   fandoms,
   defaults = EMPTY,
   currentImage,
   aiOn = false,
   onPicture,
 }: {
+  /** The sections the student may pick: open ones, and the work's own when editing (DB.11). */
+  sections: Section[];
   fandoms: string[];
   defaults?: ArtworkDefaults;
   /** When editing: the small picture of the current one. The picture field is then optional. */
@@ -172,7 +176,7 @@ export function ArtworkFields({
         {original && straightening && (
           <Straightener file={original} onDone={(f) => use(f, true)} onCancel={() => setStraightening(false)} />
         )}
-        {aiOn && <PictureSuggestionBox state={suggestion.state} look={suggestion.look} />}
+        {aiOn && <PictureSuggestionBox state={suggestion.state} look={suggestion.look} sections={sections} />}
       </div>
 
       <div>
@@ -193,7 +197,7 @@ export function ArtworkFields({
       <fieldset>
         <legend className="font-semibold">Khu trưng bày</legend>
         <div className="mt-2 flex flex-wrap gap-2">
-          {THEMES.map((t) => (
+          {sections.map((t) => (
             <label key={t.id} className="cursor-pointer">
               <input
                 type="radio"
@@ -209,6 +213,20 @@ export function ArtworkFields({
             </label>
           ))}
         </div>
+        {sections.some((t) => t.description) && (
+          <details className="mt-2 text-sm text-ink-soft">
+            <summary className="cursor-pointer">Khu nào hợp với tranh của em?</summary>
+            <ul className="mt-1.5 space-y-1">
+              {sections
+                .filter((t) => t.description)
+                .map((t) => (
+                  <li key={t.id}>
+                    <span className="font-semibold text-ink">{t.label}:</span> {t.description}
+                  </li>
+                ))}
+            </ul>
+          </details>
+        )}
       </fieldset>
 
       <div>

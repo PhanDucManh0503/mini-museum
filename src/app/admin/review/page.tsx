@@ -9,7 +9,9 @@ import { pageCount, parsePage } from "@/lib/admin/paging";
 import { Pager } from "../pager";
 import { WAIT_LEGEND, waitTone } from "@/lib/admin/stats/thresholds";
 import { aiProvider } from "@/lib/ai";
-import { mediumLabel, themeLabel } from "@/lib/artworks/schema";
+import { listSections } from "@/lib/artworks/repository";
+import { mediumLabel } from "@/lib/artworks/schema";
+import { sectionLabel, type Section as ExhibitSection } from "@/lib/artworks/sections";
 import { ActionNotices } from "../action-notices";
 import { AiNoteBox } from "../ai-note";
 import { QueueProcess } from "../queue-process";
@@ -31,7 +33,11 @@ export const instant = false;
 export default async function ReviewPage({ searchParams }: { searchParams: Promise<{ trang?: string | string[] }> }) {
   await requireAdmin("/admin/review");
   const page = parsePage((await searchParams).trang);
-  const [{ items: queue, total }, edits] = await Promise.all([loadQueue(page), loadEditQueue()]);
+  const [{ items: queue, total }, edits, sections] = await Promise.all([
+    loadQueue(page),
+    loadEditQueue(),
+    listSections(),
+  ]);
   const aiOn = aiProvider() !== null;
   // How long each work has waited is counted from this request's time, never from a prerendered one.
   await connection();
@@ -57,7 +63,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
               <Legend title="Đã chờ:" items={WAIT_LEGEND} />
               <ol className="mt-4 space-y-6">
                 {queue.map((item) => (
-                  <QueueCard key={item.id} item={item} aiOn={aiOn} now={now} />
+                  <QueueCard key={item.id} item={item} aiOn={aiOn} now={now} sections={sections} />
                 ))}
               </ol>
               <Pager
@@ -84,7 +90,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
           ) : (
             <ol className="mt-4 space-y-6">
               {edits.map((item) => (
-                <EditCard key={item.artworkId} item={item} aiOn={aiOn} now={now} />
+                <EditCard key={item.artworkId} item={item} aiOn={aiOn} now={now} sections={sections} />
               ))}
             </ol>
           )}
@@ -94,7 +100,9 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
   );
 }
 
-function QueueCard({ item, aiOn, now }: { item: QueueItem; aiOn: boolean; now: string }) {
+type CardProps = { aiOn: boolean; now: string; sections: ExhibitSection[] };
+
+function QueueCard({ item, aiOn, now, sections }: CardProps & { item: QueueItem }) {
   const hours = (new Date(now).getTime() - new Date(item.submittedAt).getTime()) / 3_600_000;
   return (
     <li className="grid gap-5 rounded-2xl border border-ink/10 bg-white/70 p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -135,7 +143,7 @@ function QueueCard({ item, aiOn, now }: { item: QueueItem; aiOn: boolean; now: s
             )}
           </dd>
           <dt className="text-ink-soft">Khu</dt>
-          <dd>{themeLabel(item.theme)}</dd>
+          <dd>{sectionLabel(sections, item.theme)}</dd>
           {item.medium && (
             <>
               <dt className="text-ink-soft">Chất liệu</dt>
@@ -178,7 +186,7 @@ function QueueCard({ item, aiOn, now }: { item: QueueItem; aiOn: boolean; now: s
             </audio>
           </div>
         )}
-        <AiNoteBox artworkId={item.id} kept={item.aiNote} canAsk={aiOn} chosenTheme={item.theme} />
+        <AiNoteBox artworkId={item.id} kept={item.aiNote} canAsk={aiOn} chosenTheme={item.theme} sections={sections} />
         <ReviewForm artworkId={item.id} title={item.title} />
       </div>
     </li>
@@ -186,10 +194,14 @@ function QueueCard({ item, aiOn, now }: { item: QueueItem; aiOn: boolean; now: s
 }
 
 /** The details an edit changes, each before and after; theme and medium by their labels. */
-function changes(before: EditDetails, after: EditDetails): { label: string; before: string; after: string }[] {
+function changes(
+  before: EditDetails,
+  after: EditDetails,
+  sections: ExhibitSection[],
+): { label: string; before: string; after: string }[] {
   const shown = (d: EditDetails) => ({
     "Tên tranh": d.title,
-    Khu: themeLabel(d.theme),
+    Khu: sectionLabel(sections, d.theme),
     "Chất liệu": d.medium ? mediumLabel(d.medium) : "",
     "Nhân vật từ": d.fandom ?? "",
     "Giới thiệu": d.description ?? "",
@@ -201,9 +213,9 @@ function changes(before: EditDetails, after: EditDetails): { label: string; befo
     .map((k) => ({ label: k, before: b[k] || "(trống)", after: a[k] || "(trống)" }));
 }
 
-function EditCard({ item, aiOn, now }: { item: EditItem; aiOn: boolean; now: string }) {
+function EditCard({ item, aiOn, now, sections }: CardProps & { item: EditItem }) {
   const hours = (new Date(now).getTime() - new Date(item.submittedAt).getTime()) / 3_600_000;
-  const changed = changes(item.current, item.proposed);
+  const changed = changes(item.current, item.proposed, sections);
   const picture = (label: string, url: string | null, width: number | null, height: number | null, alt: string) => (
     <figure>
       <figcaption className="mb-1 text-xs font-semibold text-ink-soft">{label}</figcaption>
@@ -243,7 +255,13 @@ function EditCard({ item, aiOn, now }: { item: EditItem; aiOn: boolean; now: str
           )}
         {/* The AI looks at a new picture as at a work waiting for review (P4.3); an edit without one has nothing new. */}
         {item.newPicture && (
-          <AiNoteBox artworkId={item.artworkId} kept={item.aiNote} canAsk={aiOn} chosenTheme={item.proposed.theme} />
+          <AiNoteBox
+            artworkId={item.artworkId}
+            kept={item.aiNote}
+            canAsk={aiOn}
+            chosenTheme={item.proposed.theme}
+            sections={sections}
+          />
         )}
       </div>
       <div>

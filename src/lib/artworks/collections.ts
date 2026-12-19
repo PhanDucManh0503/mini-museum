@@ -14,9 +14,9 @@
  * - A section room has at most MAX_ARCHES archways; the smallest collections beyond that join "Tranh khác".
  * The numbers above 10 are estimates to be checked with real visitors.
  */
+import type { Text } from "../i18n/lang";
 import { normalizeForSearch } from "./search";
-import type { PublicArtwork, ThemeId } from "./schema";
-import { themeLabel } from "./schema";
+import type { PublicArtwork } from "./schema";
 
 export const SPLIT_ABOVE = 24;
 export const COLLECTION_MIN = 10;
@@ -24,9 +24,6 @@ export const COLLECTION_MIN = 10;
 export const SECTION_ROOM_MAX = 18;
 export const ROOM_MAX = 24;
 export const MAX_ARCHES = 8;
-
-/** Room codes by section, like a museum numbers its rooms by wing: "G.2" is the second room off Game. */
-const SECTION_LETTER: Record<ThemeId, string> = { anime: "A", manga: "M", game: "G", "chan-dung": "C" };
 
 /** A stable, URL-safe key for a collection name ("Honkai: Star Rail" → "honkai-star-rail"). */
 export function collectionSlug(name: string): string {
@@ -38,27 +35,35 @@ export function collectionSlug(name: string): string {
 export type SubRoomPlan<T> = {
   /** "game.genshin-impact", "game.genshin-impact-2", "anime.khac". */
   id: string;
-  /** "G.1". */
+  /** "G.1": rooms are numbered by wing, like a museum's, from the section's letter. */
   code: string;
   /** "Genshin Impact", "Genshin Impact II", "Tranh khác". */
-  title: string;
+  title: Text;
   /** The collection's slug, or null for "Tranh khác" rooms. */
   collection: string | null;
   /** The collection's name without the part number. */
-  name: string;
+  name: Text;
   /** 0 for the first part, reached from the section's room; part k is reached from part k - 1. */
   part: number;
   parts: number;
   entries: T[];
 };
 
+/** The section being planned: its id, name and room letter. */
+export type PlannedSection = { id: string; name: Text; letter: string };
+
+const OTHER_WORKS: Text = { vi: "Tranh khác", en: "Other works" };
+
 export type SectionPlan<T> = {
-  section: ThemeId;
+  section: string;
   /** Works shown in the section's own room: its main work first. */
   entries: T[];
   subRooms: SubRoomPlan<T>[];
   total: number;
 };
+
+/** A name that is the same in both languages: a game or anime's title. */
+const same = (name: string): Text => ({ vi: name, en: name });
 
 const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
 
@@ -79,9 +84,10 @@ function chunkEvenly<T>(list: T[], parts: number): T[][] {
  * work. Order is kept inside every room, and collections are visited in the order their first work appears.
  */
 export function planSection<T extends { artwork: Pick<PublicArtwork, "fandom"> }>(
-  section: ThemeId,
+  planned: PlannedSection,
   entries: T[],
 ): SectionPlan<T> {
+  const section = planned.id;
   const total = entries.length;
   if (total <= SPLIT_ABOVE) return { section, entries, subRooms: [], total };
 
@@ -112,7 +118,6 @@ export function planSection<T extends { artwork: Pick<PublicArtwork, "fandom"> }
   const own = [main, ...rest.slice(0, SECTION_ROOM_MAX - 1)];
   const overflow = rest.slice(SECTION_ROOM_MAX - 1);
 
-  const letter = SECTION_LETTER[section];
   const subRooms: SubRoomPlan<T>[] = [];
   for (const [slug, group] of rooms) {
     const parts = chunkEvenly(group.entries, Math.ceil(group.entries.length / ROOM_MAX));
@@ -120,9 +125,9 @@ export function planSection<T extends { artwork: Pick<PublicArtwork, "fandom"> }
       subRooms.push({
         id: `${section}.${slug}${i ? `-${i + 1}` : ""}`,
         code: "",
-        title: parts.length > 1 ? `${group.name} ${ROMAN[i] ?? i + 1}` : group.name,
+        title: parts.length > 1 ? same(`${group.name} ${ROMAN[i] ?? i + 1}`) : same(group.name),
         collection: slug,
-        name: group.name,
+        name: same(group.name),
         part: i,
         parts: parts.length,
         entries: part,
@@ -132,13 +137,14 @@ export function planSection<T extends { artwork: Pick<PublicArtwork, "fandom"> }
   if (overflow.length) {
     const parts = chunkEvenly(overflow, Math.ceil(overflow.length / ROOM_MAX));
     // Without any collection the extra rooms are simply more of the section ("Chân dung II").
-    const base = rooms.length ? "Tranh khác" : themeLabel(section);
+    const base = rooms.length ? OTHER_WORKS : planned.name;
     parts.forEach((part, i) => {
       const numbered = rooms.length ? parts.length > 1 : true;
+      const number = ` ${ROMAN[rooms.length ? i : i + 1] ?? i + 2}`;
       subRooms.push({
         id: `${section}.khac${i ? `-${i + 1}` : ""}`,
         code: "",
-        title: numbered ? `${base} ${ROMAN[rooms.length ? i : i + 1] ?? i + 2}` : base,
+        title: numbered ? { vi: base.vi + number, en: base.en + number } : base,
         collection: null,
         name: base,
         part: i,
@@ -147,7 +153,7 @@ export function planSection<T extends { artwork: Pick<PublicArtwork, "fandom"> }
       });
     });
   }
-  subRooms.forEach((room, i) => (room.code = `${letter}.${i + 1}`));
+  subRooms.forEach((room, i) => (room.code = `${planned.letter}.${i + 1}`));
 
   return { section, entries: own, subRooms, total };
 }

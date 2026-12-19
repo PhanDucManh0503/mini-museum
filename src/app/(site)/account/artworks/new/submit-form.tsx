@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useLayoutEffect, useState, type FormEvent } from "react";
 import { finishSubmission, startSubmission } from "@/lib/artworks/actions";
 import { PROCESS_TYPE } from "@/lib/artworks/process";
+import type { Section } from "@/lib/artworks/sections";
 import { submissionSchema } from "@/lib/artworks/submission";
 import { browserSupabase } from "@/lib/supabase/browser";
 import { ArtworkFields, DETAIL_FIELDS, isAcceptedImage, shrinkImage } from "../artwork-fields";
@@ -19,7 +20,15 @@ const STEP_LABEL: Record<Step, string> = {
   checking: "Đang kiểm tra ảnh…",
 };
 
-export function SubmitForm({ fandoms, aiOn = false }: { fandoms: string[]; aiOn?: boolean }) {
+export function SubmitForm({
+  sections,
+  fandoms,
+  aiOn = false,
+}: {
+  sections: Section[];
+  fandoms: string[];
+  aiOn?: boolean;
+}) {
   const [step, setStep] = useState<Step>("idle");
   const [error, setError] = useState<string | null>(null);
   const [sentCode, setSentCode] = useState<string | null>(null);
@@ -136,7 +145,7 @@ export function SubmitForm({ fandoms, aiOn = false }: { fandoms: string[]; aiOn?
 
   return (
     <form key={round} onSubmit={submit} className="mt-8 space-y-8" aria-busy={busy}>
-      <ArtworkFields fandoms={fandoms} aiOn={aiOn} onPicture={setPicture} />
+      <ArtworkFields sections={sections} fandoms={fandoms} aiOn={aiOn} onPicture={setPicture} />
 
       <ProcessSteps key={round} picture={picture} onChange={setProcessFrames} />
 

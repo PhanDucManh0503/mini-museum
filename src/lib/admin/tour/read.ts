@@ -1,7 +1,7 @@
 import { listArtworks, listImportedCodes } from "@/lib/artworks/repository";
 import { SAMPLE_TOUR } from "@/lib/artworks/sample";
 import { fetchTour } from "@/lib/artworks/tours";
-import type { PublicArtwork, ThemeId, Tour } from "@/lib/artworks/schema";
+import type { PublicArtwork, Tour } from "@/lib/artworks/schema";
 import type { TourForm } from "./form";
 
 /** A work an admin can put in the tour: what the editor shows of it. */
@@ -9,7 +9,8 @@ export type TourWork = {
   code: string;
   title: string;
   artist: string;
-  theme: ThemeId;
+  /** Its section's name. */
+  section: string;
   /** The small picture of the 3D room, enough for a list. */
   thumbUrl: string;
   /** Imported from the exhibition's Drive folder (no account), or posted by a student. */
@@ -49,7 +50,7 @@ export function toTourWork(a: PublicArtwork, importedCodes: Set<string>): TourWo
     code: a.code,
     title: a.title,
     artist: a.artistName,
-    theme: a.theme,
+    section: a.section.name.vi,
     thumbUrl: a.textureUrl ?? a.imageUrl,
     source: importedCodes.has(a.code) ? "catalog" : "student",
   };

@@ -2,8 +2,14 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { describe, expect, it, vi } from "vitest";
 import type { CheckInput } from "./artwork-check";
 import { checkWithClaude as checkArtwork } from "./claude";
+import { SAMPLE_SECTIONS } from "../artworks/sample";
 
-const input: CheckInput = { image: { data: "aGk=", mediaType: "image/webp" }, title: "Rem", description: "Vẽ Rem" };
+const input: CheckInput = {
+  image: { data: "aGk=", mediaType: "image/webp" },
+  sections: SAMPLE_SECTIONS,
+  title: "Rem",
+  description: "Vẽ Rem",
+};
 const usage = { input_tokens: 1_000_000, output_tokens: 0 };
 
 /** A fake client whose next answer is `text` with the given stop reason. */

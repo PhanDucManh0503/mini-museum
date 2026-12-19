@@ -1,14 +1,15 @@
 import { fetchNarrations, type StoredNarration } from "@/lib/artworks/narrations";
 import { fetchPublished } from "@/lib/artworks/published";
 import { listArtworks, listImportedCodes } from "@/lib/artworks/repository";
-import type { Artwork, PublicArtwork, ThemeId } from "@/lib/artworks/schema";
+import type { Artwork, PublicArtwork } from "@/lib/artworks/schema";
 
 /** A work on /admin/narration's list (P3.7): what it is, and what commentary it has now. */
 export type NarrationWork = {
   code: string;
   title: string;
   artist: string;
-  theme: ThemeId;
+  /** Its section's name. */
+  section: string;
   thumbUrl: string;
   source: "catalog" | "student";
   /** What a visitor gets: a recording, the text read aloud by the browser, or nothing. */
@@ -50,7 +51,7 @@ export function narrationRows(
         code: a.code,
         title: a.title,
         artist: a.artistName,
-        theme: a.theme,
+        section: a.section.name.vi,
         thumbUrl: a.textureUrl ?? a.imageUrl,
         source: importedCodes.has(a.code) ? "catalog" : "student",
         has: a.audioUrl ? "audio" : a.narration ? "text" : "none",

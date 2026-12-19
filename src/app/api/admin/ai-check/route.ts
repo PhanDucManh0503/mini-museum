@@ -2,6 +2,7 @@ import { z } from "zod";
 import { currentAdmin } from "@/lib/admin/access";
 import { runReviewCheck, type ReviewCheckResult } from "@/lib/admin/review/ai";
 import { aiProvider, checkForReview } from "@/lib/ai";
+import { listSections } from "@/lib/artworks/repository";
 import { serverSupabase } from "@/lib/supabase/server";
 
 const BodySchema = z.object({ artworkId: z.uuid() });
@@ -30,7 +31,10 @@ export async function POST(request: Request) {
   const id = body.data.artworkId;
   let run = running.get(id);
   if (!run) {
-    run = runReviewCheck(supabase, id, checkForReview).finally(() => running.delete(id));
+    const sections = await listSections();
+    run = runReviewCheck(supabase, id, (key, input) => checkForReview(key, { ...input, sections })).finally(() =>
+      running.delete(id),
+    );
     running.set(id, run);
   }
   const result = await run;

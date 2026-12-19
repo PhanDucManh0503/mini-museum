@@ -12,7 +12,9 @@ import {
 } from "@/lib/admin/works/read";
 import { pageCount, parsePage } from "@/lib/admin/paging";
 import { Pager } from "../pager";
-import { mediumLabel, themeLabel } from "@/lib/artworks/schema";
+import { listSections } from "@/lib/artworks/repository";
+import { mediumLabel } from "@/lib/artworks/schema";
+import { sectionLabel, type Section } from "@/lib/artworks/sections";
 import { day } from "@/lib/admin/format";
 import { WorkControls } from "./work-controls";
 
@@ -36,7 +38,7 @@ export default async function WorksPage({
   const view = parseWorkView(params.trang_thai);
   const search = parseWorkSearch(params.q);
   const page = parsePage(params.trang);
-  const { works, counts, total } = await loadWorks(view, search, page);
+  const [{ works, counts, total }, sections] = await Promise.all([loadWorks(view, search, page), listSections()]);
   const pages = pageCount(total, WORKS_PAGE_SIZE);
   const removals = counts[REMOVAL_VIEW.id];
   const typed = typeof params.q === "string" ? params.q : "";
@@ -115,7 +117,7 @@ export default async function WorksPage({
         <>
           <ul className="mt-6 space-y-4">
             {works.map((w) => (
-              <WorkCard key={w.id} work={w} />
+              <WorkCard key={w.id} work={w} sections={sections} />
             ))}
           </ul>
           <Pager
@@ -134,7 +136,7 @@ export default async function WorksPage({
 
 const STATUS_LABEL = Object.fromEntries(WORK_VIEWS.map((s) => [s.id, s.label]));
 
-function WorkCard({ work: w }: { work: AdminWork }) {
+function WorkCard({ work: w, sections }: { work: AdminWork; sections: Section[] }) {
   return (
     <li className="grid gap-4 rounded-2xl border border-ink/10 bg-white/70 p-4 sm:grid-cols-[10rem_minmax(0,1fr)]">
       <div>
@@ -165,7 +167,7 @@ function WorkCard({ work: w }: { work: AdminWork }) {
           <dd>{w.artist ? w.artist.displayName : w.artistName ? `${w.artistName} (nhập từ Drive)` : "Không rõ"}</dd>
           <dt className="text-ink-soft">Khu</dt>
           <dd>
-            {themeLabel(w.theme)}
+            {sectionLabel(sections, w.theme)}
             {w.medium && ` · ${mediumLabel(w.medium)}`}
             {w.fandom && ` · ${w.fandom}`}
           </dd>
@@ -189,7 +191,7 @@ function WorkCard({ work: w }: { work: AdminWork }) {
             </Link>
           </p>
         )}
-        <WorkControls work={w} />
+        <WorkControls work={w} sections={sections} />
       </div>
     </li>
   );

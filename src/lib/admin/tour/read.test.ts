@@ -29,6 +29,7 @@ describe("the tour editor's data", () => {
       title: "Furina",
       artistName: "Bảo",
       theme: "game",
+      section: { name: { vi: "Game", en: "Games" }, letter: "G", palette: "game-toi" },
       imageUrl: "/artworks/abc123.webp",
       textureUrl: "/artworks/tex/abc123.webp",
     } as PublicArtwork;
@@ -36,7 +37,7 @@ describe("the tour editor's data", () => {
       code: "abc123",
       title: "Furina",
       artist: "Bảo",
-      theme: "game",
+      section: "Game",
       thumbUrl: "/artworks/tex/abc123.webp",
       source: "catalog",
     });

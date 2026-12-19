@@ -5,7 +5,7 @@ import { onlyNumbersFrom } from "@/lib/admin/grounded";
 import { AI_BUDGET_USD, MIN_BASE, WAIT_HOURS } from "@/lib/admin/stats/thresholds";
 import { ACCOUNT_STATUSES } from "@/lib/admin/accounts/read";
 import { WORK_STATUSES } from "@/lib/admin/works/read";
-import { themeLabel, type PublicArtwork } from "@/lib/artworks/schema";
+import { type PublicArtwork } from "@/lib/artworks/schema";
 
 /**
  * What the admin assistant may read (P4.7), worked out here from the dashboard's own numbers: the same functions as
@@ -84,7 +84,7 @@ function periodSection(stats: DbStats, works: PublicArtwork[]): DataSection {
   const viewed = worksWithViews(works, stats.views_by_code);
   const top = viewed.filter((w) => w.recent > 0).slice(0, TOP_WORKS);
   top.forEach((w, i) => {
-    const where = `mã ${w.code}, khu ${themeLabel(w.theme)}`;
+    const where = `mã ${w.code}, khu ${w.section}`;
     lines.push(`Xem nhiều thứ ${i + 1}: “${w.title}” (${where}), ${int(w.recent)} lượt.`);
   });
   const unseen = viewed.filter((w) => w.recent === 0).length;

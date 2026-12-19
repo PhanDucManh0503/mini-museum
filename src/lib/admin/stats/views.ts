@@ -1,4 +1,4 @@
-import { THEMES, type ThemeId } from "@/lib/artworks/schema";
+import type { ThemeId } from "@/lib/artworks/schema";
 import { parsePeriod, type Period } from "./read";
 
 /** The parts of the admin home, one at a time, so the page stays short (`?xem=`). */
@@ -17,16 +17,22 @@ function first(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
 }
 
-/** Reads `?xem=&ky=&khu=`; anything unknown falls back to the overview, 30 days, every section. */
-export function parseDashboardQuery(params: {
-  xem?: string | string[];
-  ky?: string | string[];
-  khu?: string | string[];
-}): DashboardQuery {
+/**
+ * Reads `?xem=&ky=&khu=`; anything unknown falls back to the overview, 30 days, every section. `sectionIds`: the
+ * sections there are (DB.11).
+ */
+export function parseDashboardQuery(
+  params: {
+    xem?: string | string[];
+    ky?: string | string[];
+    khu?: string | string[];
+  },
+  sectionIds: readonly string[],
+): DashboardQuery {
   const xem = first(params.xem);
   const khu = first(params.khu);
   const view = DASHBOARD_VIEWS.find((v) => v.id === xem)?.id ?? "tong-quan";
-  const theme = view === "luot-xem" ? (THEMES.find((t) => t.id === khu)?.id ?? null) : null;
+  const theme = view === "luot-xem" && khu && sectionIds.includes(khu) ? khu : null;
   return { view, period: parsePeriod(first(params.ky)), theme };
 }
 
