@@ -3,32 +3,28 @@
 Trang thật: https://trien-lam-tranh-thcs.vercel.app. Project Vercel `trien-lam-tranh-thcs` thuộc tài khoản Hobby
 (miễn phí) của Mạnh.
 
-## Vì sao commit mới không tự lên trang thật
+## Commit mới tự lên trang thật
 
-Repo private trên gói Hobby chỉ tự deploy commit do **chủ tài khoản Vercel** viết. Commit của người khác (vd.
-`nhantrnh`) bị chặn, GitHub hiện ✗ đỏ "Vercel — Deployment was blocked: Git author nhantrnh must have access to the
-project on Vercel to create deployments". Code không lỗi: ✓ xanh của CI (lint, typecheck, build) mới là kết quả kiểm
-tra code.
+Mỗi commit lên `main` được Vercel tự build và đưa lên trang thật (khoảng 1–2 phút; GitHub hiện "Vercel — Deployment
+has completed" ở commit đó); mỗi PR có một bản preview riêng. Repo công khai nên commit của ai cũng tự deploy
+(19/12/2026: merge #23 của `nhantrnh` tự lên trang thật).
 
-Nguồn: [Vercel: Deploying private Git repositories](https://vercel.com/docs/git#deploying-private-git-repositories),
-[Troubleshoot project collaboration](https://vercel.com/docs/deployments/troubleshoot-project-collaboration).
+Khi repo còn private, gói Hobby chỉ tự deploy commit do chủ tài khoản Vercel viết; commit của người khác báo ✗ "Vercel —
+Deployment was blocked: Git author … must have access to the project on Vercel to create deployments". Repo chuyển về
+private thì gặp lại lỗi này: deploy tay như dưới, hoặc chuyển project sang team **Pro** (khoảng $20 mỗi thành viên mỗi
+tháng) rồi mời người cùng làm vào team
+([Vercel: Deploying private Git repositories](https://vercel.com/docs/git#deploying-private-git-repositories)).
 
-## Cách 1: tạo deployment từ nhánh `main` trên dashboard (thử trước)
+## Deploy tay (khi cần)
 
-1. Vào https://vercel.com, đăng nhập tài khoản giữ project.
-2. Chọn project **trien-lam-tranh-thcs**.
-3. **Deployments** (thanh bên) → nút **Create Deployment** (góc trên bên phải).
-4. Điền tên nhánh `main`, hoặc mã commit (SHA) để deploy đúng một commit.
-5. Có ô chọn môi trường thì chọn **Production**.
-6. Bấm **Create Deployment**, chờ **Ready** (khoảng 1–2 phút).
+Dùng khi vừa đổi biến môi trường mà chưa có commit mới, hoặc khi deploy tự động bị chặn.
 
-Vercel không nói rõ cách này có bị chặn không (commit mới nhất vẫn do người khác viết). Báo "Deployment was blocked"
-thì dùng cách 2.
-([Vercel: Creating a deployment from a Git reference](https://vercel.com/docs/git#creating-a-deployment-from-a-git-reference))
+**Cách 1, trên dashboard:** vào https://vercel.com bằng tài khoản giữ project → project **trien-lam-tranh-thcs** →
+**Deployments** → **Create Deployment** (góc trên bên phải) → điền nhánh `main` hoặc mã commit, chọn **Production** nếu
+có ô chọn → **Create Deployment**, chờ **Ready**
+([Vercel: Creating a deployment from a Git reference](https://vercel.com/docs/git#creating-a-deployment-from-a-git-reference)).
 
-## Cách 2: deploy từ máy bằng Vercel CLI
-
-Chỉ khi cách 1 bị chặn. Cần Node.js.
+**Cách 2, bằng Vercel CLI** (khi cách 1 bị chặn; cần Node.js):
 
 ```bash
 npm i -g vercel                  # cài CLI (một lần)
@@ -40,8 +36,7 @@ vercel link                      # chọn project trien-lam-tranh-thcs (một l�
 vercel --prod                    # build trên Vercel và đưa lên trang thật
 ```
 
-Lần sau: `git pull` rồi `vercel --prod`. Vercel không cam kết cách này luôn qua; bị chặn thì xem "Lâu dài".
-([Vercel CLI: deploy](https://vercel.com/docs/cli/deploy))
+Lần sau: `git pull` rồi `vercel --prod` ([Vercel CLI: deploy](https://vercel.com/docs/cli/deploy)).
 
 ## Máy chủ chạy ở Singapore
 
@@ -63,8 +58,8 @@ Project → **Settings** → **Environment Variables**, thêm cho **Production**
 
 - Nhân gửi URL và khóa qua tin nhắn riêng. **Không** dán khóa vào repo, issue hay nhóm chat chung.
 - `SUPABASE_SECRET_KEY` đọc, ghi được mọi thứ trong cơ sở dữ liệu: chỉ đặt ở Vercel, không gửi cho ai không cần deploy.
-- Biến `NEXT_PUBLIC_…` gắn vào code lúc build: thêm hoặc sửa xong phải tạo **deployment mới** (cách 1 hoặc 2); bấm
-  "Redeploy" bản cũ chỉ build lại code cũ.
+- Biến `NEXT_PUBLIC_…` gắn vào code lúc build: thêm hoặc sửa xong phải có **deployment mới** (commit tiếp theo lên
+  `main`, hoặc [deploy tay](#deploy-tay-khi-cần)); bấm "Redeploy" bản cũ chỉ build lại code cũ.
   ([Vercel: Environment variables](https://vercel.com/docs/environment-variables))
 
 ## Schema cơ sở dữ liệu tự cập nhật (một lần)
@@ -100,9 +95,3 @@ Mở trên điện thoại, nên bằng 4G:
       Bấm **Run** mỗi cái một lần: log trả `{"ok":true}` (`/api/clean-drafts` kèm số tranh đã xoá). Gói Hobby chạy
       mỗi ngày một lần, lúc nào đó trong khung giờ 3:00 UTC.
 - [ ] GitHub: commit mới nhất của `main` có ✓ **CI**.
-
-## Lâu dài
-
-Cách 1 và 2 đều làm tay sau mỗi lần có code mới. Vercel nói rõ Hobby không hỗ trợ làm chung trên repo private; cách
-chính thức là chuyển project sang team **Pro** (khoảng $20 mỗi thành viên mỗi tháng) rồi mời người cùng làm vào team.
-Hoặc chuyển project Vercel sang tài khoản người push code nhiều nhất. Hai bạn bàn rồi chọn.
