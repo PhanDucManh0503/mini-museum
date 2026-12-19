@@ -75,11 +75,31 @@ test("an admin adds a section, gives it a picture, moves its works, makes it a p
   await expect(form.getByText(label, { exact: true })).toBeVisible();
   await student.close();
 
-  // Two works filed there: one on show (it may be the section's picture), one waiting for review.
+  // Two works sent there (a picture each, as after an upload; no file needed here): one on show (it may be the
+  // section's picture), one waiting for review. A row without a picture would be an unsent draft.
   const [shownCode, pendingCode] = [newCode(), newCode()];
+  const sent = (code: string) => ({
+    original_path: `${admin.id}/${code}/original.jpg`,
+    image_width: 800,
+    image_height: 600,
+  });
   const inserted = await db.from("artworks").insert([
-    { code: shownCode, owner_id: admin.id, title: "Tranh làm ảnh khu", theme: id, status: "approved" },
-    { code: pendingCode, owner_id: admin.id, title: "Tranh chuyển một mình", theme: id, status: "pending" },
+    {
+      code: shownCode,
+      owner_id: admin.id,
+      title: "Tranh làm ảnh khu",
+      theme: id,
+      status: "approved",
+      ...sent(shownCode),
+    },
+    {
+      code: pendingCode,
+      owner_id: admin.id,
+      title: "Tranh chuyển một mình",
+      theme: id,
+      status: "pending",
+      ...sent(pendingCode),
+    },
   ]);
   if (inserted.error) throw inserted.error;
   made.works.push(shownCode, pendingCode);
