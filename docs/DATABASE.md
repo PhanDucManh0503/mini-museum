@@ -245,10 +245,10 @@ Học sinh sửa tranh `approved` thì bản sửa chờ admin, tranh đang hi�
 ## Khu trưng bày (DB.11)
 
 - `themes`: mỗi khu một dòng: `id` (chữ thường, gạch nối, không được là `lobby`: id sảnh 3D), tên Việt và Anh,
-  `description` (≤ 300 ký tự: cho học sinh chọn khu và gợi ý AI), `letter` (một chữ hoa, duy nhất: mã phòng 3D "G.2"),
-  `palette` (tên bộ màu phòng trong `src/components/gallery-3d/palettes.ts`; tên lạ thì màu mặc định), `position`
-  (thứ tự hiện), `accepting` (tắt: không chọn được khi đăng tranh mới, tranh cũ vẫn trưng bày). Ai cũng đọc, trừ
-  `updated_by`, `updated_at`.
+  `description` (≤ 300 ký tự: cho học sinh chọn khu và gợi ý AI), `letter` (một chữ hoa, duy nhất: mã phòng 3D "G.2";
+  ràng buộc `deferrable` để một lần lưu đổi chéo chữ của hai khu được), `palette` (tên bộ màu phòng trong
+  `src/components/gallery-3d/palettes.ts`; tên lạ thì màu mặc định), `position` (thứ tự hiện), `accepting` (tắt: không
+  chọn được khi đăng tranh mới, tranh cũ vẫn trưng bày). Ai cũng đọc, trừ `updated_by`.
 - `artworks.theme`, `artwork_edits.theme` là khoá ngoại tới `themes.id`: không có khu lạ, khu còn tranh thì không xoá
   được. Thay cho `check (theme in (...))` cũ, nên thêm khu không cần sửa schema.
 - `schema.sql` chỉ tạo 4 khu đầu (anime, manga, game, chan-dung) khi bảng trống: chạy lại file (DB.10) không đem lại
@@ -256,8 +256,18 @@ Học sinh sửa tranh `approved` thì bản sửa chờ admin, tranh đang hi�
 - Trang đọc danh sách qua `listSections()` (`src/lib/artworks/repository.ts`, cache như tranh); mỗi tranh mang sẵn tên,
   chữ cái, bộ màu của khu mình (`section`), nên thẻ tranh, nhãn in, phòng 3D không cần danh sách. Không có Supabase thì
   danh sách là `sections` trong `sample.json`.
-- Chưa có trang cho admin sửa (DB.11 bước 3); tới lúc đó sửa bằng SQL Editor, rồi đợi cache (vài giờ) hoặc làm một
-  thay đổi bất kỳ ở `/admin` để trang cập nhật. Bộ màu có sẵn: `co-dien`, `pastel`, `game-toi`, `trang-den`.
+- Admin sửa ở `/admin/themes` (`src/lib/admin/themes/`), qua ba hàm, mỗi hàm một dòng `audit_log` (id khu trong
+  `note`):
+  - `admin_save_themes(rows, base)`: lưu cả danh sách theo thứ tự (tên, mô tả, chữ cái, bộ màu, nhận tranh), tối đa
+    26 khu. Khu thêm mới có `new: true`; mọi khu đang có phải có mặt, id không đổi, không xoá khu ở đây. `base` là
+    `updated_at` mới nhất lúc mở trang: có người lưu, thêm hay xoá khu từ đó thì không ghi gì (40001). Phải còn ít nhất
+    một khu nhận tranh (22023). Chỉ dòng đổi mới có `updated_at` mới; `audit_log` `save_themes` ghi các id đã đổi.
+  - `admin_move_theme_works(from_id, to_id)`: chuyển mọi tranh và bản sửa của học sinh sang khu khác, trả số tranh
+    (`move_theme_works`, `note` "from -> to (n)").
+  - `admin_delete_theme(theme_id)`: chỉ khu không còn tranh hay bản sửa (23503, như khoá ngoại khi học sinh vừa đăng
+    vào); không xoá khu nhận tranh duy nhất (P0001) (`delete_theme`).
+  Lưu và xoá khoá bảng `themes` với nhau, nên hai admin không chen nhau. Mỗi thay đổi gọi `publicPagesChanged()`.
+  Bộ màu có sẵn: `co-dien`, `pastel`, `game-toi`, `trang-den` (`SECTION_PALETTES`).
 
 ## Tour (P3.6)
 

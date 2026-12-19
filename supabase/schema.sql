@@ -108,7 +108,7 @@ grant execute on function public.get_public_profile(text) to anon, authenticated
 -- it. `letter` starts the room codes in the 3D gallery ("G.2"); `palette` names one of the room colour sets in
 -- src/components/gallery-3d/palettes.ts (an unknown name gets the default set). A section that is not `accepting`
 -- cannot be picked for a new work; its works stay on show. A section with works cannot be deleted (artworks.theme
--- references it).
+-- references it). Admins change the list on /admin/themes, through the functions at the end of this file.
 create table if not exists public.themes (
   id text primary key
     check (id ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and char_length(id) between 2 and 30 and id <> 'lobby'),
@@ -116,16 +116,21 @@ create table if not exists public.themes (
   label_en text not null check (char_length(btrim(label_en)) between 1 and 40),
   -- What belongs here, for students picking a section and for the AI suggesting one.
   description text check (char_length(description) <= 300),
-  letter text not null unique check (letter ~ '^[A-Z]$'),
+  letter text not null check (letter ~ '^[A-Z]$'),
   palette text not null check (palette ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and char_length(palette) <= 30),
   position int not null default 0,
   accepting boolean not null default true,
   updated_at timestamptz not null default now(),
   updated_by uuid references public.profiles (id) on delete set null
 );
+-- One letter per section. Deferrable, so one save can swap two sections' letters (admin_save_themes() checks at its
+-- end). Until step 3 of DB.11 it was `unique` on the column, under this same name.
+alter table public.themes drop constraint if exists themes_letter_key;
+alter table public.themes add constraint themes_letter_key unique (letter) deferrable initially immediate;
 alter table public.themes enable row level security;
 revoke all on public.themes from anon, authenticated;
-grant select (id, label, label_en, description, letter, palette, position, accepting) on public.themes
+-- updated_at: /admin/themes saves on top of the list it read (admin_save_themes()'s `base`).
+grant select (id, label, label_en, description, letter, palette, position, accepting, updated_at) on public.themes
   to anon, authenticated;
 drop policy if exists "themes: everyone reads" on public.themes;
 create policy "themes: everyone reads" on public.themes for select to anon, authenticated using (true);
@@ -441,7 +446,8 @@ alter table public.audit_log add constraint audit_log_action_check check (action
   'request_removal', 'cancel_removal', 'delete_own_work',
   'resolve_reports',
   'approve_edit', 'reject_edit',
-  'import'
+  'import',
+  'save_themes', 'move_theme_works', 'delete_theme'
 ));
 
 -- Whether the caller may change this account: an active admin, never on their own account (nobody locks or demotes
@@ -1444,3 +1450,154 @@ end
 $$;
 revoke all on function public.admin_list_edits() from public;
 grant execute on function public.admin_list_edits() to authenticated;
+
+-- ─── managing the sections (DB.11) ──────────────────────────────────────────────────────────────────────
+-- /admin/themes changes the `themes` table through these three functions, each with its audit_log line (section ids in
+-- `note`). Saving and deleting lock the table against each other, so two admins never interleave.
+
+-- Saves the whole list, in order, by an admin: names, description, letter, palette and whether it takes new works.
+-- Each row is {id, label, label_en, description?, letter, palette, accepting, new?}; `new` marks a section the admin
+-- added, the others must still exist. An id never changes, and no section is deleted here (admin_delete_theme()).
+-- `base` is the newest updated_at the page was opened with: if anyone saved, added or deleted since, nothing is
+-- written (40001). At least one section must take new works (22023). Only changed rows get a new updated_at.
+-- Returns the list's newest updated_at, the next save's `base`.
+create or replace function public.admin_save_themes(rows jsonb, base timestamptz)
+returns timestamptz
+language plpgsql security definer set search_path = '' as $$
+declare
+  current_at timestamptz;
+  changed text;
+begin
+  if not public.is_admin() then
+    raise exception 'only an admin can change the sections' using errcode = '42501';
+  end if;
+  if jsonb_typeof(admin_save_themes.rows) is distinct from 'array'
+    or jsonb_array_length(admin_save_themes.rows) not between 1 and 26
+    or exists (
+      select 1 from jsonb_array_elements(admin_save_themes.rows) s(v)
+      where jsonb_typeof(s.v) <> 'object'
+        or exists (
+          select 1 from jsonb_object_keys(s.v) k
+          where k not in ('id', 'label', 'label_en', 'description', 'letter', 'palette', 'accepting', 'new')
+        )
+        or jsonb_typeof(s.v -> 'id') is distinct from 'string'
+        or jsonb_typeof(s.v -> 'accepting') is distinct from 'boolean'
+        or jsonb_typeof(coalesce(s.v -> 'new', 'false')) <> 'boolean'
+    )
+    or (select count(distinct s.v ->> 'id') from jsonb_array_elements(admin_save_themes.rows) s(v))
+      <> jsonb_array_length(admin_save_themes.rows)
+    or (select count(distinct s.v ->> 'letter') from jsonb_array_elements(admin_save_themes.rows) s(v))
+      <> jsonb_array_length(admin_save_themes.rows)
+    or not exists (
+      select 1 from jsonb_array_elements(admin_save_themes.rows) s(v) where s.v -> 'accepting' = 'true'::jsonb
+    )
+  then
+    raise exception 'the sections are not valid' using errcode = '22023';
+  end if;
+
+  lock table public.themes in share row exclusive mode;
+  select max(t.updated_at) into current_at from public.themes t;
+  if current_at is distinct from admin_save_themes.base
+    -- A section added or deleted meanwhile: every section must be here, each new or not as the page saw it.
+    or exists (
+      select 1 from public.themes t
+      where not exists (select 1 from jsonb_array_elements(admin_save_themes.rows) s(v) where s.v ->> 'id' = t.id)
+    )
+    or exists (
+      select 1 from jsonb_array_elements(admin_save_themes.rows) s(v)
+      where coalesce((s.v ->> 'new')::boolean, false)
+        = exists (select 1 from public.themes t where t.id = s.v ->> 'id')
+    )
+  then
+    raise exception 'the sections were changed since they were opened' using errcode = '40001';
+  end if;
+
+  set constraints public.themes_letter_key deferred;
+  with saved as (
+    insert into public.themes as t (
+      id, label, label_en, description, letter, palette, position, accepting, updated_at, updated_by
+    )
+    select
+      s.v ->> 'id', btrim(s.v ->> 'label'), btrim(s.v ->> 'label_en'), nullif(btrim(s.v ->> 'description'), ''),
+      s.v ->> 'letter', s.v ->> 'palette', s.i::int, (s.v ->> 'accepting')::boolean, now(), (select auth.uid())
+    from jsonb_array_elements(admin_save_themes.rows) with ordinality s(v, i)
+    on conflict (id) do update set
+      label = excluded.label, label_en = excluded.label_en, description = excluded.description,
+      letter = excluded.letter, palette = excluded.palette, position = excluded.position,
+      accepting = excluded.accepting, updated_at = excluded.updated_at, updated_by = excluded.updated_by
+    where (t.label, t.label_en, t.description, t.letter, t.palette, t.position, t.accepting)
+      is distinct from (excluded.label, excluded.label_en, excluded.description, excluded.letter, excluded.palette,
+        excluded.position, excluded.accepting)
+    returning t.id
+  )
+  select string_agg(saved.id, ',' order by saved.id) into changed from saved;
+  set constraints public.themes_letter_key immediate;
+
+  if changed is not null then
+    insert into public.audit_log (actor_id, action, note)
+    values ((select auth.uid()), 'save_themes', left(changed, 300));
+  end if;
+  return (select max(t.updated_at) from public.themes t);
+end
+$$;
+revoke all on function public.admin_save_themes(jsonb, timestamptz) from public;
+grant execute on function public.admin_save_themes(jsonb, timestamptz) to authenticated;
+
+-- Moves every work of a section, and students' edits of works, to another section, by an admin; before deleting it,
+-- or to merge two. P0002 if either section does not exist. Returns how many works moved.
+create or replace function public.admin_move_theme_works(from_id text, to_id text) returns int
+language plpgsql security definer set search_path = '' as $$
+declare
+  moved int;
+begin
+  if not public.is_admin() then
+    raise exception 'only an admin can move works between sections' using errcode = '42501';
+  end if;
+  if from_id = to_id then
+    raise exception 'a section cannot move its works to itself' using errcode = '22023';
+  end if;
+  if (select count(*) from public.themes t where t.id in (from_id, to_id)) <> 2 then
+    raise exception 'no such section' using errcode = 'P0002';
+  end if;
+
+  update public.artworks a set theme = to_id where a.theme = from_id;
+  get diagnostics moved = row_count;
+  update public.artwork_edits e set theme = to_id where e.theme = from_id;
+
+  insert into public.audit_log (actor_id, action, note)
+  values ((select auth.uid()), 'move_theme_works', format('%s -> %s (%s)', from_id, to_id, moved));
+  return moved;
+end
+$$;
+revoke all on function public.admin_move_theme_works(text, text) from public;
+grant execute on function public.admin_move_theme_works(text, text) to authenticated;
+
+-- Deletes an empty section, by an admin. A section with works, or students' edits (waiting, or refused and kept), is
+-- refused (23503, as the foreign key would, also when a student posts into it meanwhile); so is the only section, or
+-- the only one taking new works (P0001). P0002 if it does not exist.
+create or replace function public.admin_delete_theme(theme_id text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_admin() then
+    raise exception 'only an admin can delete a section' using errcode = '42501';
+  end if;
+
+  lock table public.themes in share row exclusive mode;
+  if not exists (select 1 from public.themes t where t.id = theme_id) then
+    raise exception 'no such section' using errcode = 'P0002';
+  end if;
+  if exists (select 1 from public.artworks a where a.theme = theme_id)
+    or exists (select 1 from public.artwork_edits e where e.theme = theme_id)
+  then
+    raise exception 'the section still has works' using errcode = '23503';
+  end if;
+  if not exists (select 1 from public.themes t where t.id <> theme_id and t.accepting) then
+    raise exception 'the last section taking new works cannot be deleted' using errcode = 'P0001';
+  end if;
+
+  delete from public.themes t where t.id = theme_id;
+  insert into public.audit_log (actor_id, action, note) values ((select auth.uid()), 'delete_theme', theme_id);
+end
+$$;
+revoke all on function public.admin_delete_theme(text) from public;
+grant execute on function public.admin_delete_theme(text) to authenticated;

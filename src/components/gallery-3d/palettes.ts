@@ -101,6 +101,14 @@ export const PALETTES: Record<string, RoomPalette> = {
   },
 };
 
+/** The palettes a section may take, as /admin/themes names them (all but the hall's). */
+export const SECTION_PALETTES: { name: string; label: string }[] = [
+  { name: "co-dien", label: "Cổ điển (đỏ rượu, gỗ tối)" },
+  { name: "pastel", label: "Pastel (hồng nhạt, gỗ sáng)" },
+  { name: "game-toi", label: "Phòng tối (ánh tím)" },
+  { name: "trang-den", label: "Trắng đen (như trang truyện)" },
+];
+
 /** For a section whose palette name is not above. */
 export const DEFAULT_PALETTE = "co-dien";
 

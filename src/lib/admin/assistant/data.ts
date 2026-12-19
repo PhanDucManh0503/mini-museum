@@ -170,6 +170,10 @@ const GUIDE: DataSection = {
       "super_admin cấp hoặc thu quyền admin.",
     "Trang Tour (/admin/tour): thêm, bớt điểm dừng, kéo thả hoặc bấm lên, xuống để đổi thứ tự, sửa lời dẫn, rồi " +
       "bấm Lưu. Thứ tự tour cũng là số trên nhãn in và thứ tự tranh trong phòng 3D: đổi thì in lại nhãn.",
+    "Trang Khu trưng bày (/admin/themes): thêm khu; sửa tên, mô tả, chữ cái mã phòng 3D, màu phòng, thứ tự; bỏ " +
+      "chọn \"Nhận tranh mới\" để học sinh không chọn khu đó cho tranh mới (tranh cũ vẫn trưng bày); rồi bấm Lưu. " +
+      "Chuyển hết tranh của một khu sang khu khác; chỉ xoá được khu không còn tranh. Đổi chữ cái hay chuyển tranh " +
+      "thì mã phòng 3D đổi: in lại nhãn.",
     "Trợ lý (/admin/assistant) chỉ đọc số liệu; nó không duyệt, sửa, xoá hay đổi quyền được.",
   ],
 };

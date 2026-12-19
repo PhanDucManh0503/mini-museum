@@ -9,6 +9,7 @@ import {
   ExternalLink,
   Flag,
   Images,
+  LayoutGrid,
   Landmark,
   LayoutDashboard,
   QrCode,
@@ -35,6 +36,7 @@ const GROUPS: { title: string | null; items: Item[] }[] = [
     title: "Triển lãm",
     items: [
       { href: "/admin/artworks", label: "Tranh", icon: Images },
+      { href: "/admin/themes", label: "Khu trưng bày", icon: LayoutGrid },
       { href: "/admin/tour", label: "Tour", icon: Route },
       { href: "/admin/narration", label: "Thuyết minh", icon: AudioLines },
       { href: "/admin/labels", label: "In nhãn", icon: QrCode },

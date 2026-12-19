@@ -39,6 +39,34 @@ begin
   return n;
 end $$;
 
+-- `stmt` must fail with SQLSTATE `code` (a function's own refusal, a check, a stale save); anything else fails.
+create function test.fails(stmt text, code text, what text) returns void language plpgsql as $$
+declare ran boolean := false;
+begin
+  begin
+    execute stmt;
+    ran := true;
+  exception when others then
+    if sqlstate <> code then
+      raise exception 'FAIL: % (got % "%", expected %)', what, sqlstate, sqlerrm, code;
+    end if;
+  end;
+  if ran then raise exception 'FAIL: % was allowed', what; end if;
+end $$;
+
+-- The sections as /admin/themes sends them to admin_save_themes(), in their order: change them with jsonb_set.
+create function test.section_rows() returns jsonb language sql as $$
+  select jsonb_agg(jsonb_build_object('id', t.id, 'label', t.label, 'label_en', t.label_en,
+    'description', t.description, 'letter', t.letter, 'palette', t.palette, 'accepting', t.accepting)
+    order by t.position, t.id)
+  from public.themes t
+$$;
+
+-- The newest change to the sections: admin_save_themes()'s `base`.
+create function test.sections_base() returns text language sql as $$
+  select quote_literal(max(t.updated_at)) from public.themes t
+$$;
+
 grant execute on all functions in schema test to anon, authenticated, service_role;
 
 -- ─── people and works ───────────────────────────────────────────────────────────────────────────────────
@@ -235,6 +263,10 @@ select test.refused($$select public.admin_save_tour('main', 'x', null, null, nul
 select test.refused($$select public.admin_save_narration('two003', 'x', null, null)$$,
   'a student changes a narration');
 select test.refused($$select public.admin_resolve_reports('two003')$$, 'a student closes reports');
+select test.refused(format('select public.admin_save_themes(%L, %s)', test.section_rows(), test.sections_base()),
+  'a student changes the sections');
+select test.refused($$select public.admin_move_theme_works('game', 'anime')$$, 'a student moves a section''s works');
+select test.refused($$select public.admin_delete_theme('chan-dung')$$, 'a student deletes a section');
 
 -- Asking to take down a work is the owner's alone.
 do $$
@@ -370,6 +402,78 @@ select test.eq((select process_steps from public.artworks where code = 'two003')
   'a new picture leaves out the drawing-process photos aligned onto the old one');
 select test.eq((select count(*) from public.audit_log where action = 'approve_edit'), 1,
   'accepting an edit is in the audit log');
+
+-- Sections (DB.11): one save renames a section, swaps two letters, adds a section and puts it first.
+select public.admin_save_themes(
+  jsonb_build_array(jsonb_build_object('id', 'danh-nhan', 'label', ' Danh nhân ', 'label_en', 'Famous people',
+    'letter', 'D', 'palette', 'co-dien', 'accepting', true, 'new', true))
+  || jsonb_set(jsonb_set(jsonb_set(test.section_rows(), '{0,label}', '"Anime Nhật"'),
+    '{1,letter}', '"G"'), '{2,letter}', '"M"'),
+  (select max(updated_at) from public.themes));
+select test.yes((select string_agg(id || ':' || letter || ':' || position, ' ' order by position) from public.themes)
+  = 'danh-nhan:D:1 anime:A:2 manga:G:3 game:M:4 chan-dung:C:5', 'an admin adds, reorders and swaps letters');
+select test.yes((select label = 'Danh nhân' from public.themes where id = 'danh-nhan'), 'a saved name is trimmed');
+reset role;
+select test.yes((select updated_by = '00000000-0000-0000-0000-0000000000aa' from public.themes where id = 'danh-nhan'),
+  'who saved a section is kept');
+set role authenticated;
+select test.yes((select note = 'anime,chan-dung,danh-nhan,game,manga' from public.audit_log
+  where action = 'save_themes'), 'saving the sections is in the audit log, with the sections it changed');
+select test.fails(format('select public.admin_save_themes(%L, %L)', test.section_rows(), '2026-01-01 00:00:00+00'),
+  '40001', 'saving on top of an old list');
+select test.fails(format('select public.admin_save_themes(%L, %s)', test.section_rows() - 0, test.sections_base()),
+  '40001', 'saving a list without a section someone added meanwhile');
+select test.fails(format('select public.admin_save_themes(%L, %s)',
+  jsonb_set(test.section_rows(), '{0,new}', 'true'), test.sections_base()),
+  '40001', 'adding a section that someone added meanwhile');
+select test.fails(format('select public.admin_save_themes(%L, %s)',
+  (select jsonb_agg(jsonb_set(r, '{accepting}', 'false')) from jsonb_array_elements(test.section_rows()) r),
+  test.sections_base()), '22023', 'closing every section to new works');
+select test.fails(format('select public.admin_save_themes(%L, %s)',
+  jsonb_set(test.section_rows(), '{1,letter}', '"D"'), test.sections_base()), '22023', 'two sections, one letter');
+select test.fails(format('select public.admin_save_themes(%L, %s)',
+  jsonb_set(test.section_rows(), '{1,palette}', '"Không hợp lệ"'), test.sections_base()),
+  '23514', 'a palette name the table refuses');
+select test.eq((select count(*) from public.audit_log where action = 'save_themes'), 1,
+  'a refused save writes nothing');
+
+-- Moving a section's works, edits waiting included, then back.
+select count(*) as game_works from public.artworks where theme = 'game' \gset
+select test.yes(:game_works > 0, 'the section to move has works');
+select test.eq(public.admin_move_theme_works('game', 'danh-nhan'), :game_works, 'an admin moves a section''s works');
+select test.eq((select count(*) from public.artworks where theme = 'game')
+  + (select count(*) from public.artwork_edits where theme = 'game'), 0, 'nothing is left in the old section');
+select test.yes((select note = format('game -> danh-nhan (%s)', :game_works) from public.audit_log
+  where action = 'move_theme_works'),
+  'moving works is in the audit log');
+select test.fails($$select public.admin_move_theme_works('game', 'khong-co')$$, 'P0002',
+  'moving works to a section that does not exist');
+select public.admin_move_theme_works('danh-nhan', 'game');
+
+-- Deleting: only an empty section, never the last one taking new works.
+select test.fails($$select public.admin_delete_theme('game')$$, '23503', 'deleting a section with works');
+select test.fails($$select public.admin_delete_theme('khong-co')$$, 'P0002', 'deleting a section that does not exist');
+select public.admin_delete_theme('danh-nhan');
+select test.eq((select count(*) from public.themes), 4, 'an admin deletes an empty section');
+select test.yes((select note = 'danh-nhan' from public.audit_log where action = 'delete_theme'),
+  'deleting a section is in the audit log');
+select public.admin_save_themes(
+  (select jsonb_agg(jsonb_set(r, '{accepting}', to_jsonb(r ->> 'id' = 'chan-dung')))
+    from jsonb_array_elements(test.section_rows()) r),
+  (select max(updated_at) from public.themes));
+select test.fails($$select public.admin_delete_theme('chan-dung')$$, 'P0001',
+  'deleting the only section taking new works');
+
+-- Back as schema.sql made them, for the tests after this file (rerun.sql).
+select public.admin_save_themes(
+  (select jsonb_agg(jsonb_set(jsonb_set(jsonb_set(r, '{accepting}', 'true'), '{letter}',
+    to_jsonb(case r ->> 'id' when 'manga' then 'M' when 'game' then 'G' else r ->> 'letter' end)), '{label}',
+    to_jsonb(case r ->> 'id' when 'anime' then 'Anime' else r ->> 'label' end))
+    order by case r ->> 'id' when 'anime' then 1 when 'manga' then 2 when 'game' then 3 else 4 end)
+    from jsonb_array_elements(test.section_rows()) r),
+  (select max(updated_at) from public.themes));
+select test.yes((select string_agg(id || ':' || letter || ':' || accepting, ' ' order by position) from public.themes)
+  = 'anime:A:true manga:M:true game:G:true chan-dung:C:true', 'the sections are as they started');
 reset role;
 set role anon;
 select set_config('test.uid', '', false);
