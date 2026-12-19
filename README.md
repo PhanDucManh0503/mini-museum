@@ -82,7 +82,8 @@ src/app/                  Trang (App Router)
   admin/                  Quản trị (chỉ admin), khung riêng có thanh bên: admin là trang Tổng quan (việc cần làm,
                           số liệu, biểu đồ); admin/review duyệt tranh và bản sửa; admin/artworks tranh đã đăng,
                           admin/reports báo cáo của người xem, admin/accounts tài khoản,
-                          admin/tour sửa tour, admin/narration thuyết minh, admin/labels in nhãn có mã QR,
+                          admin/themes khu trưng bày, admin/tour sửa tour, admin/narration thuyết minh,
+                          admin/labels in nhãn có mã QR,
                           admin/assistant trợ lý hỏi đáp; admin/dashboard phần dùng chung của dashboard (thẻ số,
                           biểu đồ, bảng sắp xếp được, chú thích khi rê chuột)
   api/artworks/[code]/qr  Ảnh mã QR của một bức tranh
@@ -105,6 +106,7 @@ src/lib/admin/            Quản trị: access.ts kiểm quyền, format.ts các
   review/                 Duyệt tranh, AI gắn cờ (actions, form, apply, read: docs/ARCHITECTURE.md)
   works/ accounts/ tour/  Tranh đã đăng, tài khoản, tour (cùng bốn file như trên)
   narration/              Thuyết minh từng tranh: lời và file ghi âm (cùng bốn file như trên)
+  themes/                 Khu trưng bày: lưu cả danh sách, chuyển tranh, xoá khu trống (cùng bốn file như trên)
   pictures/               Tạo ảnh công khai từ ảnh gốc khi duyệt hoặc hiện lại tranh
   stats/                  Số liệu dashboard, việc cần làm, ngưỡng tô màu, file Excel, tóm tắt bằng lời
   assistant/              Số liệu trợ lý hỏi đáp được đọc, kiểm tra câu trả lời của AI

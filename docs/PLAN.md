@@ -26,7 +26,7 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
 | Giai đoạn | Nội dung | Trạng thái |
 |---|---|---|
 | 1 | Website triển lãm, mã QR, tour | Gần xong: 37 tranh, tour, nhãn QR, tiếng Anh, bộ màu mới; đã deploy (P1.9). Còn tên người vẽ và giấy đồng ý (D3), giáo viên duyệt tour (P1.2), thuyết minh lịch sử (D4, P1.3), thử link và QR thật (P1.4, P1.5) |
-| DB | Cơ sở dữ liệu Supabase | Gần xong: 10 bảng, RLS, 3 kho ảnh, keep-alive, dọn tranh bỏ dở; schema tự lên project thật (DB.10); 37 tranh đã chép vào project thật (DB.6 bước 1); sao lưu mỗi đêm cả dữ liệu lẫn file trong Storage (DB.7, M13); lịch keep-alive chạy thật (DB.8, M7). Trang chỉ đọc Supabase (DB.5). Còn `import:drive` ghi thẳng vào Supabase (DB.6 bước 2), thử khôi phục bản sao lưu (DB.7, M6), khu do admin quản lý (DB.11) |
+| DB | Cơ sở dữ liệu Supabase | Gần xong: 10 bảng, RLS, 3 kho ảnh, keep-alive, dọn tranh bỏ dở; schema tự lên project thật (DB.10); 37 tranh đã chép vào project thật (DB.6 bước 1); sao lưu mỗi đêm cả dữ liệu lẫn file trong Storage (DB.7, M13); lịch keep-alive chạy thật (DB.8, M7). Trang chỉ đọc Supabase (DB.5). Còn `import:drive` ghi thẳng vào Supabase (DB.6 bước 2), thử khôi phục bản sao lưu (DB.7, M6) |
 | 2 | Tài khoản học sinh, đăng tranh chờ duyệt | Gần xong: đăng nhập, hồ sơ, đăng/sửa tranh (cả tranh đã duyệt, P2.11), căn ảnh, xin gỡ, báo cáo; tài khoản bị xoá lúc đang đăng nhập thoát được khỏi `/welcome`. Còn duyệt bản quy định và bước đồng ý lại khi quy định đổi (P2.2) |
 | 3 | Khu quản trị | Xong: duyệt, tranh đã đăng, tài khoản, tour, thuyết minh, báo cáo, thống kê, trợ lý; test e2e admin duyệt và ẩn tranh (P3.10); khu admin có khung và đường dẫn riêng (P3.11); giáo viên xin quyền, mỗi vai trò vào đúng chỗ (P3.12); máy chủ ở Singapore, dashboard theo tab, danh sách có phân trang (P3.13). Mạnh đã review và thử trên bản thật (M14, 18/12/2026) |
 | 4 | Tích hợp AI | Xong phần chính: kiểm tranh, gợi ý khi đăng, sửa lời giới thiệu, dịch, giọng đọc, trợ lý. Còn tranh tương tự (P4.8, chưa quyết làm) |
@@ -421,7 +421,7 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Lưu ý: Vercel deploy cùng lúc nên có thể có một hai phút code mới chạy trên schema cũ. Đổi tên hay xoá cột thì làm
     hai bước (thêm cái mới, deploy, rồi mới bỏ cái cũ).
 
-- [ ] **DB.11** · _nhantrnh_ · **Khu trưng bày do admin quản lý:** danh sách khu (anime, manga, game, chân dung) đang
+- [x] **DB.11** · _nhantrnh_ · **Khu trưng bày do admin quản lý:** danh sách khu (anime, manga, game, chân dung) đang
   viết cứng trong code; nhóm còn bàn danh sách mới (có thể thêm danh nhân, fanart, original character). Admin thêm, sửa,
   xếp, ngừng nhận, chuyển tranh, xoá khu trên web, không sửa code. Ba bước, mỗi bước một PR, bước sau chỉ merge khi
   schema của bước trước đã lên project thật:
@@ -433,6 +433,10 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     danh sách. Đăng tranh chỉ chọn được khu đang nhận; học sinh sửa tranh giữ được khu cũ đã đóng; admin chọn mọi khu.
     Thứ tự phòng 3D vẫn theo tour. Gợi ý AI đổi sang mô tả tiếng Việt của khu: cần chạy lại `npm run ai:eval` (P4.4).
   - Bước 3: trang `/admin/themes` và các hàm ghi (lưu cả danh sách, chuyển tranh sang khu khác, xoá khu trống).
+    Đã làm (19/12/2026): sửa tên Việt/Anh, mô tả, chữ cái, bộ màu (xem trước màu), nhận tranh hay không, thứ tự; thêm
+    khu (id, chữ cái tự sinh từ tên); lưu một lần, có người khác lưu trước thì báo tải lại. Chuyển tranh và xoá khu
+    trống làm ngay sau khi xác nhận. Ba hàm `admin_save_themes`, `admin_move_theme_works`, `admin_delete_theme` ghi
+    `audit_log` ([DATABASE.md](DATABASE.md#khu-trưng-bày-db11)); e2e `sections`.
 ---
 
 ## Giai đoạn 2: Tài khoản học sinh, đăng tranh chờ duyệt
