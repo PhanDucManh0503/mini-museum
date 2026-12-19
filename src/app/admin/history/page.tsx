@@ -36,7 +36,13 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
         học sinh tự làm với tranh của mình, mới nhất trước. Không sửa hay xoá được dòng nào ở đây.
       </p>
 
-      <form method="get" className="mt-6 grid gap-3 rounded-2xl border border-ink/10 p-4 sm:grid-cols-4">
+      {/* Keyed by the filters: following a link to other filters (an admin's name) keeps this page, and the fields
+          would keep their old values, since defaultValue only applies when they are first drawn. */}
+      <form
+        key={JSON.stringify(query)}
+        method="get"
+        className="mt-6 grid gap-3 rounded-2xl border border-ink/10 p-4 sm:grid-cols-4"
+      >
         <label className="block text-sm">
           Loại việc
           <select name="nhom" defaultValue={query.group ?? ""} className={FIELD}>
