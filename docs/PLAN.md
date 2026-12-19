@@ -21,37 +21,38 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
 3. Cần một hàm mà việc khác đang làm: thống nhất tên hàm và kiểu dữ liệu trước, tạm dùng dữ liệu mẫu, không ngồi chờ.
 4. Họp nhanh mỗi tuần (15 phút): xong gì, kẹt gì, tuần tới nhận việc nào; cập nhật file này.
 
-**Tiến độ chung** (15/12/2026, cập nhật tối)
+**Tiến độ chung** (19/12/2026)
 
 | Giai đoạn | Nội dung | Trạng thái |
 |---|---|---|
 | 1 | Website triển lãm, mã QR, tour | Gần xong: 37 tranh, tour, nhãn QR, tiếng Anh, bộ màu mới; đã deploy (P1.9). Còn tên người vẽ và giấy đồng ý (D3), giáo viên duyệt tour (P1.2), thuyết minh lịch sử (D4, P1.3), thử link và QR thật (P1.4, P1.5) |
-| DB | Cơ sở dữ liệu Supabase | Gần xong: 8 bảng, RLS, 3 kho ảnh, keep-alive, dọn tranh bỏ dở; schema tự lên project thật (DB.10); 37 tranh đã chép vào project thật (DB.6 bước 1); sao lưu mỗi đêm đã chạy (DB.7). Trang chỉ đọc Supabase (DB.5). Còn `import:drive` ghi thẳng vào Supabase (DB.6 bước 2), thử khôi phục bản sao lưu (DB.7), xem lịch keep-alive chạy thật (DB.8) |
-| 2 | Tài khoản học sinh, đăng tranh chờ duyệt | Gần xong: đăng nhập, hồ sơ, đăng/sửa tranh (cả tranh đã duyệt, P2.11), căn ảnh, xin gỡ, báo cáo. Còn duyệt bản quy định (P2.2) |
-| 3 | Khu quản trị | Xong: duyệt, tranh đã đăng, tài khoản, tour, thuyết minh, báo cáo, thống kê, trợ lý; test e2e admin duyệt và ẩn tranh (P3.10); khu admin có khung và đường dẫn riêng (P3.11); giáo viên xin quyền, mỗi vai trò vào đúng chỗ (P3.12); máy chủ ở Singapore, dashboard theo tab, danh sách có phân trang (P3.13). Còn Mạnh review và thử trên bản thật (M14) |
+| DB | Cơ sở dữ liệu Supabase | Gần xong: 8 bảng, RLS, 3 kho ảnh, keep-alive, dọn tranh bỏ dở; schema tự lên project thật (DB.10); 37 tranh đã chép vào project thật (DB.6 bước 1); sao lưu mỗi đêm cả dữ liệu lẫn file trong Storage (DB.7, M13); lịch keep-alive chạy thật (DB.8, M7). Trang chỉ đọc Supabase (DB.5). Còn `import:drive` ghi thẳng vào Supabase (DB.6 bước 2), thử khôi phục bản sao lưu (DB.7, M6) |
+| 2 | Tài khoản học sinh, đăng tranh chờ duyệt | Gần xong: đăng nhập, hồ sơ, đăng/sửa tranh (cả tranh đã duyệt, P2.11), căn ảnh, xin gỡ, báo cáo; tài khoản bị xoá lúc đang đăng nhập thoát được khỏi `/welcome`. Còn duyệt bản quy định và bước đồng ý lại khi quy định đổi (P2.2) |
+| 3 | Khu quản trị | Xong: duyệt, tranh đã đăng, tài khoản, tour, thuyết minh, báo cáo, thống kê, trợ lý; test e2e admin duyệt và ẩn tranh (P3.10); khu admin có khung và đường dẫn riêng (P3.11); giáo viên xin quyền, mỗi vai trò vào đúng chỗ (P3.12); máy chủ ở Singapore, dashboard theo tab, danh sách có phân trang (P3.13). Mạnh đã review và thử trên bản thật (M14, 18/12/2026) |
 | 4 | Tích hợp AI | Xong phần chính: kiểm tranh, gợi ý khi đăng, sửa lời giới thiệu, dịch, giọng đọc, trợ lý. Còn tranh tương tự (P4.8, chưa quyết làm) |
 | 5 | Thử nghiệm với học sinh | Chưa bắt đầu: đã deploy; còn thử các luồng cần đăng nhập trên bản thật ([việc của Mạnh](#việc-của-mạnh)) và bản quy định đã duyệt (P2.2) |
 | 3D | Phòng tranh 3D | Xong bản dùng được: sảnh và 4 khu, tham quan nhiều người (3D.12), tour nhóm chỉ giáo viên dẫn (3D.13). Học sinh tự thu âm giới thiệu tranh (3D.7). Còn đo và thử trên điện thoại thật (3D.1, 3D.2, cả lớp cùng lúc) |
 | QV | Quá trình vẽ | Đã có trong triển lãm (1 tranh) và trong form đăng tranh: học sinh thêm tới 5 ảnh, tự căn khớp, lưu và lên triển lãm khi duyệt (QV.3, QV.4, QV.6). Admin xem các bước khi duyệt (QV.5). Còn thử trên điện thoại thật (QV.7) |
 
-**Còn lại** (15/12/2026). Chi tiết ở từng mục bên dưới.
+**Còn lại** (19/12/2026). Chi tiết ở từng mục bên dưới.
 
-- **Đã xong trên bản thật (14–15/12/2026):** deploy https://trien-lam-tranh-thcs.vercel.app (gồm commit của người
-  khác); `schema.sql` tự lên project thật (DB.10); 37 tranh chép vào Supabase, ảnh lấy từ kho Supabase (DB.6 bước 1);
-  sao lưu mỗi đêm chạy được (DB.7). Đã thử không cần đăng nhập: các trang chính, mã sai trả 404, quá trình vẽ, phòng 3D
-  hai người cùng xem (realtime), nút EN, `/account` và `/admin` chuyển sang đăng nhập Google.
-- **Việc của Mạnh:** [danh sách bên dưới](#việc-của-mạnh): thử các luồng cần đăng nhập (M3–M5), khôi phục sao lưu
-  (M6), lịch cron (M7), sao lưu ảnh trong Storage (M13), review PR #14–#17 (M14), kịch bản thử và phiếu góp ý cho lớp
-  thử nghiệm (M15). M1 (kiểm tra bắt buộc cho `main`) và M2 đã xong.
+- **Đã xong trên bản thật (14–19/12/2026):** deploy https://trien-lam-tranh-thcs.vercel.app, giờ tự deploy mỗi commit
+  lên `main` ([DEPLOY-VERCEL.md](DEPLOY-VERCEL.md)); `schema.sql` tự lên project thật (DB.10); 37 tranh chép vào
+  Supabase, ảnh lấy từ kho Supabase (DB.6 bước 1); sao lưu mỗi đêm chạy được (DB.7). Đã thử không cần đăng nhập: các
+  trang chính, mã sai trả 404, quá trình vẽ, phòng 3D hai người cùng xem (realtime), nút EN, `/account` và `/admin`
+  chuyển sang đăng nhập Google. Sao lưu file trong Storage (M13), lịch cron trả 200 (M7); Mạnh thử luồng tài khoản, xin
+  quyền giáo viên và dashboard (M14); trang quy định nói về bản sao lưu (19/12/2026).
+- **Việc của Mạnh:** [danh sách bên dưới](#việc-của-mạnh): thử các luồng cần đăng nhập (M3–M5), khôi phục sao lưu cả
+  dữ liệu lẫn file (M6, M13), link và QR thật (M8), điện thoại thật (M9), chi phí (M11), `import:drive` ghi thẳng vào
+  Supabase (M12), kịch bản thử và phiếu góp ý cho lớp thử nghiệm (M15). M1, M2, M7, M14 đã xong.
 - **Cần giáo viên, nhà trường:** tên người vẽ và giấy đồng ý của phụ huynh (D3, D5); ai duyệt thuyết minh lịch sử (D4,
   rồi P1.3); duyệt tour (P1.2) và bản quy định (P2.2); Gmail giữ vai trò `super_admin` và email liên hệ
   (`CONTACT_EMAIL`, P2.2).
 - **Thử bằng tay:** dán link vào Zalo, Facebook (P1.4); in nhãn A4 và quét QR (P1.5); điện thoại thật cho trang web,
   phòng 3D, căn ảnh, thu âm (P1.10, 3D.2, QV.7); tham quan và tour nhóm với cả lớp cùng lúc (3D.12, 3D.13).
-- **Việc code còn mở:** `import:drive` ghi thẳng vào Supabase (DB.6 bước 2; giao Mạnh, M12); sao lưu ảnh trong
-  Storage (DB.7; giao Mạnh, M13); đổi ảnh quá
-  trình vẽ và bản thu âm của tranh đang trưng bày (QV.3, 3D.7; nên chờ lớp thử nghiệm xem có cần không); tranh tương tự
-  (P4.8, chưa quyết làm).
+- **Việc code còn mở:** `import:drive` ghi thẳng vào Supabase (DB.6 bước 2; giao Mạnh, M12); hỏi đồng ý lại khi
+  `RULES_VERSION` đổi (P2.2, phải có trước khi quy định thôi là bản nháp); đổi ảnh quá trình vẽ và bản thu âm của
+  tranh đang trưng bày (QV.3, 3D.7; nên chờ lớp thử nghiệm xem có cần không); tranh tương tự (P4.8, chưa quyết làm).
 - **Sau đó:** thử nghiệm với một lớp (P5).
 
 ### Việc của Mạnh
