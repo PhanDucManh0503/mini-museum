@@ -11,7 +11,9 @@
       "description": "Nhân vật trong phim hoạt hình anime, vẽ theo phong cách anime.",
       "letter": "A",
       "palette": "pastel",
-      "accepting": true
+      "accepting": true,
+      "intro": "Những nhân vật anime quen thuộc, vẽ bằng bút chì, màu nước hay trên máy tính, với đôi mắt to và màu sắc tươi sáng của phim hoạt hình Nhật Bản.",
+      "introEn": "Familiar anime characters in pencil, watercolour or digital, with the big eyes and bright colours of Japanese animation."
     },
     {
       "id": "manga",
@@ -29,7 +31,9 @@
       "description": "Nhân vật trong trò chơi điện tử (vd. Genshin Impact, Honkai: Star Rail, Zenless Zone Zero).",
       "letter": "G",
       "palette": "game-toi",
-      "accepting": true
+      "accepting": true,
+      "intro": "Nhân vật trong những trò chơi các bạn yêu thích, từ Genshin Impact tới Honkai: Star Rail. Mỗi bức tranh là một nhân vật được vẽ lại bằng nét riêng của người vẽ.",
+      "introEn": "Characters from the games students love, from Genshin Impact to Honkai: Star Rail. Each drawing retells a character in its artist's own hand."
     },
     {
       "id": "chan-dung",

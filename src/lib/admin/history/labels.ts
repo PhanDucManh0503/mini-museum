@@ -48,8 +48,12 @@ export const ACTION_GROUPS = [
       save_tour: "Lưu tour",
       save_narration: "Lưu thuyết minh",
       save_themes: "Lưu các khu",
-      move_theme_works: "Chuyển tranh sang khu khác",
+      save_theme: "Sửa một khu",
+      move_theme_works: "Chuyển hết tranh của khu",
+      move_work: "Chuyển tranh sang khu khác",
       delete_theme: "Xoá khu",
+      save_palette: "Lưu bộ màu",
+      delete_palette: "Xoá bộ màu",
     },
   },
   {

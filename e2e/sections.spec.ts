@@ -2,19 +2,32 @@ import { expect, test, type Page } from "@playwright/test";
 import { works } from "./support";
 import { secretClient, signedInAccount } from "./supabase";
 
-// Admins manage the exhibition's sections (DB.11): a new section is at once a choice in the posting form; its works
-// move to another section; an empty section is deleted. Runs only against a local Supabase (E2E_SUPABASE=1, started
-// by CI's "Posting and reviewing with Supabase" job): never the hosted project.
+// Admins manage the exhibition's sections (DB.11, DB.12): a new section is at once a choice in the posting form; on its
+// own page it gets an introduction and one of its works as its picture; one work moves to another section, picked
+// from its list; a palette made from three colours becomes its room's; then its works move to another section and the
+// empty section is deleted. Runs only against a local Supabase (E2E_SUPABASE=1, started by CI's "Posting and
+// reviewing with Supabase" job): never the hosted project.
 
-/** The test's section and work, removed afterwards even if the test stops halfway. */
-let made: { label: string; work?: string } | undefined;
+/** The test's section, works and palette, removed afterwards even if the test stops halfway. */
+let made: { label: string; works: string[]; palette?: string } | undefined;
 test.afterEach(async () => {
   if (!made) return;
   const db = secretClient();
-  if (made.work) await db.from("artworks").delete().eq("code", made.work);
+  if (made.works.length) await db.from("artworks").delete().in("code", made.works);
   await db.from("themes").delete().eq("label", made.label);
+  if (made.palette) await db.from("palettes").delete().eq("label", made.palette);
   made = undefined;
 });
+
+const random = () => Math.random().toString(36).replace(/[^a-z]/g, "").slice(0, 8);
+
+/** A work code neither the sample nor an earlier run has. */
+function newCode(): string {
+  let code: string;
+  do code = `s${Math.random().toString(36).slice(2, 7).padEnd(5, "0")}`;
+  while (works.some((w) => w.code === code));
+  return code;
+}
 
 /**
  * Adds a section named `label` on /admin/themes and saves. The phone run of this test may save its own section at
@@ -36,15 +49,15 @@ async function addSection(page: Page, label: string) {
   }
 }
 
-test("an admin adds a section, which students can pick; moves its works to another, then deletes it", async ({
+test("an admin adds a section, gives it a picture, moves its works, makes it a palette, then deletes it", async ({
   page,
   context,
   browser,
   baseURL,
 }) => {
   const db = secretClient();
-  const label = `Khu thử ${Math.random().toString(36).replace(/[^a-z]/g, "").slice(0, 8)}`;
-  made = { label };
+  const label = `Khu thử ${random()}`;
+  made = { label, works: [] };
   const admin = await signedInAccount(db, baseURL!, { role: "admin", displayName: "Cô Thử" });
   await context.addCookies(admin.cookies);
 
@@ -52,6 +65,7 @@ test("an admin adds a section, which students can pick; moves its works to anoth
   const section = await db.from("themes").select("id, letter, accepting").eq("label", label).single();
   if (section.error) throw section.error;
   expect(section.data).toMatchObject({ id: expect.stringMatching(/^khu-thu-/), accepting: true });
+  const id = section.data.id;
 
   // A student posting a work now finds it among the sections.
   const student = await browser.newContext();
@@ -61,31 +75,91 @@ test("an admin adds a section, which students can pick; moves its works to anoth
   await expect(form.getByText(label, { exact: true })).toBeVisible();
   await student.close();
 
-  // A work filed there, as a student's upload leaves it, moves to Anime.
-  let code: string;
-  do code = `s${Math.random().toString(36).slice(2, 7).padEnd(5, "0")}`;
-  while (works.some((w) => w.code === code));
-  const work = await db
-    .from("artworks")
-    .insert({ code, owner_id: admin.id, title: "Tranh chuyển khu", theme: section.data.id, status: "pending" });
-  if (work.error) throw work.error;
-  made.work = code;
+  // Two works filed there: one on show (it may be the section's picture), one waiting for review.
+  const [shownCode, pendingCode] = [newCode(), newCode()];
+  const inserted = await db.from("artworks").insert([
+    { code: shownCode, owner_id: admin.id, title: "Tranh làm ảnh khu", theme: id, status: "approved" },
+    { code: pendingCode, owner_id: admin.id, title: "Tranh chuyển một mình", theme: id, status: "pending" },
+  ]);
+  if (inserted.error) throw inserted.error;
+  made.works.push(shownCode, pendingCode);
 
-  await page.reload();
-  await page.getByLabel("Chuyển mọi tranh của khu").selectOption(section.data.id);
+  // A section that does not exist has no page.
+  expect((await page.goto("/admin/themes/khong-co-khu-nay"))?.status()).toBe(404);
+
+  // Its own page: an introduction, and the work on show as its picture.
+  await page.goto("/admin/themes");
+  await page.getByRole("link", { name: `Sửa khu ${label}` }).click();
+  await expect(page).toHaveURL(new RegExp(`/admin/themes/${id}$`));
+  const intro = `Phòng thử ${random()}: tranh của các bạn.`;
+  await page.getByLabel("Lời giới thiệu", { exact: true }).fill(intro);
+  await page.getByRole("button", { name: "Dùng tranh Tranh làm ảnh khu làm ảnh khu" }).click();
+  await page.getByRole("button", { name: "Lưu khu" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Đã lưu khu." })).toBeVisible();
+  const saved = await db.from("themes").select("intro, cover_code, cover_path").eq("id", id).single();
+  expect(saved.data).toEqual({ intro, cover_code: shownCode, cover_path: null });
+
+  // One work, picked from the list, moves to Anime.
+  await page.getByRole("checkbox", { name: "Chọn tranh Tranh chuyển một mình" }).check();
+  await page.getByLabel("Chuyển tranh đã chọn sang khu").selectOption("anime");
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Chuyển 1 tranh đã chọn" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Đã chuyển 1 tranh." })).toBeVisible();
+  await expect(page.getByRole("list", { name: `Tranh của khu ${label}` })).not.toContainText("Tranh chuyển một mình");
+  const movedOne = await db.from("artworks").select("theme").eq("code", pendingCode).single();
+  expect(movedOne.data?.theme).toBe("anime");
+
+  // A palette made from three colours, the other eight worked out from them.
+  const palette = `Bộ màu thử ${random()}`;
+  made.palette = palette;
+  await page.goto("/admin/themes");
+  await page.getByRole("button", { name: "Tạo bộ màu" }).click();
+  await page.getByLabel("Tên bộ màu").fill(palette);
+  await page.getByLabel("Màu tường", { exact: true }).fill("#f4efe6");
+  await page.getByLabel("Màu nhấn", { exact: true }).fill("#3a5f2b");
+  await page.getByLabel("Màu sàn", { exact: true }).fill("#8a6a4a");
+  await page.getByRole("button", { name: "Lưu bộ màu" }).click();
+  await expect(page.getByRole("status").filter({ hasText: `Đã lưu bộ màu “${palette}”.` })).toBeVisible();
+  const colours = await db
+    .from("palettes")
+    .select("id, builtin, wall, accent, floor, banner_text")
+    .eq("label", palette);
+  expect(colours.data).toEqual([
+    {
+      id: expect.stringMatching(/^bo-mau-thu-/),
+      builtin: false,
+      wall: "#f4efe6",
+      accent: "#3a5f2b",
+      floor: "#8a6a4a",
+      banner_text: expect.stringMatching(/^#[0-9a-f]{6}$/),
+    },
+  ]);
+
+  // ...and given to the section.
+  await page.goto(`/admin/themes/${id}`);
+  await page.getByRole("group", { name: "Màu phòng 3D" }).getByText(palette, { exact: true }).click();
+  await expect(page.getByRole("radio", { name: palette })).toBeChecked();
+  await page.getByRole("button", { name: "Lưu khu" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Đã lưu khu." })).toBeVisible();
+  const painted = await db.from("themes").select("palette").eq("id", id).single();
+  expect(painted.data?.palette).toBe(colours.data?.[0].id);
+
+  // Its last work moves to Anime with the whole-section move, which also clears its picture.
+  await page.goto("/admin/themes");
+  await page.getByLabel("Chuyển mọi tranh của khu").selectOption(id);
   await page.getByLabel("sang khu").selectOption("anime");
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Chuyển tranh" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Đã chuyển 1 tranh sang khu mới." })).toBeVisible();
-  const moved = await db.from("artworks").select("theme").eq("code", code).single();
+  const moved = await db.from("artworks").select("theme").eq("code", shownCode).single();
   expect(moved.data?.theme).toBe("anime");
 
   // Empty now: deleted.
-  await page.getByLabel("Xoá khu không còn tranh").selectOption(section.data.id);
+  await page.getByLabel("Xoá khu không còn tranh").selectOption(id);
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Xoá khu" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Đã xoá khu." })).toBeVisible();
   await expect(page.getByRole("list", { name: "Các khu, theo thứ tự" })).not.toContainText(label);
-  const left = await db.from("themes").select("id").eq("id", section.data.id);
+  const left = await db.from("themes").select("id").eq("id", id);
   expect(left.data).toEqual([]);
 });

@@ -26,10 +26,19 @@ export const SectionSchema = z.object({
   description: z.string().trim().max(300).optional(),
   /** Starts the 3D room codes ("G.2"). */
   letter: z.string().regex(/^[A-Z]$/),
-  /** A colour set of the 3D rooms (src/components/gallery-3d/palettes.ts); an unknown one gets the default. */
+  /** A colour set of the 3D rooms, by id (./palettes.ts, `palettes` table); an unknown one gets the default. */
   palette: z.string().min(1).max(30),
   /** Whether new works may be put here; a closed section's works stay on show. */
   accepting: z.boolean(),
+  /** What visitors read about the section (DB.12): its gallery page and its 3D room. */
+  intro: z.string().trim().min(1).max(500).optional(),
+  introEn: z.string().trim().min(1).max(500).optional(),
+  /**
+   * Its picture: one of its works on show (by code), or a picture uploaded for it (a path in the SECTION_BUCKET,
+   * ./buckets.ts), never both. With neither, pages take its first work.
+   */
+  coverCode: z.string().length(6).optional(),
+  coverPath: z.string().regex(/^[a-z0-9-]+\/[a-z0-9-]{1,64}\.webp$/).optional(),
 });
 export type Section = z.infer<typeof SectionSchema>;
 

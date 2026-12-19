@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, type RefObject } from "react";
 import { DoorOpen, Map as MapIcon, MapPin, X } from "lucide-react";
-import { paletteOf } from "@/components/gallery-3d/palettes";
 import type { Pose, RemotePose } from "@/components/gallery-3d/live-visitors";
 import { T } from "@/components/i18n/t";
 import { useLang, useT } from "@/components/i18n/use-lang";
+import type { Palette } from "@/lib/artworks/palettes";
 import { roomLabel, type GalleryLayout, type RoomId, type RoomLayout } from "@/lib/gallery-3d/layout";
+import { roomColours } from "@/lib/gallery-3d/room-colours";
 
 /**
  * Wayfinding for the 3D gallery, the way a museum does it: a printed-style plan of the whole exhibition (the hall
@@ -18,11 +19,14 @@ import { roomLabel, type GalleryLayout, type RoomId, type RoomLayout } from "@/l
 
 export function ExhibitionMap({
   layout,
+  palettes,
   current,
   onGo,
   onClose,
 }: {
   layout: GalleryLayout;
+  /** The colour sets read (repository.listPalettes()): each section's card wears its room's accent colour. */
+  palettes: readonly Palette[];
   current: RoomId;
   onGo: (id: RoomId) => void;
   onClose: () => void;
@@ -50,7 +54,7 @@ export function ExhibitionMap({
   const currentSection = current === "lobby" ? null : currentRoom?.section;
 
   const card = (room: RoomLayout, wall: "north" | "south") => {
-    const palette = paletteOf(room.palette);
+    const palette = roomColours(palettes, room.palette);
     const subs = layout.rooms.filter((r) => r.kind === "sub" && r.section === room.section);
     const here = room.section === currentSection;
     return (
@@ -193,6 +197,7 @@ const MINIMAP_ASPECT = 2;
  */
 export function Minimap({
   room,
+  palettes,
   poseRef,
   others,
   title,
@@ -200,6 +205,8 @@ export function Minimap({
   className = "",
 }: {
   room: RoomLayout;
+  /** The colour sets read: a doorway is drawn in the colour of the room behind it. */
+  palettes: readonly Palette[];
   poseRef: RefObject<Pose | null>;
   others?: RefObject<Map<string, RemotePose>>;
   title: string;
@@ -292,7 +299,7 @@ export function Minimap({
           <line
             key={`${door.wall}${door.along}${door.to}`}
             {...along(door.wall, door.along, door.width)}
-            stroke={paletteOf(door.palette).accent}
+            stroke={roomColours(palettes, door.palette).accent}
             strokeWidth={1.1}
           />
         ))}

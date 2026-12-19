@@ -5,3 +5,6 @@
 
 /** Commentary audio files (P3.7): narrations/{code}/{random}.{ext}. */
 export const NARRATION_BUCKET = "narrations";
+
+/** Pictures uploaded for a section (DB.12): sections/{section id}/{random}.webp. */
+export const SECTION_BUCKET = "sections";

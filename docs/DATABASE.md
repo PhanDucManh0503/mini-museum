@@ -38,19 +38,19 @@ Khôi phục vào một project trống: chạy `schema.sql` trước, rồi
 ```sh
 gpg -d backup.sql.gz.gpg | gunzip > backup.sql
 psql "<chuỗi Session pooler của project mới>" -v ON_ERROR_STOP=1 -c "set session_replication_role = replica" \
-  -c "delete from public.themes" -f backup.sql
+  -c "delete from public.themes" -c "delete from public.palettes" -f backup.sql
 ```
 
 `session_replication_role = replica` tắt trigger và khoá ngoại trong lúc chép, để thứ tự bảng không làm lỗi.
-`delete from public.themes` bỏ 4 khu `schema.sql` vừa tạo, vì bản sao lưu đã có danh sách khu (DB.11); không dùng
+Hai lệnh `delete` bỏ 4 khu và 10 bộ màu `schema.sql` vừa tạo, vì bản sao lưu đã có cả hai (DB.11, DB.12); không dùng
 `truncate … cascade`, lệnh này xoá theo cả `artworks`. Đã thử cả
 vòng (dump, mã hoá, giải mã, khôi phục vào database mới) trên Postgres tạm dựng từ `schema.sql`; còn thử một lần với
 project thật.
 
 ### File trong Storage (M13)
 
-Cùng workflow, job "Back up Storage files" tải mọi file của 3 kho (`originals`, `artworks`, `narrations`) bằng
-`scripts/backup-storage.mts`, nén, mã hoá gpg bằng cùng `BACKUP_PASSPHRASE`, lưu thành artifact
+Cùng workflow, job "Back up Storage files" tải mọi file của mọi kho (`originals`, `artworks`, `narrations`,
+`sections`) bằng `scripts/backup-storage.mts`, nén, mã hoá gpg bằng cùng `BACKUP_PASSPHRASE`, lưu thành artifact
 `supabase-storage-<ngày>`, giữ 30 ngày (khoảng 60 MB mỗi bản lúc 12/2026). Kho riêng có ảnh chưa duyệt và giọng học
 sinh nên cũng phải mã hoá.
 
@@ -248,9 +248,11 @@ Học sinh sửa tranh `approved` thì bản sửa chờ admin, tranh đang hi�
 
 - `themes`: mỗi khu một dòng: `id` (chữ thường, gạch nối, không được là `lobby`: id sảnh 3D), tên Việt và Anh,
   `description` (≤ 300 ký tự: cho học sinh chọn khu và gợi ý AI), `letter` (một chữ hoa, duy nhất: mã phòng 3D "G.2";
-  ràng buộc `deferrable` để một lần lưu đổi chéo chữ của hai khu được), `palette` (tên bộ màu phòng trong
-  `src/components/gallery-3d/palettes.ts`; tên lạ thì màu mặc định), `position` (thứ tự hiện), `accepting` (tắt: không
-  chọn được khi đăng tranh mới, tranh cũ vẫn trưng bày). Ai cũng đọc, trừ `updated_by`.
+  ràng buộc `deferrable` để một lần lưu đổi chéo chữ của hai khu được), `palette` (khoá ngoại tới `palettes.id`, DB.12),
+  `position` (thứ tự hiện), `accepting` (tắt: không chọn được khi đăng tranh mới, tranh cũ vẫn trưng bày). DB.12 thêm
+  `intro`, `intro_en` (giới thiệu cho người xem, ≤ 500 ký tự) và ảnh đại diện: `cover_code` (khoá ngoại tới
+  `artworks.code`, `on delete set null`; phải là tranh đang trưng bày của khu) hoặc `cover_path` (ảnh tải lên kho
+  `sections`), không bao giờ cả hai; không có thì trang lấy tranh đầu của khu. Ai cũng đọc, trừ `updated_by`.
 - `artworks.theme`, `artwork_edits.theme` là khoá ngoại tới `themes.id`: không có khu lạ, khu còn tranh thì không xoá
   được. Thay cho `check (theme in (...))` cũ, nên thêm khu không cần sửa schema.
 - `schema.sql` chỉ tạo 4 khu đầu (anime, manga, game, chan-dung) khi bảng trống: chạy lại file (DB.10) không đem lại
@@ -269,7 +271,26 @@ Học sinh sửa tranh `approved` thì bản sửa chờ admin, tranh đang hi�
   - `admin_delete_theme(theme_id)`: chỉ khu không còn tranh hay bản sửa (23503, như khoá ngoại khi học sinh vừa đăng
     vào); không xoá khu nhận tranh duy nhất (P0001) (`delete_theme`).
   Lưu và xoá khoá bảng `themes` với nhau, nên hai admin không chen nhau. Mỗi thay đổi gọi `publicPagesChanged()`.
-  Bộ màu có sẵn: `co-dien`, `pastel`, `game-toi`, `trang-den` (`SECTION_PALETTES`).
+  `admin_delete_theme` trả đường dẫn ảnh tải lên của khu (nếu có) để máy chủ xoá file.
+
+### Bộ màu, giới thiệu, ảnh đại diện (DB.12)
+
+- `palettes`: bộ màu phòng 3D, mỗi bộ 11 màu `#rrggbb` (tường, tường nhấn, sàn, …, chữ tên khu). 10 bộ có sẵn
+  (`builtin`) định nghĩa ở `src/lib/artworks/palettes.ts`; `schema.sql` chép lại mỗi lần chạy (chỉ dòng còn `builtin`),
+  test `palettes.test.ts` giữ hai nơi giống nhau. Admin tự tạo thêm; bộ có sẵn không sửa, không xoá được (P0001), bộ
+  khu nào đang dùng không xoá được (23503). Ai cũng đọc, trừ `updated_by`. Trang đọc qua `listPalettes()`; chưa có bảng
+  (vài phút sau deploy, trước khi CI chạy `schema.sql`) thì dùng 10 bộ có sẵn và cột cũ của `themes`.
+- Kho `sections`: ảnh đại diện tải lên, công khai, ≤ 2 MB, chỉ WebP. Tên `{id khu}/{ngẫu nhiên}.webp`; chỉ admin tải
+  lên, xoá.
+- Hàm (mỗi hàm một dòng `audit_log`):
+  - `admin_save_theme(theme_id, label, label_en, description, intro, intro_en, letter, palette, accepting, cover_code,
+    cover_path, base)`: lưu một khu từ trang riêng của nó (`save_theme`). `base` là `updated_at` của khu đó (40001).
+    Ảnh phải là tranh đang trưng bày của khu (22023) hoặc file đã có trong kho (P0002). Trả `{saved_at,
+    replaced_picture}`: ảnh tải lên không còn dùng để máy chủ xoá.
+  - `admin_move_works(codes, to_id)`: chuyển 1–200 tranh (và bản sửa của chúng) sang khu khác, trả số tranh đã chuyển;
+    mỗi tranh một dòng `move_work` (`note` "from -> to"). Tranh đang là ảnh đại diện của khu cũ thì khu đó bỏ ảnh.
+  - `admin_save_palette(palette_id, label, colours, base)`: tạo (base null) hay sửa bộ tự tạo (`save_palette`).
+  - `admin_delete_palette(palette_id)` (`delete_palette`).
 
 ## Tour (P3.6)
 

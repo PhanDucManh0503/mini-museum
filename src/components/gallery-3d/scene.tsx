@@ -2,14 +2,15 @@
 
 import { Suspense, useEffect, type RefObject } from "react";
 import { useGLTF, useTexture } from "@react-three/drei";
+import type { Palette } from "@/lib/artworks/palettes";
 import type { Door, RoomLayout } from "@/lib/gallery-3d/layout";
 import { visitorLook, type Pose } from "@/components/gallery-3d/live-visitors";
 import { avatarModel } from "@/lib/gallery-3d/avatars";
+import { roomColours } from "@/lib/gallery-3d/room-colours";
 import { CameraRig, type CameraView } from "@/components/gallery-3d/camera-rig";
 import { RemoteVisitor, ROOM_EXTRAS, SelfFigure } from "@/components/gallery-3d/figures";
 import type { AvatarId } from "@/lib/gallery-3d/avatars";
 import { Painting } from "@/components/gallery-3d/painting";
-import { paletteOf } from "@/components/gallery-3d/palettes";
 import { Doorway, Furnishings, Room } from "@/components/gallery-3d/room";
 import type { LiveVisitors, ProcessPlay, SpawnRequest, WalkRequest } from "@/components/gallery-3d/scene-types";
 
@@ -20,6 +21,7 @@ import type { LiveVisitors, ProcessPlay, SpawnRequest, WalkRequest } from "@/com
  */
 export function GalleryScene({
   room,
+  palettes,
   nextRoomTextures,
   hovered,
   active,
@@ -41,6 +43,8 @@ export function GalleryScene({
   selfAvatar,
 }: {
   room: RoomLayout;
+  /** The colour sets read (repository.listPalettes()): this room's and its doors' come from here. */
+  palettes: readonly Palette[];
   /**
    * Images of the room behind the end door, fetched in the background while this one is visited. Empty until the
    * first view has loaded, so the fetch never slows it down.
@@ -74,7 +78,7 @@ export function GalleryScene({
   /** The visitor's own character, shown in the view from behind. */
   selfAvatar: AvatarId;
 }) {
-  const palette = paletteOf(room.palette);
+  const palette = roomColours(palettes, room.palette);
   useEffect(() => {
     if (!nextRoomTextures.length) return;
     useTexture.preload(nextRoomTextures);
@@ -101,7 +105,7 @@ export function GalleryScene({
           key={`${door.wall}-${door.along}-${door.to}`}
           door={door}
           room={room}
-          to={paletteOf(door.palette)}
+          to={roomColours(palettes, door.palette)}
           toLobby={door.to === "lobby"}
           onEnter={onDoor}
         />

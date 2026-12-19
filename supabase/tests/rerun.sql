@@ -9,3 +9,11 @@ delete from public.themes where id = 'chan-dung';
 update public.themes set label = 'Hoạt hình Nhật', accepting = false where id = 'anime';
 insert into public.themes (id, label, label_en, letter, palette, position)
   values ('danh-nhan', 'Danh nhân', 'Famous people', 'C', 'co-dien', 5);
+
+-- Palettes (DB.12): a custom palette used by a section, a built-in one repainted by hand.
+insert into public.palettes (id, label, position, wall, accent, floor, floor_line, ceiling, skirting, light, laylight,
+  background, banner_text, banner_sub)
+  values ('rieng', 'Riêng', 20, '#111111', '#222222', '#333333', '#444444', '#555555', '#666666', '#777777',
+    '#888888', '#999999', '#ffffff', '#eeeeee');
+update public.themes set palette = 'rieng' where id = 'danh-nhan';
+update public.palettes set accent = '#000000' where id = 'co-dien';

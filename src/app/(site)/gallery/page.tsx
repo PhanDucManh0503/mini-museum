@@ -7,11 +7,15 @@ import { ArtworkGrid } from "@/components/artwork-card";
 import { SrName } from "@/components/i18n/sr-name";
 import { T } from "@/components/i18n/t";
 import { WorkCount } from "@/components/i18n/work-count";
+import { SectionPicture } from "@/components/section-picture";
 import type { Text } from "@/lib/i18n/lang";
 import { collectionSlug, planSection } from "@/lib/artworks/collections";
 import { getExhibitionOrder, listArtworks, listSections } from "@/lib/artworks/repository";
 import { MEDIUMS, isMediumId, mediumText, type MediumId, type ThemeId } from "@/lib/artworks/schema";
+import { sectionCover } from "@/lib/artworks/section-cover";
+import { sectionIntro } from "@/lib/artworks/section-intro";
 import { SectionIdSchema, sectionOf, sectionText, type Section } from "@/lib/artworks/sections";
+import { supabaseConfig } from "@/lib/supabase/server";
 import { SearchInput } from "./search-input";
 
 export const metadata: Metadata = {
@@ -82,6 +86,31 @@ async function sectionCollections(section: Section) {
     byCollection.set(room.collection, { slug: room.collection, name: room.name, code: room.code, count, cover: room.entries[0].artwork });
   }
   return [...byCollection.values()];
+}
+
+/** What visitors read about the section they picked (DB.12), with its picture; nothing for a section without one. */
+async function SectionHeader({ section }: { section: Section }) {
+  const intro = sectionIntro(section);
+  if (!intro) return null;
+  const works = (await getExhibitionOrder()).filter((e) => e.artwork.theme === section.id).map((e) => e.artwork);
+  const cover = sectionCover(section, works, supabaseConfig()?.url);
+  return (
+    <section aria-labelledby="section-intro-heading" className="mt-6 flex items-start gap-3 sm:gap-4">
+      {cover && (
+        <span className="relative block size-16 shrink-0 overflow-hidden rounded-xl bg-wall-deep sm:size-20">
+          <SectionPicture cover={cover} sizes="80px" />
+        </span>
+      )}
+      <div className="min-w-0 max-w-3xl">
+        <h2 id="section-intro-heading" className="font-display text-lg font-bold sm:text-xl">
+          <T vi={`Khu ${section.label}`} en={`The ${section.en} section`} />
+        </h2>
+        <p className="mt-1 text-sm text-ink-soft sm:text-base">
+          <T {...intro} />
+        </p>
+      </div>
+    </section>
+  );
 }
 
 async function GalleryResults({ filter }: { filter: Promise<Filter> }) {
@@ -155,6 +184,8 @@ async function GalleryResults({ filter }: { filter: Promise<Filter> }) {
           </button>
         </form>
       </div>
+
+      {theme && <SectionHeader section={sectionOf(sections, theme)} />}
 
       {theme && collections.length > 0 && (
         <nav aria-labelledby="collections-heading" className="mt-6">

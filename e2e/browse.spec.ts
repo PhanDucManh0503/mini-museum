@@ -1,14 +1,26 @@
 import { expect, test } from "@playwright/test";
-import { works } from "./support";
+import { sections, works } from "./support";
 
 test("home → exhibition → filter by section → open a work", async ({ page }) => {
+  // A section admins wrote an intro for (DB.12): its card on the home page shows the intro and its picture.
+  const section = sections.find((s) => s.intro)!;
   await page.goto("/");
+  const sectionCard = page
+    .getByRole("region", { name: "Các khu trưng bày" })
+    .getByRole("link", { name: new RegExp(`^${section.label}`) });
+  await sectionCard.scrollIntoViewIfNeeded();
+  await expect(sectionCard.getByText(section.intro!)).toBeVisible();
+  const cover = sectionCard.locator("img");
+  await expect.poll(() => cover.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeTruthy();
+
   await page.getByRole("link", { name: "Xem tất cả tác phẩm" }).click();
   await expect(page).toHaveURL(/\/gallery$/);
   await expect(page.getByRole("heading", { level: 1, name: "Triển lãm" })).toBeVisible();
 
-  await page.getByRole("navigation", { name: "Lọc theo thể loại" }).getByRole("link", { name: "Game" }).click();
-  await expect(page).toHaveURL(/theme=game/);
+  const filters = page.getByRole("navigation", { name: "Lọc theo thể loại" });
+  await filters.getByRole("link", { name: section.label, exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`theme=${section.id}`));
+  await expect(page.getByRole("region", { name: `Khu ${section.label}` }).getByText(section.intro!)).toBeVisible();
 
   const card = page.locator('main a[href^="/artworks/"]').first();
   const href = (await card.getAttribute("href"))!;

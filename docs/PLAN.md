@@ -437,6 +437,16 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     khu (id, chữ cái tự sinh từ tên); lưu một lần, có người khác lưu trước thì báo tải lại. Chuyển tranh và xoá khu
     trống làm ngay sau khi xác nhận. Ba hàm `admin_save_themes`, `admin_move_theme_works`, `admin_delete_theme` ghi
     `audit_log` ([DATABASE.md](DATABASE.md#khu-trưng-bày-db11)); e2e `sections`.
+- [x] **DB.12** · _nhantrnh_ · **Khu trưng bày đầy đủ:** nhiều bộ màu hơn, admin tự tạo bộ màu, giới thiệu và ảnh đại
+  diện của khu, quản lý tranh theo khu. Đã làm (20/12/2026): bảng `palettes` (10 bộ có sẵn trong code, admin tạo thêm;
+  `themes.palette` là khoá ngoại), cột `intro`, `intro_en`, `cover_code`, `cover_path` của `themes`, kho `sections`, bốn
+  hàm ghi `admin_save_theme`, `admin_move_works`, `admin_save_palette`, `admin_delete_palette`
+  ([DATABASE.md](DATABASE.md#bộ-màu-giới-thiệu-ảnh-đại-diện-db12)). `/admin/themes` thành danh sách gọn (thứ tự, thêm,
+  xoá khu) và phần bộ màu (tạo từ 3 màu, các màu còn lại tự suy ra, hoặc chỉnh cả 11 màu; chữ tên khu phải đủ tương
+  phản); `/admin/themes/[id]` sửa mọi thông tin của một khu, chọn ảnh (tranh của khu hoặc ảnh tải lên), chọn nhiều tranh
+  chuyển khu, thêm tranh từ khu khác. Trang chủ hiện ảnh và giới thiệu của từng khu, `/gallery` lọc theo khu thì hiện
+  giới thiệu, phòng 3D dùng cả bộ màu tự tạo. Trước khi schema lên project thật, trang công khai đọc 10 bộ có sẵn và cột
+  cũ. e2e `browse`, `sections`.
 ---
 
 ## Giai đoạn 2: Tài khoản học sinh, đăng tranh chờ duyệt

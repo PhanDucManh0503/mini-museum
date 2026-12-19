@@ -19,9 +19,10 @@ import type { PageStatus } from "./page-status";
 import { fetchPublished, publishedCodeStatus, publishedStatuses } from "./published";
 import { SAMPLE_SECTIONS, SAMPLE_TOUR, samplePublished, sampleStatus } from "./sample";
 import { normalizeForSearch } from "./search";
+import { BUILTIN_PALETTES, type Palette } from "./palettes";
 import type { Section } from "./sections";
 import { toCollection, type Collection, type ShownArtwork } from "./sources";
-import { fetchSections } from "./themes";
+import { fetchPalettes, fetchSections } from "./themes";
 import { thumbPath } from "./thumbnail";
 import { fetchTour, resolveStops } from "./tours";
 import {
@@ -71,6 +72,18 @@ export async function listSections(): Promise<Section[]> {
   cacheLife("hours");
 
   return supabaseConfig() ? fetchSections() : SAMPLE_SECTIONS;
+}
+
+/**
+ * The 3D rooms' colour sets (DB.12): built-in ones and those admins made, from the database; the built-in ones without
+ * Supabase. A room finds its section's with paletteColours(palettes, section.palette) (./palettes.ts).
+ */
+export async function listPalettes(): Promise<Palette[]> {
+  "use cache";
+  cacheTag(ARTWORKS_CACHE_TAG);
+  cacheLife("hours");
+
+  return supabaseConfig() ? fetchPalettes() : BUILTIN_PALETTES;
 }
 
 /** The exhibition from its one source (./sources.ts); the functions below read only this. */

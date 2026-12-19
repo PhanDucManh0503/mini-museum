@@ -3,15 +3,22 @@ import { ArrowRight, Footprints } from "lucide-react";
 import { ArtworkGrid } from "@/components/artwork-card";
 import { T } from "@/components/i18n/t";
 import { WorkCount } from "@/components/i18n/work-count";
-import { listArtworks, listSections } from "@/lib/artworks/repository";
+import { SectionPicture } from "@/components/section-picture";
+import { getExhibitionOrder, listArtworks, listSections } from "@/lib/artworks/repository";
+import type { PublicArtwork } from "@/lib/artworks/schema";
+import { sectionCover } from "@/lib/artworks/section-cover";
+import { sectionIntro } from "@/lib/artworks/section-intro";
+import { supabaseConfig } from "@/lib/supabase/server";
 import { SITE_TAGLINE, SITE_TAGLINE_EN } from "@/lib/site";
 
 export default async function HomePage() {
-  const [artworks, sections] = await Promise.all([listArtworks(), listSections()]);
-  const countByTheme = new Map<string, number>();
-  for (const a of artworks) countByTheme.set(a.theme, (countByTheme.get(a.theme) ?? 0) + 1);
+  const [artworks, sections, order] = await Promise.all([listArtworks(), listSections(), getExhibitionOrder()]);
+  // Each section's works on show, in the exhibition's order (its picture is the first unless admins picked one).
+  const worksOf = new Map<string, PublicArtwork[]>();
+  for (const { artwork } of order) worksOf.set(artwork.theme, [...(worksOf.get(artwork.theme) ?? []), artwork]);
   // Sections with works on show, in the order admins set (DB.11).
-  const shown = sections.filter((s) => countByTheme.has(s.id));
+  const shown = sections.filter((s) => worksOf.has(s.id));
+  const supabaseUrl = supabaseConfig()?.url;
 
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-6">
@@ -52,21 +59,40 @@ export default async function HomePage() {
           <T vi="Các khu trưng bày" en="Sections" />
         </h2>
         <ul className="mt-4 grid grid-cols-2 gap-2.5 sm:mt-5 sm:grid-cols-4 sm:gap-3">
-          {shown.map((theme) => (
-            <li key={theme.id}>
-              <Link
-                href={`/gallery?theme=${theme.id}`}
-                className="block rounded-xl border border-ink/10 bg-white/60 px-3.5 py-3 sm:rounded-2xl sm:px-4 sm:py-5 transition hover:border-accent/40 hover:bg-white"
-              >
-                <span className="block text-sm font-semibold sm:text-base">
-                  <T vi={theme.label} en={theme.en} />
-                </span>
-                <span className="text-xs text-ink-soft sm:text-sm">
-                  <WorkCount count={countByTheme.get(theme.id) ?? 0} />
-                </span>
-              </Link>
-            </li>
-          ))}
+          {shown.map((theme) => {
+            const intro = sectionIntro(theme);
+            return (
+              <li key={theme.id}>
+                <Link
+                  href={`/gallery?theme=${theme.id}`}
+                  className={
+                    "flex h-full flex-col overflow-hidden rounded-xl border border-ink/10 bg-white/60 transition " +
+                    "hover:border-accent/40 hover:bg-white sm:rounded-2xl"
+                  }
+                >
+                  <span className="relative block aspect-[4/3] bg-wall-deep">
+                    <SectionPicture
+                      cover={sectionCover(theme, worksOf.get(theme.id) ?? [], supabaseUrl)}
+                      sizes="(min-width: 1024px) 25vw, 50vw"
+                    />
+                  </span>
+                  <span className="block px-3 py-2.5 sm:px-4 sm:py-3.5">
+                    <span className="block text-sm font-semibold sm:text-base">
+                      <T vi={theme.label} en={theme.en} />
+                    </span>
+                    <span className="block text-xs text-ink-soft sm:text-sm">
+                      <WorkCount count={worksOf.get(theme.id)?.length ?? 0} />
+                    </span>
+                    {intro && (
+                      <span className="mt-1.5 line-clamp-3 text-xs leading-snug text-ink-soft sm:text-sm">
+                        <T {...intro} />
+                      </span>
+                    )}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       </section>
 

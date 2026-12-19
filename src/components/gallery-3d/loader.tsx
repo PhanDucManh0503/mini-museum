@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import type { Gallery3DEntry } from "@/components/gallery-3d/gallery-3d";
 import { T } from "@/components/i18n/t";
+import type { Palette } from "@/lib/artworks/palettes";
 
 // three.js only loads on this page and only in the browser, so other pages stay light.
 const Gallery3D = dynamic(() => import("@/components/gallery-3d/gallery-3d"), {
@@ -23,7 +24,7 @@ function hasWebGL(): boolean {
   }
 }
 
-export function Gallery3DLoader({ entries }: { entries: Gallery3DEntry[] }) {
+export function Gallery3DLoader({ entries, palettes }: { entries: Gallery3DEntry[]; palettes: Palette[] }) {
   // null on the server and during hydration, then the real answer in the browser.
   const webgl = useSyncExternalStore<boolean | null>(noopSubscribe, hasWebGL, () => null);
 
@@ -41,7 +42,7 @@ export function Gallery3DLoader({ entries }: { entries: Gallery3DEntry[] }) {
       </Message>
     );
   }
-  return <Gallery3D entries={entries} />;
+  return <Gallery3D entries={entries} palettes={palettes} />;
 }
 
 function Message({ text, children }: { text: React.ReactNode; children?: React.ReactNode }) {

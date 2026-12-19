@@ -1,7 +1,9 @@
 import { createServerClient } from "@supabase/ssr";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { UNAVAILABLE_PATH, unavailablePath } from "@/lib/artworks/page-status";
 import { artworkPageStatus, tourStepExists } from "@/lib/artworks/repository";
+import { SectionIdSchema } from "@/lib/artworks/sections";
 import { isAdmin } from "@/lib/auth/roles";
 import { getPublicProfile } from "@/lib/profile/public";
 import { supabaseConfig } from "@/lib/supabase/server";
@@ -20,7 +22,8 @@ import { supabaseConfig } from "@/lib/supabase/server";
  *    here and the new cookies go out with the response, before any page reads them.
  * 3. Keeps the admin area (/admin) to active admins: a signed-out visitor goes to sign in, anyone else gets the same
  *    real 404 as a wrong address, before the admin frame renders, so its menu never reaches them. Pages and actions
- *    check again (src/lib/admin/access.ts), and the database a third time through row level security.
+ *    check again (src/lib/admin/access.ts), and the database a third time through row level security. A section's
+ *    page (/admin/themes/<id>) answers the same 404 for a section that does not exist.
  */
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -89,10 +92,23 @@ async function adminOnly(request: NextRequest) {
     .select("role, status")
     .eq("id", userId)
     .maybeSingle();
-  if (isAdmin(profile)) return session.response();
+  if (isAdmin(profile) && (await adminPageExists(session.supabase, pathname))) return session.response();
   const notFound = NextResponse.rewrite(new URL(NOT_FOUND, request.url));
   for (const cookie of session.response().cookies.getAll()) notFound.cookies.set(cookie);
   return notFound;
+}
+
+/**
+ * Whether an admin page with an id in its path has something to show: /admin/themes/<id> only for a section that
+ * exists (DB.12). Other admin paths are left to the routes.
+ */
+async function adminPageExists(supabase: SupabaseClient, pathname: string): Promise<boolean> {
+  const section = /^\/admin\/themes\/([^/]+)\/?$/.exec(pathname)?.[1];
+  if (section === undefined) return true;
+  if (!SectionIdSchema.safeParse(section).success) return false;
+  const { data, error } = await supabase.from("themes").select("id").eq("id", section).maybeSingle();
+  // A failed read is left to the page, which says so.
+  return Boolean(error) || data !== null;
 }
 
 /** Visitors who never signed in carry no Supabase cookie. */

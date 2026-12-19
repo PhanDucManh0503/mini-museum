@@ -67,6 +67,14 @@ create function test.sections_base() returns text language sql as $$
   select quote_literal(max(t.updated_at)) from public.themes t
 $$;
 
+-- A palette's 11 colours as admin_save_palette() takes them.
+create function test.palette_colours(palette text) returns jsonb language sql as $$
+  select jsonb_build_object('wall', p.wall, 'accent', p.accent, 'floor', p.floor, 'floor_line', p.floor_line,
+    'ceiling', p.ceiling, 'skirting', p.skirting, 'light', p.light, 'laylight', p.laylight,
+    'background', p.background, 'banner_text', p.banner_text, 'banner_sub', p.banner_sub)
+  from public.palettes p where p.id = palette
+$$;
+
 grant execute on all functions in schema test to anon, authenticated, service_role;
 
 -- ─── people and works ───────────────────────────────────────────────────────────────────────────────────
@@ -162,6 +170,10 @@ select test.eq((select count(*) from public.tours), 0, 'visitor may read tours')
 select test.eq((select count(*) from public.themes where accepting), 4, 'visitor reads the four first sections');
 select test.refused('select updated_by from public.themes', 'visitor reads who changed a section');
 select test.refused($$update public.themes set label = 'X' where id = 'anime'$$, 'visitor renames a section');
+-- Palettes (DB.12): the built-in ones, for the public 3D rooms.
+select test.eq((select count(*) from public.palettes where builtin), 10, 'visitor reads the built-in palettes');
+select test.refused('select updated_by from public.palettes', 'visitor reads who changed a palette');
+select test.refused($$update public.palettes set wall = '#000000' where id = 'pastel'$$, 'visitor repaints a palette');
 reset role;
 
 -- Sections (DB.11): a work's section must exist; a section with works cannot be deleted.
@@ -267,6 +279,11 @@ select test.refused(format('select public.admin_save_themes(%L, %s)', test.secti
   'a student changes the sections');
 select test.refused($$select public.admin_move_theme_works('game', 'anime')$$, 'a student moves a section''s works');
 select test.refused($$select public.admin_delete_theme('chan-dung')$$, 'a student deletes a section');
+select test.refused(format('select public.admin_save_theme(%L, %L, %L, null, null, null, %L, %L, true, null, null, %s)',
+  'anime', 'Anime', 'Anime', 'A', 'pastel', test.sections_base()), 'a student changes a section');
+select test.refused($$select public.admin_move_works(array['two003'], 'anime')$$, 'a student moves a work');
+select test.refused($$select public.admin_save_palette('tim', 'Tím', '{}', null)$$, 'a student makes a palette');
+select test.refused($$select public.admin_delete_palette('pastel')$$, 'a student deletes a palette');
 
 -- Asking to take down a work is the owner's alone.
 do $$
@@ -474,6 +491,95 @@ select public.admin_save_themes(
   (select max(updated_at) from public.themes));
 select test.yes((select string_agg(id || ':' || letter || ':' || accepting, ' ' order by position) from public.themes)
   = 'anime:A:true manga:M:true game:G:true chan-dung:C:true', 'the sections are as they started');
+
+-- DB.12: palettes admins make.
+select public.admin_save_palette('tim-mong', ' Tím mộng ', jsonb_build_object('wall', '#efe6f7', 'accent', '#6b3fa0',
+  'floor', '#8d7a6a', 'floor_line', '#76655a', 'ceiling', '#f8f3fc', 'skirting', '#d8cbe6', 'light', '#fff0d6',
+  'laylight', '#fbf7ff', 'background', '#1f1a28', 'banner_text', '#ffffff', 'banner_sub', '#e3d4f5'), null);
+select test.yes((select label = 'Tím mộng' and not builtin and position = 11
+  from public.palettes where id = 'tim-mong'),
+  'an admin makes a palette, after the built-in ones');
+select test.yes((select note = 'tim-mong' from public.audit_log where action = 'save_palette'),
+  'making a palette is in the audit log');
+select test.fails($$select public.admin_save_palette('tim-mong', 'x', '{"wall": "#000000"}', null)$$, '22023',
+  'a palette without all its colours');
+select test.fails(format('select public.admin_save_palette(%L, %L, %L, null)', 'tim-2', 'x',
+  (select jsonb_build_object('wall', 'red') || (jsonb_build_object('accent', '#000000', 'floor', '#000000',
+    'floor_line', '#000000', 'ceiling', '#000000', 'skirting', '#000000', 'light', '#000000', 'laylight', '#000000',
+    'background', '#000000', 'banner_text', '#000000', 'banner_sub', '#000000')))),
+  '22023', 'a colour that is not #rrggbb');
+select test.fails(format('select public.admin_save_palette(%L, %L, %L, null)', 'tim-mong', 'Tím',
+  test.palette_colours('tim-mong')), '40001', 'making a palette someone already made');
+select test.fails(format('select public.admin_save_palette(%L, %L, %L, %L)', 'tim-mong', 'Tím',
+  test.palette_colours('tim-mong'), '2026-01-01 00:00:00+00'), '40001', 'saving an old palette');
+select test.fails(format('select public.admin_save_palette(%L, %L, %L, %L)', 'pastel', 'Pastel',
+  test.palette_colours('pastel'), (select updated_at from public.palettes where id = 'pastel')),
+  'P0001', 'repainting a built-in palette');
+select test.fails($$select public.admin_delete_palette('pastel')$$, 'P0001', 'deleting a built-in palette');
+
+-- One section saved from its own page: its introduction, a custom palette, a work of it on show as its picture.
+-- (two003 is in Manga since its student's edit was accepted, above.)
+select set_config('test.manga', (select description from public.themes where id = 'manga'), false);
+select public.admin_save_theme('manga', 'Manga', 'Manga', current_setting('test.manga'), ' Thế giới truyện. ',
+  'Comic worlds.', 'M', 'tim-mong', true, 'two003', null, (select updated_at from public.themes where id = 'manga'));
+select test.yes((select intro = 'Thế giới truyện.' and palette = 'tim-mong' and cover_code = 'two003'
+  from public.themes where id = 'manga'), 'an admin saves a section''s introduction, palette and picture');
+select test.yes((select note = 'manga' from public.audit_log where action = 'save_theme'),
+  'saving a section is in the audit log');
+select test.fails($$select public.admin_delete_palette('tim-mong')$$, '23503', 'deleting a palette a section uses');
+select test.fails(format('select public.admin_save_theme(%L, %L, %L, null, null, null, %L, %L, true, null, null, %L)',
+  'manga', 'Manga', 'Manga', 'M', 'pastel', '2026-01-01 00:00:00+00'), '40001',
+  'saving a section on top of an old one');
+select test.fails(format('select public.admin_save_theme(%L, %L, %L, null, null, null, %L, %L, true, %L, null, %L)',
+  'game', 'Game', 'Games', 'G', 'game-toi', 'two004', (select updated_at from public.themes where id = 'game')),
+  '22023', 'a hidden work as the section''s picture');
+select test.fails(format('select public.admin_save_theme(%L, %L, %L, null, null, null, %L, %L, true, %L, null, %L)',
+  'anime', 'Anime', 'Anime', 'A', 'pastel', 'two003', (select updated_at from public.themes where id = 'anime')),
+  '22023', 'another section''s work as the section''s picture');
+select test.fails(format('select public.admin_save_theme(%L, %L, %L, null, null, null, %L, %L, true, null, %L, %L)',
+  'manga', 'Manga', 'Manga', 'M', 'pastel', 'manga/khong-co.webp',
+  (select updated_at from public.themes where id = 'manga')), 'P0002', 'a picture that was not uploaded');
+select test.fails(format('select public.admin_save_theme(%L, %L, %L, null, null, null, %L, %L, true, null, null, %L)',
+  'manga', 'Manga', 'Manga', 'M', 'khong-co', (select updated_at from public.themes where id = 'manga')),
+  '23503', 'a palette that does not exist');
+-- An uploaded picture replaces the work; the work back gives the file to delete.
+insert into storage.objects (bucket_id, name) values ('sections', 'manga/anh-bia.webp');
+select public.admin_save_theme('manga', 'Manga', 'Manga', current_setting('test.manga'), null, null, 'M', 'tim-mong',
+  true, null, 'manga/anh-bia.webp', (select updated_at from public.themes where id = 'manga'));
+select test.yes((select cover_path = 'manga/anh-bia.webp' and cover_code is null and intro is null
+  from public.themes where id = 'manga'), 'an uploaded picture for a section');
+select test.yes((select public.admin_save_theme('manga', 'Manga', 'Manga', current_setting('test.manga'), null, null,
+  'M', 'tim-mong', true, 'two003', null, (select updated_at from public.themes where id = 'manga'))
+  ->> 'replaced_picture'
+  = 'manga/anh-bia.webp'), 'the uploaded picture it no longer uses is given back to delete');
+
+-- Moving one work: its line in the audit log, and it is no longer its old section's picture.
+select test.eq(public.admin_move_works(array['two003', 'khong01'], 'anime'), 1, 'an admin moves one work');
+select test.yes((select theme = 'anime' from public.artworks where code = 'two003'), 'the work is in its new section');
+select test.yes((select note = 'manga -> anime' and artwork_id = '10000000-0000-0000-0000-000000000003'
+  from public.audit_log where action = 'move_work'), 'moving a work is in the audit log, by work');
+select test.yes((select cover_code is null from public.themes where id = 'manga'),
+  'a moved work is no longer a picture');
+select test.eq(public.admin_move_works(array['two003'], 'anime'), 0, 'a work already there is not moved again');
+select test.fails($$select public.admin_move_works(array[]::text[], 'anime')$$, '22023', 'moving no work');
+select test.fails($$select public.admin_move_works(array['two003'], 'khong-co')$$, 'P0002',
+  'moving a work to a section that does not exist');
+select public.admin_move_works(array['two003'], 'manga');
+
+-- Deleting a section gives back its uploaded picture, for the server to delete.
+select public.admin_save_themes(test.section_rows() || jsonb_build_array(jsonb_build_object('id', 'tam', 'label', 'Tạm',
+  'label_en', 'Temp', 'letter', 'T', 'palette', 'co-dien', 'accepting', true, 'new', true)),
+  (select max(updated_at) from public.themes));
+insert into storage.objects (bucket_id, name) values ('sections', 'tam/anh.webp');
+select public.admin_save_theme('tam', 'Tạm', 'Temp', null, null, null, 'T', 'co-dien', true, null, 'tam/anh.webp',
+  (select updated_at from public.themes where id = 'tam'));
+select test.yes(public.admin_delete_theme('tam') = 'tam/anh.webp', 'deleting a section gives back its picture');
+
+-- Back to the built-in palette, the custom one deleted.
+select public.admin_save_theme('manga', 'Manga', 'Manga', current_setting('test.manga'), null, null, 'M',
+  'trang-den', true, null, null, (select updated_at from public.themes where id = 'manga'));
+select public.admin_delete_palette('tim-mong');
+select test.eq((select count(*) from public.palettes), 10, 'an admin deletes a palette no section uses');
 reset role;
 set role anon;
 select set_config('test.uid', '', false);
