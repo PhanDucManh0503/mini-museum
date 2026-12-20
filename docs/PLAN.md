@@ -43,8 +43,8 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
   chuyển sang đăng nhập Google. Sao lưu file trong Storage (M13), lịch cron trả 200 (M7); Mạnh thử luồng tài khoản, xin
   quyền giáo viên và dashboard (M14); trang quy định nói về bản sao lưu (19/12/2026).
 - **Việc của Mạnh:** [danh sách bên dưới](#việc-của-mạnh): thử các luồng cần đăng nhập (M3–M5), khôi phục sao lưu cả
-  dữ liệu lẫn file (M6, M13), link và QR thật (M8), điện thoại thật (M9), chi phí (M11), `import:drive` ghi thẳng vào
-  Supabase (M12), kịch bản thử và phiếu góp ý cho lớp thử nghiệm (M15). M1, M2, M7, M14 đã xong.
+  dữ liệu lẫn file (M6), link và QR thật (M8), điện thoại thật (M9), chi phí (M11), `import:drive` ghi thẳng vào
+  Supabase (M12), kịch bản thử và phiếu góp ý cho lớp thử nghiệm (M15). M1, M2, M7, M13, M14 đã xong.
 - **Cần giáo viên, nhà trường:** tên người vẽ và giấy đồng ý của phụ huynh (D3, D5); ai duyệt thuyết minh lịch sử (D4,
   rồi P1.3); duyệt tour (P1.2) và bản quy định (P2.2); Gmail giữ vai trò `super_admin` và email liên hệ
   (`CONTACT_EMAIL`, P2.2).
@@ -86,6 +86,8 @@ Soạn 15/12/2026, theo thứ tự nên làm. Mạnh giữ tài khoản Supabase
   `BACKUP_PASSPHRASE`, khôi phục vào một Postgres tạm hoặc project Supabase trống theo [cách
   khôi phục](DATABASE.md#sao-lưu-db7), đếm số dòng bảng `artworks` (khoảng 37 cộng tranh thử). Cất passphrase ở một
   chỗ ngoài GitHub.
+  - Cả file trong Storage (M13): tải artifact `supabase-storage-<ngày>`, giải mã, `npm run restore:storage -- <thư
+    mục> --yes` vào cùng project trống, mở vài trang tranh xem ảnh hiện.
 - [x] **M7. Lịch cron (DB.8, DB.9):** Vercel → Settings → Cron Jobs: `/api/keep-alive` và `/api/clean-drafts` có lần
   chạy thành công (200, không phải 401). 401 nghĩa là chưa đặt `CRON_SECRET` trên Vercel.
   - Đã xong (12/2026): Vercel Logs có lần chạy theo lịch của cả hai đường dẫn trả 200. Mở đường dẫn bằng trình duyệt
@@ -106,7 +108,7 @@ Soạn 15/12/2026, theo thứ tự nên làm. Mạnh giữ tài khoản Supabase
   `src/lib/artworks/sample.json` và `public/artworks/`) rồi `npm run import:supabase`. Cần: `import:drive` ghi thẳng
   dòng `artworks` và ảnh vào kho như `scripts/import-catalog.mjs` (giữ mã tính từ id file Drive, bỏ qua mã đã có),
   không sửa `sample.json`; test bằng job Supabase của CI. Chi tiết ở DB.6 bên dưới.
-- [ ] **M13. Sao lưu ảnh trong Storage (DB.7, việc code):** bản sao lưu mỗi đêm hiện chỉ có dữ liệu; ảnh tranh, ảnh quá
+- [x] **M13. Sao lưu ảnh trong Storage (DB.7, việc code):** bản sao lưu mỗi đêm hiện chỉ có dữ liệu; ảnh tranh, ảnh quá
   trình vẽ và bản thu âm của học sinh mất là không lấy lại được. Làm trước khi học sinh đăng tranh thật (P5).
   - Thêm một bước vào `.github/workflows/backup.yml`: tải mọi file của 3 kho (thêm `SUPABASE_SECRET_KEY` thành
     secret của repo; khoá này ghi được nên bước đó chỉ tải xuống), nén, mã hoá gpg bằng `BACKUP_PASSPHRASE` như bản
@@ -119,7 +121,7 @@ Soạn 15/12/2026, theo thứ tự nên làm. Mạnh giữ tài khoản Supabase
     ra giống hệt, chạy thử khôi phục.
   - Trên GitHub (17/12/2026): đã thêm secret `SUPABASE_URL`, `SUPABASE_SECRET_KEY`; chạy tay workflow, cả hai job
     xanh, có artifact `supabase-storage-<ngày>`.
-  - Còn: chép thật vào project trống (cùng M6).
+  - Lịch chạy mỗi đêm xanh từ 17/12/2026. Còn chép thật vào project trống: gộp vào M6.
 - [x] **M14. Review các PR đã merge mà chưa ai review (X1):** #14 (khu admin riêng, giáo viên xin quyền quản trị),
   #15 (máy chủ Singapore, dashboard theo tab, phân trang), #16 (cố định Supabase CLI trong CI), #17 (hình kiến trúc).
   Đọc diff, rồi thử trên bản thật bằng tài khoản `super_admin`:
@@ -396,7 +398,8 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     sáng mỗi ngày `pg_dump` dữ liệu (`public`, `auth.users`, `auth.identities`), mã hoá gpg (repo công khai), lưu
     artifact 90 ngày ([cách khôi phục](DATABASE.md#sao-lưu-db7)). Đã thử cả vòng trên Postgres tạm.
   - Trên project thật (14/12/2026): đã có secret, chạy tay một lần thành công (artifact 8 KB).
-  - Còn: thử khôi phục vào project trống (M6). File trong Storage: M13.
+  - File trong Storage: đã sao lưu mỗi đêm (M13, 17/12/2026).
+  - Còn: thử khôi phục cả dữ liệu lẫn file vào project trống (M6).
 - [ ] **DB.8. Không để project ngủ:** gói miễn phí tự tạm dừng sau 7 ngày không ai truy cập, làm mã QR đã in không mở
   được. Nâng gói Pro trong thời gian triển lãm hoặc đặt lịch gọi định kỳ.
   - Đã có (13/12/2026): `vercel.json` đặt lịch Vercel gọi `/api/keep-alive` mỗi ngày (một truy vấn nhỏ
