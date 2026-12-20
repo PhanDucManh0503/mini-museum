@@ -17,6 +17,8 @@ const ERRORS: Record<string, string> = {
   start: "Chưa kết nối được với Google. Em thử lại sau ít phút.",
   config: "Trang web chưa được cấu hình đăng nhập.",
   deleted: "Tài khoản này đã bị xoá. Em đăng nhập lại để tạo tài khoản mới nhé.",
+  expired:
+    "Phiên quản trị đã hết hạn (2 giờ không dùng hoặc quá 8 giờ từ lúc đăng nhập). Đăng nhập lại để tiếp tục.",
 };
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {

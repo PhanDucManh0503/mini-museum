@@ -29,8 +29,8 @@ export type Profile = {
   wantsAdmin: boolean;
 };
 
-/** The signed-in user's id, or null. Verified (getClaims checks the token's signature), not just read. */
-export const getCurrentUserId = cache(async (): Promise<string | null> => {
+/** The signed-in user's token claims, or null. Verified (getClaims checks the token's signature), not just read. */
+export const getCurrentClaims = cache(async () => {
   // Supabase reads the clock (Date.now) to check the token has not expired. io() tells Next this belongs to the
   // request, not the prerendered shell; without it, dev shows "unstable value Date.now()" on public pages for anyone
   // signed in (the header reads the session on every page).
@@ -38,8 +38,11 @@ export const getCurrentUserId = cache(async (): Promise<string | null> => {
   const supabase = await serverSupabase();
   if (!supabase) return null;
   const { data } = await supabase.auth.getClaims();
-  return data?.claims.sub ?? null;
+  return data?.claims ?? null;
 });
+
+/** The signed-in user's id, or null. */
+export const getCurrentUserId = cache(async (): Promise<string | null> => (await getCurrentClaims())?.sub ?? null);
 
 /** The signed-in user's profile, or null when signed out or not past the welcome step yet. */
 export const getCurrentProfile = cache(async (): Promise<Profile | null> => {

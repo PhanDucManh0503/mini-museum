@@ -184,7 +184,7 @@ jobs:
         run: npx playwright install-deps chromium
 
       - name: Posting and reviewing tests
-        run: npx playwright test posting reviewing imported group-tour sections mediums
+        run: npx playwright test posting reviewing imported group-tour sections mediums admin-session
         env:
           E2E_SUPABASE: 1
           NEXT_TELEMETRY_DISABLED: 1

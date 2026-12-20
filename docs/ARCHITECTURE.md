@@ -26,7 +26,9 @@ Trình duyệt ──► src/app/ (trang, Server Action, route handler)
   cho người xem hay học sinh thì đặt trong `(site)/`; trang quản trị mới thì đặt trong `admin/` và thêm một dòng vào
   menu `admin/admin-sidebar.tsx`.
 - **Quyền vào `/admin`:** `src/proxy.ts` chặn trước khi vẽ (chưa đăng nhập thì sang `/login`, không phải admin thì 404
-  thật), trang kiểm lại bằng `requireAdmin`, cơ sở dữ liệu kiểm lần ba. Đăng nhập xong mà không có trang nào đang chờ
+  thật), trang kiểm lại bằng `requireAdmin`, cơ sở dữ liệu kiểm lần ba. Phiên admin hết hạn sau 2 giờ không dùng hoặc
+  8 giờ từ lúc đăng nhập (`src/lib/auth/admin-session.ts`): proxy đăng xuất và chuyển sang `/login?error=expired`;
+  Server Action và API của admin kiểm lại trong `currentAdmin()`. Học sinh không bị giới hạn. Đăng nhập xong mà không có trang nào đang chờ
   thì admin vào `/admin`, người khác vào `/account`; trang đang chờ là trang quản trị mà người đó chưa có quyền thì cũng
   về `/account` (`landingFor` trong `src/lib/auth/roles.ts`). Các trang `/account` dùng `requireStudentCorner`: admin
   chuyển sang `/admin`, giáo viên đang chờ quyền quản trị (P3.12) chỉ có trang chờ ở `/account`.
