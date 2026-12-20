@@ -838,6 +838,12 @@ mỗi việc đều thử trên tranh thật trước khi chốt.
     chạy song song).
   - Giữ trong code: lý do báo cáo (gắn với quy định học sinh đã đồng ý, `RULES_VERSION`), trạng thái, quyền, giới hạn
     kỹ thuật (cỡ ảnh, dung lượng, chống spam).
+- [x] **P3.15** · _nhantrnh_ · **Phiên admin hết hạn:** đã làm (20/12/2026). Admin 2 giờ không dùng khu quản trị, hoặc
+  quá 8 giờ từ lúc đăng nhập, thì bị đăng xuất và về `/login?error=expired` (thông báo lý do), đăng nhập lại thì về
+  đúng trang đang mở. Giờ đăng nhập lấy từ token Supabase (`amr`), lần dùng cuối ở cookie `mm-admin-seen` (mã phiên
+  và giờ, không có gì về người dùng) do `src/proxy.ts` ghi mỗi request vào `/admin`; `currentAdmin()` kiểm lại cho
+  Server Action và API. Học sinh không bị giới hạn (đăng tranh trên điện thoại riêng, đăng nhập lại giữa chừng thì
+  mất tranh đang đăng). Không dùng cài đặt phiên của Supabase vì chỉ có ở gói Pro. e2e `admin-session`.
 - [x] **P4.1. Kết nối dịch vụ AI** (theo bảng chọn model ở trên) trong `src/lib/ai/`. Khóa API chỉ nằm ở máy chủ. Đặt
   giới hạn số lần gọi và theo dõi chi phí hằng tháng. Cần: D6.
   - Đã có code (12/12/2026): `checkUpload()` (xem P4.2). Có `GEMINI_API_KEY` thì dùng Gemini 3.5 Flash-Lite (gói miễn

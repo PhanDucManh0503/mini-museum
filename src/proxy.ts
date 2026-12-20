@@ -4,6 +4,16 @@ import { NextResponse, type NextRequest } from "next/server";
 import { UNAVAILABLE_PATH, unavailablePath } from "@/lib/artworks/page-status";
 import { artworkPageStatus, tourStepExists } from "@/lib/artworks/repository";
 import { SectionIdSchema } from "@/lib/artworks/sections";
+import {
+  ADMIN_SEEN_COOKIE,
+  ADMIN_SEEN_MAX_AGE_S,
+  adminSessionEnd,
+  expiredLogin,
+  lastSeen,
+  seenCookie,
+  sessionIdOf,
+  signedInAt,
+} from "@/lib/auth/admin-session";
 import { isAdmin } from "@/lib/auth/roles";
 import { getPublicProfile } from "@/lib/profile/public";
 import { supabaseConfig } from "@/lib/supabase/server";
@@ -23,7 +33,8 @@ import { supabaseConfig } from "@/lib/supabase/server";
  * 3. Keeps the admin area (/admin) to active admins: a signed-out visitor goes to sign in, anyone else gets the same
  *    real 404 as a wrong address, before the admin frame renders, so its menu never reaches them. Pages and actions
  *    check again (src/lib/admin/access.ts), and the database a third time through row level security. A section's
- *    page (/admin/themes/<id>) answers the same 404 for a section that does not exist.
+ *    page (/admin/themes/<id>) answers the same 404 for a section that does not exist. An admin's session ends after
+ *    2 hours without use or 8 hours from signing in (src/lib/auth/admin-session.ts): signed out, back to sign in.
  */
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -92,7 +103,9 @@ async function adminOnly(request: NextRequest) {
     .select("role, status")
     .eq("id", userId)
     .maybeSingle();
-  if (isAdmin(profile) && (await adminPageExists(session.supabase, pathname))) return session.response();
+  if (isAdmin(profile) && (await adminPageExists(session.supabase, pathname))) {
+    return adminSession(request, session, data!.claims);
+  }
   const notFound = NextResponse.rewrite(new URL(NOT_FOUND, request.url));
   for (const cookie of session.response().cookies.getAll()) notFound.cookies.set(cookie);
   return notFound;
@@ -109,6 +122,44 @@ async function adminPageExists(supabase: SupabaseClient, pathname: string): Prom
   const { data, error } = await supabase.from("themes").select("id").eq("id", section).maybeSingle();
   // A failed read is left to the page, which says so.
   return Boolean(error) || data !== null;
+}
+
+/**
+ * An admin's request: when their session is over, signs them out and sends them to sign in again; otherwise notes
+ * this use. A Server Action's request is let through either way: currentAdmin() refuses it and signs out, and the
+ * page follows its redirect (a redirect here would answer the action's fetch with the sign-in page).
+ */
+async function adminSession(
+  request: NextRequest,
+  session: NonNullable<ReturnType<typeof sessionClient>>,
+  claims: { amr?: unknown; session_id?: unknown },
+) {
+  const now = Date.now();
+  const id = sessionIdOf(claims);
+  const end = adminSessionEnd({
+    signedIn: signedInAt(claims),
+    seen: lastSeen(request.cookies.get(ADMIN_SEEN_COOKIE)?.value, id),
+    now,
+  });
+  const action = request.headers.has("next-action");
+  if (end && action) return session.response();
+  if (end) {
+    // Ends this session at Supabase too, and clears its cookies (setAll writes them on session.response()).
+    await session.supabase.auth.signOut({ scope: "local" });
+    const login = NextResponse.redirect(new URL(expiredLogin(request.nextUrl.pathname), request.url));
+    for (const cookie of session.response().cookies.getAll()) login.cookies.set(cookie);
+    login.cookies.delete(ADMIN_SEEN_COOKIE);
+    return login;
+  }
+  const response = session.response();
+  response.cookies.set(ADMIN_SEEN_COOKIE, seenCookie(id, now), {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: request.nextUrl.protocol === "https:",
+    path: "/",
+    maxAge: ADMIN_SEEN_MAX_AGE_S,
+  });
+  return response;
 }
 
 /** Visitors who never signed in carry no Supabase cookie. */

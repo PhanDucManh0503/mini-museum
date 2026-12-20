@@ -7,7 +7,7 @@ import { serverSupabase } from "@/lib/supabase/server";
 
 /** GET /api/admin/stats-xlsx: the statistics page as an Excel file (P3.9), for admins only. */
 export async function GET() {
-  if (!(await currentAdmin())) return Response.json({ error: "not_found" }, { status: 404 });
+  if (!(await currentAdmin({ onExpired: "refuse" }))) return Response.json({ error: "not_found" }, { status: 404 });
   const [stats, works] = await Promise.all([serverSupabase().then(readDbStats), listArtworks()]);
   const file = makeXlsx(statsSheets(stats, works));
   const day = stats?.today ?? new Date().toISOString().slice(0, 10);

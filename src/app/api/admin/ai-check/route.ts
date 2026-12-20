@@ -21,7 +21,7 @@ export async function POST(request: Request) {
   if (!request.headers.get("content-type")?.startsWith("application/json")) {
     return Response.json({ error: "json_only" }, { status: 415 });
   }
-  if (!(await currentAdmin())) return Response.json({ error: "not_found" }, { status: 404 });
+  if (!(await currentAdmin({ onExpired: "refuse" }))) return Response.json({ error: "not_found" }, { status: 404 });
   if (!aiProvider()) return Response.json({ error: "ai_off" }, { status: 503 });
   const body = BodySchema.safeParse(await request.json().catch(() => null));
   if (!body.success) return Response.json({ error: "bad_request" }, { status: 400 });
