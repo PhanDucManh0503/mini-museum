@@ -1,33 +1,39 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { CallLimiter } from "@/lib/ai/limits";
+import { fetchSiteSettings } from "@/lib/settings/read";
 import { adminSupabase } from "@/lib/supabase/admin";
 
 /**
  * Limits against spam and mistakes (P2.9): posting drawings (P2.4) and sending reports (P2.8).
  */
 
-export const SUBMISSIONS_PER_DAY = 10;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type LimitResult = { ok: true } | { ok: false; message: string };
 
+/** How many works one student may send in a day: the admins' setting (/admin/settings, P3.14). */
+function submissionLimitMessage(perDay: number): string {
+  return `Mỗi ngày em đăng được tối đa ${perDay} tranh. Em quay lại vào ngày mai nhé.`;
+}
+
 /**
  * May this account post another drawing? Counts works whose picture arrived in the last 24 hours (a rolling day,
- * not since midnight). An abandoned draft, with no picture yet, does not count.
+ * not since midnight) against the admins' daily limit, read fresh. An abandoned draft, with no picture yet, does not
+ * count.
  */
 export async function checkSubmissionLimit(userId: string, now = new Date()): Promise<LimitResult> {
   const admin = adminSupabase();
   if (!admin) throw new Error("SUPABASE_SECRET_KEY is not set");
+  const { submissionsPerDay } = await fetchSiteSettings();
   const { count, error } = await admin
     .from("artworks")
     .select("id", { count: "exact", head: true })
     .eq("owner_id", userId)
     .gte("submitted_at", new Date(now.getTime() - DAY_MS).toISOString());
   if (error) throw new Error(`Could not count submissions: ${error.message}`);
-  return (count ?? 0) < SUBMISSIONS_PER_DAY
-    ? { ok: true }
-    : { ok: false, message: `Mỗi ngày em đăng được tối đa ${SUBMISSIONS_PER_DAY} tranh. Em quay lại vào ngày mai nhé.` };
+  if ((count ?? 0) < submissionsPerDay) return { ok: true };
+  return { ok: false, message: submissionLimitMessage(submissionsPerDay) };
 }
 
 // ─── Reports (P2.8) ──────────────────────────────────────────────────────────────────────────────────────────

@@ -2,7 +2,7 @@ import { dayTime, int, pct, signedPct, usd, waited } from "@/lib/admin/format";
 import { aiSpentThisMonth, monthRows, periodViews, PERIODS, type DbStats, type Period } from "@/lib/admin/stats/read";
 import { countShown, DECISIONS, reviewTime, themeRows, worksWithViews } from "@/lib/admin/stats/report";
 import { onlyNumbersFrom } from "@/lib/admin/grounded";
-import { AI_BUDGET_USD, MIN_BASE, WAIT_HOURS } from "@/lib/admin/stats/thresholds";
+import { budgetUse, MIN_BASE, WAIT_HOURS } from "@/lib/admin/stats/thresholds";
 import { ACCOUNT_STATUSES } from "@/lib/admin/accounts/read";
 import { WORK_STATUSES } from "@/lib/admin/works/read";
 import { type PublicArtwork } from "@/lib/artworks/schema";
@@ -24,7 +24,12 @@ export type AssistantData = { today: string; sections: DataSection[] };
 const TOP_WORKS = 5;
 
 /** `byPeriod` is admin_stats() for each period of the statistics page; works are those on show. */
-export function assistantData(byPeriod: Record<Period, DbStats>, works: PublicArtwork[]): AssistantData {
+/** `budgetUsd`: the monthly AI budget the admins set (/admin/settings). */
+export function assistantData(
+  byPeriod: Record<Period, DbStats>,
+  works: PublicArtwork[],
+  budgetUsd: number,
+): AssistantData {
   const stats = byPeriod[30];
   return {
     today: stats.today,
@@ -33,7 +38,7 @@ export function assistantData(byPeriod: Record<Period, DbStats>, works: PublicAr
       ...PERIODS.map((p) => periodSection(byPeriod[p], works)),
       shownSection(works),
       statusSection(stats),
-      monthSection(stats),
+      monthSection(stats, budgetUsd),
       GUIDE,
     ],
   };
@@ -132,7 +137,7 @@ function statusSection(stats: DbStats): DataSection {
   };
 }
 
-function monthSection(stats: DbStats): DataSection {
+function monthSection(stats: DbStats, budgetUsd: number): DataSection {
   const spent = aiSpentThisMonth(stats);
   return {
     id: "months",
@@ -144,8 +149,8 @@ function monthSection(stats: DbStats): DataSection {
           `Tháng ${m.month}: học sinh gửi ${int(m.sent)} tranh, duyệt ${int(m.approved)}; AI xem tranh ` +
           `${int(m.aiChecks)} lần, chi phí ${usd(m.aiCostUsd)}.`,
       ),
-      `Ngân sách AI: ${AI_BUDGET_USD} USD mỗi tháng; tháng này đã dùng ${usd(spent)}, ` +
-        `${pct(spent / AI_BUDGET_USD)} ngân sách.`,
+      `Ngân sách AI (đặt ở trang Cài đặt): ${budgetUsd} USD mỗi tháng; tháng này đã dùng ${usd(spent)}, ` +
+        `${budgetUse(spent, budgetUsd)}.`,
       "Chi phí AI ở đây là các lần AI xem tranh chờ duyệt; tóm tắt thống kê và trợ lý chỉ ghi vào log máy chủ.",
     ],
   };
@@ -186,6 +191,11 @@ const GUIDE: DataSection = {
       "xoá được chất liệu chưa tranh nào dùng.",
     "Trang Lịch sử thao tác (/admin/history): ai đã làm gì, lúc nào, với tranh hay tài khoản nào; lọc theo loại " +
       "việc, người làm, khoảng ngày. Chỉ xem, không sửa hay xoá được.",
+    "Trang Cài đặt (/admin/settings): \"Nhận tranh và bản sửa\" (bỏ chọn thì học sinh không gửi được tranh mới, " +
+      "bản sửa hay nhờ AI gợi ý; tranh đang tải lên vẫn gửi xong, học sinh vẫn huỷ bản sửa, xoá tranh và xin gỡ " +
+      "tranh được), lời báo cho học sinh (Việt, Anh, tối đa 300 ký tự, hiện ở trang đăng tranh và trang sửa tranh), " +
+      "số tranh mỗi học sinh gửi được trong 24 giờ (1–100) và ngân sách AI mỗi tháng (0–100 USD, trang Tổng quan " +
+      "so chi phí AI với số này); bấm \"Lưu cài đặt\".",
     "Trợ lý (/admin/assistant) chỉ đọc số liệu; nó không duyệt, sửa, xoá hay đổi quyền được.",
   ],
 };

@@ -695,7 +695,7 @@ unit test trong `src/lib/admin/`, e2e `e2e/admin.spec.ts`. **Chưa thử với t
     quả, theo tháng) › **Từng bức tranh**. Kỳ 7 / 30 / 90 ngày (`?ky=`), so với kỳ dài bằng nó ngay trước. `/admin` dùng
     lại "Việc cần làm" và bốn thẻ số.
   - Ngưỡng tô màu ở `src/lib/admin/stats/thresholds.ts`: chờ duyệt dưới 24 giờ là kịp, 24–48 giờ sắp trễ, từ 48 giờ trễ
-    (mục tiêu trả lời trong 2 ngày); chi phí AI dưới 80% ngân sách 5 USD/tháng là ổn; so kỳ trước: tăng từ +25% / +10%
+    (mục tiêu trả lời trong 2 ngày); chi phí AI dưới 80% ngân sách (5 USD/tháng, đổi ở `/admin/settings`) là ổn; so kỳ trước: tăng từ +25% / +10%
     đến +25% / −10% đến +10% / giảm từ −10%, kỳ trước dưới 10 thì không so. Đỏ, vàng, xanh, tím chỉ cho mức đánh giá;
     số lượng màu chàm. Biểu đồ có chú thích khi rê chuột, chạm, bàn phím, có nút xem dạng bảng; bảng nào cũng sắp xếp
     được.
@@ -813,7 +813,7 @@ mỗi việc đều thử trên tranh thật trước khi chốt.
     (đếm chính xác trong cơ sở dữ liệu), `/admin/accounts` và `/admin/reports` 20 mục, hàng chờ ở `/admin/review` 10
     tranh (tiêu đề ghi tổng số đang chờ). Có unit test cho phân trang và cách đọc `?xem=&ky=&khu=`.
   - Còn: xem tốc độ thật sau khi Vercel deploy ở `sin1`.
-- [ ] **P3.14** · _nhantrnh_ · **Quản trị đủ việc, không viết cứng danh mục:** rà các giá trị đang viết cứng (chuẩn
+- [x] **P3.14** · _nhantrnh_ · **Quản trị đủ việc, không viết cứng danh mục:** rà các giá trị đang viết cứng (chuẩn
   MIS): danh mục người dùng sửa thì thành bảng có khoá chính, khoá ngoại; tham số thành bảng cài đặt; trạng thái, quy
   trình và giới hạn kỹ thuật giữ trong code. Bốn PR:
   - PR D, lịch sử thao tác: đã làm (19/12/2026). Trang `/admin/history` đọc `audit_log`: ai làm gì, lúc nào, với
@@ -828,7 +828,11 @@ mỗi việc đều thử trên tranh thật trước khi chốt.
     `/gallery` (chỉ chất liệu có tranh), thẻ tranh, gợi ý cách ngắm, phòng 3D, form đăng và sửa tranh (chỉ chất liệu
     đang nhận tranh, máy chủ kiểm lại), AI gợi ý, trang admin, thống kê. Trang `/admin/mediums`: thêm, sửa, sắp xếp,
     tắt nhận tranh, xoá chất liệu chưa có tranh. e2e `mediums` (cần Supabase).
-  - PR G: trang `/admin/settings`; máy chủ kiểm tra công tắc nhận tranh và giới hạn mỗi ngày.
+  - PR G: đã làm (20/12/2026). Code đọc `site_settings`: tắt nhận tranh thì trang đăng và sửa tranh chỉ hiện lời báo,
+    máy chủ chặn gửi tranh mới, bản sửa và AI gợi ý (tranh đang tải lên vẫn gửi xong; huỷ bản sửa, xoá, xin gỡ vẫn
+    được); số tranh mỗi ngày và ngân sách AI (`/admin`, trợ lý AI) lấy từ cài đặt. Trang `/admin/settings`. e2e
+    `settings` (cần Supabase, chạy riêng một bước CI sau các luồng khác vì đóng nhận tranh làm hỏng luồng đăng tranh
+    chạy song song).
   - Giữ trong code: lý do báo cáo (gắn với quy định học sinh đã đồng ý, `RULES_VERSION`), trạng thái, quyền, giới hạn
     kỹ thuật (cỡ ảnh, dung lượng, chống spam).
 - [x] **P4.1. Kết nối dịch vụ AI** (theo bảng chọn model ở trên) trong `src/lib/ai/`. Khóa API chỉ nằm ở máy chủ. Đặt

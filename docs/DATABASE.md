@@ -106,7 +106,7 @@ trang và phòng 3D không phải sửa. Kiểu có `?`: có thể trống.
 | `display_path`, `texture_path`, `share_path` | text? | ảnh công khai, chỉ có khi `approved` (tạo lúc duyệt, P3.3) | `imageUrl`, `textureUrl`, `shareImageUrl` qua `publicImageUrl()` |
 | `removal_requested_at` | timestamptz? | học sinh xin gỡ tranh đang trưng bày hoặc đang ẩn (P2.7); admin gỡ ở `/admin/artworks` | (không có) |
 | `created_at` | timestamptz | lúc tạo dòng (bước 1 luồng đăng) | |
-| `submitted_at` | timestamptz? | lúc tải ảnh xong; giới hạn 10 tranh/ngày đếm theo cột này | |
+| `submitted_at` | timestamptz? | lúc tải ảnh xong; giới hạn số tranh mỗi ngày đếm theo cột này | |
 | `approved_at`, `approved_by` | timestamptz, uuid → `profiles.id` | | `createdAt` (trang công khai dùng `approved_at`) |
 
 Ảnh quá trình vẽ (QV.4): chỉ một cột đếm `process_steps`, không có bảng riêng. Ảnh đã nắn trên trình duyệt, cùng khung
@@ -119,7 +119,7 @@ mới (P2.11) thì `process_steps` về 0 và ảnh quá trình cũ bị xoá: c
 **Mọi thay đổi đi qua máy chủ Next.js** (kiểm tra đăng nhập, vai trò, giới hạn), theo IMAGE-STORAGE.md.
 
 - **Học sinh không ghi thẳng vào bảng**, kể cả tạo tranh: Server Action P2.4 kiểm tra (đã đăng nhập, tài khoản
-  `active`, Zod, dưới 10 tranh/ngày) rồi ghi bằng khoá bí mật `SUPABASE_SECRET_KEY` (chỉ ở máy chủ). Lý do: `code`,
+  `active`, đang nhận tranh, Zod, dưới số tranh mỗi ngày) rồi ghi bằng khoá bí mật `SUPABASE_SECRET_KEY` (chỉ ở máy chủ). Lý do: `code`,
   `original_path`, kích thước ảnh, `status` phải do máy chủ đặt; cho học sinh ghi thì phải chặn từng cột, dễ sót.
 - **Học sinh đọc được tranh của mình** (RLS `owner_id = auth.uid()`), cho P2.5 "Tác phẩm của tôi".
 - **Người xem chỉ thấy tranh `approved`**, qua `repository.ts` (DB.5). Cách đọc (khoá bí mật trên máy chủ, hay hàm như
@@ -194,7 +194,7 @@ Học sinh sửa tranh `approved` thì bản sửa chờ admin, tranh đang hi�
   `medium`, `fandom`, `description` như `artworks`; `original_path`, `image_width`, `image_height` khi có ảnh mới
   (trống = giữ ảnh); `status` `pending` hoặc `rejected`; `review_note` (lý do không nhận, ≤ 300); `submitted_at`.
 - **Ghi:** máy chủ bằng khoá bí mật (form sửa tranh, `src/lib/artworks/edit-actions.ts`), như `artworks`. Bản sửa mới
-  thay bản đang chờ và đưa bản bị từ chối về `pending`. Không tính vào giới hạn 10 tranh/ngày (mỗi tranh chỉ một dòng).
+  thay bản đang chờ và đưa bản bị từ chối về `pending`. Không tính vào giới hạn số tranh mỗi ngày (mỗi tranh chỉ một dòng).
   Học sinh huỷ bản đang chờ thì máy chủ xoá dòng (`cancelEdit`).
 - **Đọc:** chủ tranh (RLS qua `artworks.owner_id`) và admin. Người xem không đọc được.
 - `review_artwork_edit(artwork_id, submitted_at, accept, note, version, display_path, texture_path, share_path)`: admin
@@ -320,8 +320,12 @@ Học sinh sửa tranh `approved` thì bản sửa chờ admin, tranh đang hi�
     vào đó); P0002 nếu không có (`delete_medium`).
   - `admin_save_settings(settings, base)`: lưu cả 5 giá trị (22023 khi thiếu hay sai kiểu, 23514 khi ngoài khoảng,
     40001 khi có người lưu từ lúc mở trang). `save_settings` ghi tên các giá trị đã đổi; không đổi gì thì không ghi.
-- Code chưa đọc `site_settings`: giới hạn vẫn lấy từ `limits.ts` và `thresholds.ts`. PR G thêm `/admin/settings` và
-  cho máy chủ kiểm công tắc nhận tranh, giới hạn mỗi ngày.
+- Trang đọc cài đặt qua `getSiteSettings()` (repository, cache như tranh): trang đăng tranh và trang sửa tranh hiện
+  lời báo, ẩn form khi `accepting` tắt; `/admin` so chi phí AI với `ai_budget_usd`. Máy chủ đọc lại mới mỗi lần
+  (`fetchSiteSettings()`, `src/lib/settings/read.ts`), đọc lỗi thì từ chối: khi tắt, chặn `startSubmission`,
+  `startEdit`, `saveEdit` và AI gợi ý (`closedRefusal()`); vẫn cho tranh đang tải lên gửi xong, huỷ bản sửa, xoá tranh,
+  xin gỡ tranh. `checkSubmissionLimit` dùng `submissions_per_day`. Admin sửa ở `/admin/settings`
+  (`src/lib/admin/settings/`); lưu xong gọi `publicPagesChanged()`.
 
 ## Tour (P3.6)
 

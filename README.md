@@ -85,7 +85,7 @@ src/app/                  Trang (App Router)
                           admin/themes khu trưng bày, admin/mediums chất liệu, admin/tour sửa tour,
                           admin/narration thuyết minh,
                           admin/labels in nhãn có mã QR, admin/assistant trợ lý hỏi đáp, admin/history lịch sử
-                          thao tác; admin/dashboard phần dùng chung của dashboard (thẻ số, biểu đồ, bảng sắp xếp
+                          thao tác, admin/settings cài đặt trang; admin/dashboard phần dùng chung của dashboard (thẻ số, biểu đồ, bảng sắp xếp
                           được, chú thích khi rê chuột)
   api/artworks/[code]/qr  Ảnh mã QR của một bức tranh
   api/keep-alive          Gọi hằng ngày (vercel.json) để Supabase không tự tạm dừng
@@ -108,12 +108,14 @@ src/lib/admin/            Quản trị: access.ts kiểm quyền, format.ts các
   works/ accounts/ tour/  Tranh đã đăng, tài khoản, tour (cùng bốn file như trên)
   narration/              Thuyết minh từng tranh: lời và file ghi âm (cùng bốn file như trên)
   themes/                 Khu trưng bày: lưu cả danh sách, chuyển tranh, xoá khu trống (cùng bốn file như trên)
+  mediums/ settings/      Chất liệu, cài đặt trang (nhận tranh, lời báo, giới hạn, ngân sách AI) (cùng bốn file)
   history/                Lịch sử thao tác: đọc audit_log, tên tiếng Việt của từng thao tác
   pictures/               Tạo ảnh công khai từ ảnh gốc khi duyệt hoặc hiện lại tranh
   stats/                  Số liệu dashboard, việc cần làm, ngưỡng tô màu, file Excel, tóm tắt bằng lời
   assistant/              Số liệu trợ lý hỏi đáp được đọc, kiểm tra câu trả lời của AI
 src/lib/ai/               Gọi AI ở máy chủ (Gemini hoặc Claude): gợi ý khu, chất liệu, tên tranh, gắn cờ cần xem kỹ,
                           sửa chính tả và gợi ý câu giới thiệu, tóm tắt thống kê, trả lời admin; đọc thuyết minh (Gemini)
+src/lib/settings/         Cài đặt trang (bảng site_settings): kiểu, giá trị mặc định, đọc mới cho máy chủ
 src/lib/gallery-3d/       Bố trí phòng 3D (sảnh, khu, phòng nhỏ, lối vòm)
 src/lib/i18n/             Giao diện tiếng Việt / tiếng Anh; <T>, useT() và nút đổi ngôn ngữ ở src/components/i18n/
 public/artworks/          Ảnh tranh: <mã>.webp (hiển thị), tex/ (phòng 3D), share/ (xem trước khi chia sẻ link)

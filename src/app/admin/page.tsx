@@ -8,9 +8,9 @@ import type { OpenReports } from "@/lib/admin/reports/group";
 import { countShown, DECISIONS, reviewBands, reviewTime, themeRows, worksWithViews } from "@/lib/admin/stats/report";
 import { summaryFacts, summaryInput } from "@/lib/admin/stats/summary";
 import {
-  AI_BUDGET_USD,
-  BUDGET_LEGEND,
+  budgetLegend,
   budgetTone,
+  budgetUse,
   CHANGE_LEGEND,
   changeTone,
   MIN_BASE,
@@ -23,7 +23,7 @@ import { readOpenReports } from "@/lib/admin/reports/read";
 import { readRemovalRequests, WORK_STATUSES } from "@/lib/admin/works/read";
 import { readWaitingEdits } from "@/lib/admin/edits/read";
 import type { Medium } from "@/lib/artworks/mediums";
-import { listArtworks, listMediums, listSections } from "@/lib/artworks/repository";
+import { getSiteSettings, listArtworks, listMediums, listSections } from "@/lib/artworks/repository";
 import type { Section as ExhibitSection } from "@/lib/artworks/sections";
 import { artworkPath } from "@/lib/site";
 import { aiProvider } from "@/lib/ai";
@@ -52,7 +52,7 @@ export default async function AdminHome({
   searchParams: Promise<{ xem?: string | string[]; ky?: string | string[]; khu?: string | string[] }>;
 }) {
   await requireAdmin("/admin");
-  const [sections, mediums] = await Promise.all([listSections(), listMediums()]);
+  const [sections, mediums, settings] = await Promise.all([listSections(), listMediums(), getSiteSettings()]);
   const query = parseDashboardQuery(await searchParams, sections.map((s) => s.id));
   const overview = query.view === "tong-quan";
   const supabase = await serverSupabase();
@@ -87,7 +87,14 @@ export default async function AdminHome({
       )}
 
       {stats && query.view === "tong-quan" && (
-        <OverviewPart stats={stats} removals={removals} reports={reports} edits={edits ?? null} works={works} />
+        <OverviewPart
+          stats={stats}
+          removals={removals}
+          reports={reports}
+          edits={edits ?? null}
+          works={works}
+          budget={settings.aiBudgetUsd}
+        />
       )}
       {stats && query.view === "luot-xem" && (
         <ViewsPart stats={stats} works={works} query={query} sections={sections} />
@@ -109,19 +116,21 @@ function OverviewPart({
   reports,
   edits,
   works,
+  budget,
 }: {
   stats: Stats;
   removals: RemovalRequests;
   reports: OpenReports | null;
   edits: WaitingEdits;
   works: Works;
+  budget: number;
 }) {
   const days = everyDay(stats.since, stats.today, stats.views_by_day);
   const { views, change: viewsChange } = periodViews(stats);
   const review = reviewTime(stats.review_hours);
   const spent = aiSpentThisMonth(stats);
   const kyText = `${stats.days} ngày`;
-  const facts = summaryFacts(stats, works);
+  const facts = summaryFacts(stats, works, budget);
 
   return (
     <>
@@ -141,7 +150,7 @@ function OverviewPart({
             </p>
             <p>
               Chi phí AI: tổng chi phí các lần AI xem tranh trong hàng chờ duyệt tháng này (bảng{" "}
-              <code>artwork_checks</code>); ngân sách {AI_BUDGET_USD} USD/tháng lấy từ ước tính D6 trong PLAN.
+              <code>artwork_checks</code>); ngân sách {budget} USD/tháng đặt ở trang Cài đặt.
             </p>
           </>
         }
@@ -179,23 +188,23 @@ function OverviewPart({
           <Kpi
             label="Chi phí AI tháng này"
             value={usd(spent)}
-            tone={budgetTone(spent)}
-            compare={`${pct(spent / AI_BUDGET_USD)} ngân sách ${AI_BUDGET_USD} USD`}
+            tone={budgetTone(spent, budget)}
+            compare={budgetUse(spent, budget)}
           >
-            <Bullet value={spent} target={AI_BUDGET_USD} tone={budgetTone(spent)} />
+            <Bullet value={spent} target={budget} tone={budgetTone(spent, budget)} />
           </Kpi>
         </dl>
         <details className="mt-2 text-[11px] text-ink-soft">
           <summary className="cursor-pointer select-none">Màu nghĩa là gì</summary>
           <Legend title="Lượt xem so kỳ trước:" items={CHANGE_LEGEND} />
           <Legend title="Chờ duyệt:" items={WAIT_LEGEND} />
-          <Legend title="Chi phí AI:" items={BUDGET_LEGEND} />
+          <Legend title="Chi phí AI:" items={budgetLegend(budget)} />
         </details>
       </Section>
 
       <div className="grid gap-x-8 lg:grid-cols-2">
         <Section id="todo" title="Việc cần làm" lead="Những gì đang chờ admin, việc trễ nhất trước">
-          <AlertList alerts={alerts(stats, { removals, reports, edits })} />
+          <AlertList alerts={alerts(stats, budget, { removals, reports, edits })} />
         </Section>
 
         <Section

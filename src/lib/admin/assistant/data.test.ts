@@ -10,7 +10,7 @@ const byPeriod = (extra: Partial<DbStats> = {}) => ({
   30: period(30, extra),
   90: period(90, extra),
 });
-const data = assistantData(byPeriod(), works);
+const data = assistantData(byPeriod(), works, 5);
 const section = (id: string) => data.sections.find((s) => s.id === id)!;
 
 describe("what the admin assistant reads", () => {
@@ -48,7 +48,7 @@ describe("what the admin assistant reads", () => {
       { count: 3, oldest: "2026-12-10T07:00:00Z", over_24h: 2, over_48h: 1, flagged: 1 },
       { accounts: { count: 1, oldest: "2026-12-13T05:00:00Z" }, profiles: 2 },
     );
-    const lines = assistantData({ 7: stats, 30: stats, 90: stats }, works).sections[0].lines;
+    const lines = assistantData({ 7: stats, 30: stats, 90: stats }, works, 5).sections[0].lines;
     expect(lines).toEqual([
       "Tranh chờ duyệt: 3; trong đó quá 24 giờ: 2, quá 48 giờ: 1, AI gắn cờ cần xem kỹ: 1.",
       "Tranh chờ lâu nhất được gửi lúc 2026-12-10 14:00, đã chờ 3 ngày.",
@@ -70,7 +70,9 @@ describe("what the admin assistant reads", () => {
     expect(months).toHaveLength(14);
     expect(months[0]).toBe("Tháng 2026-12: học sinh gửi 0 tranh, duyệt 0; AI xem tranh 4 lần, chi phí 0.0012 USD.");
     expect(months[1]).toBe("Tháng 2026-11: học sinh gửi 3 tranh, duyệt 1; AI xem tranh 0 lần, chi phí 0.00 USD.");
-    expect(months[12]).toBe("Ngân sách AI: 5 USD mỗi tháng; tháng này đã dùng 0.0012 USD, 0% ngân sách.");
+    expect(months[12]).toBe(
+      "Ngân sách AI (đặt ở trang Cài đặt): 5 USD mỗi tháng; tháng này đã dùng 0.0012 USD, 0% ngân sách 5 USD.",
+    );
   });
 
   it("names no student: only titles of works on show", () => {
@@ -96,7 +98,7 @@ describe("what is sent and what is shown", () => {
     ["a number from the question", "Tranh 6 tuổi? Không có dữ liệu về tuổi."],
     ["no number at all", "Dữ liệu không có thông tin này."],
   ])("shows an answer with %s", (_, answer) => {
-    const withBig = assistantData(byPeriod({ views_prev: 1234 }), works);
+    const withBig = assistantData(byPeriod({ views_prev: 1234 }), works, 5);
     expect(groundedAnswer(answer, "Tranh 6 tuổi?", withBig)).toBe(true);
   });
 

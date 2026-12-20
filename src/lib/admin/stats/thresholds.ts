@@ -41,20 +41,34 @@ export const WAIT_LEGEND: [Tone, string][] = [
 
 // ─── AI budget ───────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Monthly AI budget in USD, from the estimate in docs/PLAN.md (D6: 2–5 USD a month). Change it here. */
-export const AI_BUDGET_USD = 5;
+/**
+ * The monthly AI budget in USD is an admin setting (site_settings.ai_budget_usd, /admin/settings, P3.14), 5 at first
+ * (D6: 2–5 USD a month). The share of it spent; with no budget (0), anything spent is over it.
+ */
+export function budgetShare(spentUsd: number, budgetUsd: number): number {
+  if (budgetUsd > 0) return spentUsd / budgetUsd;
+  return spentUsd > 0 ? Infinity : 0;
+}
 
-export function budgetTone(spentUsd: number): Tone {
-  const share = spentUsd / AI_BUDGET_USD;
+export function budgetTone(spentUsd: number, budgetUsd: number): Tone {
+  const share = budgetShare(spentUsd, budgetUsd);
   if (share >= 1) return "bad";
   return share >= 0.8 ? "mid" : "good";
 }
 
-export const BUDGET_LEGEND: [Tone, string][] = [
-  ["good", `Dưới 80% ngân sách ${AI_BUDGET_USD} USD/tháng`],
-  ["mid", "80–100%"],
-  ["bad", "Vượt ngân sách"],
-];
+/** "40% ngân sách 5 USD", or "ngân sách 0 USD" when there is none to divide by. */
+export function budgetUse(spentUsd: number, budgetUsd: number): string {
+  if (budgetUsd <= 0) return "ngân sách 0 USD";
+  return `${Math.round((spentUsd / budgetUsd) * 100)}% ngân sách ${budgetUsd} USD`;
+}
+
+export function budgetLegend(budgetUsd: number): [Tone, string][] {
+  return [
+    ["good", `Dưới 80% ngân sách ${budgetUsd} USD/tháng`],
+    ["mid", "80–100%"],
+    ["bad", "Vượt ngân sách"],
+  ];
+}
 
 // ─── change against the period before ────────────────────────────────────────────────────────────────────────
 
