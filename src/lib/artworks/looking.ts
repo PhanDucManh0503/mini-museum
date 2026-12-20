@@ -6,7 +6,7 @@ import type { MediumId, PublicArtwork } from "./schema";
  * work in that medium, so every page has something to read even before the student writes a description, and
  * none of them states a fact about one particular work.
  */
-const BY_MEDIUM: Record<MediumId, Text> = {
+export const BY_MEDIUM: Record<MediumId, Text> = {
   "but-bi-xanh": {
     vi: "Bút bi không tẩy được, nên mỗi nét đặt xuống là giữ luôn. Thử tìm chỗ tối nhất trong tranh: thường đó là nơi nhiều lớp nét được tô chồng lên nhau, chứ không phải ấn bút mạnh hơn.",
     en: "A ballpoint pen cannot be erased, so every line stays where it lands. Look for the darkest spot in the drawing: it is usually where many layers of lines overlap, not where the pen was pressed harder.",

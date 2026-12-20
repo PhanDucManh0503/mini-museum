@@ -15,7 +15,7 @@ import { jsonTask, type AiFailure, type JsonResult } from "./task.ts";
 
 const NO_MEDIUM = "khac";
 
-const MEDIUM_HINTS: Record<MediumId, string> = {
+export const MEDIUM_HINTS: Record<MediumId, string> = {
   "but-bi-xanh": "blue ballpoint pen only",
   "but-bi-mau": "ballpoint pens in several colours",
   "chi-mau": "coloured pencils",

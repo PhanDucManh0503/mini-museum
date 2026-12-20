@@ -33,4 +33,13 @@ describe("the names of audit_log's actions", () => {
     expect(noteText("lock_account", "Đăng tranh của bạn khác")).toBe("Đăng tranh của bạn khác");
     expect(noteText("approve", null)).toBeNull();
   });
+
+  it("name in words every setting a settings change logs", () => {
+    const sql = readFileSync(path.join(import.meta.dirname, "../../../../supabase/schema.sql"), "utf8");
+    const logged = [...sql.matchAll(/array_append\(changed, '([a-z_]+)'\)/g)].map((m) => m[1]);
+    expect(logged).toHaveLength(5);
+    expect(noteText("save_settings", logged.join(","))).toBe(
+      "nhận tranh, lời báo, lời báo tiếng Anh, số tranh mỗi ngày, ngân sách AI",
+    );
+  });
 });

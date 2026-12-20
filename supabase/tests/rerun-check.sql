@@ -18,3 +18,12 @@ select test.yes((select palette = 'rieng' from public.themes where id = 'danh-nh
 select test.yes((select accent <> '#000000' from public.palettes where id = 'co-dien'),
   'running schema.sql again did not bring a built-in palette back to its colours');
 select test.eq((select count(*) from public.palettes where builtin), 10::bigint, 'the built-in palettes are all there');
+select test.eq((select count(*) from public.mediums where id = 'mau-nuoc'), 0,
+  'running schema.sql again brought back a deleted medium');
+select test.yes((select label = 'Chì đen' and not accepting from public.mediums where id = 'chi-than'),
+  'running schema.sql again undid a medium''s edit');
+select test.eq((select count(*) from pg_constraint where conrelid = 'public.artworks'::regclass
+  and conname = 'artworks_medium_fkey'), 1, 'works still need a medium that exists');
+select test.yes((select not accepting and notice = 'Nghỉ Tết' and submissions_per_day = 3 and ai_budget_usd = 2
+  from public.site_settings), 'running schema.sql again reset the settings');
+select test.eq((select count(*) from public.site_settings), 1, 'the settings are one row');

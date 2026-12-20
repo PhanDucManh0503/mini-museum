@@ -6,7 +6,7 @@
 -- So far: profiles (P2.1–P2.3), the exhibition's sections (DB.11), artworks with its private storage bucket (P2.4),
 -- and the admin side: review, audit_log, public pictures, works, accounts (P3.1–P3.5), AI review help (P4.3),
 -- statistics (P3.9), tours (P3.6) narrations (P3.7), removal requests (P2.7) and reports from visitors (P2.8), resolved
--- by admins (P3.8).
+-- by admins (P3.8); room palettes and section pages (DB.12); mediums and the site's settings (P3.14).
 
 -- ─── profiles ────────────────────────────────────────────────────────────────────────────────────────────
 -- One row per signed-in person, created at the welcome step once they have picked a display name and
@@ -245,6 +245,70 @@ where not exists (select 1 from public.themes);
 alter table public.themes drop constraint if exists themes_palette_fkey;
 alter table public.themes add constraint themes_palette_fkey foreign key (palette) references public.palettes (id);
 
+-- ─── mediums: what works are drawn with (P3.14) ─────────────────────────────────────────────────────────
+-- A second way to browse, across sections (artworks.medium; its foreign key is added with artworks, below). Kept here
+-- rather than in the code, so admins can add one without a deploy. `ai_hint` tells the AI that suggests a medium what
+-- it looks like (in English, as the rest of its prompt); `looking` is the artwork page's prompt on how to look at a
+-- work in it. A medium that is not `accepting` cannot be picked for a new work or edit; its works keep it. One that
+-- works or edits use cannot be deleted. `khac` is the AI's answer for "none of these", so no medium takes it. Everyone
+-- may read them, except who changed one. Admins change the list on /admin/mediums, through the functions at the end
+-- of this file.
+-- The five the site started with go in only when the table is made: this file runs again after every change, and
+-- must not bring back a medium an admin deleted, even the last one, or undo their edits.
+do $do$
+begin
+  if to_regclass('public.mediums') is not null then
+    return;
+  end if;
+  create table public.mediums (
+    id text primary key
+      check (id ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and char_length(id) between 2 and 30 and id <> 'khac'),
+    label text not null check (char_length(btrim(label)) between 1 and 40),
+    label_en text not null check (char_length(btrim(label_en)) between 1 and 40),
+    ai_hint text not null check (char_length(btrim(ai_hint)) between 1 and 200),
+    looking text check (char_length(btrim(looking)) between 1 and 400),
+    looking_en text check (char_length(btrim(looking_en)) between 1 and 400),
+    position int not null default 0,
+    accepting boolean not null default true,
+    updated_at timestamptz not null default now(),
+    updated_by uuid references public.profiles (id) on delete set null
+  );
+  insert into public.mediums (id, label, label_en, ai_hint, position, looking, looking_en) values
+  ('but-bi-xanh', 'Bút bi xanh', 'Blue ballpoint pen', 'blue ballpoint pen only', 1,
+    'Bút bi không tẩy được, nên mỗi nét đặt xuống là giữ luôn. Thử tìm chỗ tối nhất trong tranh: thường đó là nơi '
+    'nhiều lớp nét được tô chồng lên nhau, chứ không phải ấn bút mạnh hơn.',
+    'A ballpoint pen cannot be erased, so every line stays where it lands. Look for the darkest spot in the '
+    'drawing: it is usually where many layers of lines overlap, not where the pen was pressed harder.'),
+  ('but-bi-mau', 'Bút bi màu', 'Coloured ballpoint pens', 'ballpoint pens in several colours', 2,
+    'Bút bi màu không pha trộn được như màu nước. Muốn có một màu mới, người vẽ đan các nét màu khác nhau sát '
+    'cạnh nhau. Thử nhìn thật gần một mảng màu để thấy từng nét riêng.',
+    'Ballpoint ink does not mix like watercolour. To get a new colour, the artist weaves lines of different '
+    'colours close together. Look closely at one patch of colour to see the separate lines.'),
+  ('chi-mau', 'Chì màu', 'Coloured pencils', 'coloured pencils', 3,
+    'Chì màu lên màu từng lớp mỏng. Chỗ màu đậm và mịn là chỗ được tô nhiều lớp; chỗ còn thấy vân giấy là chỗ chỉ '
+    'tô một lớp nhẹ.',
+    'Coloured pencils build colour in thin layers. Where the colour is deep and smooth, many layers went on; '
+    'where you can still see the paper''s grain, only one light layer did.'),
+  ('chi-than', 'Chì than', 'Charcoal', 'charcoal or graphite pencil, black and grey shading', 4,
+    'Chì than cho màu đen rất sâu và dễ nhòe. Thử tìm những chỗ sáng nhất: có khi đó là giấy được chừa trắng, có '
+    'khi là chỗ được tẩy ra từ mảng tối.',
+    'Charcoal gives a very deep black and smudges easily. Look for the brightest spots: some are paper left '
+    'white, others were erased out of a dark area.'),
+  ('mau-nuoc', 'Màu nước', 'Watercolour', 'watercolour', 5,
+    'Màu nước loang theo nước và mặt giấy. Thử tìm chỗ hai màu chảy vào nhau, và những chỗ giấy trắng được chừa '
+    'lại để làm điểm sáng.',
+    'Watercolour spreads with the water and the paper. Look for places where two colours run into each other, and '
+    'for white paper left bare as highlights.');
+end
+$do$;
+alter table public.mediums enable row level security;
+revoke all on public.mediums from anon, authenticated;
+-- updated_at: /admin/mediums saves on top of the list it read (admin_save_mediums()'s `base`).
+grant select (id, label, label_en, ai_hint, looking, looking_en, position, accepting, updated_at)
+  on public.mediums to anon, authenticated;
+drop policy if exists "mediums: everyone reads" on public.mediums;
+create policy "mediums: everyone reads" on public.mediums for select to anon, authenticated using (true);
+
 -- ─── artworks ────────────────────────────────────────────────────────────────────────────────────────────
 -- One row per drawing (P2.4). Why each column: docs/DATABASE.md. Image files: docs/IMAGE-STORAGE.md.
 -- Students never write here directly: the server checks sign-in, account status, the form and the daily limit, then
@@ -263,7 +327,8 @@ create table if not exists public.artworks (
   title text not null check (char_length(title) between 1 and 120),
   -- A section in public.themes (the foreign key is added below).
   theme text not null,
-  medium text check (medium in ('but-bi-xanh', 'but-bi-mau', 'chi-mau', 'chi-than', 'mau-nuoc')),
+  -- One of public.mediums (the foreign key is added below).
+  medium text,
   fandom text check (char_length(fandom) between 1 and 80),
   description text check (char_length(description) <= 2000),
   narration text check (char_length(narration) <= 3000),
@@ -318,6 +383,18 @@ begin
 end $$;
 alter table public.artworks drop constraint if exists artworks_theme_fkey;
 alter table public.artworks add constraint artworks_theme_fkey foreign key (theme) references public.themes (id);
+-- P3.14: the same for the medium, one of public.mediums (until then a check listed the five).
+do $$
+declare c record;
+begin
+  for c in select conname from pg_constraint
+    where conrelid = 'public.artworks'::regclass and contype = 'c' and pg_get_constraintdef(oid) like '%(medium = ANY%'
+  loop
+    execute format('alter table public.artworks drop constraint %I', c.conname);
+  end loop;
+end $$;
+alter table public.artworks drop constraint if exists artworks_medium_fkey;
+alter table public.artworks add constraint artworks_medium_fkey foreign key (medium) references public.mediums (id);
 -- DB.12: a section's picture is one of the works (above), by its code, which never changes.
 alter table public.themes drop constraint if exists themes_cover_code_fkey;
 alter table public.themes add constraint themes_cover_code_fkey
@@ -550,7 +627,8 @@ alter table public.audit_log add constraint audit_log_action_check check (action
   'approve_edit', 'reject_edit',
   'import',
   'save_themes', 'move_theme_works', 'delete_theme',
-  'save_theme', 'move_work', 'save_palette', 'delete_palette'
+  'save_theme', 'move_work', 'save_palette', 'delete_palette',
+  'save_mediums', 'delete_medium', 'save_settings'
 ));
 
 -- Whether the caller may change this account: an active admin, never on their own account (nobody locks or demotes
@@ -1400,7 +1478,8 @@ create table if not exists public.artwork_edits (
   title text not null check (char_length(title) between 1 and 120),
   -- A section in public.themes (the foreign key is added below).
   theme text not null,
-  medium text check (medium in ('but-bi-xanh', 'but-bi-mau', 'chi-mau', 'chi-than', 'mau-nuoc')),
+  -- One of public.mediums (the foreign key is added below).
+  medium text,
   fandom text check (char_length(fandom) between 1 and 80),
   description text check (char_length(description) <= 2000),
   -- A new picture, in originals/{owner_id}/{artwork_id}/original-<random>.<ext>; null keeps the current one. Cleared
@@ -1430,6 +1509,19 @@ end $$;
 alter table public.artwork_edits drop constraint if exists artwork_edits_theme_fkey;
 alter table public.artwork_edits add constraint artwork_edits_theme_fkey
   foreign key (theme) references public.themes (id);
+do $$
+declare c record;
+begin
+  for c in select conname from pg_constraint
+    where conrelid = 'public.artwork_edits'::regclass and contype = 'c'
+      and pg_get_constraintdef(oid) like '%(medium = ANY%'
+  loop
+    execute format('alter table public.artwork_edits drop constraint %I', c.conname);
+  end loop;
+end $$;
+alter table public.artwork_edits drop constraint if exists artwork_edits_medium_fkey;
+alter table public.artwork_edits add constraint artwork_edits_medium_fkey
+  foreign key (medium) references public.mediums (id);
 
 alter table public.artwork_edits enable row level security;
 revoke all on public.artwork_edits from anon, authenticated;
@@ -1955,3 +2047,206 @@ end
 $$;
 revoke all on function public.admin_delete_palette(text) from public;
 grant execute on function public.admin_delete_palette(text) to authenticated;
+
+-- ─── managing the mediums (P3.14) ───────────────────────────────────────────────────────────────────────
+-- /admin/mediums changes the `mediums` table through these two functions, each with its audit_log line (medium ids in
+-- `note`). Saving and deleting lock the table against each other, so two admins never interleave.
+
+-- Saves the whole list, in order, by an admin: names, the AI's hint, how to look, and whether it takes new works.
+-- Each row is {id, label, label_en, ai_hint, looking?, looking_en?, accepting, new?}; `new` marks a medium the admin
+-- added, the others must still exist. An id never changes, and no medium is deleted here (admin_delete_medium()).
+-- `base` is the newest updated_at the page was opened with (null for an empty list): if anyone saved, added or deleted
+-- since, nothing is written (40001). 22023 if the rows are not shaped so; 23514 if a text is too long or empty. Only
+-- changed rows get a new updated_at. Returns the list's newest updated_at, the next save's `base`.
+create or replace function public.admin_save_mediums(rows jsonb, base timestamptz)
+returns timestamptz
+language plpgsql security definer set search_path = '' as $$
+declare
+  current_at timestamptz;
+  changed text;
+begin
+  if not public.is_admin() then
+    raise exception 'only an admin can change the mediums' using errcode = '42501';
+  end if;
+  if jsonb_typeof(admin_save_mediums.rows) is distinct from 'array'
+    or jsonb_array_length(admin_save_mediums.rows) > 30
+    or exists (
+      select 1 from jsonb_array_elements(admin_save_mediums.rows) s(v)
+      where jsonb_typeof(s.v) <> 'object'
+        or exists (
+          select 1 from jsonb_object_keys(s.v) k
+          where k not in ('id', 'label', 'label_en', 'ai_hint', 'looking', 'looking_en', 'accepting', 'new')
+        )
+        or jsonb_typeof(s.v -> 'id') is distinct from 'string'
+        or jsonb_typeof(s.v -> 'label') is distinct from 'string'
+        or jsonb_typeof(s.v -> 'label_en') is distinct from 'string'
+        or jsonb_typeof(s.v -> 'ai_hint') is distinct from 'string'
+        or jsonb_typeof(coalesce(s.v -> 'looking', 'null')) not in ('string', 'null')
+        or jsonb_typeof(coalesce(s.v -> 'looking_en', 'null')) not in ('string', 'null')
+        or jsonb_typeof(s.v -> 'accepting') is distinct from 'boolean'
+        or jsonb_typeof(coalesce(s.v -> 'new', 'false')) <> 'boolean'
+    )
+    or (select count(distinct s.v ->> 'id') from jsonb_array_elements(admin_save_mediums.rows) s(v))
+      <> jsonb_array_length(admin_save_mediums.rows)
+  then
+    raise exception 'the mediums are not valid' using errcode = '22023';
+  end if;
+
+  lock table public.mediums in share row exclusive mode;
+  select max(m.updated_at) into current_at from public.mediums m;
+  if current_at is distinct from admin_save_mediums.base
+    -- A medium added or deleted meanwhile: every medium must be here, each new or not as the page saw it.
+    or exists (
+      select 1 from public.mediums m
+      where not exists (select 1 from jsonb_array_elements(admin_save_mediums.rows) s(v) where s.v ->> 'id' = m.id)
+    )
+    or exists (
+      select 1 from jsonb_array_elements(admin_save_mediums.rows) s(v)
+      where coalesce((s.v ->> 'new')::boolean, false)
+        = exists (select 1 from public.mediums m where m.id = s.v ->> 'id')
+    )
+  then
+    raise exception 'the mediums were changed since they were opened' using errcode = '40001';
+  end if;
+
+  with saved as (
+    insert into public.mediums as m (
+      id, label, label_en, ai_hint, looking, looking_en, position, accepting, updated_at, updated_by
+    )
+    select
+      s.v ->> 'id', btrim(s.v ->> 'label'), btrim(s.v ->> 'label_en'), btrim(s.v ->> 'ai_hint'),
+      nullif(btrim(s.v ->> 'looking'), ''), nullif(btrim(s.v ->> 'looking_en'), ''), s.i::int,
+      (s.v ->> 'accepting')::boolean, now(), (select auth.uid())
+    from jsonb_array_elements(admin_save_mediums.rows) with ordinality s(v, i)
+    on conflict (id) do update set
+      label = excluded.label, label_en = excluded.label_en, ai_hint = excluded.ai_hint, looking = excluded.looking,
+      looking_en = excluded.looking_en, position = excluded.position, accepting = excluded.accepting,
+      updated_at = excluded.updated_at, updated_by = excluded.updated_by
+    where (m.label, m.label_en, m.ai_hint, m.looking, m.looking_en, m.position, m.accepting)
+      is distinct from (excluded.label, excluded.label_en, excluded.ai_hint, excluded.looking, excluded.looking_en,
+        excluded.position, excluded.accepting)
+    returning m.id
+  )
+  select string_agg(saved.id, ',' order by saved.id) into changed from saved;
+
+  if changed is not null then
+    insert into public.audit_log (actor_id, action, note)
+    values ((select auth.uid()), 'save_mediums', left(changed, 300));
+  end if;
+  return (select max(m.updated_at) from public.mediums m);
+end
+$$;
+revoke all on function public.admin_save_mediums(jsonb, timestamptz) from public;
+grant execute on function public.admin_save_mediums(jsonb, timestamptz) to authenticated;
+
+-- Deletes a medium no work and no edit waiting uses (23503 if one does: turn off `accepting` instead), by an admin.
+-- P0002 if it does not exist.
+create or replace function public.admin_delete_medium(medium_id text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_admin() then
+    raise exception 'only an admin can delete mediums' using errcode = '42501';
+  end if;
+  lock table public.mediums in share row exclusive mode;
+  if not exists (select 1 from public.mediums m where m.id = medium_id) then
+    raise exception 'no such medium' using errcode = 'P0002';
+  end if;
+  if exists (select 1 from public.artworks a where a.medium = medium_id)
+    or exists (select 1 from public.artwork_edits e where e.medium = medium_id)
+  then
+    raise exception 'works use this medium' using errcode = '23503';
+  end if;
+  delete from public.mediums m where m.id = medium_id;
+  insert into public.audit_log (actor_id, action, note) values ((select auth.uid()), 'delete_medium', medium_id);
+end
+$$;
+revoke all on function public.admin_delete_medium(text) from public;
+grant execute on function public.admin_delete_medium(text) to authenticated;
+
+-- ─── site_settings: what admins set for the whole site (P3.14) ──────────────────────────────────────────
+-- One row (its key can only be true). `accepting`: whether students may send new works and edits at all; `notice`:
+-- a line shown to students where they post, in both interface languages; `submissions_per_day`: how many works one
+-- student may send in a rolling day; `ai_budget_usd`: the monthly AI budget the statistics compare spending with.
+-- The server enforces the first three (src/lib/limits.ts). Everyone may read them, except who changed them. Made once
+-- with the defaults the code used before; running this file again never resets what admins set on /admin/settings.
+create table if not exists public.site_settings (
+  id boolean primary key default true check (id),
+  accepting boolean not null default true,
+  notice text check (char_length(btrim(notice)) between 1 and 300),
+  notice_en text check (char_length(btrim(notice_en)) between 1 and 300),
+  submissions_per_day int not null default 10 check (submissions_per_day between 1 and 100),
+  ai_budget_usd numeric(6, 2) not null default 5 check (ai_budget_usd between 0 and 100),
+  updated_at timestamptz not null default now(),
+  updated_by uuid references public.profiles (id) on delete set null
+);
+insert into public.site_settings (id) values (true) on conflict (id) do nothing;
+alter table public.site_settings enable row level security;
+revoke all on public.site_settings from anon, authenticated;
+grant select (id, accepting, notice, notice_en, submissions_per_day, ai_budget_usd, updated_at)
+  on public.site_settings to anon, authenticated;
+drop policy if exists "site_settings: everyone reads" on public.site_settings;
+create policy "site_settings: everyone reads" on public.site_settings
+  for select to anon, authenticated using (true);
+
+-- Saves the settings, by an admin: {accepting, notice, notice_en, submissions_per_day, ai_budget_usd}, each present
+-- (a notice may be null or empty, for none). 22023 if not shaped so; 23514 if a value is out of its range. `base` is
+-- the updated_at the page was opened with: if anyone saved since, nothing is written (40001). The audit_log line names
+-- the settings that changed; nothing changed, no line. Returns the new updated_at, the next save's `base`.
+create or replace function public.admin_save_settings(settings jsonb, base timestamptz)
+returns timestamptz
+language plpgsql security definer set search_path = '' as $$
+declare
+  s jsonb := admin_save_settings.settings;
+  cur public.site_settings;
+  new_notice text := nullif(btrim(s ->> 'notice'), '');
+  new_notice_en text := nullif(btrim(s ->> 'notice_en'), '');
+  changed text[] := '{}';
+  saved_at timestamptz;
+begin
+  if not public.is_admin() then
+    raise exception 'only an admin can change the settings' using errcode = '42501';
+  end if;
+  if jsonb_typeof(s) is distinct from 'object'
+    or (select count(*) from jsonb_object_keys(s)) <> 5
+    or jsonb_typeof(s -> 'accepting') is distinct from 'boolean'
+    or jsonb_typeof(s -> 'notice') not in ('string', 'null')
+    or jsonb_typeof(s -> 'notice_en') not in ('string', 'null')
+    or jsonb_typeof(s -> 'submissions_per_day') is distinct from 'number'
+    or (s ->> 'submissions_per_day') !~ '^[0-9]+$'
+    or jsonb_typeof(s -> 'ai_budget_usd') is distinct from 'number'
+  then
+    raise exception 'the settings are not valid' using errcode = '22023';
+  end if;
+
+  select * into cur from public.site_settings where id for update;
+  if cur.updated_at is distinct from admin_save_settings.base then
+    raise exception 'the settings were changed since they were opened' using errcode = '40001';
+  end if;
+
+  if cur.accepting <> (s ->> 'accepting')::boolean then changed := array_append(changed, 'accepting'); end if;
+  if cur.notice is distinct from new_notice then changed := array_append(changed, 'notice'); end if;
+  if cur.notice_en is distinct from new_notice_en then changed := array_append(changed, 'notice_en'); end if;
+  if cur.submissions_per_day <> (s ->> 'submissions_per_day')::numeric then
+    changed := array_append(changed, 'submissions_per_day');
+  end if;
+  if cur.ai_budget_usd <> (s ->> 'ai_budget_usd')::numeric then
+    changed := array_append(changed, 'ai_budget_usd');
+  end if;
+  if cardinality(changed) = 0 then
+    return cur.updated_at;
+  end if;
+
+  update public.site_settings set
+    accepting = (s ->> 'accepting')::boolean, notice = new_notice, notice_en = new_notice_en,
+    submissions_per_day = (s ->> 'submissions_per_day')::int, ai_budget_usd = (s ->> 'ai_budget_usd')::numeric,
+    updated_at = now(), updated_by = (select auth.uid())
+  where id
+  returning updated_at into saved_at;
+
+  insert into public.audit_log (actor_id, action, note)
+  values ((select auth.uid()), 'save_settings', array_to_string(changed, ','));
+  return saved_at;
+end
+$$;
+revoke all on function public.admin_save_settings(jsonb, timestamptz) from public;
+grant execute on function public.admin_save_settings(jsonb, timestamptz) to authenticated;
