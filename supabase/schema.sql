@@ -628,7 +628,8 @@ alter table public.audit_log add constraint audit_log_action_check check (action
   'import',
   'save_themes', 'move_theme_works', 'delete_theme',
   'save_theme', 'move_work', 'save_palette', 'delete_palette',
-  'save_mediums', 'delete_medium', 'save_settings'
+  'save_mediums', 'delete_medium', 'save_settings',
+  'accept_rules'
 ));
 
 -- Whether the caller may change this account: an active admin, never on their own account (nobody locks or demotes
@@ -1399,6 +1400,35 @@ end
 $$;
 revoke all on function public.request_artwork_removal(text, boolean) from public;
 grant execute on function public.request_artwork_removal(text, boolean) to authenticated;
+
+-- P2.2: the signed-in person accepts the rules again after they changed (RULES_VERSION in src/lib/auth/rules.ts): their
+-- own profile only, whatever its status. Logged with the version, so the school can see who accepted which rules and
+-- when. Accepting the version already held changes nothing (the form sent twice). P0002 before the welcome step.
+create or replace function public.accept_rules(version text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if (select auth.uid()) is null then
+    raise exception 'sign in first' using errcode = '42501';
+  end if;
+  if accept_rules.version is null or char_length(accept_rules.version) > 40
+    or accept_rules.version !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}(-[a-z0-9]+){0,4}$'
+  then
+    raise exception 'not a rules version' using errcode = '22023';
+  end if;
+  update public.profiles p set rules_version = accept_rules.version, rules_accepted_at = now()
+  where p.id = (select auth.uid()) and p.rules_version is distinct from accept_rules.version;
+  if not found then
+    if not exists (select 1 from public.profiles p where p.id = (select auth.uid())) then
+      raise exception 'no profile yet' using errcode = 'P0002';
+    end if;
+    return;
+  end if;
+  insert into public.audit_log (actor_id, action, account_id, note)
+  values ((select auth.uid()), 'accept_rules', (select auth.uid()), accept_rules.version);
+end
+$$;
+revoke all on function public.accept_rules(text) from public;
+grant execute on function public.accept_rules(text) to authenticated;
 
 -- ─── reports (P2.8) ─────────────────────────────────────────────────────────────────────────────────────
 -- A visitor tells the teachers something is wrong with a work on show, by picking a reason from a fixed list: no

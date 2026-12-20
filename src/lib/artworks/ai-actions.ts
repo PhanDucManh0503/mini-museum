@@ -3,7 +3,7 @@
 import sharp from "sharp";
 import { z } from "zod";
 import { aiProvider, checkUpload, helpWithDescription, type ArtworkSuggestion } from "@/lib/ai";
-import { closedRefusal, poster } from "./posting";
+import { postingRefusal, poster } from "./posting";
 import { acceptingMediums, mediumLabel, MediumIdSchema } from "./mediums";
 import { listMediums, listSections } from "./repository";
 import { acceptingSections, SectionIdSchema, sectionLabel } from "./sections";
@@ -33,8 +33,8 @@ export async function suggestFromPicture(form: FormData): Promise<PictureSuggest
   if (!aiProvider()) return { off: true };
   const who = await poster();
   if ("error" in who) return { note: who.error };
-  // Nothing to send while new works are off: do not spend an AI call.
-  const off = await closedRefusal();
+  // Nothing to send while new works are off or new rules wait: do not spend an AI call.
+  const off = await postingRefusal(who.profile);
   if (off) return { note: off.error };
 
   const picture = form.get("picture");

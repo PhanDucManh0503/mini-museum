@@ -358,7 +358,38 @@ select test.refused('select public.admin_save_mediums(test.medium_rows(), '
 select test.refused('select public.admin_save_settings(test.settings(), '
   || '(select updated_at from public.site_settings))',
   'a student saves the settings');
+-- Accepting new rules (P2.2) goes through accept_rules(), on their own profile only.
+select test.refused($$update public.profiles set rules_version = '2099-01-01'
+  where id = '00000000-0000-0000-0000-0000000000a2'$$, 'a student writes their rules version');
+select test.fails($$select public.accept_rules('anything')$$, '22023', 'a student accepts a made-up version');
+select test.fails($$select public.accept_rules(null)$$, '22023', 'a student accepts no version');
+select public.accept_rules('2026-12-20-test');
+select public.accept_rules('2026-12-20-test');
 reset role;
+select test.yes((select rules_version = '2026-12-20-test' and rules_accepted_at > now() - interval '1 minute'
+  from public.profiles where id = '00000000-0000-0000-0000-0000000000a2'), 'a student accepts the new rules');
+select test.eq((select count(*) from public.profiles where rules_version = '2026-12-20-test'), 1,
+  'accepting changes only their own profile');
+select test.eq((select count(*) from public.audit_log where action = 'accept_rules'
+  and actor_id = '00000000-0000-0000-0000-0000000000a2' and account_id = actor_id and note = '2026-12-20-test'), 1,
+  'accepting is logged once, with the version, and not again for the version already held');
+
+-- A pending account accepts too; someone past sign-in but not the welcome step has nothing to accept; a visitor
+-- may not call it.
+set role authenticated;
+select set_config('test.uid', '00000000-0000-0000-0000-0000000000a3', false);
+select public.accept_rules('2026-12-20-test');
+select set_config('test.uid', '00000000-0000-0000-0000-00000000ffff', false);
+select test.fails($$select public.accept_rules('2026-12-20-test')$$, 'P0002', 'accepting before the welcome step');
+reset role;
+set role anon;
+select set_config('test.uid', '', false);
+select test.refused($$select public.accept_rules('2026-12-20-test')$$, 'a visitor accepts the rules');
+reset role;
+select test.eq((select count(*) from public.profiles where rules_version = '2026-12-20-test'), 2,
+  'a pending account accepts the new rules');
+-- Leave the log as the tests below expect it.
+delete from public.audit_log where action = 'accept_rules';
 
 -- ─── accounts that are not (or no longer) allowed in the admin area ─────────────────────────────────────
 set role authenticated;

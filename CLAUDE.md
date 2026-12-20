@@ -41,7 +41,9 @@ Cho cả người và AI agent. Cách chạy, cấu trúc thư mục: [README.md
 
 - Người vẽ là học sinh: chỉ hiện tên hiển thị; không lưu lớp, trường, địa chỉ, số điện thoại.
 - Giọng học sinh tự thu (3D.7) là dữ liệu cá nhân: nằm trong kho riêng tư tới khi giáo viên nghe và duyệt; không đưa
-  cho AI. Thêm chỗ lưu hay hiện thông tin mới của học sinh thì sửa `src/lib/auth/rules.ts` và đổi `RULES_VERSION`.
+  cho AI. Thêm chỗ lưu hay hiện thông tin mới của học sinh thì sửa `src/lib/auth/rules.ts`, đổi `RULES_VERSION` và
+  viết lại `RULES_CHANGES`: học sinh đã đồng ý bản cũ sẽ được hỏi đồng ý lại (P2.2). Sửa chữ không đổi ý thì giữ
+  phiên bản.
 - Người xem phòng 3D ẩn danh: không thu thập gì; tên và nhân vật tạo từ id ngẫu nhiên; biểu cảm là danh sách cố định.
   Không thêm chỗ cho người xem tự gõ chữ mà người khác thấy.
 - Lượt xem (P3.9): một con số mỗi tranh mỗi ngày; không thêm cookie, địa chỉ IP hay mã người xem vào thống kê.

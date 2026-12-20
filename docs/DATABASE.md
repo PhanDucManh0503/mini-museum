@@ -244,6 +244,11 @@ Học sinh sửa tranh `approved` thì bản sửa chờ admin, tranh đang hi�
   `admin_stats()` đếm riêng `waiting.admin_requests`, không gộp vào tài khoản học sinh chờ xác nhận.
 - `admin_account_for_deletion()`: kiểm tra có được xoá, trả mã các tranh để máy chủ xoá ảnh công khai. Xoá (ảnh, tài
   khoản đăng nhập, rồi hồ sơ và tranh theo `on delete cascade`) dùng khoá bí mật, ở `src/lib/admin/accounts/apply.ts`.
+- P2.2: `profiles.rules_version`, `rules_accepted_at`: bản quy định người đó đồng ý sau cùng và lúc đồng ý (ghi khi tạo
+  hồ sơ ở `/welcome`). Khác `RULES_VERSION` (`src/lib/auth/rules.ts`) thì học sinh phải đồng ý bản mới ở
+  `/rules/accept` trước khi đăng tranh, sửa tranh, đổi hồ sơ (`needsRulesConsent`); admin không bị hỏi. Chủ tài khoản
+  không ghi thẳng hai cột này: `accept_rules(version)` ghi cho chính mình (22023 khi phiên bản sai dạng, P0002 khi
+  chưa có hồ sơ) và một dòng `audit_log` `accept_rules` kèm phiên bản; đồng ý lại đúng bản đang có thì không ghi gì.
 
 ## Khu trưng bày (DB.11)
 
@@ -323,7 +328,7 @@ Học sinh sửa tranh `approved` thì bản sửa chờ admin, tranh đang hi�
 - Trang đọc cài đặt qua `getSiteSettings()` (repository, cache như tranh): trang đăng tranh và trang sửa tranh hiện
   lời báo, ẩn form khi `accepting` tắt; `/admin` so chi phí AI với `ai_budget_usd`. Máy chủ đọc lại mới mỗi lần
   (`fetchSiteSettings()`, `src/lib/settings/read.ts`), đọc lỗi thì từ chối: khi tắt, chặn `startSubmission`,
-  `startEdit`, `saveEdit` và AI gợi ý (`closedRefusal()`); vẫn cho tranh đang tải lên gửi xong, huỷ bản sửa, xoá tranh,
+  `startEdit`, `saveEdit` và AI gợi ý (`postingRefusal()`); vẫn cho tranh đang tải lên gửi xong, huỷ bản sửa, xoá tranh,
   xin gỡ tranh. `checkSubmissionLimit` dùng `submissions_per_day`. Admin sửa ở `/admin/settings`
   (`src/lib/admin/settings/`); lưu xong gọi `publicPagesChanged()`.
 

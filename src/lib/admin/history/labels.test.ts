@@ -34,6 +34,10 @@ describe("the names of audit_log's actions", () => {
     expect(noteText("approve", null)).toBeNull();
   });
 
+  it("give the version of the rules a student accepted", () => {
+    expect(noteText("accept_rules", "2026-12-20")).toBe("Quy định phiên bản 2026-12-20");
+  });
+
   it("name in words every setting a settings change logs", () => {
     const sql = readFileSync(path.join(import.meta.dirname, "../../../../supabase/schema.sql"), "utf8");
     const logged = [...sql.matchAll(/array_append\(changed, '([a-z_]+)'\)/g)].map((m) => m[1]);

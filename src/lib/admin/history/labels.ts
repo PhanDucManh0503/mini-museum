@@ -72,6 +72,7 @@ export const ACTION_GROUPS = [
       request_removal: "Xin gỡ tranh",
       cancel_removal: "Huỷ xin gỡ tranh",
       delete_own_work: "Xoá tranh chưa trưng bày",
+      accept_rules: "Đồng ý quy định mới",
     },
   },
 ] as const;
@@ -105,13 +106,14 @@ const SETTING_NAMES: Record<string, string> = {
 
 /**
  * The note as the admin reads it. Most notes are already words (a lock's reason, a message to the student); a role
- * change keeps the new role's code, a settings change the settings' column names.
+ * change keeps the new role's code, a settings change the settings' column names, accepting the rules the version.
  */
 export function noteText(action: string, note: string | null): string | null {
   if (!note) return null;
   if (action === "set_role") {
     return note === "admin" ? "Cấp quyền admin" : note === "student" ? "Thu quyền admin" : note;
   }
+  if (action === "accept_rules") return `Quy định phiên bản ${note}`;
   if (action === "save_settings") {
     return note
       .split(",")

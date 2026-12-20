@@ -468,7 +468,12 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     hiện lý do khi tài khoản bị khoá (`status_note`); `schema.sql` thêm vai trò `super_admin` và cột `status_note`.
   - Còn: giáo viên duyệt nội dung (rồi đặt `RULES_DRAFT = false`, bỏ `-draft` khỏi `RULES_VERSION`); điền
     `CONTACT_EMAIL` khi có tài khoản `super_admin`; soạn mẫu giấy đồng ý của phụ huynh từ trang này.
-  - Để sau: khi `RULES_VERSION` đổi, người đã đồng ý bản cũ phải đồng ý lại (trang quy định đã hứa điều này).
+  - Đồng ý lại khi quy định đổi: đã làm (20/12/2026). `RULES_VERSION` khác bản trong hồ sơ thì học sinh thấy thông
+    báo dưới các tab của `/account`; trang đăng tranh, hồ sơ chuyển sang `/rules/accept` (điểm mới trong
+    `RULES_CHANGES`, link toàn bộ quy định, ô đồng ý), đồng ý xong quay lại; trang sửa tranh ẩn form nhưng vẫn huỷ
+    được bản sửa; máy chủ chặn gửi tranh, sửa tranh, AI gợi ý, đổi hồ sơ (`postingRefusal`, `updateProfile`). Vẫn xem,
+    xoá, xin gỡ tranh được. Admin không bị hỏi. `accept_rules()` ghi phiên bản, giờ và `audit_log`. e2e
+    `rules-update`. Đồng ý trên trang là của học sinh, không thay giấy đồng ý của phụ huynh (M10).
 - [x] **P2.3** · _PhanDucManh0503_ · **Hồ sơ cá nhân.** Cần: P2.1.
   - Sửa tên hiển thị, ảnh đại diện, giới thiệu ngắn. Trang công khai chỉ hiện các thông tin này và tác phẩm đã duyệt;
     không hiện email, lớp, trường, số điện thoại.
