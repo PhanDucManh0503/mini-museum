@@ -54,6 +54,15 @@ export const ACTION_GROUPS = [
       delete_theme: "Xoá khu",
       save_palette: "Lưu bộ màu",
       delete_palette: "Xoá bộ màu",
+      save_mediums: "Lưu các chất liệu",
+      delete_medium: "Xoá chất liệu",
+    },
+  },
+  {
+    id: "cai-dat",
+    label: "Cài đặt",
+    actions: {
+      save_settings: "Đổi cài đặt trang",
     },
   },
   {
@@ -85,14 +94,29 @@ export function groupActions(id: GroupId): string[] {
   return Object.keys(ACTION_GROUPS.find((g) => g.id === id)?.actions ?? {});
 }
 
+/** The settings admin_save_settings() names in its note, in words. */
+const SETTING_NAMES: Record<string, string> = {
+  accepting: "nhận tranh",
+  notice: "lời báo",
+  notice_en: "lời báo tiếng Anh",
+  submissions_per_day: "số tranh mỗi ngày",
+  ai_budget_usd: "ngân sách AI",
+};
+
 /**
  * The note as the admin reads it. Most notes are already words (a lock's reason, a message to the student); a role
- * change keeps the new role's code.
+ * change keeps the new role's code, a settings change the settings' column names.
  */
 export function noteText(action: string, note: string | null): string | null {
   if (!note) return null;
   if (action === "set_role") {
     return note === "admin" ? "Cấp quyền admin" : note === "student" ? "Thu quyền admin" : note;
+  }
+  if (action === "save_settings") {
+    return note
+      .split(",")
+      .map((key) => (Object.hasOwn(SETTING_NAMES, key) ? SETTING_NAMES[key] : key))
+      .join(", ");
   }
   return note;
 }

@@ -819,8 +819,11 @@ mỗi việc đều thử trên tranh thật trước khi chốt.
   - PR D, lịch sử thao tác: đã làm (19/12/2026). Trang `/admin/history` đọc `audit_log`: ai làm gì, lúc nào, với
     tranh hay tài khoản nào, kèm ghi chú; lọc theo loại việc, người làm, khoảng ngày; 50 dòng một trang. Tên tiếng
     Việt của từng thao tác ở `src/lib/admin/history/labels.ts` (test bắt thiếu khi `schema.sql` thêm thao tác mới).
-  - PR E, schema: bảng `mediums` (chất liệu thành khoá ngoại), bảng `site_settings` (nhận tranh hay không, lời báo,
-    số tranh mỗi ngày, ngân sách AI) và các hàm ghi.
+  - PR E, schema: đã làm (20/12/2026). Bảng `mediums` (tên Việt, Anh, gợi ý cho AI, gợi ý cách ngắm, nhận tranh hay
+    không; `artworks.medium`, `artwork_edits.medium` thành khoá ngoại) và `site_settings` (một dòng: nhận tranh hay
+    không, lời báo Việt và Anh, số tranh mỗi ngày, ngân sách AI); hàm `admin_save_mediums`, `admin_delete_medium`,
+    `admin_save_settings`, mỗi hàm một dòng `audit_log`. Code chưa đọc hai bảng (docs/DATABASE.md, "Chất liệu và cài
+    đặt trang").
   - PR F: code đọc chất liệu từ bảng; trang `/admin/mediums`.
   - PR G: trang `/admin/settings`; máy chủ kiểm tra công tắc nhận tranh và giới hạn mỗi ngày.
   - Giữ trong code: lý do báo cáo (gắn với quy định học sinh đã đồng ý, `RULES_VERSION`), trạng thái, quyền, giới hạn

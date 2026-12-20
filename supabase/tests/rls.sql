@@ -75,6 +75,21 @@ create function test.palette_colours(palette text) returns jsonb language sql as
   from public.palettes p where p.id = palette
 $$;
 
+-- The mediums as /admin/mediums sends them to admin_save_mediums(), in their order: change them with jsonb_set.
+create function test.medium_rows() returns jsonb language sql as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'label', m.label, 'label_en', m.label_en,
+    'ai_hint', m.ai_hint, 'looking', m.looking, 'looking_en', m.looking_en, 'accepting', m.accepting)
+    order by m.position, m.id), '[]')
+  from public.mediums m
+$$;
+
+-- The settings as /admin/settings sends them to admin_save_settings(): change them with ||.
+create function test.settings() returns jsonb language sql as $$
+  select jsonb_build_object('accepting', s.accepting, 'notice', s.notice, 'notice_en', s.notice_en,
+    'submissions_per_day', s.submissions_per_day, 'ai_budget_usd', s.ai_budget_usd)
+  from public.site_settings s
+$$;
+
 grant execute on all functions in schema test to anon, authenticated, service_role;
 
 -- ─── people and works ───────────────────────────────────────────────────────────────────────────────────
@@ -174,6 +189,19 @@ select test.refused($$update public.themes set label = 'X' where id = 'anime'$$,
 select test.eq((select count(*) from public.palettes where builtin), 10, 'visitor reads the built-in palettes');
 select test.refused('select updated_by from public.palettes', 'visitor reads who changed a palette');
 select test.refused($$update public.palettes set wall = '#000000' where id = 'pastel'$$, 'visitor repaints a palette');
+-- Mediums and the site's settings (P3.14): read by everyone, changed only by admins through their functions.
+select test.yes((select string_agg(id, ' ' order by position) from public.mediums)
+  = 'but-bi-xanh but-bi-mau chi-mau chi-than mau-nuoc', 'visitor reads the five first mediums, in order');
+select test.refused('select updated_by from public.mediums', 'visitor reads who changed a medium');
+select test.refused($$update public.mediums set label = 'X' where id = 'chi-mau'$$, 'visitor renames a medium');
+select test.refused($$select public.admin_delete_medium('chi-mau')$$, 'visitor deletes a medium');
+select test.yes((select accepting and notice is null and submissions_per_day = 10 and ai_budget_usd = 5
+  from public.site_settings), 'visitor reads the settings, as the code had them before');
+select test.refused('select updated_by from public.site_settings', 'visitor reads who changed the settings');
+select test.refused('update public.site_settings set accepting = false', 'visitor stops new works');
+select test.refused('select public.admin_save_settings(test.settings(), '
+  || '(select updated_at from public.site_settings))',
+  'visitor saves the settings');
 reset role;
 
 -- Sections (DB.11): a work's section must exist; a section with works cannot be deleted.
@@ -196,6 +224,29 @@ do $$ begin
   insert into public.themes (id, label, label_en, letter, palette) values ('lobby', 'Sảnh', 'Lobby', 'L', 'x');
   raise exception 'FAIL: a section took the 3D lobby''s id';
 exception when check_violation then null;
+end $$;
+-- Mediums (P3.14): a work's medium must exist; one that works use cannot be deleted.
+do $$ begin
+  update public.artworks set medium = 'khac' where code = 'one001';
+  raise exception 'FAIL: a work was given a medium that does not exist';
+exception when foreign_key_violation then null;
+end $$;
+do $$ begin
+  update public.artwork_edits set medium = 'khac' where artwork_id = '10000000-0000-0000-0000-000000000003';
+  raise exception 'FAIL: an edit was given a medium that does not exist';
+exception when foreign_key_violation then null;
+end $$;
+do $$ begin
+  insert into public.mediums (id, label, label_en, ai_hint) values ('khac', 'Khác', 'Other', 'other');
+  raise exception 'FAIL: a medium took the AI''s "none of these"';
+exception when check_violation then null;
+end $$;
+update public.artworks set medium = 'chi-mau' where code = 'one001';
+update public.artwork_edits set medium = 'chi-than' where artwork_id = '10000000-0000-0000-0000-000000000004';
+do $$ begin
+  delete from public.mediums where id = 'chi-mau';
+  raise exception 'FAIL: a medium a work uses was deleted';
+exception when foreign_key_violation then null;
 end $$;
 -- The old list of four is gone: a work may be in a new section.
 insert into public.themes (id, label, label_en, letter, palette, position)
@@ -301,6 +352,12 @@ select set_config('test.uid', '00000000-0000-0000-0000-0000000000a2', false);
 select test.eq((select count(*) from public.artwork_edits), 2, 'a student reads their own edits');
 select test.refused($$select public.review_artwork_edit('10000000-0000-0000-0000-000000000003',
   '2026-12-14 10:00:00+00', true)$$, 'a student accepts their own edit');
+select test.refused('select public.admin_save_mediums(test.medium_rows(), '
+  || '(select max(updated_at) from public.mediums))',
+  'a student saves the mediums');
+select test.refused('select public.admin_save_settings(test.settings(), '
+  || '(select updated_at from public.site_settings))',
+  'a student saves the settings');
 reset role;
 
 -- ─── accounts that are not (or no longer) allowed in the admin area ─────────────────────────────────────
@@ -585,6 +642,92 @@ set role anon;
 select set_config('test.uid', '', false);
 select test.yes((select title = 'Của Hai, bản sửa' from public.list_public_artworks() where code = 'two003'),
   'visitors see the accepted edit');
+reset role;
+
+set role authenticated;
+select set_config('test.uid', '00000000-0000-0000-0000-0000000000aa', false);
+-- P3.14: the mediums, from /admin/mediums. One save renames one, closes one and adds one, first.
+select set_config('test.mediums', test.medium_rows()::text, false);
+select public.admin_save_mediums(
+  jsonb_build_array(jsonb_build_object('id', 'mau-sap', 'label', ' Màu sáp ', 'label_en', 'Crayons',
+    'ai_hint', 'wax crayons', 'looking', '  ', 'looking_en', null, 'accepting', true, 'new', true))
+  || (select jsonb_agg(case r ->> 'id'
+      when 'chi-than' then jsonb_set(r, '{label}', '"Chì than, chì đen"')
+      when 'mau-nuoc' then jsonb_set(r, '{accepting}', 'false')
+      else r end order by o)
+    from jsonb_array_elements(test.medium_rows()) with ordinality e(r, o)),
+  (select max(updated_at) from public.mediums));
+select test.yes((select string_agg(id || ':' || position || ':' || accepting, ' ' order by position)
+  from public.mediums) = 'mau-sap:1:true but-bi-xanh:2:true but-bi-mau:3:true chi-mau:4:true chi-than:5:true '
+  'mau-nuoc:6:false', 'an admin adds a medium first and closes one');
+select test.yes((select label = 'Màu sáp' and looking is null and looking_en is null
+  from public.mediums where id = 'mau-sap'), 'a new medium''s names are trimmed, an empty text is none');
+select test.yes((select label = 'Chì than, chì đen' from public.mediums where id = 'chi-than'),
+  'an admin renames a medium');
+select test.yes((select note = 'but-bi-mau,but-bi-xanh,chi-mau,chi-than,mau-nuoc,mau-sap'
+  from public.audit_log where action = 'save_mediums'), 'saving the mediums is in the audit log, by medium');
+select test.fails(format('select public.admin_save_mediums(%L, %L)', test.medium_rows(),
+  '2026-01-01 00:00:00+00'), '40001', 'saving the mediums on top of an old list');
+select test.fails(format('select public.admin_save_mediums(%L, %L)', test.medium_rows() - 0,
+  (select max(updated_at) from public.mediums)), '40001', 'saving the mediums without one that exists');
+select test.fails(format('select public.admin_save_mediums(%L, %L)',
+  jsonb_set(test.medium_rows(), '{0,new}', 'true'), (select max(updated_at) from public.mediums)), '40001',
+  'adding a medium someone already added');
+select test.fails(format('select public.admin_save_mediums(%L, %L)',
+  test.medium_rows() || (test.medium_rows() -> 0), (select max(updated_at) from public.mediums)), '22023',
+  'one medium twice');
+select test.fails(format('select public.admin_save_mediums(%L, %L)', jsonb_set(test.medium_rows(), '{0,accepting}',
+  '"yes"'), (select max(updated_at) from public.mediums)), '22023', 'a medium that is not shaped so');
+select test.fails(format('select public.admin_save_mediums(%L, %L)', jsonb_set(test.medium_rows(), '{0,label}',
+  to_jsonb(repeat('x', 41))), (select max(updated_at) from public.mediums)), '23514', 'a medium''s name too long');
+select test.fails($$select public.admin_delete_medium('chi-mau')$$, '23503', 'deleting a medium a work uses');
+select test.fails($$select public.admin_delete_medium('chi-than')$$, '23503',
+  'deleting a medium an edit (of a hidden work) uses');
+select test.fails($$select public.admin_delete_medium('khong-co')$$, 'P0002',
+  'deleting a medium that does not exist');
+select public.admin_delete_medium('mau-sap');
+select test.yes((select note = 'mau-sap' from public.audit_log where action = 'delete_medium'),
+  'deleting a medium is in the audit log');
+-- Back as schema.sql made them, for the tests after this file (rerun.sql).
+select public.admin_save_mediums(current_setting('test.mediums')::jsonb,
+  (select max(updated_at) from public.mediums));
+select test.yes((select string_agg(id || ':' || label || ':' || accepting, ' ' order by position)
+  from public.mediums) = 'but-bi-xanh:Bút bi xanh:true but-bi-mau:Bút bi màu:true chi-mau:Chì màu:true '
+  'chi-than:Chì than:true mau-nuoc:Màu nước:true', 'the mediums are as they started');
+
+-- P3.14: the site's settings, from /admin/settings.
+select set_config('test.settings_at', (select updated_at from public.site_settings)::text, false);
+select public.admin_save_settings(test.settings() || '{"accepting": false, "notice": " Nghỉ Tết. ",
+  "submissions_per_day": 3}', current_setting('test.settings_at')::timestamptz);
+select test.yes((select not accepting and notice = 'Nghỉ Tết.' and notice_en is null and submissions_per_day = 3
+  and ai_budget_usd = 5 from public.site_settings), 'an admin stops new works, with a notice and a lower limit');
+select test.yes((select note = 'accepting,notice,submissions_per_day' from public.audit_log
+  where action = 'save_settings'), 'saving the settings is in the audit log, by setting');
+select test.yes(public.admin_save_settings(test.settings(), (select updated_at from public.site_settings))
+  = (select updated_at from public.site_settings), 'saving the settings unchanged changes nothing');
+select test.eq((select count(*) from public.audit_log where action = 'save_settings'), 1,
+  'saving the settings unchanged writes no log line');
+select test.fails(format('select public.admin_save_settings(%L, %L)', test.settings(),
+  current_setting('test.settings_at')), '40001', 'saving the settings on top of old ones');
+select test.fails(format('select public.admin_save_settings(%L, %L)', test.settings() - 'notice_en',
+  (select updated_at from public.site_settings)), '22023', 'settings without one of them');
+select test.fails(format('select public.admin_save_settings(%L, %L)',
+  test.settings() || '{"submissions_per_day": 2.5}',
+  (select updated_at from public.site_settings)), '22023', 'a limit that is not a whole number');
+select test.fails(format('select public.admin_save_settings(%L, %L)',
+  test.settings() || '{"submissions_per_day": "4"}',
+  (select updated_at from public.site_settings)), '22023', 'a limit that is not a number');
+select test.fails(format('select public.admin_save_settings(%L, %L)', test.settings() || '{"submissions_per_day": 0}',
+  (select updated_at from public.site_settings)), '23514', 'a limit of no works a day');
+select test.fails(format('select public.admin_save_settings(%L, %L)', test.settings() || '{"ai_budget_usd": 1000}',
+  (select updated_at from public.site_settings)), '23514', 'an AI budget out of range');
+select test.fails(format('select public.admin_save_settings(%L, %L)', test.settings()
+  || jsonb_build_object('notice', repeat('x', 301)), (select updated_at from public.site_settings)), '23514',
+  'a notice too long');
+select public.admin_save_settings(test.settings() || '{"accepting": true, "notice": "", "submissions_per_day": 10}',
+  (select updated_at from public.site_settings));
+select test.yes((select accepting and notice is null and submissions_per_day = 10 from public.site_settings),
+  'an admin opens new works again; an empty notice is none');
 reset role;
 
 -- ─── the super admin ────────────────────────────────────────────────────────────────────────────────────

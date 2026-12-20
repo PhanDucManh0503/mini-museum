@@ -17,3 +17,8 @@ insert into public.palettes (id, label, position, wall, accent, floor, floor_lin
     '#888888', '#999999', '#ffffff', '#eeeeee');
 update public.themes set palette = 'rieng' where id = 'danh-nhan';
 update public.palettes set accent = '#000000' where id = 'co-dien';
+
+-- Mediums and settings (P3.14): one medium deleted, one renamed, the settings changed.
+delete from public.mediums where id = 'mau-nuoc';
+update public.mediums set label = 'Chì đen', accepting = false where id = 'chi-than';
+update public.site_settings set accepting = false, notice = 'Nghỉ Tết', submissions_per_day = 3, ai_budget_usd = 2;

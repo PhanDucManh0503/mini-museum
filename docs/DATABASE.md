@@ -38,12 +38,13 @@ Khôi phục vào một project trống: chạy `schema.sql` trước, rồi
 ```sh
 gpg -d backup.sql.gz.gpg | gunzip > backup.sql
 psql "<chuỗi Session pooler của project mới>" -v ON_ERROR_STOP=1 -c "set session_replication_role = replica" \
-  -c "delete from public.themes" -c "delete from public.palettes" -f backup.sql
+  -c "delete from public.themes" -c "delete from public.palettes" -c "delete from public.mediums" \
+  -c "delete from public.site_settings" -f backup.sql
 ```
 
 `session_replication_role = replica` tắt trigger và khoá ngoại trong lúc chép, để thứ tự bảng không làm lỗi.
-Hai lệnh `delete` bỏ 4 khu và 10 bộ màu `schema.sql` vừa tạo, vì bản sao lưu đã có cả hai (DB.11, DB.12); không dùng
-`truncate … cascade`, lệnh này xoá theo cả `artworks`. Đã thử cả
+Các lệnh `delete` bỏ 4 khu, 10 bộ màu, 5 chất liệu và dòng cài đặt `schema.sql` vừa tạo, vì bản sao lưu đã có cả
+(DB.11, DB.12, P3.14); không dùng `truncate … cascade`, lệnh này xoá theo cả `artworks`. Đã thử cả
 vòng (dump, mã hoá, giải mã, khôi phục vào database mới) trên Postgres tạm dựng từ `schema.sql`; còn thử một lần với
 project thật.
 
@@ -90,7 +91,7 @@ trang và phòng 3D không phải sửa. Kiểu có `?`: có thể trống.
 | `artist_name` | text? | chỉ cho tranh không chủ (nhập từ Drive): "Ẩn danh" hoặc tên đã được đồng ý (D3). Tranh có chủ lấy tên hiển thị hiện tại của chủ, không chép vào đây (đổi tên là đổi ở mọi tranh) | `artistName` = tên của chủ, không thì `artist_name`, không thì "Ẩn danh" |
 | `title` | text, 1–120 ký tự | | `title` |
 | `theme` | text → `themes.id` | khu trưng bày (DB.11); khu còn tranh thì không xoá được | `theme` |
-| `medium` | text?: 5 chất liệu đang có | | `medium` |
+| `medium` | text? → `mediums.id` | chất liệu (P3.14); chất liệu còn tranh thì không xoá được | `medium` |
 | `fandom` | text?, ≤ 80 | "nhân vật từ" (Genshin Impact…), để gom bộ sưu tập | `fandom` |
 | `description` | text?, ≤ 2000 | lời giới thiệu của học sinh | `description` |
 | `description_en` | text?, ≤ 2000 | lời giới thiệu tiếng Anh; hiện chỉ tranh chép từ `sample.json` có (DB.6) | `descriptionEn` |
@@ -291,6 +292,33 @@ Học sinh sửa tranh `approved` thì bản sửa chờ admin, tranh đang hi�
     mỗi tranh một dòng `move_work` (`note` "from -> to"). Tranh đang là ảnh đại diện của khu cũ thì khu đó bỏ ảnh.
   - `admin_save_palette(palette_id, label, colours, base)`: tạo (base null) hay sửa bộ tự tạo (`save_palette`).
   - `admin_delete_palette(palette_id)` (`delete_palette`).
+
+## Chất liệu và cài đặt trang (P3.14)
+
+- `mediums`: mỗi chất liệu một dòng: `id` (chữ thường, gạch nối, không bao giờ đổi, không được là `khac`: câu trả lời
+  "không rõ" của AI), `label`, `label_en`, `ai_hint` (≤ 200 ký tự, tiếng Anh: tả cho AI gợi ý chất liệu), `looking`,
+  `looking_en` (≤ 400 ký tự, có thể trống: gợi ý cách ngắm tranh ở trang tranh), `position`, `accepting` (tắt: không
+  chọn được cho tranh mới hay bản sửa, tranh cũ giữ nguyên). Ai cũng đọc, trừ `updated_by`.
+- `artworks.medium`, `artwork_edits.medium` là khoá ngoại tới `mediums.id`, thay cho `check (medium in (...))` cũ.
+- `schema.sql` tạo 5 chất liệu đầu chỉ lúc tạo bảng, nên chạy lại file không đem lại chất liệu đã xoá (kể cả khi xoá
+  hết) hay ghi đè chỗ đã sửa. Chữ của 5 chất liệu này trùng với `MEDIUMS` (`schema.ts`), `MEDIUM_HINTS`
+  (`artwork-check.ts`) và `BY_MEDIUM` (`looking.ts`); `src/lib/artworks/schema.test.ts` giữ chúng giống nhau tới khi
+  code đọc bảng (PR F).
+- `site_settings`: đúng một dòng (khoá chính `id` chỉ nhận `true`): `accepting` (có nhận tranh mới và bản sửa không),
+  `notice`, `notice_en` (lời báo cho học sinh ở chỗ đăng tranh, ≤ 300 ký tự, có thể trống), `submissions_per_day`
+  (1–100, mặc định 10), `ai_budget_usd` (0–100, mặc định 5). Mặc định bằng giá trị code dùng trước đây; chạy lại
+  `schema.sql` không đặt lại. Ai cũng đọc, trừ `updated_by`.
+- Hàm (mỗi hàm một dòng `audit_log`):
+  - `admin_save_mediums(rows, base)`: lưu cả danh sách theo thứ tự, như `admin_save_themes` (tối đa 30; `new: true`
+    cho chất liệu thêm mới; 40001 khi có người đổi từ lúc mở trang; 22023 khi dữ liệu sai dạng; 23514 khi chữ quá
+    dài hay trống). `save_mediums` ghi các id đã đổi.
+  - `admin_delete_medium(medium_id)`: chỉ chất liệu không tranh hay bản sửa nào dùng (23503: tắt `accepting` thay
+    vào đó); P0002 nếu không có (`delete_medium`).
+  - `admin_save_settings(settings, base)`: lưu cả 5 giá trị (22023 khi thiếu hay sai kiểu, 23514 khi ngoài khoảng,
+    40001 khi có người lưu từ lúc mở trang). `save_settings` ghi tên các giá trị đã đổi; không đổi gì thì không ghi.
+- Code chưa đọc hai bảng này: chất liệu vẫn lấy từ `MEDIUMS`, giới hạn từ `limits.ts` và `thresholds.ts`. PR F đọc
+  `mediums` và thêm `/admin/mediums`; PR G thêm `/admin/settings` và cho máy chủ kiểm công tắc nhận tranh, giới hạn
+  mỗi ngày.
 
 ## Tour (P3.6)
 
