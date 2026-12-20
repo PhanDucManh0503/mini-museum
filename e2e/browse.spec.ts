@@ -36,4 +36,8 @@ test("home → exhibition → filter by section → open a work", async ({ page 
   await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThan(0);
   const work = works.find((a) => href.endsWith(a.code))!;
   expect((await page.request.get(work.imageUrl)).status()).toBe(200);
+
+  // Without embeddings (no Supabase here, P4.8) the works below are from the same section.
+  const more = page.getByRole("region", { name: `Cùng khu ${section.label}` });
+  await expect(more.locator('a[href^="/artworks/"]')).not.toHaveCount(0);
 });

@@ -17,6 +17,7 @@ import {
   listArtworks,
   listMediums,
   listPublicCodes,
+  listSimilarArtworks,
 } from "@/lib/artworks/repository";
 import { summarizeArtwork } from "@/lib/artworks/schema";
 import { artworkPath } from "@/lib/site";
@@ -65,8 +66,9 @@ export default async function ArtworkPage({ params }: PageProps<"/artworks/[code
   if (result.kind === "unavailable") return <WorkUnavailable reason={result.reason} />;
 
   const { artwork } = result;
-  const [order, sameSection, mediums] = await Promise.all([
+  const [order, similar, sameSection, mediums] = await Promise.all([
     getExhibitionOrder(),
+    listSimilarArtworks(artwork.code),
     listArtworks({ theme: artwork.theme }),
     listMediums(),
   ]);
@@ -74,7 +76,8 @@ export default async function ArtworkPage({ params }: PageProps<"/artworks/[code
   const entry = order[at];
   const prev = order[at - 1];
   const next = order[at + 1];
-  const related = sameSection.filter((a) => a.code !== artwork.code).slice(0, 4);
+  // Works most like this one (P4.8), from any section; without embeddings, works of the same section.
+  const related = similar.length > 0 ? similar : sameSection.filter((a) => a.code !== artwork.code).slice(0, 4);
 
   return (
     <div className="mx-auto max-w-6xl px-4 pt-5 sm:px-6 sm:py-10">
@@ -123,10 +126,14 @@ export default async function ArtworkPage({ params }: PageProps<"/artworks/[code
       {related.length > 0 && (
         <section aria-labelledby="related-heading" className="mt-12 sm:mt-16">
           <h2 id="related-heading" className="mb-4 font-display text-xl font-bold sm:mb-6 sm:text-2xl">
-            <T
-              vi={`Cùng khu ${artwork.section.name.vi}`}
-              en={`More from the ${artwork.section.name.en} section`}
-            />
+            {similar.length > 0 ? (
+              <T vi="Tranh tương tự" en="Similar works" />
+            ) : (
+              <T
+                vi={`Cùng khu ${artwork.section.name.vi}`}
+                en={`More from the ${artwork.section.name.en} section`}
+              />
+            )}
           </h2>
           <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 sm:gap-x-6 sm:gap-y-10 lg:grid-cols-4">
             {related.map((a) => (

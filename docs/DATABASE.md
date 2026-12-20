@@ -4,7 +4,8 @@ Bảng trong Supabase (Postgres). File chạy thật: [`supabase/schema.sql`](..
 bảng như vậy. Liên quan: DB.2–DB.5 trong [PLAN.md](PLAN.md), luồng ảnh trong [IMAGE-STORAGE.md](IMAGE-STORAGE.md).
 
 - Đã có, xem mục dưới: `artworks` (P2.4), `audit_log` (P3.3), `artwork_checks` (P4.3), `artwork_views` (P3.9),
-  `tours` (P3.6), `narrations` (P3.7), `reports` (P2.8, P3.8), `artwork_edits` (P2.11). `profiles` (P2.1–P2.3): chú
+  `tours` (P3.6), `narrations` (P3.7), `reports` (P2.8, P3.8), `artwork_edits` (P2.11), `artwork_embeddings`
+  (P4.8). `profiles` (P2.1–P2.3): chú
   thích trong `schema.sql`.
 
 ## Cập nhật schema tự động (DB.10)
@@ -214,6 +215,16 @@ Học sinh sửa tranh `approved` thì bản sửa chờ admin, tranh đang hi�
   xoá theo. Chỉ admin đọc; học sinh không đọc được, kể cả tranh của mình.
 - `admin_save_artwork_check()`: admin lưu kết quả cho tranh còn `pending` với đúng ảnh đó, hoặc cho ảnh mới của bản
   sửa còn chờ của tranh đang trưng bày; ghi đè lần trước.
+
+## Tranh tương tự (P4.8)
+
+- `artwork_embeddings (code, model, source_hash, embedding, embedded_at)`: mỗi tranh đang trưng bày một vector 768
+  chiều (`extensions.vector`, pgvector), làm từ ảnh và chữ của tranh (`src/lib/artworks/embeddings.ts`).
+  `source_hash` là dấu của model, ảnh và chữ: khác thì tạo lại. Xoá tranh thì xoá theo. Chỉ máy chủ (khoá bí mật) đọc
+  ghi; khách, học sinh, admin đều không đọc thẳng.
+- `similar_artworks(work_code, how_many)`: tranh đang trưng bày gần nhất (cosine) với một tranh đang trưng bày, cùng
+  model, tối đa 12; bỏ tranh của tài khoản không còn hoạt động. Chưa cần index: vài trăm tranh so hết vẫn nhanh.
+- `test:db` cần pgvector: CI dùng ảnh `pgvector/pgvector:pg17`; trên máy cần pgvector cho Postgres đang dùng.
 
 ## Thống kê (P3.9)
 

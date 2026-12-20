@@ -10,6 +10,9 @@ import { answerWithClaude, answerWithGemini, type AssistantRequest, type Assista
 import { summarizeWithClaude, summarizeWithGemini, type SummaryRequest, type SummaryResult } from "./stats-summary";
 import type { VoiceId } from "./providers";
 import { speakWithGemini, type VoiceResult } from "./voice";
+import { embedWithGemini } from "./embedding";
+import { syncEmbeddings } from "@/lib/artworks/embeddings";
+import { adminSupabase } from "@/lib/supabase/admin";
 import {
   helpWithClaude,
   helpWithGemini,
@@ -167,6 +170,43 @@ export async function speakNarration(
   } catch (error) {
     console.error(JSON.stringify({ ai: "narration-voice", provider: "gemini", error: String(error) }));
     return null;
+  }
+}
+
+/** Similar works (P4.8) need Gemini, Claude having no embedding model, and the secret key to keep them. */
+export function similarWorksAvailable(): boolean {
+  return Boolean(process.env.GEMINI_API_KEY && process.env.SUPABASE_SECRET_KEY);
+}
+
+let embedding: Promise<number> | undefined;
+
+/**
+ * Gives works on show whose embedding is missing or stale a new one (src/lib/artworks/embeddings.ts), at most `limit`
+ * in one run, and returns how many it made: 0 when AI is off or the run failed. One run at a time per server
+ * instance; a call while one is under way waits for it instead of starting another.
+ */
+export function refreshSimilarWorks(limit = 20): Promise<number> {
+  if (!similarWorksAvailable()) return Promise.resolve(0);
+  embedding ??= embedStale(limit).finally(() => {
+    embedding = undefined;
+  });
+  return embedding;
+}
+
+async function embedStale(limit: number): Promise<number> {
+  const supabase = adminSupabase();
+  if (!supabase) return 0;
+  try {
+    gemini ??= new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+    const client = gemini;
+    const result = await syncEmbeddings({ supabase, embed: (input) => embedWithGemini(client, input), limit });
+    if (result.embedded || result.failed) {
+      console.info(JSON.stringify({ ai: "embeddings", provider: "gemini", ...result }));
+    }
+    return result.embedded;
+  } catch (error) {
+    console.error(JSON.stringify({ ai: "embeddings", provider: "gemini", error: String(error) }));
+    return 0;
   }
 }
 

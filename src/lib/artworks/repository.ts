@@ -23,6 +23,7 @@ import { DEFAULT_MEDIUMS, type Medium, type MediumId } from "./mediums";
 import { fetchPublished, publishedCodeStatus, publishedStatuses } from "./published";
 import { SAMPLE_SECTIONS, SAMPLE_TOUR, samplePublished, sampleStatus } from "./sample";
 import { normalizeForSearch } from "./search";
+import { fetchSimilarCodes } from "./similar";
 import { BUILTIN_PALETTES, type Palette } from "./palettes";
 import type { Section } from "./sections";
 import { toCollection, type Collection, type ShownArtwork } from "./sources";
@@ -421,6 +422,21 @@ export async function getArtworkByCode(code: string): Promise<ArtworkLookup> {
   if (artwork) return { kind: "found", artwork: toPublic(artwork) };
   if (gone[code]) return { kind: "unavailable", reason: gone[code] };
   return { kind: "not_found" };
+}
+
+/**
+ * The works on show most like this one (P4.8), by picture and words, nearest first; empty when there are no
+ * embeddings yet (no Supabase or no AI key: the page falls back to works of the same section).
+ */
+export async function listSimilarArtworks(code: string, howMany = 4): Promise<PublicArtwork[]> {
+  "use cache";
+  cacheTag(ARTWORKS_CACHE_TAG);
+  cacheLife("hours");
+
+  if (!supabaseConfig()) return [];
+  const [codes, { works }] = await Promise.all([fetchSimilarCodes(code, howMany), collection()]);
+  const byCode = new Map(works.map((a) => [a.code, a]));
+  return codes.flatMap((c) => byCode.get(c) ?? []).map(toPublic);
 }
 
 /** Codes that have a public page (approved, or hidden/removed showing a notice). Used to prerender pages. */

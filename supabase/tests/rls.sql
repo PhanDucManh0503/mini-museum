@@ -811,6 +811,58 @@ end $$;
 select test.eq((select count(*) from public.audit_log where action = 'set_role'), 3, 'role changes are in the audit log');
 reset role;
 
+-- ─── similar works (P4.8) ───────────────────────────────────────────────────────────────────────────────
+-- Works of their own, rolled back afterwards: e1 to e3 on show, nearest to e1 in that order; e4 hidden; e5 on show
+-- but by a locked account; e6 on show with another model's embedding.
+reset role;
+begin;
+create function test.vec(a real, b real) returns extensions.vector language sql as $$
+  select (array[a, b] || array_fill(0::real, array[766]))::extensions.vector
+$$;
+insert into public.artworks (code, owner_id, title, theme, status, display_path) values
+  ('emb001', null, 'E1', 'anime', 'approved', 'emb001/v1/display.webp'),
+  ('emb002', null, 'E2', 'anime', 'approved', 'emb002/v1/display.webp'),
+  ('emb003', null, 'E3', 'manga', 'approved', 'emb003/v1/display.webp'),
+  ('emb004', null, 'E4', 'anime', 'hidden', null),
+  ('emb005', '00000000-0000-0000-0000-0000000000a4', 'E5', 'anime', 'approved', 'emb005/v1/display.webp'),
+  ('emb006', null, 'E6', 'anime', 'approved', 'emb006/v1/display.webp');
+insert into public.artwork_embeddings (code, model, source_hash, embedding) values
+  ('emb001', 'm', repeat('a', 64), test.vec(1, 0)),
+  ('emb002', 'm', repeat('a', 64), test.vec(1, 0.1)),
+  ('emb003', 'm', repeat('a', 64), test.vec(1, 1)),
+  ('emb004', 'm', repeat('a', 64), test.vec(1, 0)),
+  ('emb005', 'm', repeat('a', 64), test.vec(1, 0)),
+  ('emb006', 'other', repeat('a', 64), test.vec(1, 0));
+
+set role anon;
+select set_config('test.uid', '', false);
+select test.refused('select 1 from public.artwork_embeddings', 'visitor reads embeddings');
+select test.yes((select array_agg(code order by similarity desc) = array['emb002', 'emb003']
+  from public.similar_artworks('emb001')),
+  'similar works: nearest first, only works on show by active accounts, same model, not the work itself');
+select test.yes((select similarity > 0.99 from public.similar_artworks('emb001') where code = 'emb002'),
+  'similar works: cosine similarity');
+select test.eq((select count(*) from public.similar_artworks('emb001', 1)), 1, 'similar works: as many as asked');
+select test.eq((select count(*) from public.similar_artworks('emb004')), 0, 'similar works of a hidden work');
+select test.eq((select count(*) from public.similar_artworks('nope00')), 0, 'similar works of an unknown code');
+reset role;
+set role authenticated;
+select set_config('test.uid', '00000000-0000-0000-0000-0000000000a1', false);
+select test.refused('select 1 from public.artwork_embeddings', 'student reads embeddings');
+select test.refused($$insert into public.artwork_embeddings (code, model, source_hash, embedding)
+  values ('two003', 'm', repeat('a', 64), test.vec(1, 0))$$, 'student writes an embedding');
+select set_config('test.uid', '00000000-0000-0000-0000-0000000000aa', false);
+select test.refused('select 1 from public.artwork_embeddings', 'admin reads embeddings');
+reset role;
+set role service_role;
+select test.eq(test.changed($$update public.artwork_embeddings set model = 'm' where code = 'emb006' returning 1$$),
+  1, 'the server writes embeddings');
+reset role;
+delete from public.artworks where code = 'emb002';
+select test.eq((select count(*) from public.artwork_embeddings where code = 'emb002'), 0,
+  'a deleted work''s embedding goes with it');
+rollback;
+
 -- ─── group tours in the 3D room (3D.13) ──────────────────────────────────────────────────────────────────
 select set_config('realtime.topic', 'museum:group:12345', false);
 set role anon;

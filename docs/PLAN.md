@@ -29,7 +29,7 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
 | DB | Cơ sở dữ liệu Supabase | Gần xong: 10 bảng, RLS, 3 kho ảnh, keep-alive, dọn tranh bỏ dở; schema tự lên project thật (DB.10); 37 tranh đã chép vào project thật (DB.6 bước 1); sao lưu mỗi đêm cả dữ liệu lẫn file trong Storage (DB.7, M13); lịch keep-alive chạy thật (DB.8, M7). Trang chỉ đọc Supabase (DB.5). Còn `import:drive` ghi thẳng vào Supabase (DB.6 bước 2), thử khôi phục bản sao lưu (DB.7, M6) |
 | 2 | Tài khoản học sinh, đăng tranh chờ duyệt | Gần xong: đăng nhập, hồ sơ, đăng/sửa tranh (cả tranh đã duyệt, P2.11), căn ảnh, xin gỡ, báo cáo; tài khoản bị xoá lúc đang đăng nhập thoát được khỏi `/welcome`. Còn duyệt bản quy định và bước đồng ý lại khi quy định đổi (P2.2) |
 | 3 | Khu quản trị | Xong: duyệt, tranh đã đăng, tài khoản, tour, thuyết minh, báo cáo, thống kê, trợ lý; test e2e admin duyệt và ẩn tranh (P3.10); khu admin có khung và đường dẫn riêng (P3.11); giáo viên xin quyền, mỗi vai trò vào đúng chỗ (P3.12); máy chủ ở Singapore, dashboard theo tab, danh sách có phân trang (P3.13). Mạnh đã review và thử trên bản thật (M14, 18/12/2026) |
-| 4 | Tích hợp AI | Xong phần chính: kiểm tranh, gợi ý khi đăng, sửa lời giới thiệu, dịch, giọng đọc, trợ lý. Còn tranh tương tự (P4.8, chưa quyết làm) |
+| 4 | Tích hợp AI | Xong phần chính: kiểm tranh, gợi ý khi đăng, sửa lời giới thiệu, dịch, giọng đọc, trợ lý. Tranh tương tự đã có (P4.8 phần 1); còn tìm theo ý nghĩa (P4.8 phần 2) |
 | 5 | Thử nghiệm với học sinh | Chưa bắt đầu: đã deploy; còn thử các luồng cần đăng nhập trên bản thật ([việc của Mạnh](#việc-của-mạnh)) và bản quy định đã duyệt (P2.2) |
 | 3D | Phòng tranh 3D | Xong bản dùng được: sảnh và 4 khu, tham quan nhiều người (3D.12), tour nhóm chỉ giáo viên dẫn (3D.13). Học sinh tự thu âm giới thiệu tranh (3D.7). Còn đo và thử trên điện thoại thật (3D.1, 3D.2, cả lớp cùng lúc) |
 | QV | Quá trình vẽ | Đã có trong triển lãm (1 tranh) và trong form đăng tranh: học sinh thêm tới 5 ảnh, tự căn khớp, lưu và lên triển lãm khi duyệt (QV.3, QV.4, QV.6). Admin xem các bước khi duyệt (QV.5). Còn thử trên điện thoại thật (QV.7) |
@@ -50,9 +50,9 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
   (`CONTACT_EMAIL`, P2.2).
 - **Thử bằng tay:** dán link vào Zalo, Facebook (P1.4); in nhãn A4 và quét QR (P1.5); điện thoại thật cho trang web,
   phòng 3D, căn ảnh, thu âm (P1.10, 3D.2, QV.7); tham quan và tour nhóm với cả lớp cùng lúc (3D.12, 3D.13).
-- **Việc code còn mở:** `import:drive` ghi thẳng vào Supabase (DB.6 bước 2; giao Mạnh, M12); hỏi đồng ý lại khi
-  `RULES_VERSION` đổi (P2.2, phải có trước khi quy định thôi là bản nháp); đổi ảnh quá trình vẽ và bản thu âm của
-  tranh đang trưng bày (QV.3, 3D.7; nên chờ lớp thử nghiệm xem có cần không); tranh tương tự (P4.8, chưa quyết làm).
+- **Việc code còn mở:** `import:drive` ghi thẳng vào Supabase (DB.6 bước 2; giao Mạnh, M12); đổi ảnh quá trình vẽ và
+  bản thu âm của tranh đang trưng bày (QV.3, 3D.7; nên chờ lớp thử nghiệm xem có cần không); tìm theo ý nghĩa ở
+  `/gallery` (P4.8 phần 2).
 - **Sau đó:** thử nghiệm với một lớp (P5).
 
 ### Việc của Mạnh
@@ -927,6 +927,15 @@ mỗi việc đều thử trên tranh thật trước khi chốt.
     với khoá AI thật.
 - [ ] **P4.8. Tranh tương tự và tìm theo ý nghĩa:** tạo embedding cho mỗi tranh khi được duyệt, lưu bằng pgvector;
   trang tác phẩm hiện "Tranh tương tự", ô tìm kiếm hiểu câu như "cô gái tóc xanh". Cần: P4.1, DB.2.
+  - Phần 1, tranh tương tự: đã làm (21/12/2026). `gemini-embedding-2` nhận ảnh 1024 px (đổi sang JPEG) cùng tên,
+    khu, chất liệu, nhân vật, lời giới thiệu (không có người vẽ), trả một vector 768 chiều; bảng `artwork_embeddings`
+    (pgvector) chỉ máy chủ đọc ghi, `similar_artworks()` trả tranh đang trưng bày gần nhất. Tạo sau mỗi thay đổi trang
+    công khai (`publicPagesChanged`, tối đa 20 tranh một lần), bù mỗi ngày qua `/api/keep-alive` và bằng
+    `npm run embed:missing`; ảnh hay chữ đổi thì tạo lại (`source_hash`). Trang tranh hiện "Tranh tương tự" (4 tranh,
+    mọi khu), chưa có embedding thì vẫn "Cùng khu". Quy định thêm dòng gửi tranh đã duyệt cho AI (`2026-12-21-draft-7`).
+    Chỉ chạy khi có `GEMINI_API_KEY`; CI không có khoá nên chỉ unit test và `rls.sql`.
+  - Còn: chạy `npm run embed:missing` trên project thật sau khi schema lên; phần 2, tìm theo ý nghĩa ở `/gallery`
+    (câu tìm gửi cho Gemini, không lưu; chọn ngưỡng bằng một bộ câu thử).
 
 ---
 
