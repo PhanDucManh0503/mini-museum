@@ -10,7 +10,7 @@ import {
   WORKS_PAGE_SIZE,
   type AdminWork,
 } from "@/lib/admin/works/read";
-import { pageCount, parsePage } from "@/lib/admin/paging";
+import { pageCount, parsePage, parsePageSize, sizeParam } from "@/lib/admin/paging";
 import { Pager } from "../pager";
 import { mediumLabel, type Medium } from "@/lib/artworks/mediums";
 import { listMediums, listSections } from "@/lib/artworks/repository";
@@ -31,21 +31,31 @@ export const instant = false;
 export default async function WorksPage({
   searchParams,
 }: {
-  searchParams: Promise<{ trang_thai?: string | string[]; q?: string | string[]; trang?: string | string[] }>;
+  searchParams: Promise<{
+    trang_thai?: string | string[];
+    q?: string | string[];
+    trang?: string | string[];
+    so?: string | string[];
+  }>;
 }) {
   await requireAdmin("/admin/artworks");
   const params = await searchParams;
   const view = parseWorkView(params.trang_thai);
   const search = parseWorkSearch(params.q);
   const page = parsePage(params.trang);
+  const size = parsePageSize(params.so, WORKS_PAGE_SIZE);
+  // The rows a page the admin picked, kept when they search or change status.
+  const so = sizeParam(size, WORKS_PAGE_SIZE);
   const [{ works, counts, total }, sections, mediums] = await Promise.all([
-    loadWorks(view, search, page),
+    loadWorks(view, search, page, size),
     listSections(),
     listMediums(),
   ]);
-  const pages = pageCount(total, WORKS_PAGE_SIZE);
+  const pages = pageCount(total, size);
   const removals = counts[REMOVAL_VIEW.id];
   const typed = typeof params.q === "string" ? params.q : "";
+  const statusHref = (id: string) =>
+    `/admin/artworks?trang_thai=${id}${typed ? `&q=${encodeURIComponent(typed)}` : ""}${so ? `&so=${so}` : ""}`;
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-8 sm:py-10">
@@ -70,6 +80,7 @@ export default async function WorksPage({
 
       <form action="/admin/artworks" className="mt-6 flex gap-2" role="search">
         <input type="hidden" name="trang_thai" value={view} />
+        {so && <input type="hidden" name="so" value={so} />}
         <label htmlFor="q" className="sr-only">
           Tìm theo tên tranh hoặc mã 6 ký tự
         </label>
@@ -91,7 +102,7 @@ export default async function WorksPage({
           {WORK_VIEWS.map((s) => (
             <Link
               key={s.id}
-              href={`/admin/artworks?trang_thai=${s.id}${typed ? `&q=${encodeURIComponent(typed)}` : ""}`}
+              href={statusHref(s.id)}
               aria-current={s.id === view ? "page" : undefined}
               className="rounded-full border border-ink/15 px-3 py-1 transition hover:bg-wall-deep aria-[current=page]:border-accent aria-[current=page]:font-semibold aria-[current=page]:text-accent"
             >
@@ -119,7 +130,7 @@ export default async function WorksPage({
         </p>
       ) : (
         <>
-          <ul className="mt-6 space-y-4">
+          <ul aria-label="Các tranh" className="mt-6 space-y-4">
             {works.map((w) => (
               <WorkCard key={w.id} work={w} sections={sections} mediums={mediums} />
             ))}
@@ -130,7 +141,8 @@ export default async function WorksPage({
             page={page}
             pages={pages}
             total={total}
-            size={WORKS_PAGE_SIZE}
+            size={size}
+            defaultSize={WORKS_PAGE_SIZE}
           />
         </>
       )}

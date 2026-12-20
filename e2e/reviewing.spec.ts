@@ -163,6 +163,17 @@ test("an admin approves a waiting work, which joins the exhibition; hidden, its 
   await expect(page.getByLabel("Người làm")).toHaveValue(admin.id);
   await expect(lines).toHaveCount(2);
 
+  // The works list shows as many a page as the admin picks; the choice stays from page to page.
+  await page.goto("/admin/artworks?trang_thai=approved");
+  const cards = page.getByRole("list", { name: "Các tranh" }).locator(":scope > li");
+  await expect(cards).toHaveCount(20);
+  await page.getByRole("link", { name: "5 mục mỗi trang" }).click();
+  await expect(page).toHaveURL(/[?&]so=5(&|$)/);
+  await expect(cards).toHaveCount(5);
+  await page.getByRole("link", { name: "Trang 2" }).click();
+  await expect(page).toHaveURL(/so=5&trang=2/);
+  await expect(cards).toHaveCount(5);
+
   // Its old link (and printed QR code) now shows the notice, and the exhibition no longer has it.
   await context.clearCookies();
   await page.goto(`/artworks/${code}`);

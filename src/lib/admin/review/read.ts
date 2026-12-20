@@ -1,4 +1,4 @@
-import { pageRange } from "@/lib/admin/paging";
+import { pageRange, type PageSize } from "@/lib/admin/paging";
 import { serverSupabase } from "@/lib/supabase/server";
 import { loadNotes, type AiNote } from "./ai";
 import { processPaths } from "@/lib/artworks/process";
@@ -39,7 +39,7 @@ export type QueueItem = {
 /** How long the queue's picture links work. The originals stay private: a link is made for each page load. */
 const LINK_SECONDS = 600;
 /** Works per page of the queue, oldest first; each card is tall (picture, process, AI note). */
-export const QUEUE_PAGE_SIZE = 10;
+export const QUEUE_PAGE_SIZE: PageSize = 10;
 
 type QueueRow = {
   id: string;
@@ -59,10 +59,13 @@ type QueueRow = {
 };
 
 /** One page of the works waiting for review, oldest first, each with a short-lived link to its original. */
-export async function loadQueue(page = 1): Promise<{ items: QueueItem[]; total: number }> {
+export async function loadQueue(
+  page = 1,
+  size: PageSize = QUEUE_PAGE_SIZE,
+): Promise<{ items: QueueItem[]; total: number }> {
   const supabase = await serverSupabase();
   if (!supabase) return { items: [], total: 0 };
-  const [from, to] = pageRange(page, QUEUE_PAGE_SIZE);
+  const [from, to] = pageRange(page, size);
   const { data, error, count } = await supabase
     .from("artworks")
     .select(

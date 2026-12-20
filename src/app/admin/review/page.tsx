@@ -5,7 +5,7 @@ import { requireAdmin } from "@/lib/admin/access";
 import { dayTime, waited } from "@/lib/admin/format";
 import { loadEditQueue, type EditDetails, type EditItem } from "@/lib/admin/edits/read";
 import { loadQueue, QUEUE_PAGE_SIZE, type QueueItem } from "@/lib/admin/review/read";
-import { pageCount, parsePage } from "@/lib/admin/paging";
+import { pageCount, parsePage, parsePageSize } from "@/lib/admin/paging";
 import { Pager } from "../pager";
 import { WAIT_LEGEND, waitTone } from "@/lib/admin/stats/thresholds";
 import { aiProvider } from "@/lib/ai";
@@ -30,11 +30,17 @@ export const instant = false;
  * them and links here. Only for active admin accounts (src/proxy.ts and src/lib/admin/access.ts); organisers' page,
  * so Vietnamese only.
  */
-export default async function ReviewPage({ searchParams }: { searchParams: Promise<{ trang?: string | string[] }> }) {
+export default async function ReviewPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ trang?: string | string[]; so?: string | string[] }>;
+}) {
   await requireAdmin("/admin/review");
-  const page = parsePage((await searchParams).trang);
+  const params = await searchParams;
+  const page = parsePage(params.trang);
+  const size = parsePageSize(params.so, QUEUE_PAGE_SIZE);
   const [{ items: queue, total }, edits, sections, mediums] = await Promise.all([
-    loadQueue(page),
+    loadQueue(page, size),
     loadEditQueue(),
     listSections(),
     listMediums(),
@@ -71,9 +77,10 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
                 base="/admin/review"
                 hash="queue"
                 page={page}
-                pages={pageCount(total, QUEUE_PAGE_SIZE)}
+                pages={pageCount(total, size)}
                 total={total}
-                size={QUEUE_PAGE_SIZE}
+                size={size}
+                defaultSize={QUEUE_PAGE_SIZE}
               />
             </>
           )}
