@@ -9,7 +9,7 @@ import {
   ORIGINALS_BUCKET as BUCKET,
   failed,
   poster,
-  closedRefusal,
+  postingRefusal,
   mediumRefusal,
   sectionRefusal,
   storeThumbnail,
@@ -43,7 +43,7 @@ export async function startSubmission(fields: Record<string, string>): Promise<S
   const who = await poster();
   if ("error" in who) return who;
   const { profile } = who;
-  const off = await closedRefusal();
+  const off = await postingRefusal(profile);
   if (off) return off;
 
   const parsed = submissionSchema.safeParse(fields);

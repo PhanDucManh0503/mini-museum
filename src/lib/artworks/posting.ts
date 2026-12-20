@@ -1,4 +1,5 @@
 import "server-only";
+import { needsRulesConsent, RULES_REFUSAL } from "@/lib/auth/rules-consent";
 import { getCurrentProfile, type Profile } from "@/lib/auth/session";
 import { fetchSiteSettings } from "@/lib/settings/read";
 import { CLOSED_MESSAGE } from "@/lib/settings/site";
@@ -25,11 +26,13 @@ export function failed(step: string, error?: { message: string; code?: string } 
 }
 
 /**
- * Whether students may send new works and edits now (P3.14): admins turn it off on /admin/settings. Read fresh, so it
- * holds from the next request; a failed read refuses too (TRY_LATER), so a closed site never opens by accident. Only
- * where something starts (posting, an edit, the AI's suggestion): a work already uploading is let through.
+ * Why `profile` may not start something now (posting, an edit, the AI's suggestion), or null: new rules to accept
+ * first (P2.2, rules-consent.ts), or new works and edits turned off on /admin/settings (P3.14). The settings are read
+ * fresh, so turning off holds from the next request; a failed read refuses too (TRY_LATER), so a closed site never
+ * opens by accident. A work already uploading is let through.
  */
-export async function closedRefusal(): Promise<{ error: string } | null> {
+export async function postingRefusal(profile: Profile): Promise<{ error: string } | null> {
+  if (needsRulesConsent(profile)) return { error: RULES_REFUSAL };
   try {
     return (await fetchSiteSettings()).accepting ? null : { error: CLOSED_MESSAGE };
   } catch (error) {

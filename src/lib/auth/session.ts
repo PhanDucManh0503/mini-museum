@@ -2,6 +2,7 @@ import { cache } from "react";
 import { io } from "next/cache";
 import { redirect } from "next/navigation";
 import { isAdmin, waitsForAdmin } from "@/lib/auth/roles";
+import { needsRulesConsent, rulesAcceptPath } from "@/lib/auth/rules-consent";
 import { serverSupabase } from "@/lib/supabase/server";
 
 /**
@@ -27,6 +28,8 @@ export type Profile = {
   pendingBio: string | null;
   /** Asked for admin rights at the welcome step and not answered yet (P3.12): see waitsForAdmin in roles.ts. */
   wantsAdmin: boolean;
+  /** The rules they accepted last (P2.2): see needsRulesConsent in rules-consent.ts. */
+  rulesVersion: string;
 };
 
 /** The signed-in user's token claims, or null. Verified (getClaims checks the token's signature), not just read. */
@@ -70,6 +73,7 @@ export const getCurrentProfile = cache(async (): Promise<Profile | null> => {
     pendingDisplayName: data.pending_display_name,
     pendingBio: data.pending_bio,
     wantsAdmin: data.wants_admin === true,
+    rulesVersion: data.rules_version,
   };
 });
 
@@ -84,12 +88,14 @@ export async function requireProfile(returnTo: string): Promise<Profile> {
 
 /**
  * For the student's corner (/account and its tabs): requireProfile, and admins go to their own area (P3.12). A
- * teacher still waiting for admin rights has only the waiting page, /account itself.
+ * teacher still waiting for admin rights has only the waiting page, /account itself. A page where they post or change
+ * something (`changes`) asks first for new rules to be accepted (P2.2), then comes back.
  */
-export async function requireStudentCorner(returnTo: string): Promise<Profile> {
+export async function requireStudentCorner(returnTo: string, { changes = false } = {}): Promise<Profile> {
   const profile = await requireProfile(returnTo);
   if (isAdmin(profile)) redirect("/admin");
   if (waitsForAdmin(profile) && returnTo !== "/account") redirect("/account");
+  if (changes && needsRulesConsent(profile)) redirect(rulesAcceptPath(returnTo));
   return profile;
 }
 

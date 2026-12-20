@@ -3,7 +3,7 @@ import { noticeText, type SiteSettings } from "@/lib/settings/site";
 
 /**
  * What admins tell students where they post (P3.14, /admin/settings): their notice, if any, and, while new works and
- * edits are off, that the form is closed. The server refuses them then anyway (closedRefusal in posting.ts).
+ * edits are off, that the form is closed. The server refuses them then anyway (postingRefusal in posting.ts).
  */
 export function SiteNotice({ settings }: { settings: SiteSettings }) {
   const notice = noticeText(settings);

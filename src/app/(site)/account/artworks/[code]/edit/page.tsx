@@ -6,6 +6,7 @@ import { OWNER_STATUS } from "@/lib/artworks/owner-status";
 import { mayChooseMedium } from "@/lib/artworks/mediums";
 import { getMyArtwork, getSiteSettings, listFandoms, listMediums, listSections } from "@/lib/artworks/repository";
 import { mayChooseSection } from "@/lib/artworks/sections";
+import { needsRulesConsent } from "@/lib/auth/rules-consent";
 import { requireStudentCorner } from "@/lib/auth/session";
 import { SiteNotice } from "../../site-notice";
 import { CancelEdit } from "./cancel-edit";
@@ -85,8 +86,9 @@ export default async function EditArtworkPage({ params }: PageProps<"/account/ar
               {work.reviewNote}
             </p>
           )}
-          {/* Closed by admins (P3.14): an edit is a submission too; cancelling one (above) still works. */}
-          {settings.accepting && (
+          {/* Closed by admins (P3.14), or new rules to accept first (P2.2, the notice under the tabs): an edit is a
+              submission too; cancelling one (above) still works. */}
+          {settings.accepting && !needsRulesConsent(profile) && (
             <EditForm
               // Starts again from the work once the edit it showed is cancelled (CancelEdit).
               key={edit?.status === "pending" ? edit.submittedAt : "work"}

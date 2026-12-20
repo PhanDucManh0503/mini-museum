@@ -2,10 +2,18 @@
  * The site's rules (P2.2): one source for the full page (/rules) and the short list at the welcome step.
  *
  * The text must say what the site really does. When the site starts collecting or showing something new
- * (profile pictures in P2.3, AI in P4…), update it here and change RULES_VERSION: each profile records the
- * version its owner accepted.
+ * (profile pictures in P2.3, AI in P4…), update it here, change RULES_VERSION and rewrite RULES_CHANGES: each profile
+ * records the version its owner accepted, and students who accepted an earlier one must accept the new one before
+ * they post, edit or change their profile again (rules-consent.ts, /rules/accept). A fix that changes nothing a
+ * student agrees to (spelling, wording) keeps the version, so nobody is asked again for nothing.
  */
 export const RULES_VERSION = "2026-12-18-draft-6";
+
+/** What RULES_VERSION changed, in a few lines for a student who accepted an earlier version (/rules/accept). */
+export const RULES_CHANGES = [
+  "Mỗi đêm Mini Museum sao lưu thông tin của em, cả ảnh và bản thu âm, để khôi phục được khi có sự cố. Bản sao lưu được mã hoá, cất ở GitHub và chỉ người quản lý trang web mở được.",
+  "Bản sao lưu tự xoá sau tối đa 90 ngày, nên thông tin em đã xoá cũng hết hẳn sau thời gian đó.",
+] as const;
 
 /** True until a teacher has approved the text (docs/PLAN.md P2.2): the page then says it is a draft. */
 export const RULES_DRAFT = true;

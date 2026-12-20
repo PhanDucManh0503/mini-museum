@@ -15,7 +15,7 @@ export const instant = false;
 
 /** P2.4: a confirmed student posts a drawing. It waits for a teacher and is not public until approved. */
 export default async function NewArtworkPage() {
-  const profile = await requireStudentCorner("/account/artworks/new");
+  const profile = await requireStudentCorner("/account/artworks/new", { changes: true });
   const settings = await getSiteSettings();
 
   return (

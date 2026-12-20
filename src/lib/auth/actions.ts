@@ -9,6 +9,7 @@ import { getCurrentProfile, getCurrentUserId, safeNext } from "@/lib/auth/sessio
 import { accountGone } from "@/lib/auth/account-gone";
 import { landingFor } from "@/lib/auth/roles";
 import { RULES_VERSION } from "@/lib/auth/rules";
+import { needsRulesConsent, RULES_REFUSAL } from "@/lib/auth/rules-consent";
 import { serverSupabase } from "@/lib/supabase/server";
 import { siteUrl } from "@/lib/site";
 
@@ -122,6 +123,7 @@ export async function updateProfile(_prev: ProfileFormState, formData: FormData)
   if (!profile) redirect("/login?next=/account/profile");
   const values = Object.fromEntries([...formData].map(([k, v]) => [k, String(v)]));
   if (profile.status === "locked") return { error: "Tài khoản đang bị khoá nên chưa sửa được hồ sơ.", values };
+  if (needsRulesConsent(profile)) return { error: RULES_REFUSAL, values };
 
   const parsed = profileSchema.safeParse(values);
   if (!parsed.success) return { error: parsed.error.issues[0].message, values };

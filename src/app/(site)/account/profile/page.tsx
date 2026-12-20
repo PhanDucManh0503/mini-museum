@@ -11,7 +11,7 @@ export const instant = false;
 
 /** P2.3: a student edits their avatar, display name and bio. Name and bio changes wait for a teacher. */
 export default async function EditProfilePage() {
-  const profile = await requireStudentCorner("/account/profile");
+  const profile = await requireStudentCorner("/account/profile", { changes: true });
 
   return (
     <div className="mx-auto max-w-lg px-4 py-8 sm:py-10">
