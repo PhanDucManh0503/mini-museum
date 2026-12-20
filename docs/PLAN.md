@@ -812,6 +812,9 @@ mỗi việc đều thử trên tranh thật trước khi chốt.
   - Phân trang `?trang=N` (`src/lib/admin/paging.ts`, `src/app/admin/pager.tsx`): `/admin/artworks` 20 tranh mỗi trang
     (đếm chính xác trong cơ sở dữ liệu), `/admin/accounts` và `/admin/reports` 20 mục, hàng chờ ở `/admin/review` 10
     tranh (tiêu đề ghi tổng số đang chờ). Có unit test cho phân trang và cách đọc `?xem=&ky=&khu=`.
+  - Chọn số mục mỗi trang (20/12/2026): dưới mỗi danh sách admin có "Mỗi trang 5 · 10 · 20 · 50", giữ trong `?so=N`
+    (đổi số thì về trang 1; lọc, tìm, đổi tab vẫn giữ). Số ở trên là mặc định; lịch sử thao tác mặc định 50. Bảng trong
+    dashboard cũng chọn được (mặc định 10, không ghi lên địa chỉ). e2e trong `reviewing`.
   - Còn: xem tốc độ thật sau khi Vercel deploy ở `sin1`.
 - [x] **P3.14** · _nhantrnh_ · **Quản trị đủ việc, không viết cứng danh mục:** rà các giá trị đang viết cứng (chuẩn
   MIS): danh mục người dùng sửa thì thành bảng có khoá chính, khoá ngoại; tham số thành bảng cài đặt; trạng thái, quy

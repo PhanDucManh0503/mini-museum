@@ -5,11 +5,11 @@ import { dayTime, int } from "@/lib/admin/format";
 import { loadReportedWorks, type ReportedWorkEntry } from "@/lib/admin/reports/read";
 import { ActionNotices } from "../action-notices";
 import { ResolveForm } from "./resolve-form";
-import { pageOf, parsePage } from "@/lib/admin/paging";
+import { pageOf, parsePage, parsePageSize, type PageSize } from "@/lib/admin/paging";
 import { Pager } from "../pager";
 
 /** Reported works per page. */
-const REPORTS_PAGE_SIZE = 20;
+const REPORTS_PAGE_SIZE: PageSize = 20;
 
 export const metadata: Metadata = { title: "Báo cáo · Quản trị", robots: { index: false } };
 
@@ -21,10 +21,15 @@ export const instant = false;
  * unsuitable content), then the most reported. The admin looks at the work, hides it if needed, and marks the reports
  * handled. Reports say nothing about who sent them.
  */
-export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ trang?: string | string[] }> }) {
+export default async function ReportsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ trang?: string | string[]; so?: string | string[] }>;
+}) {
   await requireAdmin("/admin/reports");
   const [{ works: all, readable }, params] = await Promise.all([loadReportedWorks(), searchParams]);
-  const works = pageOf(all, parsePage(params.trang), REPORTS_PAGE_SIZE);
+  const size = parsePageSize(params.so, REPORTS_PAGE_SIZE);
+  const works = pageOf(all, parsePage(params.trang), size);
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-8 sm:py-10">
@@ -51,7 +56,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                   <ReportCard key={w.code} entry={w} />
                 ))}
               </ol>
-              <Pager base="/admin/reports" {...works} />
+              <Pager base="/admin/reports" {...works} size={size} defaultSize={REPORTS_PAGE_SIZE} />
             </>
           )}
         </ActionNotices>

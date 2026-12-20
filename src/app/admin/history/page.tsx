@@ -4,7 +4,7 @@ import { requireAdmin } from "@/lib/admin/access";
 import { dayTime } from "@/lib/admin/format";
 import { ACTION_GROUPS } from "@/lib/admin/history/labels";
 import { HISTORY_PAGE_SIZE, loadHistory, parseHistoryQuery, type HistoryEntry } from "@/lib/admin/history/read";
-import { pageCount, parsePage } from "@/lib/admin/paging";
+import { pageCount, parsePage, parsePageSize, sizeParam } from "@/lib/admin/paging";
 import { Pager } from "../pager";
 
 export const metadata: Metadata = { title: "Lịch sử thao tác · Quản trị", robots: { index: false } };
@@ -23,7 +23,10 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
   const params = await searchParams;
   const query = parseHistoryQuery(params);
   const page = parsePage(params.trang as string | string[] | undefined);
-  const history = await loadHistory(query, page);
+  const size = parsePageSize(params.so as string | string[] | undefined, HISTORY_PAGE_SIZE);
+  const history = await loadHistory(query, page, size);
+  // The rows a page the admin picked, kept when they filter.
+  const so = sizeParam(size, HISTORY_PAGE_SIZE);
   const filtered = Object.values(query).some((v) => v !== null);
   const kept = { nhom: query.group ?? undefined, nguoi: query.actor ?? undefined, tu: query.from ?? undefined,
     den: query.to ?? undefined };
@@ -43,6 +46,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
         method="get"
         className="mt-6 grid gap-3 rounded-2xl border border-ink/10 p-4 sm:grid-cols-4"
       >
+        {so && <input type="hidden" name="so" value={so} />}
         <label className="block text-sm">
           Loại việc
           <select name="nhom" defaultValue={query.group ?? ""} className={FIELD}>
@@ -81,7 +85,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
             Lọc
           </button>
           {filtered && (
-            <Link href="/admin/history" className="text-sm underline underline-offset-2">
+            <Link href={`/admin/history${so ? `?so=${so}` : ""}`} className="text-sm underline underline-offset-2">
               Bỏ lọc
             </Link>
           )}
@@ -116,9 +120,10 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
               base="/admin/history"
               query={kept}
               page={page}
-              pages={pageCount(history.total, HISTORY_PAGE_SIZE)}
+              pages={pageCount(history.total, size)}
               total={history.total}
-              size={HISTORY_PAGE_SIZE}
+              size={size}
+              defaultSize={HISTORY_PAGE_SIZE}
             />
           </div>
         </section>

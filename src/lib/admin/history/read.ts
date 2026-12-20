@@ -1,10 +1,10 @@
 import { z } from "zod";
-import { pageRange } from "@/lib/admin/paging";
+import { pageRange, type PageSize } from "@/lib/admin/paging";
 import { serverSupabase } from "@/lib/supabase/server";
 import { ACTION_GROUPS, actionLabel, groupActions, noteText, type GroupId } from "./labels";
 
 /** Lines per page of /admin/history. */
-export const HISTORY_PAGE_SIZE = 50;
+export const HISTORY_PAGE_SIZE: PageSize = 50;
 
 /** The filters in the address: `nhom` (a group of actions), `nguoi` (who), `tu` and `den` (days, Vietnam time). */
 export type HistoryQuery = { group: GroupId | null; actor: string | null; from: string | null; to: string | null };
@@ -97,7 +97,11 @@ function failed(message: string): null {
  * One page of audit_log, newest first, with the filters applied, read as the signed-in admin (only admins may read
  * it). Null without Supabase or when a read fails. Call after requireAdmin().
  */
-export async function loadHistory(query: HistoryQuery, page: number): Promise<History | null> {
+export async function loadHistory(
+  query: HistoryQuery,
+  page: number,
+  size: PageSize = HISTORY_PAGE_SIZE,
+): Promise<History | null> {
   const supabase = await serverSupabase();
   if (!supabase) return null;
 
@@ -109,7 +113,7 @@ export async function loadHistory(query: HistoryQuery, page: number): Promise<Hi
     if (query.to) lines = lines.lt("at", dayBounds(query.to).end);
     return lines;
   };
-  const [from, to] = pageRange(page, HISTORY_PAGE_SIZE);
+  const [from, to] = pageRange(page, size);
 
   const [read, admins] = await Promise.all([
     filtered(

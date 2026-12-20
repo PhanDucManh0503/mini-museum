@@ -15,11 +15,11 @@ import { avatarOf } from "@/lib/profile/fields";
 import { day } from "@/lib/admin/format";
 import { ActionNotices } from "../action-notices";
 import { AccountControls } from "./account-controls";
-import { pageOf, parsePage } from "@/lib/admin/paging";
+import { pageOf, parsePage, parsePageSize, sizeParam, type PageSize } from "@/lib/admin/paging";
 import { Pager } from "../pager";
 
 /** Accounts per page. */
-const ACCOUNTS_PAGE_SIZE = 20;
+const ACCOUNTS_PAGE_SIZE: PageSize = 20;
 
 export const metadata: Metadata = { title: "Tài khoản · Quản trị", robots: { index: false } };
 
@@ -34,14 +34,16 @@ export const instant = false;
 export default async function AccountsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ xem?: string | string[]; trang?: string | string[] }>;
+  searchParams: Promise<{ xem?: string | string[]; trang?: string | string[]; so?: string | string[] }>;
 }) {
   const me = await requireAdmin("/admin/accounts");
   const params = await searchParams;
   const view = parseAccountView(params.xem);
   const accounts = await loadAccounts();
   const counts = viewCounts(accounts);
-  const shown = pageOf(accountsInView(accounts, view), parsePage(params.trang), ACCOUNTS_PAGE_SIZE);
+  const size = parsePageSize(params.so, ACCOUNTS_PAGE_SIZE);
+  const so = sizeParam(size, ACCOUNTS_PAGE_SIZE);
+  const shown = pageOf(accountsInView(accounts, view), parsePage(params.trang), size);
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-8 sm:py-10">
@@ -56,7 +58,7 @@ export default async function AccountsPage({
         {ACCOUNT_VIEWS.map((v) => (
           <Link
             key={v.id}
-            href={`/admin/accounts?xem=${v.id}`}
+            href={`/admin/accounts?xem=${v.id}${so ? `&so=${so}` : ""}`}
             aria-current={v.id === view ? "page" : undefined}
             className="rounded-full border border-ink/15 px-3 py-1 transition hover:bg-wall-deep aria-[current=page]:border-accent aria-[current=page]:font-semibold aria-[current=page]:text-accent"
           >
@@ -76,7 +78,13 @@ export default async function AccountsPage({
                   <AccountCard key={a.id} account={a} isMe={a.id === me.id} />
                 ))}
               </ul>
-              <Pager base="/admin/accounts" query={{ xem: view }} {...shown} />
+              <Pager
+                base="/admin/accounts"
+                query={{ xem: view }}
+                {...shown}
+                size={size}
+                defaultSize={ACCOUNTS_PAGE_SIZE}
+              />
             </>
           )}
         </ActionNotices>

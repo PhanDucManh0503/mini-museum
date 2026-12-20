@@ -1,5 +1,6 @@
 /**
- * Paging for the admin lists: the page number lives in `?trang=N` (1-based), so a page can be linked and reloaded.
+ * Paging for the admin lists: the page number lives in `?trang=N` (1-based) and the rows a page in `?so=N`, so a page
+ * can be linked and reloaded.
  * A missing, broken or too large number falls back to a page that exists.
  */
 export const PAGE_PARAM = "trang";
@@ -9,6 +10,22 @@ export function parsePage(raw: string | string[] | undefined): number {
   const value = Array.isArray(raw) ? raw[0] : raw;
   if (!value || !/^\d{1,6}$/.test(value)) return 1;
   return Math.max(1, Number(value));
+}
+
+/** How many rows a page shows, chosen under the list and kept in `?so=N`. */
+export const SIZE_PARAM = "so";
+export const PAGE_SIZES = [5, 10, 20, 50] as const;
+export type PageSize = (typeof PAGE_SIZES)[number];
+
+/** The rows a page asked for in the address, one of PAGE_SIZES; the list's own size (`fallback`) for anything else. */
+export function parsePageSize(raw: string | string[] | undefined, fallback: PageSize): PageSize {
+  const value = Number(Array.isArray(raw) ? raw[0] : raw);
+  return PAGE_SIZES.find((s) => s === value) ?? fallback;
+}
+
+/** `?so=` for a link: none for the list's own size, so its plain address stays plain. */
+export function sizeParam(size: PageSize, fallback: PageSize): string | undefined {
+  return size === fallback ? undefined : String(size);
 }
 
 /** How many pages `total` items fill, at least 1 so an empty list still has its one (empty) page. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pageCount, pageLinks, pageOf, pageRange, parsePage } from "./paging";
+import { pageCount, pageLinks, pageOf, pageRange, parsePage, parsePageSize, sizeParam } from "./paging";
 
 describe("parsePage", () => {
   it("reads a whole number of at least 1", () => {
@@ -40,5 +40,19 @@ describe("pageLinks", () => {
   it("puts gaps around the current page in a long list", () => {
     expect(pageLinks(10, 20)).toEqual([1, null, 8, 9, 10, 11, 12, null, 20]);
     expect(pageLinks(1, 20)).toEqual([1, 2, 3, null, 20]);
+  });
+});
+
+describe("the rows a page", () => {
+  it("reads one of the sizes on offer", () => {
+    for (const s of [5, 10, 20, 50]) expect(parsePageSize(String(s), 20)).toBe(s);
+    expect(parsePageSize(["50", "5"], 20)).toBe(50);
+  });
+  it("keeps the list's own size for anything else", () => {
+    for (const raw of [undefined, "", "0", "7", "100", "20.0x", "abc", "-5"]) expect(parsePageSize(raw, 10)).toBe(10);
+  });
+  it("leaves the list's own size out of the address", () => {
+    expect(sizeParam(20, 20)).toBeUndefined();
+    expect(sizeParam(5, 20)).toBe("5");
   });
 });

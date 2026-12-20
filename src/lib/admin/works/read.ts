@@ -1,4 +1,4 @@
-import { pageRange } from "@/lib/admin/paging";
+import { pageRange, type PageSize } from "@/lib/admin/paging";
 import { publicImageUrl } from "@/lib/artworks/published";
 import type { MediumId } from "@/lib/artworks/mediums";
 import type { ThemeId } from "@/lib/artworks/schema";
@@ -83,8 +83,8 @@ type Row = {
   owner: { display_name: string; public_code: string } | null;
 };
 
-/** Works per page of the admin list. */
-export const WORKS_PAGE_SIZE = 20;
+/** Works per page of the admin list, until the admin picks another size. */
+export const WORKS_PAGE_SIZE: PageSize = 20;
 
 /** The removal requests still waiting for an admin, for "Việc cần làm". Null when they cannot be read. */
 export async function readRemovalRequests(
@@ -114,6 +114,7 @@ export async function loadWorks(
   view: WorkView,
   search: ReturnType<typeof parseWorkSearch>,
   page = 1,
+  size: PageSize = WORKS_PAGE_SIZE,
 ): Promise<{ works: AdminWork[]; counts: Record<WorkView, number>; total: number }> {
   const supabase = await serverSupabase();
   const config = supabaseConfig();
@@ -141,7 +142,7 @@ export async function loadWorks(
   const ordered = removals
     ? query.order("removal_requested_at", { ascending: true })
     : query.order("submitted_at", { ascending: false });
-  const [from, to] = pageRange(page, WORKS_PAGE_SIZE);
+  const [from, to] = pageRange(page, size);
   const [{ data, error, count }, removalCount, ...countResults] = await Promise.all([
     ordered.range(from, to).overrideTypes<Row[], { merge: false }>(),
     readRemovalRequests(supabase),
