@@ -159,7 +159,7 @@ export type RoomLayout = {
   section: string | null;
   /** The section's name, for the sign of its rooms; null for the hall. */
   sectionName: Text | null;
-  /** Its colours (src/components/gallery-3d/palettes.ts): the section's, or "lobby" for the hall. */
+  /** Its palette's id (roomColours(), ./room-colours.ts): the section's, or "lobby" for the hall. */
   palette: string;
   /** "Khu Game", "Genshin Impact". */
   title: Text;

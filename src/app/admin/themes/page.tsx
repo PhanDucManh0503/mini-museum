@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/admin/access";
-import { loadSectionsEditor } from "@/lib/admin/themes/read";
+import { loadPalettes, loadSectionsEditor } from "@/lib/admin/themes/read";
+import { listArtworks } from "@/lib/artworks/repository";
+import { sectionCover } from "@/lib/artworks/section-cover";
+import { supabaseConfig } from "@/lib/supabase/server";
+import { PalettesEditor } from "./palettes-editor";
 import { SectionsEditor } from "./sections-editor";
 
 export const metadata: Metadata = { title: "Khu trưng bày · Quản trị", robots: { index: false } };
@@ -10,12 +14,32 @@ export const metadata: Metadata = { title: "Khu trưng bày · Quản trị", ro
 export const instant = false;
 
 /**
- * DB.11: the exhibition's sections. Rename, describe, reorder, open or close one to new works, pick its letter and
- * room colours, add one (saved in one go); move a section's works to another, delete an empty one (at once).
+ * DB.11, DB.12: the exhibition's sections as a short list, each linking to its own page (/admin/themes/[id]) where it
+ * is edited. Here: the order and new sections (saved in one go); moving a section's works to another and deleting an
+ * empty one (at once); the 3D rooms' palettes.
  */
 export default async function SectionsAdminPage() {
   await requireAdmin("/admin/themes");
-  const editor = await loadSectionsEditor();
+  const [editor, palettes, works] = await Promise.all([loadSectionsEditor(), loadPalettes(), listArtworks()]);
+
+  // Each section's picture, as the home page and the gallery show it.
+  const url = supabaseConfig()?.url;
+  const covers: Record<string, string | null> = {};
+  const usedBy: Record<string, string[]> = {};
+  for (const row of editor?.rows ?? []) {
+    const extra = editor?.extra[row.id];
+    const cover = sectionCover(
+      { coverCode: extra?.coverCode ?? undefined, coverPath: extra?.coverPath ?? undefined },
+      works.filter((w) => w.theme === row.id),
+      url,
+    );
+    covers[row.id] = !cover
+      ? null
+      : cover.kind === "picture"
+        ? cover.url
+        : (cover.artwork.textureUrl ?? cover.artwork.imageUrl);
+    (usedBy[row.palette] ??= []).push(row.label);
+  }
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-8 sm:py-10">
@@ -27,7 +51,8 @@ export default async function SectionsAdminPage() {
           Triển lãm
         </Link>
         , một lựa chọn khi học sinh đăng tranh (theo thứ tự ở đây), và một dãy phòng trong phòng 3D. Khu ngừng nhận
-        tranh thì học sinh không chọn được cho tranh mới, còn tranh đã có vẫn trưng bày.
+        tranh thì học sinh không chọn được cho tranh mới, còn tranh đã có vẫn trưng bày. Ảnh của khu (tranh admin chọn,
+        ảnh tải lên, hoặc tranh đầu tiên) hiện ở trang chủ và đầu trang của khu.
       </p>
       <p
         role="note"
@@ -41,8 +66,19 @@ export default async function SectionsAdminPage() {
         ) có thể cần in lại.
       </p>
 
-      {editor ? (
-        <SectionsEditor saved={editor.rows} base={editor.base} counts={editor.counts} />
+      {editor && palettes ? (
+        <>
+          <SectionsEditor
+            saved={editor.rows}
+            base={editor.base}
+            counts={editor.counts}
+            palettes={palettes.palettes}
+            covers={covers}
+          />
+          <div className="mt-8">
+            <PalettesEditor palettes={palettes.palettes} bases={palettes.bases} usedBy={usedBy} />
+          </div>
+        </>
       ) : (
         <p role="alert" className="mt-6 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">
           Chưa đọc được danh sách khu. Tải lại trang sau ít phút.

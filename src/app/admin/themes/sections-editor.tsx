@@ -1,8 +1,9 @@
 "use client";
 
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
-import { PALETTES, SECTION_PALETTES, DEFAULT_PALETTE, paletteOf } from "@/components/gallery-3d/palettes";
+import Link from "next/link";
+import { ArrowDown, ArrowUp, ImageOff, Pencil, Plus, X } from "lucide-react";
+import { DEFAULT_PALETTE, paletteColours, type Palette } from "@/lib/artworks/palettes";
 import { saveSectionsAction, type SectionsState } from "@/lib/admin/themes/actions";
 import {
   SECTION_LIMITS,
@@ -14,23 +15,11 @@ import {
 } from "@/lib/admin/themes/form";
 import type { SectionCounts } from "@/lib/admin/themes/read";
 import { SectionWorks } from "./section-works";
+import { BADGE, FIELD, PRIMARY, SECONDARY, SMALL, Swatch } from "./parts";
 
-const FIELD = "mt-1 w-full rounded-lg border border-ink/20 bg-white px-3 py-2 text-sm";
-const SMALL =
-  "inline-flex items-center gap-1 rounded-full border border-ink/15 px-2.5 py-1 text-xs font-semibold transition " +
-  "hover:bg-wall-deep disabled:opacity-40";
-const BADGE = "flex size-10 shrink-0 items-center justify-center rounded-lg font-display text-lg font-bold text-white";
-const SWATCH =
-  "flex cursor-pointer items-center gap-2 rounded-lg border border-ink/15 px-2.5 py-1.5 has-checked:border-ink " +
-  "has-checked:bg-wall-deep has-focus-visible:outline-2";
 const ADD =
   "mt-4 inline-flex items-center gap-1.5 rounded-full border border-dashed border-ink/30 px-4 py-2 text-sm " +
   "font-semibold transition hover:bg-wall-deep disabled:opacity-40";
-const PRIMARY =
-  "rounded-full bg-accent px-5 py-2 font-semibold text-white transition hover:opacity-90 disabled:opacity-50";
-const SECONDARY =
-  "rounded-full border border-ink/15 px-4 py-2 text-sm font-semibold transition hover:bg-wall-deep disabled:opacity-50";
-const LETTERS = Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i));
 
 /** A row and a key that stays while a new section's id follows its name, so its fields keep focus. */
 type Item = SectionRow & { key: string };
@@ -52,18 +41,24 @@ function countsText(c: SectionCounts | undefined): string {
 }
 
 /**
- * Edits the sections (DB.11), then saves the whole list in one go: names in both languages, what belongs there,
- * whether it takes new works, its letter and room colours, and the order. A new section's id comes from its name and
- * is fixed once saved. Moving works and deleting a section happen at once, below, only with nothing left unsaved.
+ * The sections as a short list (DB.11, DB.12): each with its picture, names, letter, palette, works and whether it
+ * takes new ones, and a link to its own page, where it is edited. Here: the order, and new sections (a name in both
+ * languages; the rest on their page once saved), saved in one go. Moving every work of a section and deleting an
+ * empty one happen at once, below, only with nothing left unsaved.
  */
 export function SectionsEditor({
   saved,
   base,
   counts,
+  palettes,
+  covers,
 }: {
   saved: SectionRow[];
   base: string;
   counts: Record<string, SectionCounts>;
+  palettes: Palette[];
+  /** Each section's picture, by id (sectionCover()). */
+  covers: Record<string, string | null>;
 }) {
   const [state, action, pending] = useActionState<SectionsState, FormData>(saveSectionsAction, {});
   const [items, setItems] = useState<Item[]>(() => toItems(saved));
@@ -88,24 +83,21 @@ export function SectionsEditor({
   }, [dirty]);
 
   const others = (list: Item[], i: number) => list.filter((_, j) => j !== i);
-  const set = (i: number, patch: Partial<SectionRow>) =>
-    setItems((list) => list.map((r, j) => (j === i ? { ...r, ...patch } : r)));
-  // A new section's id follows its name, and so does its letter until the admin picks one.
+  // A new section's id and letter follow its name.
   const rename = (i: number, label: string) =>
     setItems((list) =>
       list.map((r, j) => {
-        if (j !== i || !r.isNew) return j === i ? { ...r, label } : r;
+        if (j !== i) return r;
         const rest = others(list, i);
-        const letters = new Set(rest.map((o) => o.letter));
-        const autoLetter = freeLetter(r.label, letters);
         return {
           ...r,
           label,
           id: sectionIdFrom(label, new Set(rest.map((o) => o.id))),
-          letter: r.letter === autoLetter ? (freeLetter(label, letters) ?? r.letter) : r.letter,
+          letter: freeLetter(label, new Set(rest.map((o) => o.letter))) ?? r.letter,
         };
       }),
     );
+  const setEn = (i: number, en: string) => setItems((list) => list.map((r, j) => (j === i ? { ...r, en } : r)));
   const move = (from: number, to: number) =>
     setItems((list) => {
       if (to < 0 || to >= list.length) return list;
@@ -130,6 +122,7 @@ export function SectionsEditor({
       },
     ]);
   const remove = (i: number) => setItems((list) => others(list, i));
+  const paletteName = (id: string) => palettes.find((p) => p.id === id)?.label ?? id;
 
   return (
     <div className="mt-6 space-y-8">
@@ -138,28 +131,48 @@ export function SectionsEditor({
           Các khu ({items.length}/{SECTION_LIMITS.sections})
         </h2>
         <p className="mt-1 text-sm text-ink-soft">
-          Thứ tự ở đây là thứ tự khu ở trang triển lãm và trong form đăng tranh. Mô tả hiện cho học sinh khi chọn khu,
-          và giúp AI gợi ý khu cho tranh.
+          Thứ tự ở đây là thứ tự khu ở trang triển lãm và trong form đăng tranh. Bấm “Sửa” để đổi tên, mô tả, lời giới
+          thiệu, chữ cái, màu phòng, ảnh của khu và chuyển từng tranh.
         </p>
         <ol aria-label="Các khu, theo thứ tự" className="mt-4 space-y-3">
           {items.map((r, i) => {
-            const takenBy = new Map(others(items, i).map((o) => [o.letter, o.label || o.id]));
             const name = r.label || "Khu mới";
+            const colours = paletteColours(palettes, r.palette);
+            const cover = covers[r.id];
             return (
-              <li key={r.key} className="rounded-2xl border border-ink/10 bg-white/70 p-4">
-                <div className="flex flex-wrap items-start gap-3">
+              <li key={r.key} className="rounded-2xl border border-ink/10 bg-white/70 p-3">
+                <div className="flex flex-wrap items-center gap-3">
+                  {cover ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- a small admin thumbnail
+                    <img src={cover} alt="" className="size-14 shrink-0 rounded-lg bg-wall-deep object-cover" />
+                  ) : (
+                    <span
+                      aria-hidden
+                      className="flex size-14 shrink-0 items-center justify-center rounded-lg bg-wall-deep"
+                    >
+                      <ImageOff className="size-5 text-ink-soft" />
+                    </span>
+                  )}
                   <span
                     aria-hidden
                     className={BADGE}
-                    style={{ background: paletteOf(r.palette).accent }}
+                    style={{ background: colours.accent, color: colours.bannerText }}
                   >
                     {r.letter}
                   </span>
                   <div className="min-w-0 flex-1 basis-40">
-                    <p className="font-semibold">{name}</p>
-                    <p className="text-xs text-ink-soft">
-                      Mã <code>{r.id}</code> · {r.isNew ? "khu mới, chưa lưu" : countsText(counts[r.id])}
-                      {!r.accepting && " · ngừng nhận tranh"}
+                    <p className="font-semibold">
+                      {name}
+                      {r.en && <span className="font-normal text-ink-soft"> · {r.en}</span>}
+                    </p>
+                    <p className="flex flex-wrap items-center gap-x-2 text-xs text-ink-soft">
+                      <span className="inline-flex items-center gap-1">
+                        <Swatch colours={colours} /> {paletteName(r.palette)}
+                      </span>
+                      <span>
+                        · {r.isNew ? "khu mới, chưa lưu" : countsText(counts[r.id])}
+                        {r.accepting ? " · nhận tranh mới" : " · ngừng nhận tranh"}
+                      </span>
                     </p>
                   </div>
                   <div className="flex shrink-0 gap-1">
@@ -181,7 +194,7 @@ export function SectionsEditor({
                     >
                       <ArrowDown className="size-3.5" aria-hidden />
                     </button>
-                    {r.isNew && (
+                    {r.isNew ? (
                       <button
                         type="button"
                         onClick={() => remove(i)}
@@ -190,103 +203,42 @@ export function SectionsEditor({
                       >
                         <X className="size-3.5" aria-hidden /> Bỏ
                       </button>
+                    ) : (
+                      <Link href={`/admin/themes/${r.id}`} aria-label={`Sửa khu ${name}`} className={SMALL}>
+                        <Pencil className="size-3.5" aria-hidden /> Sửa
+                      </Link>
                     )}
                   </div>
                 </div>
 
-                <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                  <label className="block text-sm">
-                    Tên khu
-                    <input
-                      required
-                      maxLength={SECTION_LIMITS.name}
-                      value={r.label}
-                      onChange={(e) => rename(i, e.target.value)}
-                      className={FIELD}
-                    />
-                  </label>
-                  <label className="block text-sm">
-                    Tên tiếng Anh
-                    <input
-                      required
-                      maxLength={SECTION_LIMITS.name}
-                      value={r.en}
-                      onChange={(e) => set(i, { en: e.target.value })}
-                      className={FIELD}
-                    />
-                  </label>
-                </div>
-                <label className="mt-3 block text-sm">
-                  Mô tả <span className="text-ink-soft">(tranh nào thuộc khu này)</span>
-                  <textarea
-                    rows={2}
-                    maxLength={SECTION_LIMITS.description}
-                    value={r.description}
-                    onChange={(e) => set(i, { description: e.target.value })}
-                    className={FIELD}
-                  />
-                </label>
-
-                <div className="mt-3 flex flex-wrap items-end gap-x-6 gap-y-3">
-                  <label className="block text-sm">
-                    Chữ cái
-                    <select
-                      value={r.letter}
-                      onChange={(e) => set(i, { letter: e.target.value })}
-                      className={`${FIELD} w-auto`}
-                    >
-                      {LETTERS.map((l) => (
-                        <option key={l} value={l}>
-                          {takenBy.has(l) ? `${l} (khu ${takenBy.get(l)} đang dùng)` : l}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="flex items-center gap-2 pb-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={r.accepting}
-                      onChange={(e) => set(i, { accepting: e.target.checked })}
-                      className="size-4"
-                    />
-                    Nhận tranh mới
-                  </label>
-                </div>
-
-                <fieldset className="mt-3 text-sm">
-                  <legend>Màu phòng 3D</legend>
-                  <div className="mt-1 flex flex-wrap gap-2">
-                    {[
-                      ...SECTION_PALETTES,
-                      ...(Object.hasOwn(PALETTES, r.palette) || r.palette === ""
-                        ? []
-                        : [{ name: r.palette, label: `${r.palette} (không có, phòng dùng màu cổ điển)` }]),
-                    ].map((p) => {
-                      const colours = paletteOf(p.name);
-                      return (
-                        <label
-                          key={p.name}
-                          className={SWATCH}
-                        >
-                          <input
-                            type="radio"
-                            name={`palette-${r.key}`}
-                            value={p.name}
-                            checked={r.palette === p.name}
-                            onChange={() => set(i, { palette: p.name })}
-                            className="sr-only"
-                          />
-                          <span aria-hidden className="flex overflow-hidden rounded border border-ink/15">
-                            {[colours.wall, colours.accent, colours.floor].map((c) => (
-                              <span key={c} className="size-4" style={{ background: c }} />
-                            ))}
-                          </span>
-                          {p.label}
-                        </label>
-                      );
-                    })}
+                {r.isNew && (
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                    <label className="block text-sm">
+                      Tên khu
+                      <input
+                        required
+                        maxLength={SECTION_LIMITS.name}
+                        value={r.label}
+                        onChange={(e) => rename(i, e.target.value)}
+                        className={FIELD}
+                      />
+                    </label>
+                    <label className="block text-sm">
+                      Tên tiếng Anh
+                      <input
+                        required
+                        maxLength={SECTION_LIMITS.name}
+                        value={r.en}
+                        onChange={(e) => setEn(i, e.target.value)}
+                        className={FIELD}
+                      />
+                    </label>
+                    <p className="text-xs text-ink-soft sm:col-span-2">
+                      Mã <code>{r.id}</code>, chữ cái {r.letter}, màu {paletteName(r.palette)}. Lưu rồi bấm “Sửa” để
+                      thêm mô tả, lời giới thiệu, ảnh, đổi chữ cái hay màu.
+                    </p>
                   </div>
-                </fieldset>
+                )}
               </li>
             );
           })}
@@ -336,7 +288,7 @@ export function SectionsEditor({
             Bỏ thay đổi
           </button>
           <span className="text-sm text-ink-soft" aria-live="polite">
-            {dirty ? "Có thay đổi chưa lưu." : "Không có thay đổi chưa lưu."}
+            {dirty ? "Có thay đổi chưa lưu (thứ tự, khu mới)." : "Không có thay đổi chưa lưu."}
           </span>
         </div>
       </form>

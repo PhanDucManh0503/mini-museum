@@ -1,5 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { freeLetter, readSectionsForm, sectionIdFrom, sectionsKey, type SectionRow } from "./form";
+import {
+  freeLetter,
+  isSectionPicturePathOf,
+  paletteColumns,
+  paletteIdFrom,
+  pictureFileProblem,
+  readMoveWorksForm,
+  readPaletteForm,
+  readSectionForm,
+  readSectionsForm,
+  sectionIdFrom,
+  sectionPicturePath,
+  sectionsKey,
+  type SectionRow,
+} from "./form";
 
 const row = (over: Partial<SectionRow> = {}): SectionRow => ({
   id: "anime",
@@ -90,5 +104,165 @@ describe("telling what is not saved yet", () => {
     expect(sectionsKey([row({ label: " Anime " })])).toBe(sectionsKey([row()]));
     expect(sectionsKey([...rows].reverse())).not.toBe(sectionsKey(rows));
     expect(sectionsKey([row({ accepting: false })])).not.toBe(sectionsKey([row()]));
+  });
+});
+
+describe("one section's form", () => {
+  const fields = (over: Record<string, string> = {}) => {
+    const f = new FormData();
+    const all = {
+      id: "anime",
+      label: " Anime ",
+      en: "Anime",
+      description: "",
+      intro: " Phòng của những nhân vật anime. ",
+      introEn: "",
+      letter: "A",
+      palette: "pastel",
+      accepting: "1",
+      coverCode: "abc123",
+      coverPath: "",
+      base: "2026-12-19T03:21:14.236999+00:00",
+      ...over,
+    };
+    for (const [k, v] of Object.entries(all)) f.set(k, v);
+    return f;
+  };
+
+  it("gives the section trimmed, with its picture", () => {
+    expect(readSectionForm(fields())).toEqual({
+      section: {
+        id: "anime",
+        label: "Anime",
+        en: "Anime",
+        description: "",
+        intro: "Phòng của những nhân vật anime.",
+        introEn: "",
+        letter: "A",
+        palette: "pastel",
+        accepting: true,
+        coverCode: "abc123",
+        coverPath: null,
+        base: "2026-12-19T03:21:14.236999+00:00",
+      },
+    });
+    const uploaded = readSectionForm(fields({ coverCode: "", coverPath: "anime/0f8e-12ab.webp", accepting: "" }));
+    expect(uploaded).toMatchObject({
+      section: { coverCode: null, coverPath: "anime/0f8e-12ab.webp", accepting: false },
+    });
+    expect(readSectionForm(fields({ coverCode: "" }))).toMatchObject({ section: { coverCode: null, coverPath: null } });
+  });
+
+  it("names the problem", () => {
+    expect(readSectionForm(fields({ label: " " }))).toEqual({ error: "Tên khu không được để trống." });
+    expect(readSectionForm(fields({ intro: "x".repeat(501) }))).toEqual({
+      error: "Lời giới thiệu dài quá 500 ký tự.",
+    });
+    expect(readSectionForm(fields({ coverPath: "anime/a.webp" }))).toEqual({ error: "Chọn một ảnh cho khu thôi." });
+    expect(readSectionForm(fields({ coverCode: "", coverPath: "manga/a.webp" }))).toEqual({
+      error: "Ảnh tải lên không thuộc khu này, chọn lại ảnh.",
+    });
+    const unreadable = { error: "Không đọc được khu này, tải lại trang rồi thử lại." };
+    expect(readSectionForm(fields({ base: "" }))).toEqual(unreadable);
+    expect(readSectionForm(fields({ id: "lobby" }))).toEqual(unreadable);
+  });
+});
+
+describe("a section's uploaded picture", () => {
+  it("has a new path in the section's folder", () => {
+    expect(sectionPicturePath("anime", "1B2C-3D4E-..")).toBe("anime/1b2c-3d4e-.webp");
+    expect(isSectionPicturePathOf("anime", "anime/1b2c-3d4e.webp")).toBe(true);
+    expect(isSectionPicturePathOf("anime", "anime-2/1b2c.webp")).toBe(false);
+    expect(isSectionPicturePathOf("anime", "anime/../x.webp")).toBe(false);
+    expect(isSectionPicturePathOf("anime", "anime/x.png")).toBe(false);
+  });
+
+  it("is a WebP of at most 2 MB", () => {
+    expect(pictureFileProblem({ type: "image/webp", size: 2 * 1024 * 1024 })).toBeNull();
+    expect(pictureFileProblem({ type: "image/webp", size: 2 * 1024 * 1024 + 1 })).toMatch(/2 MB/);
+    expect(pictureFileProblem({ type: "image/png", size: 10 })).toMatch(/WebP/);
+    expect(pictureFileProblem({ type: "image/webp", size: 0 })).toMatch(/trống/);
+  });
+});
+
+describe("moving some works", () => {
+  const move = (codes: string[], to = "anime") => {
+    const f = new FormData();
+    for (const c of codes) f.append("codes", c);
+    f.set("to", to);
+    return readMoveWorksForm(f);
+  };
+
+  it("gives each code once and the section", () => {
+    expect(move(["abc123", "def456", "abc123"])).toEqual({ codes: ["abc123", "def456"], to: "anime" });
+  });
+
+  it("needs a section, one to 200 works, and real codes", () => {
+    expect(move(["abc123"], "")).toEqual({ error: "Chọn khu muốn chuyển tranh sang." });
+    expect(move([])).toEqual({ error: "Chọn ít nhất một tranh." });
+    const many = Array.from({ length: 201 }, (_, i) => `w${String(i).padStart(5, "0")}`);
+    expect(move(many)).toEqual({ error: "Mỗi lần chuyển tối đa 200 tranh." });
+    expect(move(many.slice(0, 200))).toMatchObject({ to: "anime" });
+    expect(move(["ABC123"])).toEqual({ error: "Có mã tranh không đúng, tải lại trang rồi thử lại." });
+  });
+});
+
+describe("a palette's form", () => {
+  const colours = {
+    wall: "#ece3d3",
+    accent: "#6e2b2b",
+    floor: "#7a5236",
+    floorLine: "#5f3f29",
+    ceiling: "#f6f1e8",
+    skirting: "#cbbfa9",
+    light: "#ffd7a0",
+    laylight: "#fff1d8",
+    background: "#2a201a",
+    bannerText: "#fbefe0",
+    bannerSub: "#e8c9c0",
+  };
+  const palette = (over: Record<string, string> = {}) => {
+    const f = new FormData();
+    for (const [k, v] of Object.entries({ id: "", label: " Gỗ ấm ", base: "", ...colours, ...over })) f.set(k, v);
+    return readPaletteForm(f);
+  };
+
+  it("gives a new palette, or one to change with its base, colours in lower case", () => {
+    expect(palette({ wall: "#ECE3D3" })).toEqual({ palette: { id: "", label: "Gỗ ấm", colours, base: "" } });
+    expect(palette({ id: "go-am", base: "2026-12-19T03:21:14+00:00" })).toMatchObject({
+      palette: { id: "go-am", base: "2026-12-19T03:21:14+00:00" },
+    });
+  });
+
+  it("refuses lettering that does not read, a colour it cannot read and a broken form", () => {
+    expect(palette({ bannerSub: "#7a3a3a" })).toEqual({
+      error: "Chữ tên khu khó đọc trên tường màu nhấn (độ tương phản dưới 3): chọn màu chữ khác.",
+    });
+    expect(palette({ floor: "red" })).toEqual({ error: "Có màu chưa đúng dạng #rrggbb, chọn lại màu." });
+    expect(palette({ label: "" })).toEqual({ error: "Tên bộ màu không được để trống." });
+    const unreadable = { error: "Không đọc được bộ màu này, tải lại trang rồi thử lại." };
+    expect(palette({ id: "go-am" })).toEqual(unreadable);
+    expect(palette({ id: "lobby", base: "t" })).toEqual(unreadable);
+  });
+
+  it("sends the colours under the table's column names", () => {
+    expect(paletteColumns(colours)).toEqual({
+      wall: "#ece3d3",
+      accent: "#6e2b2b",
+      floor: "#7a5236",
+      floor_line: "#5f3f29",
+      ceiling: "#f6f1e8",
+      skirting: "#cbbfa9",
+      light: "#ffd7a0",
+      laylight: "#fff1d8",
+      background: "#2a201a",
+      banner_text: "#fbefe0",
+      banner_sub: "#e8c9c0",
+    });
+  });
+
+  it("gets an id from its name", () => {
+    expect(paletteIdFrom("Gỗ ấm", new Set(["go-am"]))).toBe("go-am-2");
+    expect(paletteIdFrom("!!", new Set())).toBe("bo-mau");
   });
 });

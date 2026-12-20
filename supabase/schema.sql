@@ -102,11 +102,91 @@ $$;
 revoke all on function public.get_public_profile(text) from public;
 grant execute on function public.get_public_profile(text) to anon, authenticated;
 
+-- ─── palettes: the 3D rooms' colour sets (DB.12) ──────────────────────────────────────────────────────────
+-- A section's rooms take one (themes.palette). The built-in ones are defined in src/lib/artworks/palettes.ts and
+-- copied here on every run (only rows still marked built-in are updated); admins add their own on /admin/themes and
+-- may change or delete those, never a built-in one. A palette a section uses cannot be deleted. Everyone may read
+-- them (the 3D rooms are public), except who changed one.
+create table if not exists public.palettes (
+  id text primary key
+    check (id ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and char_length(id) between 2 and 30 and id <> 'lobby'),
+  label text not null check (char_length(btrim(label)) between 1 and 40),
+  builtin boolean not null default false,
+  position int not null default 0,
+  wall text not null check (wall ~ '^#[0-9a-f]{6}$'),
+  accent text not null check (accent ~ '^#[0-9a-f]{6}$'),
+  floor text not null check (floor ~ '^#[0-9a-f]{6}$'),
+  floor_line text not null check (floor_line ~ '^#[0-9a-f]{6}$'),
+  ceiling text not null check (ceiling ~ '^#[0-9a-f]{6}$'),
+  skirting text not null check (skirting ~ '^#[0-9a-f]{6}$'),
+  light text not null check (light ~ '^#[0-9a-f]{6}$'),
+  laylight text not null check (laylight ~ '^#[0-9a-f]{6}$'),
+  background text not null check (background ~ '^#[0-9a-f]{6}$'),
+  banner_text text not null check (banner_text ~ '^#[0-9a-f]{6}$'),
+  banner_sub text not null check (banner_sub ~ '^#[0-9a-f]{6}$'),
+  updated_at timestamptz not null default now(),
+  updated_by uuid references public.profiles (id) on delete set null
+);
+alter table public.palettes enable row level security;
+revoke all on public.palettes from anon, authenticated;
+grant select (
+  id, label, builtin, position, wall, accent, floor, floor_line, ceiling, skirting, light, laylight, background,
+  banner_text, banner_sub, updated_at
+) on public.palettes to anon, authenticated;
+drop policy if exists "palettes: everyone reads" on public.palettes;
+create policy "palettes: everyone reads" on public.palettes for select to anon, authenticated using (true);
+
+insert into public.palettes as p (
+  id, label, position, wall, accent, floor, floor_line, ceiling, skirting, light, laylight, background, banner_text,
+  banner_sub, builtin
+)
+select v.*, true from (values
+  ('co-dien', 'Cổ điển (đỏ rượu, gỗ tối)', 1,
+    '#ece3d3', '#6e2b2b', '#7a5236', '#5f3f29', '#f6f1e8', '#cbbfa9',
+    '#ffd7a0', '#fff1d8', '#2a201a', '#fbefe0', '#e8c9c0'),
+  ('pastel', 'Pastel (hồng nhạt, gỗ sáng)', 2,
+    '#f6e9f0', '#c4507c', '#c79a72', '#ad8058', '#fdf7fa', '#e6d2dc',
+    '#ffe0ec', '#fff2f7', '#2d2229', '#fff4f8', '#ffd3e3'),
+  ('game-toi', 'Phòng tối (ánh tím)', 3,
+    '#262b45', '#6a4cff', '#2f2b3a', '#45405a', '#1f2338', '#3a4064',
+    '#b9a8ff', '#5b4fb0', '#14162a', '#f1edff', '#c9bfff'),
+  ('trang-den', 'Trắng đen (như trang truyện)', 4,
+    '#efefec', '#1c1c1c', '#9a9792', '#7f7c77', '#fafaf8', '#d3d3cf',
+    '#fff6e6', '#ffffff', '#202020', '#ffffff', '#cfcfcf'),
+  ('vuon-xanh', 'Vườn xanh (xanh lá, gỗ sồi)', 5,
+    '#e6efe2', '#2f6b3f', '#a27b55', '#86633f', '#f5f9f3', '#c5d3bf',
+    '#fff0c8', '#f6fbef', '#1c261e', '#f2fbf3', '#cfe6d4'),
+  ('bien', 'Biển (xanh dương, gỗ trắng)', 6,
+    '#e3edf5', '#1f5f8b', '#c9b79c', '#ae9b7f', '#f6f9fc', '#c3d3e0',
+    '#eaf4ff', '#f5faff', '#16222d', '#f1f8ff', '#cde2f3'),
+  ('hoang-hon', 'Hoàng hôn (cam đào, gỗ đỏ)', 7,
+    '#f6e4d6', '#a8441c', '#8a4f32', '#6f3d26', '#fcf4ee', '#e3c7b2',
+    '#ffc98f', '#fff0e1', '#2b1b14', '#fff3ea', '#ffd9c4'),
+  ('gach-nung', 'Gạch nung (đất nung, sàn gạch)', 8,
+    '#ead8c8', '#8c3b22', '#a5563a', '#86432c', '#f7eee6', '#d2b9a4',
+    '#ffd9a8', '#fbefe3', '#2a1a14', '#fff1e8', '#f0c9b6'),
+  ('ngoc-bich', 'Ngọc bích (xanh ngọc, đá sáng)', 9,
+    '#dcefeb', '#0f6b5d', '#b8b2a6', '#9c9689', '#f2faf8', '#bcd9d3',
+    '#e6fff6', '#f3fffb', '#132623', '#effffb', '#c4ebe3'),
+  ('dem-sao', 'Đêm sao (xanh đêm, ánh vàng)', 10,
+    '#1f2a44', '#d9a730', '#2b2f3a', '#3d4250', '#18213a', '#34405e',
+    '#ffd98a', '#3a4a78', '#0f1424', '#141a2e', '#3b3418')
+) as v (
+  id, label, position, wall, accent, floor, floor_line, ceiling, skirting, light, laylight, background, banner_text,
+  banner_sub
+)
+on conflict (id) do update set
+  label = excluded.label, position = excluded.position, wall = excluded.wall, accent = excluded.accent,
+  floor = excluded.floor, floor_line = excluded.floor_line, ceiling = excluded.ceiling, skirting = excluded.skirting,
+  light = excluded.light, laylight = excluded.laylight, background = excluded.background,
+  banner_text = excluded.banner_text, banner_sub = excluded.banner_sub
+where p.builtin;
+
 -- ─── themes: the exhibition's sections (DB.11) ─────────────────────────────────────────────────────────────
 -- Every work belongs to one section (artworks.theme), which is one area of the gallery and of the 3D rooms. Kept here
 -- rather than in the code, so the section list can change without a deploy. Everyone may read it, except who changed
--- it. `letter` starts the room codes in the 3D gallery ("G.2"); `palette` names one of the room colour sets in
--- src/components/gallery-3d/palettes.ts (an unknown name gets the default set). A section that is not `accepting`
+-- it. `letter` starts the room codes in the 3D gallery ("G.2"); `palette` is one of the room colour sets above (its
+-- foreign key is added after them, so a palette a section uses cannot be deleted). A section that is not `accepting`
 -- cannot be picked for a new work; its works stay on show. A section with works cannot be deleted (artworks.theme
 -- references it). Admins change the list on /admin/themes, through the functions at the end of this file.
 create table if not exists public.themes (
@@ -123,6 +203,16 @@ create table if not exists public.themes (
   updated_at timestamptz not null default now(),
   updated_by uuid references public.profiles (id) on delete set null
 );
+-- DB.12: what visitors read about the section (the gallery's section page, the 3D room), and its picture: one of its
+-- works on show (`cover_code`; the foreign key is added with artworks, below) or a picture uploaded for it
+-- (`cover_path` in the `sections` bucket), never both. With neither, the pages take its first work.
+alter table public.themes add column if not exists intro text check (char_length(intro) between 1 and 500);
+alter table public.themes add column if not exists intro_en text check (char_length(intro_en) between 1 and 500);
+alter table public.themes add column if not exists cover_code text;
+alter table public.themes add column if not exists cover_path text
+  check (cover_path ~ ('^' || id || '/[a-z0-9-]{1,64}\.webp$'));
+alter table public.themes drop constraint if exists themes_one_cover;
+alter table public.themes add constraint themes_one_cover check (cover_code is null or cover_path is null);
 -- One letter per section. Deferrable, so one save can swap two sections' letters (admin_save_themes() checks at its
 -- end). Until step 3 of DB.11 it was `unique` on the column, under this same name.
 alter table public.themes drop constraint if exists themes_letter_key;
@@ -130,8 +220,10 @@ alter table public.themes add constraint themes_letter_key unique (letter) defer
 alter table public.themes enable row level security;
 revoke all on public.themes from anon, authenticated;
 -- updated_at: /admin/themes saves on top of the list it read (admin_save_themes()'s `base`).
-grant select (id, label, label_en, description, letter, palette, position, accepting, updated_at) on public.themes
-  to anon, authenticated;
+grant select (
+  id, label, label_en, description, letter, palette, position, accepting, intro, intro_en, cover_code, cover_path,
+  updated_at
+) on public.themes to anon, authenticated;
 drop policy if exists "themes: everyone reads" on public.themes;
 create policy "themes: everyone reads" on public.themes for select to anon, authenticated using (true);
 
@@ -149,6 +241,9 @@ select * from (values
     'co-dien', 4)
 ) as seed (id, label, label_en, description, letter, palette, position)
 where not exists (select 1 from public.themes);
+-- DB.12: a section's palette is one of public.palettes (until then any name, an unknown one got the default).
+alter table public.themes drop constraint if exists themes_palette_fkey;
+alter table public.themes add constraint themes_palette_fkey foreign key (palette) references public.palettes (id);
 
 -- ─── artworks ────────────────────────────────────────────────────────────────────────────────────────────
 -- One row per drawing (P2.4). Why each column: docs/DATABASE.md. Image files: docs/IMAGE-STORAGE.md.
@@ -223,6 +318,10 @@ begin
 end $$;
 alter table public.artworks drop constraint if exists artworks_theme_fkey;
 alter table public.artworks add constraint artworks_theme_fkey foreign key (theme) references public.themes (id);
+-- DB.12: a section's picture is one of the works (above), by its code, which never changes.
+alter table public.themes drop constraint if exists themes_cover_code_fkey;
+alter table public.themes add constraint themes_cover_code_fkey
+  foreign key (cover_code) references public.artworks (code) on delete set null;
 
 alter table public.artworks enable row level security;
 
@@ -450,7 +549,8 @@ alter table public.audit_log add constraint audit_log_action_check check (action
   'resolve_reports',
   'approve_edit', 'reject_edit',
   'import',
-  'save_themes', 'move_theme_works', 'delete_theme'
+  'save_themes', 'move_theme_works', 'delete_theme',
+  'save_theme', 'move_work', 'save_palette', 'delete_palette'
 ));
 
 -- Whether the caller may change this account: an active admin, never on their own account (nobody locks or demotes
@@ -1566,6 +1666,8 @@ begin
   update public.artworks a set theme = to_id where a.theme = from_id;
   get diagnostics moved = row_count;
   update public.artwork_edits e set theme = to_id where e.theme = from_id;
+  -- Its picture was one of those works (DB.12): now in another section.
+  update public.themes t set cover_code = null where t.id = from_id and t.cover_code is not null;
 
   insert into public.audit_log (actor_id, action, note)
   values ((select auth.uid()), 'move_theme_works', format('%s -> %s (%s)', from_id, to_id, moved));
@@ -1577,9 +1679,13 @@ grant execute on function public.admin_move_theme_works(text, text) to authentic
 
 -- Deletes an empty section, by an admin. A section with works, or students' edits (waiting, or refused and kept), is
 -- refused (23503, as the foreign key would, also when a student posts into it meanwhile); so is the only section, or
--- the only one taking new works (P0001). P0002 if it does not exist.
-create or replace function public.admin_delete_theme(theme_id text) returns void
+-- the only one taking new works (P0001). P0002 if it does not exist. Returns the picture uploaded for it (DB.12), if
+-- any, for the server to delete from the `sections` bucket.
+drop function if exists public.admin_delete_theme(text);
+create function public.admin_delete_theme(theme_id text) returns text
 language plpgsql security definer set search_path = '' as $$
+declare
+  picture text;
 begin
   if not public.is_admin() then
     raise exception 'only an admin can delete a section' using errcode = '42501';
@@ -1598,9 +1704,254 @@ begin
     raise exception 'the last section taking new works cannot be deleted' using errcode = 'P0001';
   end if;
 
-  delete from public.themes t where t.id = theme_id;
+  delete from public.themes t where t.id = theme_id returning t.cover_path into picture;
   insert into public.audit_log (actor_id, action, note) values ((select auth.uid()), 'delete_theme', theme_id);
+  return picture;
 end
 $$;
 revoke all on function public.admin_delete_theme(text) from public;
 grant execute on function public.admin_delete_theme(text) to authenticated;
+
+-- ─── sections in full: palettes, pictures, moving single works (DB.12) ──────────────────────────────────────────
+
+-- Public bucket for pictures uploaded for a section: `<section id>/<random>.webp`, a new name for every file, so a
+-- file is never replaced and can be cached. The page shrinks the picture to WebP before uploading it through a signed
+-- link the server makes, as that admin; only admins add, read and delete here.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('sections', 'sections', true, 2097152, array['image/webp'])
+on conflict (id) do update set
+  public = excluded.public,
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "sections bucket: admins read" on storage.objects;
+create policy "sections bucket: admins read" on storage.objects
+  for select to authenticated using (bucket_id = 'sections' and (select public.is_admin()));
+drop policy if exists "sections bucket: admins add" on storage.objects;
+create policy "sections bucket: admins add" on storage.objects
+  for insert to authenticated with check (bucket_id = 'sections' and (select public.is_admin()));
+drop policy if exists "sections bucket: admins delete" on storage.objects;
+create policy "sections bucket: admins delete" on storage.objects
+  for delete to authenticated using (bucket_id = 'sections' and (select public.is_admin()));
+
+-- Saves one section from its own page, by an admin: names, descriptions, introduction, letter, palette, whether it
+-- takes new works, and its picture (a work of it on show, or an uploaded file already in the bucket, P0002 if not).
+-- `base` is its updated_at when the page was opened (40001 if anyone saved since; P0002 if it is gone). The last
+-- section taking new works cannot close (22023), nor can its picture be a work of another section or not on show
+-- (22023). Returns {saved_at, replaced_picture}: the next save's base, and the uploaded file it no longer uses, which
+-- the server deletes.
+create or replace function public.admin_save_theme(
+  theme_id text,
+  label text,
+  label_en text,
+  description text,
+  intro text,
+  intro_en text,
+  letter text,
+  palette text,
+  accepting boolean,
+  cover_code text,
+  cover_path text,
+  base timestamptz
+) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  current_at timestamptz;
+  old_picture text;
+  saved_at timestamptz;
+begin
+  if not public.is_admin() then
+    raise exception 'only an admin can change the sections' using errcode = '42501';
+  end if;
+
+  lock table public.themes in share row exclusive mode;
+  select t.updated_at, t.cover_path into current_at, old_picture from public.themes t where t.id = theme_id;
+  if not found then
+    raise exception 'no such section' using errcode = 'P0002';
+  end if;
+  if current_at is distinct from admin_save_theme.base then
+    raise exception 'the section was changed since it was opened' using errcode = '40001';
+  end if;
+  if admin_save_theme.accepting is not true
+    and not exists (select 1 from public.themes t where t.id <> theme_id and t.accepting)
+  then
+    raise exception 'the last section taking new works cannot close' using errcode = '22023';
+  end if;
+  if admin_save_theme.cover_code is not null and not exists (
+    select 1 from public.artworks a
+    where a.code = admin_save_theme.cover_code and a.theme = theme_id and a.status = 'approved'
+  ) then
+    raise exception 'the picture must be a work of this section on show' using errcode = '22023';
+  end if;
+  if admin_save_theme.cover_path is not null and admin_save_theme.cover_path is distinct from old_picture
+    and not exists (
+      select 1 from storage.objects o where o.bucket_id = 'sections' and o.name = admin_save_theme.cover_path
+    )
+  then
+    raise exception 'the picture is not uploaded' using errcode = 'P0002';
+  end if;
+
+  update public.themes t set
+    label = btrim(admin_save_theme.label),
+    label_en = btrim(admin_save_theme.label_en),
+    description = nullif(btrim(admin_save_theme.description), ''),
+    intro = nullif(btrim(admin_save_theme.intro), ''),
+    intro_en = nullif(btrim(admin_save_theme.intro_en), ''),
+    letter = admin_save_theme.letter,
+    palette = admin_save_theme.palette,
+    accepting = admin_save_theme.accepting,
+    cover_code = admin_save_theme.cover_code,
+    cover_path = admin_save_theme.cover_path,
+    updated_at = now(),
+    updated_by = (select auth.uid())
+  where t.id = theme_id
+  returning t.updated_at into saved_at;
+
+  insert into public.audit_log (actor_id, action, note) values ((select auth.uid()), 'save_theme', theme_id);
+  return jsonb_build_object(
+    'saved_at', saved_at,
+    'replaced_picture', case when old_picture is distinct from admin_save_theme.cover_path then old_picture end
+  );
+end
+$$;
+revoke all on function public.admin_save_theme(
+  text, text, text, text, text, text, text, text, boolean, text, text, timestamptz
+) from public;
+grant execute on function public.admin_save_theme(
+  text, text, text, text, text, text, text, text, boolean, text, text, timestamptz
+) to authenticated;
+
+-- Moves some works (by code, 1 to 200), and students' edits of them, to a section, by an admin, with one audit_log
+-- line each (the work, and "from -> to" in `note`). A work already there, or no such code, is skipped. A moved work
+-- stops being its old section's picture. P0002 if the section does not exist. Returns how many works moved.
+create or replace function public.admin_move_works(codes text[], to_id text) returns int
+language plpgsql security definer set search_path = '' as $$
+declare
+  moved int;
+begin
+  if not public.is_admin() then
+    raise exception 'only an admin can move works between sections' using errcode = '42501';
+  end if;
+  if coalesce(cardinality(codes), 0) not between 1 and 200 then
+    raise exception 'between 1 and 200 works' using errcode = '22023';
+  end if;
+  if not exists (select 1 from public.themes t where t.id = to_id) then
+    raise exception 'no such section' using errcode = 'P0002';
+  end if;
+
+  with moving as (
+    select a.id, a.code, a.theme as from_id from public.artworks a
+    where a.code = any (codes) and a.theme <> to_id
+    for update
+  ),
+  done as (
+    update public.artworks a set theme = to_id from moving m where a.id = m.id
+    returning m.id, m.code, m.from_id
+  ),
+  logged as (
+    insert into public.audit_log (actor_id, action, artwork_id, note)
+    select (select auth.uid()), 'move_work', d.id, format('%s -> %s', d.from_id, to_id) from done d
+    returning 1
+  )
+  select count(*) into moved from logged;
+
+  update public.artwork_edits e set theme = to_id
+  from public.artworks a where e.artwork_id = a.id and a.code = any (codes);
+  update public.themes t set cover_code = null where t.cover_code = any (codes) and t.id <> to_id;
+  return moved;
+end
+$$;
+revoke all on function public.admin_move_works(text[], text) from public;
+grant execute on function public.admin_move_works(text[], text) to authenticated;
+
+-- Saves a palette admins made (a new one when `base` is null), by an admin: its name and its 11 colours, as
+-- {wall, accent, floor, floor_line, ceiling, skirting, light, laylight, background, banner_text, banner_sub}, each
+-- '#rrggbb' (22023 if not). A built-in palette cannot change (P0001). 40001 if anyone saved or deleted it since the
+-- page was opened (or made one with this id). Returns its updated_at, the next save's base.
+create or replace function public.admin_save_palette(palette_id text, label text, colours jsonb, base timestamptz)
+returns timestamptz
+language plpgsql security definer set search_path = '' as $$
+declare
+  keys constant text[] := array[
+    'wall', 'accent', 'floor', 'floor_line', 'ceiling', 'skirting', 'light', 'laylight', 'background', 'banner_text',
+    'banner_sub'
+  ];
+  is_builtin boolean;
+  current_at timestamptz;
+  saved_at timestamptz;
+  c jsonb := admin_save_palette.colours;
+begin
+  if not public.is_admin() then
+    raise exception 'only an admin can change palettes' using errcode = '42501';
+  end if;
+  if jsonb_typeof(c) is distinct from 'object'
+    or (select count(*) from jsonb_object_keys(c)) <> cardinality(keys)
+    or exists (
+      select 1 from unnest(keys) k
+      where jsonb_typeof(c -> k) is distinct from 'string' or (c ->> k) !~ '^#[0-9a-f]{6}$'
+    )
+  then
+    raise exception 'the colours are not valid' using errcode = '22023';
+  end if;
+
+  select p.builtin, p.updated_at into is_builtin, current_at
+  from public.palettes p where p.id = palette_id for update;
+  if is_builtin then
+    raise exception 'a built-in palette cannot change' using errcode = 'P0001';
+  end if;
+  if current_at is distinct from admin_save_palette.base then
+    raise exception 'the palette was changed since it was opened' using errcode = '40001';
+  end if;
+
+  insert into public.palettes as p (
+    id, label, position, wall, accent, floor, floor_line, ceiling, skirting, light, laylight, background,
+    banner_text, banner_sub, updated_at, updated_by
+  )
+  values (
+    palette_id, btrim(admin_save_palette.label),
+    coalesce((select max(q.position) from public.palettes q), 0) + 1,
+    c ->> 'wall', c ->> 'accent', c ->> 'floor', c ->> 'floor_line', c ->> 'ceiling', c ->> 'skirting',
+    c ->> 'light', c ->> 'laylight', c ->> 'background', c ->> 'banner_text', c ->> 'banner_sub',
+    now(), (select auth.uid())
+  )
+  on conflict (id) do update set
+    label = excluded.label, wall = excluded.wall, accent = excluded.accent, floor = excluded.floor,
+    floor_line = excluded.floor_line, ceiling = excluded.ceiling, skirting = excluded.skirting,
+    light = excluded.light, laylight = excluded.laylight, background = excluded.background,
+    banner_text = excluded.banner_text, banner_sub = excluded.banner_sub,
+    updated_at = excluded.updated_at, updated_by = excluded.updated_by
+  returning p.updated_at into saved_at;
+
+  insert into public.audit_log (actor_id, action, note) values ((select auth.uid()), 'save_palette', palette_id);
+  return saved_at;
+end
+$$;
+revoke all on function public.admin_save_palette(text, text, jsonb, timestamptz) from public;
+grant execute on function public.admin_save_palette(text, text, jsonb, timestamptz) to authenticated;
+
+-- Deletes a palette admins made, by an admin. Not a built-in one (P0001), nor one a section uses (23503, as the
+-- foreign key would). P0002 if it does not exist.
+create or replace function public.admin_delete_palette(palette_id text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  is_builtin boolean;
+begin
+  if not public.is_admin() then
+    raise exception 'only an admin can delete palettes' using errcode = '42501';
+  end if;
+  select p.builtin into is_builtin from public.palettes p where p.id = palette_id for update;
+  if not found then
+    raise exception 'no such palette' using errcode = 'P0002';
+  end if;
+  if is_builtin then
+    raise exception 'a built-in palette cannot be deleted' using errcode = 'P0001';
+  end if;
+  if exists (select 1 from public.themes t where t.palette = palette_id) then
+    raise exception 'a section uses this palette' using errcode = '23503';
+  end if;
+  delete from public.palettes p where p.id = palette_id;
+  insert into public.audit_log (actor_id, action, note) values ((select auth.uid()), 'delete_palette', palette_id);
+end
+$$;
+revoke all on function public.admin_delete_palette(text) from public;
+grant execute on function public.admin_delete_palette(text) to authenticated;

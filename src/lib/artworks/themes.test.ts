@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { readThemeRows } from "./themes";
+import { BUILTIN_PALETTES } from "./palettes";
+import { beforeDb12, readPaletteRows, readThemeRows } from "./themes";
 
 const row = (extra: Record<string, unknown> = {}) => ({
   id: "game",
@@ -24,5 +25,56 @@ describe("readThemeRows", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     expect(readThemeRows([row({ id: "Bad Id" }), row({ letter: "gg" }), { id: "x" }, null, row()])).toHaveLength(1);
     expect(console.error).toHaveBeenCalled();
+  });
+});
+
+describe("readThemeRows, DB.12", () => {
+  it("reads a section's introduction and picture, and leaves them out when not set", () => {
+    const [game] = readThemeRows([row({ intro: "Thế giới game.", intro_en: "Game worlds.", cover_code: "abc123" })]);
+    expect(game).toMatchObject({ intro: "Thế giới game.", introEn: "Game worlds.", coverCode: "abc123" });
+    expect(game.coverPath).toBeUndefined();
+    const [plain] = readThemeRows([row({ intro: null, cover_path: null })]);
+    expect([plain.intro, plain.coverPath]).toEqual([undefined, undefined]);
+  });
+});
+
+describe("readPaletteRows", () => {
+  const paletteRow = (extra: Record<string, unknown> = {}) => {
+    const { id, label, colours: c } = BUILTIN_PALETTES[0];
+    return {
+      id,
+      label,
+      builtin: true,
+      wall: c.wall,
+      accent: c.accent,
+      floor: c.floor,
+      floor_line: c.floorLine,
+      ceiling: c.ceiling,
+      skirting: c.skirting,
+      light: c.light,
+      laylight: c.laylight,
+      background: c.background,
+      banner_text: c.bannerText,
+      banner_sub: c.bannerSub,
+      ...extra,
+    };
+  };
+
+  it("reads the rows as palettes", () => {
+    expect(readPaletteRows([paletteRow()])).toEqual([BUILTIN_PALETTES[0]]);
+  });
+
+  it("leaves out a row that does not fit, and logs it", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const rows = [paletteRow({ wall: "red" }), paletteRow({ id: "lobby" }), null, paletteRow()];
+    expect(readPaletteRows(rows)).toHaveLength(1);
+    expect(console.error).toHaveBeenCalled();
+  });
+});
+
+describe("beforeDb12", () => {
+  it("is a missing column or table, nothing else", () => {
+    for (const code of ["42703", "42P01", "PGRST204", "PGRST205"]) expect(beforeDb12({ code })).toBe(true);
+    for (const error of [null, { code: "42501" }, { code: "PGRST301" }, {}]) expect(beforeDb12(error)).toBe(false);
   });
 });

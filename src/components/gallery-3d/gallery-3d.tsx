@@ -27,6 +27,7 @@ import type { GroupState } from "@/lib/gallery-3d/group";
 import { GalleryScene, useHoverCursorReset } from "@/components/gallery-3d/scene";
 import type { CameraView } from "@/components/gallery-3d/camera-rig";
 import type { ProcessPlay, SpawnRequest, WalkRequest } from "@/components/gallery-3d/scene-types";
+import type { Palette } from "@/lib/artworks/palettes";
 import type { PublicArtwork } from "@/lib/artworks/schema";
 import { T } from "@/components/i18n/t";
 import { useLang, useT } from "@/components/i18n/use-lang";
@@ -59,7 +60,14 @@ const VIEW_KEY = "mm-view-behind";
 /** How often to check which painting the visitor is standing at. */
 const FACING_CHECK_MS = 300;
 
-export default function Gallery3D({ entries: realEntries }: { entries: Gallery3DEntry[] }) {
+export default function Gallery3D({
+  entries: realEntries,
+  palettes,
+}: {
+  entries: Gallery3DEntry[];
+  /** The rooms' colour sets (repository.listPalettes()), admins' own included. */
+  palettes: Palette[];
+}) {
   // ?demo=300 on the dev server: a made-up big exhibition, to try sub-rooms (lib/gallery-3d/demo.ts).
   const [entries] = useState(() => {
     const size = demoSize();
@@ -412,6 +420,7 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
         <Suspense fallback={null}>
           <GalleryScene
             room={room}
+            palettes={palettes}
             nextRoomTextures={loaded ? nextRoomTextures : []}
             hovered={hovered}
             active={activeIndex}
@@ -734,6 +743,7 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
           else (help, painting card or panel) is open there. */}
       <Minimap
         room={room}
+        palettes={palettes}
         poseRef={poseRef}
         others={live.poses}
         title={nameOf(room)}
@@ -790,7 +800,9 @@ export default function Gallery3D({ entries: realEntries }: { entries: Gallery3D
         </nav>
       )}
 
-      {showMap && <ExhibitionMap layout={layout} current={roomId} onGo={goFromMap} onClose={closeMap} />}
+      {showMap && (
+        <ExhibitionMap layout={layout} palettes={palettes} current={roomId} onGo={goFromMap} onClose={closeMap} />
+      )}
 
       <p className="pointer-events-none absolute bottom-1 right-2 hidden text-[10px] text-white/50 lg:block">
         <T vi="Mô hình 3D" en="3D models" />: Polyfork (polyfork.dev), CC BY 4.0

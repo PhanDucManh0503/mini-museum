@@ -11,9 +11,14 @@ type CatalogWork = {
   descriptionEn?: string;
 };
 
+type CatalogSection = { id: string; label: string; en: string; intro?: string; introEn?: string };
+
 /** The sample exhibition the site shows without Supabase (and, imported, with it), read directly so tests follow
  * the data instead of hard-coding it. */
-const catalog: { artworks: CatalogWork[] } = JSON.parse(readFileSync("src/lib/artworks/sample.json", "utf8"));
+const catalog: { sections: CatalogSection[]; artworks: CatalogWork[] } = JSON.parse(
+  readFileSync("src/lib/artworks/sample.json", "utf8"),
+);
+export const sections = catalog.sections;
 export const works = catalog.artworks;
 export const shown = works.filter((a) => a.status === "approved");
 

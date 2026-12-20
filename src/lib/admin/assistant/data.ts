@@ -170,10 +170,14 @@ const GUIDE: DataSection = {
       "super_admin cấp hoặc thu quyền admin.",
     "Trang Tour (/admin/tour): thêm, bớt điểm dừng, kéo thả hoặc bấm lên, xuống để đổi thứ tự, sửa lời dẫn, rồi " +
       "bấm Lưu. Thứ tự tour cũng là số trên nhãn in và thứ tự tranh trong phòng 3D: đổi thì in lại nhãn.",
-    "Trang Khu trưng bày (/admin/themes): thêm khu; sửa tên, mô tả, chữ cái mã phòng 3D, màu phòng, thứ tự; bỏ " +
-      "chọn \"Nhận tranh mới\" để học sinh không chọn khu đó cho tranh mới (tranh cũ vẫn trưng bày); rồi bấm Lưu. " +
-      "Chuyển hết tranh của một khu sang khu khác; chỉ xoá được khu không còn tranh. Đổi chữ cái hay chuyển tranh " +
-      "thì mã phòng 3D đổi: in lại nhãn.",
+    "Trang Khu trưng bày (/admin/themes): danh sách khu (ảnh, tên, chữ cái, màu, số tranh); đổi thứ tự, thêm khu " +
+      "rồi bấm \"Lưu các khu\"; chuyển hết tranh của một khu sang khu khác; chỉ xoá được khu không còn tranh. Bấm " +
+      "\"Sửa\" để mở trang của khu: sửa tên, mô tả, lời giới thiệu (Việt, Anh), chữ cái mã phòng 3D, màu phòng, " +
+      "\"Nhận tranh mới\" (bỏ chọn thì học sinh không chọn khu đó cho tranh mới, tranh cũ vẫn trưng bày), ảnh của " +
+      "khu (tranh đang trưng bày của khu hoặc ảnh tải lên), rồi bấm \"Lưu khu\"; chọn vài tranh để chuyển sang khu " +
+      "khác, hoặc lấy tranh từ khu khác về. Mục \"Bộ màu phòng 3D\": tạo bộ màu từ ba màu (tường, màu nhấn, sàn) " +
+      "hoặc chỉnh cả 11 màu, sửa, xoá bộ màu tự tạo chưa khu nào dùng. Đổi chữ cái hay chuyển tranh thì mã phòng 3D " +
+      "đổi: in lại nhãn.",
     "Trang Lịch sử thao tác (/admin/history): ai đã làm gì, lúc nào, với tranh hay tài khoản nào; lọc theo loại " +
       "việc, người làm, khoảng ngày. Chỉ xem, không sửa hay xoá được.",
     "Trợ lý (/admin/assistant) chỉ đọc số liệu; nó không duyệt, sửa, xoá hay đổi quyền được.",
