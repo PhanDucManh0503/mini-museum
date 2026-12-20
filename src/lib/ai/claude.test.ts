@@ -2,11 +2,13 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { describe, expect, it, vi } from "vitest";
 import type { CheckInput } from "./artwork-check";
 import { checkWithClaude as checkArtwork } from "./claude";
+import { DEFAULT_MEDIUMS } from "../artworks/mediums";
 import { SAMPLE_SECTIONS } from "../artworks/sample";
 
 const input: CheckInput = {
   image: { data: "aGk=", mediaType: "image/webp" },
   sections: SAMPLE_SECTIONS,
+  mediums: DEFAULT_MEDIUMS,
   title: "Rem",
   description: "Vẽ Rem",
 };

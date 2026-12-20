@@ -11,7 +11,13 @@ import { SrName } from "@/components/i18n/sr-name";
 import { T } from "@/components/i18n/t";
 import { TourKeys } from "@/components/tour-keys";
 import { WorkUnavailable } from "@/components/work-unavailable";
-import { getArtworkByCode, getExhibitionOrder, listArtworks, listPublicCodes } from "@/lib/artworks/repository";
+import {
+  getArtworkByCode,
+  getExhibitionOrder,
+  listArtworks,
+  listMediums,
+  listPublicCodes,
+} from "@/lib/artworks/repository";
 import { summarizeArtwork } from "@/lib/artworks/schema";
 import { artworkPath } from "@/lib/site";
 
@@ -59,7 +65,11 @@ export default async function ArtworkPage({ params }: PageProps<"/artworks/[code
   if (result.kind === "unavailable") return <WorkUnavailable reason={result.reason} />;
 
   const { artwork } = result;
-  const [order, sameSection] = await Promise.all([getExhibitionOrder(), listArtworks({ theme: artwork.theme })]);
+  const [order, sameSection, mediums] = await Promise.all([
+    getExhibitionOrder(),
+    listArtworks({ theme: artwork.theme }),
+    listMediums(),
+  ]);
   const at = order.findIndex((e) => e.artwork.code === artwork.code);
   const entry = order[at];
   const prev = order[at - 1];
@@ -73,6 +83,7 @@ export default async function ArtworkPage({ params }: PageProps<"/artworks/[code
 
       <ArtworkView
         artwork={artwork}
+        medium={mediums.find((m) => m.id === artwork.medium)}
         eyebrow={
           entry && <T vi={`Tranh số ${entry.number}/${order.length}`} en={`Work ${entry.number} of ${order.length}`} />
         }

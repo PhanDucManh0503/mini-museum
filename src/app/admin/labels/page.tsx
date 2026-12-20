@@ -3,7 +3,7 @@ import { LabelQr, PrintedAddress, PrintedOriginNotice } from "@/components/label
 import { PrintButton } from "@/components/print-button";
 import { requireAdmin } from "@/lib/admin/access";
 import { getExhibitionOrder } from "@/lib/artworks/repository";
-import { mediumLabel, type PublicArtwork } from "@/lib/artworks/schema";
+import type { PublicArtwork } from "@/lib/artworks/schema";
 
 export const metadata: Metadata = {
   title: "In nhãn tranh · Quản trị",
@@ -47,7 +47,7 @@ export default async function LabelsPage() {
 }
 
 function Label({ number, artwork }: { number: number; artwork: PublicArtwork }) {
-  const details = [artwork.medium && mediumLabel(artwork.medium), artwork.fandom && `Nhân vật từ ${artwork.fandom}`]
+  const details = [artwork.mediumName?.vi, artwork.fandom && `Nhân vật từ ${artwork.fandom}`]
     .filter(Boolean)
     .join(" · ");
 

@@ -9,7 +9,7 @@ import {
   type DescriptionHelp,
   type PictureSuggestionResult,
 } from "@/lib/artworks/ai-actions";
-import { mediumLabel } from "@/lib/artworks/schema";
+import { mediumLabel, type Medium } from "@/lib/artworks/mediums";
 import { sectionLabel, type Section } from "@/lib/artworks/sections";
 import { DESCRIPTION_MAX } from "@/lib/artworks/submission";
 
@@ -80,11 +80,13 @@ export function PictureSuggestionBox({
   state,
   look,
   sections,
+  mediums,
 }: {
   state: PictureState;
   look: (file: File) => Promise<void>;
-  /** For the suggested section's name. */
+  /** For the suggested section's and medium's names. */
   sections: Section[];
+  mediums: Medium[];
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [used, setUsed] = useState<Set<string>>(new Set());
@@ -121,7 +123,7 @@ export function PictureSuggestionBox({
   const rows = [
     { key: "title", label: "Tên tranh", value: s.title, shown: s.title },
     { key: "theme", label: "Khu", value: s.theme, shown: sectionLabel(sections, s.theme) },
-    s.medium && { key: "medium", label: "Vẽ bằng", value: s.medium, shown: mediumLabel(s.medium) },
+    s.medium && { key: "medium", label: "Vẽ bằng", value: s.medium, shown: mediumLabel(mediums, s.medium) },
     s.fandom && { key: "fandom", label: "Nhân vật từ", value: s.fandom, shown: s.fandom },
   ].filter((r): r is { key: string; label: string; value: string; shown: string } => Boolean(r));
 

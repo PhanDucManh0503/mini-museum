@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { publicImageUrl } from "@/lib/artworks/published";
-import type { MediumId, ThemeId } from "@/lib/artworks/schema";
+import type { MediumId } from "@/lib/artworks/mediums";
+import type { ThemeId } from "@/lib/artworks/schema";
 import { serverSupabase, supabaseConfig } from "@/lib/supabase/server";
 import { loadNotes, type AiNote } from "../review/ai";
 

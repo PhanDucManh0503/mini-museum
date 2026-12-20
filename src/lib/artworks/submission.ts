@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { findContactInfo, tidy } from "@/lib/profile/fields";
-import { MediumIdSchema } from "./schema";
+import { MediumIdSchema } from "./mediums";
 import { SectionIdSchema } from "./sections";
 
 /**
@@ -77,7 +77,7 @@ const PICK_SECTION = "Em hãy chọn khu trưng bày.";
 export const artworkDetailsSchema = z.object({
   title: titleSchema,
   // Only the id's form here (this schema also runs in the browser): whether the section takes new works is checked
-  // by the server action against the section list (posting.ts, sectionRefusal).
+  // by the server action against the section list (posting.ts, sectionRefusal); the medium's likewise (mediumRefusal).
   theme: z.string({ error: PICK_SECTION }).min(1, PICK_SECTION).pipe(SectionIdSchema),
   medium: z
     .string()

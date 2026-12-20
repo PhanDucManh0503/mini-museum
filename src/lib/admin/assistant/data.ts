@@ -178,6 +178,12 @@ const GUIDE: DataSection = {
       "khác, hoặc lấy tranh từ khu khác về. Mục \"Bộ màu phòng 3D\": tạo bộ màu từ ba màu (tường, màu nhấn, sàn) " +
       "hoặc chỉnh cả 11 màu, sửa, xoá bộ màu tự tạo chưa khu nào dùng. Đổi chữ cái hay chuyển tranh thì mã phòng 3D " +
       "đổi: in lại nhãn.",
+    "Trang Chất liệu (/admin/mediums): danh sách chất liệu tranh (bút bi, chì màu, màu nước…) theo thứ tự trong form " +
+      "đăng tranh và bộ lọc; mỗi chất liệu có mã (chỉ đặt khi thêm, không đổi được), tên tiếng Việt và tiếng Anh, " +
+      "gợi ý cho AI (tiếng Anh, tả tranh vẽ bằng chất liệu đó trông ra sao), cách xem tranh (Việt, Anh, không bắt " +
+      "buộc, hiện ở trang tranh), \"Nhận tranh mới\" (bỏ chọn thì học sinh không chọn được cho tranh mới, tranh cũ " +
+      "vẫn giữ) và số tranh đang dùng. Đổi thứ tự, sửa, bấm \"Thêm chất liệu\", rồi bấm \"Lưu các chất liệu\"; chỉ " +
+      "xoá được chất liệu chưa tranh nào dùng.",
     "Trang Lịch sử thao tác (/admin/history): ai đã làm gì, lúc nào, với tranh hay tài khoản nào; lọc theo loại " +
       "việc, người làm, khoảng ngày. Chỉ xem, không sửa hay xoá được.",
     "Trợ lý (/admin/assistant) chỉ đọc số liệu; nó không duyệt, sửa, xoá hay đổi quyền được.",

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { DEFAULT_MEDIUMS } from "@/lib/artworks/mediums";
 import { SAMPLE_SECTIONS, samplePublished } from "@/lib/artworks/sample";
 import { MAX_ARCHES, ROOM_MAX } from "@/lib/artworks/collections";
 import type { PublicArtwork } from "@/lib/artworks/schema";
@@ -9,7 +10,9 @@ import { BODY_RADIUS, grow, inside, stepToward, type Point } from "./obstacles";
 
 type Entry = { artwork: PublicArtwork; note?: string };
 
-const real: Entry[] = toCollection(samplePublished(), SAMPLE_SECTIONS).works.map((artwork) => ({ artwork }));
+const real: Entry[] = toCollection(samplePublished(), SAMPLE_SECTIONS, DEFAULT_MEDIUMS).works.map((artwork) => ({
+  artwork,
+}));
 // A tour stop with a note, in the middle of the list: as the tour's last stop with a note, it must end the 3D tour.
 const closing = real[5];
 closing.note = "closing";

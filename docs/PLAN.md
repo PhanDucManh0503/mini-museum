@@ -824,7 +824,10 @@ mỗi việc đều thử trên tranh thật trước khi chốt.
     không, lời báo Việt và Anh, số tranh mỗi ngày, ngân sách AI); hàm `admin_save_mediums`, `admin_delete_medium`,
     `admin_save_settings`, mỗi hàm một dòng `audit_log`. Code chưa đọc hai bảng (docs/DATABASE.md, "Chất liệu và cài
     đặt trang").
-  - PR F: code đọc chất liệu từ bảng; trang `/admin/mediums`.
+  - PR F: đã làm (20/12/2026). Code đọc chất liệu từ bảng (`listMediums()`, mỗi tranh mang `mediumName`): bộ lọc
+    `/gallery` (chỉ chất liệu có tranh), thẻ tranh, gợi ý cách ngắm, phòng 3D, form đăng và sửa tranh (chỉ chất liệu
+    đang nhận tranh, máy chủ kiểm lại), AI gợi ý, trang admin, thống kê. Trang `/admin/mediums`: thêm, sửa, sắp xếp,
+    tắt nhận tranh, xoá chất liệu chưa có tranh. e2e `mediums` (cần Supabase).
   - PR G: trang `/admin/settings`; máy chủ kiểm tra công tắc nhận tranh và giới hạn mỗi ngày.
   - Giữ trong code: lý do báo cáo (gắn với quy định học sinh đã đồng ý, `RULES_VERSION`), trạng thái, quyền, giới hạn
     kỹ thuật (cỡ ảnh, dung lượng, chống spam).

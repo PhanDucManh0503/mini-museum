@@ -4,8 +4,8 @@ import sharp from "sharp";
 import { z } from "zod";
 import { aiProvider, checkUpload, helpWithDescription, type ArtworkSuggestion } from "@/lib/ai";
 import { poster } from "./posting";
-import { listSections } from "./repository";
-import { mediumLabel, MediumIdSchema } from "./schema";
+import { acceptingMediums, mediumLabel, MediumIdSchema } from "./mediums";
+import { listMediums, listSections } from "./repository";
 import { acceptingSections, SectionIdSchema, sectionLabel } from "./sections";
 import { DESCRIPTION_MAX, FANDOM_MAX, IMAGE_TYPES, TITLE_MAX } from "./submission";
 
@@ -53,7 +53,8 @@ export async function suggestFromPicture(form: FormData): Promise<PictureSuggest
 
   const sections = acceptingSections(await listSections());
   if (sections.length === 0) return { note: NO_SUGGESTION };
-  const check = await checkUpload(who.profile.id, { image: { data, mediaType: "image/webp" }, sections });
+  const mediums = acceptingMediums(await listMediums());
+  const check = await checkUpload(who.profile.id, { image: { data, mediaType: "image/webp" }, sections, mediums });
   if (!check?.ok) return { note: NO_SUGGESTION };
   return { suggestion: check.suggestion };
 }
@@ -91,7 +92,7 @@ export async function helpWithIntroduction(fields: Record<string, string>): Prom
     kind,
     title,
     section: theme && sectionLabel(await listSections(), theme),
-    medium: medium && mediumLabel(medium),
+    medium: medium && mediumLabel(await listMediums(), medium),
     fandom,
     description,
   });

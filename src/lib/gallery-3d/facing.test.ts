@@ -1,10 +1,13 @@
 import { describe, expect, test } from "vitest";
+import { DEFAULT_MEDIUMS } from "@/lib/artworks/mediums";
 import { SAMPLE_SECTIONS, samplePublished } from "@/lib/artworks/sample";
 import { toCollection } from "@/lib/artworks/sources";
 import { paintingInFront } from "./facing";
 import { layoutGallery, PHONE_STEP_BACK, stepBack, type ViewPoint } from "./layout";
 
-const entries = toCollection(samplePublished(), SAMPLE_SECTIONS).works.map((artwork) => ({ artwork }));
+const entries = toCollection(samplePublished(), SAMPLE_SECTIONS, DEFAULT_MEDIUMS).works.map((artwork) => ({
+  artwork,
+}));
 const layout = layoutGallery(entries);
 
 describe("paintingInFront", () => {

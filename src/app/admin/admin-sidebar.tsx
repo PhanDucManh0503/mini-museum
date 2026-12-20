@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { LinkPending } from "@/components/link-pending";
 import {
   AudioLines,
+  Brush,
   ClipboardCheck,
   ExternalLink,
   Flag,
@@ -38,6 +39,7 @@ const GROUPS: { title: string | null; items: Item[] }[] = [
     items: [
       { href: "/admin/artworks", label: "Tranh", icon: Images },
       { href: "/admin/themes", label: "Khu trưng bày", icon: LayoutGrid },
+      { href: "/admin/mediums", label: "Chất liệu", icon: Brush },
       { href: "/admin/tour", label: "Tour", icon: Route },
       { href: "/admin/narration", label: "Thuyết minh", icon: AudioLines },
       { href: "/admin/labels", label: "In nhãn", icon: QrCode },

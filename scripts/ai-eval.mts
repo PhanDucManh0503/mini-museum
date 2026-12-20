@@ -21,6 +21,7 @@ import { fileURLToPath } from "node:url";
 import type { CheckInput } from "../src/lib/ai/artwork-check.ts";
 import { checkWithClaude, CLAUDE_MODEL } from "../src/lib/ai/claude.ts";
 import { checkWithGemini, GEMINI_MODEL } from "../src/lib/ai/gemini.ts";
+import { DEFAULT_MEDIUMS } from "../src/lib/artworks/mediums.ts";
 import { SectionSchema } from "../src/lib/artworks/sections.ts";
 
 type Artwork = { code: string; title: string; theme: string; medium?: string; textureUrl: string; status: string };
@@ -65,6 +66,8 @@ const artworks = (catalog.artworks as Artwork[]).filter((a) => a.status === "app
 const sections = SectionSchema.array()
   .parse(catalog.sections)
   .filter((s) => s.accepting);
+// The mediums the table starts with (sample.json keeps none).
+const mediums = DEFAULT_MEDIUMS;
 
 let themeRight = 0;
 let mediumRight = 0;
@@ -78,7 +81,7 @@ for (const [i, a] of artworks.entries()) {
   if (i > 0 && gapMs) await new Promise((resolve) => setTimeout(resolve, gapMs));
   // The 1024 px copy made for the 3D room: about the size the upload form sends after compressing in the browser.
   const image = await readFile(path.join(root, "public", a.textureUrl));
-  const result = await check({ image: { data: image.toString("base64"), mediaType: "image/webp" }, sections });
+  const result = await check({ image: { data: image.toString("base64"), mediaType: "image/webp" }, sections, mediums });
   cost += result.costUsd;
   if (!result.ok) {
     failed++;

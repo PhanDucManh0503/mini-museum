@@ -6,7 +6,7 @@ import { ArtworkView } from "@/components/artwork-view";
 import { SrName } from "@/components/i18n/sr-name";
 import { T } from "@/components/i18n/t";
 import { TourKeys } from "@/components/tour-keys";
-import { getTour } from "@/lib/artworks/repository";
+import { getTour, listMediums } from "@/lib/artworks/repository";
 import { artworkPath } from "@/lib/site";
 
 /** Same reasoning as /artworks/[code]: the page is the one stop in the URL; src/proxy.ts answers 404 for a bad step. */
@@ -44,6 +44,7 @@ export default async function TourStepPage({ params }: PageProps<"/tour/[step]">
   if (!found) notFound();
 
   const { stop, total } = found;
+  const medium = (await listMediums()).find((m) => m.id === stop.artwork.medium);
   const prev = stop.step > 1 ? `/tour/${stop.step - 1}` : null;
   const next = stop.step < total ? `/tour/${stop.step + 1}` : null;
 
@@ -76,6 +77,7 @@ export default async function TourStepPage({ params }: PageProps<"/tour/[step]">
 
       <ArtworkView
         artwork={stop.artwork}
+        medium={medium}
         aside={
           <Link href={artworkPath(stop.artwork.code)} className="inline-block text-sm font-semibold text-accent hover:underline">
             <T vi="Mở trang riêng của tác phẩm" en="Open the work's own page" />

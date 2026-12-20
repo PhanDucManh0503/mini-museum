@@ -19,7 +19,15 @@ import {
 } from "./editing";
 import { isArtworkRowStatus } from "./owner-status";
 import { allProcessPaths, processPath, sameShape } from "./process";
-import { ORIGINALS_BUCKET, failed, poster, sectionRefusal, storeThumbnail, type AdminClient } from "./posting";
+import {
+  ORIGINALS_BUCKET,
+  failed,
+  mediumRefusal,
+  poster,
+  sectionRefusal,
+  storeThumbnail,
+  type AdminClient,
+} from "./posting";
 import { artworkDetailsSchema, imageFileSchema, type ArtworkDetails, type ImageType } from "./submission";
 import { ArtworkCodeSchema } from "./schema";
 import { allVoicePaths, checkVoice, voicePath } from "./voice";
@@ -59,6 +67,7 @@ type Work = {
   id: string;
   code: string;
   theme: string;
+  medium: string | null;
   status: EditableStatus;
   original_path: string;
   owner_id: string;
@@ -66,17 +75,20 @@ type Work = {
   image_height: number;
 };
 
-/** The student's own work by its code, if they may edit it now, and (`theme`) put it in that section. */
+/**
+ * The student's own work by its code, if they may edit it now, and (`details`) put it in that section, drawn with that
+ * medium.
+ */
 async function editableWork(
   admin: AdminClient,
   ownerId: string,
   code: string,
-  theme?: string,
+  details?: Pick<ArtworkDetails, "theme" | "medium">,
 ): Promise<{ work: Work } | { error: string }> {
   if (!ArtworkCodeSchema.safeParse(code).success) return { error: NOT_EDITABLE };
   const { data, error } = await admin
     .from("artworks")
-    .select("id, code, theme, status, original_path, owner_id, image_width, image_height")
+    .select("id, code, theme, medium, status, original_path, owner_id, image_width, image_height")
     .eq("code", code)
     .eq("owner_id", ownerId)
     .maybeSingle();
@@ -91,7 +103,10 @@ async function editableWork(
   ) {
     return { error: NOT_EDITABLE };
   }
-  const closed = theme === undefined ? null : await sectionRefusal(theme, data.theme);
+  const closed = details
+    ? ((await sectionRefusal(details.theme, data.theme)) ??
+      (await mediumRefusal(details.medium, data.medium ?? undefined)))
+    : null;
   if (closed) return closed;
   return { work: data as Work };
 }
@@ -259,7 +274,7 @@ export async function saveEdit(code: string, fields: Record<string, string>): Pr
   const admin = adminSupabase();
   if (!admin) return failed("edit: SUPABASE_SECRET_KEY is not set");
 
-  const found = await editableWork(admin, who.profile.id, code, parsed.details.theme);
+  const found = await editableWork(admin, who.profile.id, code, parsed.details);
   if ("error" in found) return found;
   const { work } = found;
   const asked = extrasFor(work, fields);
@@ -290,7 +305,7 @@ export async function startEdit(code: string, fields: Record<string, string>): P
   const admin = adminSupabase();
   if (!admin) return failed("edit: SUPABASE_SECRET_KEY is not set");
 
-  const found = await editableWork(admin, who.profile.id, code, parsed.details.theme);
+  const found = await editableWork(admin, who.profile.id, code, parsed.details);
   if ("error" in found) return found;
   const { work } = found;
   const asked = extrasFor(work, fields);
@@ -371,7 +386,7 @@ export async function finishEdit(
   const admin = adminSupabase();
   if (!admin) return failed("edit: SUPABASE_SECRET_KEY is not set");
 
-  const found = await editableWork(admin, who.profile.id, code, parsed.details.theme);
+  const found = await editableWork(admin, who.profile.id, code, parsed.details);
   if ("error" in found) return found;
   const { work } = found;
   const asked = extrasFor(work, fields);

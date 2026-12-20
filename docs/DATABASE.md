@@ -301,9 +301,13 @@ Học sinh sửa tranh `approved` thì bản sửa chờ admin, tranh đang hi�
   chọn được cho tranh mới hay bản sửa, tranh cũ giữ nguyên). Ai cũng đọc, trừ `updated_by`.
 - `artworks.medium`, `artwork_edits.medium` là khoá ngoại tới `mediums.id`, thay cho `check (medium in (...))` cũ.
 - `schema.sql` tạo 5 chất liệu đầu chỉ lúc tạo bảng, nên chạy lại file không đem lại chất liệu đã xoá (kể cả khi xoá
-  hết) hay ghi đè chỗ đã sửa. Chữ của 5 chất liệu này trùng với `MEDIUMS` (`schema.ts`), `MEDIUM_HINTS`
-  (`artwork-check.ts`) và `BY_MEDIUM` (`looking.ts`); `src/lib/artworks/schema.test.ts` giữ chúng giống nhau tới khi
-  code đọc bảng (PR F).
+  hết) hay ghi đè chỗ đã sửa. 5 chất liệu này cũng là `DEFAULT_MEDIUMS` (`src/lib/artworks/mediums.ts`): danh sách khi
+  không có Supabase; `mediums.test.ts` giữ hai nơi giống nhau.
+- Trang đọc danh sách qua `listMediums()` (`src/lib/artworks/repository.ts`, cache như tranh); mỗi tranh mang sẵn tên
+  chất liệu (`mediumName`), nên thẻ tranh, nhãn in, phòng 3D không cần danh sách. Bộ lọc ở `/gallery` chỉ hiện chất
+  liệu đang có tranh. Form đăng, sửa tranh chỉ cho chọn chất liệu đang nhận tranh (cộng chất liệu tranh đang có); máy
+  chủ kiểm lại (`mayChooseMedium`). AI gợi ý chất liệu theo `ai_hint`. Admin sửa danh sách ở `/admin/mediums`
+  (`src/lib/admin/mediums/`); mỗi thay đổi gọi `publicPagesChanged()`.
 - `site_settings`: đúng một dòng (khoá chính `id` chỉ nhận `true`): `accepting` (có nhận tranh mới và bản sửa không),
   `notice`, `notice_en` (lời báo cho học sinh ở chỗ đăng tranh, ≤ 300 ký tự, có thể trống), `submissions_per_day`
   (1–100, mặc định 10), `ai_budget_usd` (0–100, mặc định 5). Mặc định bằng giá trị code dùng trước đây; chạy lại
@@ -316,9 +320,8 @@ Học sinh sửa tranh `approved` thì bản sửa chờ admin, tranh đang hi�
     vào đó); P0002 nếu không có (`delete_medium`).
   - `admin_save_settings(settings, base)`: lưu cả 5 giá trị (22023 khi thiếu hay sai kiểu, 23514 khi ngoài khoảng,
     40001 khi có người lưu từ lúc mở trang). `save_settings` ghi tên các giá trị đã đổi; không đổi gì thì không ghi.
-- Code chưa đọc hai bảng này: chất liệu vẫn lấy từ `MEDIUMS`, giới hạn từ `limits.ts` và `thresholds.ts`. PR F đọc
-  `mediums` và thêm `/admin/mediums`; PR G thêm `/admin/settings` và cho máy chủ kiểm công tắc nhận tranh, giới hạn
-  mỗi ngày.
+- Code chưa đọc `site_settings`: giới hạn vẫn lấy từ `limits.ts` và `thresholds.ts`. PR G thêm `/admin/settings` và
+  cho máy chủ kiểm công tắc nhận tranh, giới hạn mỗi ngày.
 
 ## Tour (P3.6)
 

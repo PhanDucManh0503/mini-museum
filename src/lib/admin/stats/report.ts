@@ -1,4 +1,5 @@
-import { MEDIUMS, type PublicArtwork, type ThemeId } from "@/lib/artworks/schema";
+import type { Medium } from "@/lib/artworks/mediums";
+import type { PublicArtwork, ThemeId } from "@/lib/artworks/schema";
 import type { Section } from "@/lib/artworks/sections";
 import { everyDay, type DbStats } from "./read";
 import { changePct, changeTone, WAIT_HOURS, type Tone } from "./thresholds";
@@ -111,10 +112,14 @@ export function themeRows(works: PublicArtwork[], stats: DbStats, sections: read
 
 export type Count = { id: string; label: string; count: number };
 
-/** Works on show per section (every section in the list) and per medium, most first; works with no medium last. */
+/**
+ * Works on show per section and per medium (every one in the lists, and any a work has that a list does not), most
+ * first; works with no medium last.
+ */
 export function countShown(
   works: PublicArtwork[],
   sections: readonly Section[] = [],
+  mediumList: readonly Medium[] = [],
 ): { byTheme: Count[]; byMedium: Count[] } {
   const tally = (pick: (w: PublicArtwork) => string | undefined) => {
     const counts = new Map<string, number>();
@@ -129,10 +134,14 @@ export function countShown(
   const byCount = (a: Count, b: Count) => b.count - a.count;
   const labels = new Map(sections.map((s) => [s.id, s.label]));
   for (const w of works) if (!labels.has(w.theme)) labels.set(w.theme, w.section.name.vi);
+  const mediumLabels = new Map(mediumList.map((m) => [m.id, m.label]));
+  for (const w of works) {
+    if (w.medium && !mediumLabels.has(w.medium)) mediumLabels.set(w.medium, w.mediumName?.vi ?? w.medium);
+  }
   return {
     byTheme: [...labels].map(([id, label]) => ({ id, label, count: themes.get(id) ?? 0 })).sort(byCount),
     byMedium: [
-      ...MEDIUMS.map((m) => ({ id: m.id, label: m.label, count: mediums.get(m.id) ?? 0 })).sort(byCount),
+      ...[...mediumLabels].map(([id, label]) => ({ id, label, count: mediums.get(id) ?? 0 })).sort(byCount),
       { id: "", label: "Không rõ", count: mediums.get("") ?? 0 },
     ],
   };

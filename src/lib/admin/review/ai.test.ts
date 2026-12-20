@@ -127,6 +127,14 @@ describe("runReviewCheck", () => {
 });
 
 describe("the kept looks", () => {
+  it("keeps any medium id, not only the first five (P3.14)", () => {
+    const waxed = { ...suggestion, medium: "mau-sap" };
+    expect(noteOf({ outcome: "ok", needs_review: false, reason: null, suggestion: waxed })).toEqual({
+      state: "fine",
+      suggestion: waxed,
+    });
+  });
+
   it("reads a stored look as the queue shows it", () => {
     expect(noteOf({ outcome: "ok", needs_review: false, reason: null, suggestion })).toEqual({
       state: "fine",

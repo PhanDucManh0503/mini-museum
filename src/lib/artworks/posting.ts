@@ -1,7 +1,8 @@
 import "server-only";
 import { getCurrentProfile, type Profile } from "@/lib/auth/session";
 import { adminSupabase } from "@/lib/supabase/admin";
-import { listSections } from "./repository";
+import { mayChooseMedium } from "./mediums";
+import { listMediums, listSections } from "./repository";
 import { mayChooseSection } from "./sections";
 import { makeThumbnail, thumbPath } from "./thumbnail";
 
@@ -28,6 +29,15 @@ export function failed(step: string, error?: { message: string; code?: string } 
 export async function sectionRefusal(theme: string, current?: string): Promise<{ error: string } | null> {
   if (mayChooseSection(await listSections(), theme, { current })) return null;
   return { error: "Khu này đang không nhận tranh mới. Em tải lại trang rồi chọn khu khác nhé." };
+}
+
+/**
+ * The same for the medium (P3.14): none, one open to new works, or `current`, the work's own (it may have closed
+ * since). An id the list does not have is refused too.
+ */
+export async function mediumRefusal(medium: string | undefined, current?: string): Promise<{ error: string } | null> {
+  if (medium === undefined || mayChooseMedium(await listMediums(), medium, { current })) return null;
+  return { error: "Chất liệu này đang không nhận tranh mới. Em tải lại trang rồi chọn chất liệu khác nhé." };
 }
 
 /** The account may post or edit only once a teacher has confirmed it (D5). */

@@ -1,7 +1,9 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { mayChooseMedium } from "@/lib/artworks/mediums";
 import { publicPagesChanged } from "@/lib/artworks/public-pages";
+import { listMediums } from "@/lib/artworks/repository";
 import { serverSupabase } from "@/lib/supabase/server";
 import { currentAdmin } from "@/lib/admin/access";
 import { manageWork, type WorkResult } from "./apply";
@@ -15,6 +17,10 @@ export async function changeWork(_: WorkState, form: FormData): Promise<WorkStat
   const read = readWorkOp(form);
   if ("error" in read) return read;
   const { op } = read;
+  // Admins may use a closed medium (P3.14), not one the list does not have.
+  if (op.op === "edit" && op.medium && !mayChooseMedium(await listMediums(), op.medium, { admin: true })) {
+    return { error: "Chất liệu này không còn trong danh sách. Tải lại trang rồi chọn lại." };
+  }
 
   const supabase = await serverSupabase();
   const result: WorkResult = supabase

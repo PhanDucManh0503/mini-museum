@@ -2,7 +2,8 @@ import { pageRange } from "@/lib/admin/paging";
 import { serverSupabase } from "@/lib/supabase/server";
 import { loadNotes, type AiNote } from "./ai";
 import { processPaths } from "@/lib/artworks/process";
-import type { MediumId, ThemeId } from "@/lib/artworks/schema";
+import type { MediumId } from "@/lib/artworks/mediums";
+import type { ThemeId } from "@/lib/artworks/schema";
 
 /**
  * The review queue on /admin (P3.3), read as the signed-in admin: the database lets admins read every profile and
