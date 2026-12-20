@@ -1,9 +1,11 @@
+import type { Text } from "../i18n/lang";
+import { mediumText, type Medium } from "./mediums";
 import type { Published } from "./published";
 import type { Artwork } from "./schema";
 import { sectionTag, type Section, type SectionTag } from "./sections";
 
-/** A work on show, with what pages show of its section. */
-export type ShownArtwork = Artwork & { section: SectionTag };
+/** A work on show, with what pages show of its section and its medium. */
+export type ShownArtwork = Artwork & { section: SectionTag; mediumName?: Text };
 
 /**
  * The exhibition as the repository reads it, from one source: the database (./published.ts) when Supabase is
@@ -21,10 +23,15 @@ export type Collection = {
   imported: string[];
 };
 
-export function toCollection(published: Published, sections: readonly Section[]): Collection {
+export function toCollection(
+  published: Published,
+  sections: readonly Section[],
+  mediums: readonly Medium[],
+): Collection {
   const result: Collection = { works: [], gone: {}, byArtist: {}, imported: [] };
   for (const { artwork, artistCode } of published.works) {
-    result.works.push({ ...artwork, section: sectionTag(sections, artwork.theme) });
+    const mediumName = artwork.medium ? mediumText(mediums, artwork.medium) : undefined;
+    result.works.push({ ...artwork, section: sectionTag(sections, artwork.theme), ...(mediumName && { mediumName }) });
     if (artistCode) (result.byArtist[artistCode] ??= []).push(artwork.code);
     else result.imported.push(artwork.code);
   }

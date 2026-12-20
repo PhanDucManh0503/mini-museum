@@ -22,7 +22,8 @@ import { ACCOUNT_STATUSES } from "@/lib/admin/accounts/read";
 import { readOpenReports } from "@/lib/admin/reports/read";
 import { readRemovalRequests, WORK_STATUSES } from "@/lib/admin/works/read";
 import { readWaitingEdits } from "@/lib/admin/edits/read";
-import { listArtworks, listSections } from "@/lib/artworks/repository";
+import type { Medium } from "@/lib/artworks/mediums";
+import { listArtworks, listMediums, listSections } from "@/lib/artworks/repository";
 import type { Section as ExhibitSection } from "@/lib/artworks/sections";
 import { artworkPath } from "@/lib/site";
 import { aiProvider } from "@/lib/ai";
@@ -51,7 +52,7 @@ export default async function AdminHome({
   searchParams: Promise<{ xem?: string | string[]; ky?: string | string[]; khu?: string | string[] }>;
 }) {
   await requireAdmin("/admin");
-  const sections = await listSections();
+  const [sections, mediums] = await Promise.all([listSections(), listMediums()]);
   const query = parseDashboardQuery(await searchParams, sections.map((s) => s.id));
   const overview = query.view === "tong-quan";
   const supabase = await serverSupabase();
@@ -92,7 +93,9 @@ export default async function AdminHome({
         <ViewsPart stats={stats} works={works} query={query} sections={sections} />
       )}
       {stats && query.view === "duyet" && <ReviewPart stats={stats} />}
-      {(query.view === "trien-lam" || !stats) && <ShownPart stats={stats} works={works} sections={sections} />}
+      {(query.view === "trien-lam" || !stats) && (
+        <ShownPart stats={stats} works={works} sections={sections} mediums={mediums} />
+      )}
     </div>
   );
 }
@@ -421,8 +424,18 @@ function ReviewPart({ stats }: { stats: Stats }) {
   );
 }
 
-function ShownPart({ stats, works, sections }: { stats: Stats | null; works: Works; sections: ExhibitSection[] }) {
-  const shown = countShown(works, sections);
+function ShownPart({
+  stats,
+  works,
+  sections,
+  mediums,
+}: {
+  stats: Stats | null;
+  works: Works;
+  sections: ExhibitSection[];
+  mediums: Medium[];
+}) {
+  const shown = countShown(works, sections, mediums);
   return (
     <>
       <Section

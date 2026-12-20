@@ -25,6 +25,8 @@ Cho cả người và AI agent. Cách chạy, cấu trúc thư mục: [README.md
   render xong ngay sau khi admin ẩn tranh (`src/lib/artworks/page-status.ts`).
 - Khu trưng bày do admin quản lý trong bảng `themes` (DB.11): không viết cứng id hay tên khu trong code. Trang cần
   danh sách thì gọi `listSections()`; hiện khu của một tranh thì dùng `artwork.section` (tên, chữ cái, bộ màu).
+- Chất liệu cũng do admin quản lý, trong bảng `mediums` (P3.14): không viết cứng id hay tên chất liệu. Trang cần danh
+  sách thì gọi `listMediums()`; hiện chất liệu của một tranh thì dùng `artwork.mediumName`.
 - **Mã tác phẩm (6 ký tự) không bao giờ đổi** (nằm trong mã QR đã in): đổi tên, ảnh hay trạng thái vẫn giữ mã.
 - `next/image` chỉ dùng chiều rộng có trong `next.config.ts` (mỗi cặp ảnh và chiều rộng tính phí một lần trên Vercel).
   Thêm cỡ thì nêu lý do trong PR.

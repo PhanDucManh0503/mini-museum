@@ -38,6 +38,6 @@ export async function claudeJson<T>(
 export async function checkWithClaude(client: MessagesClient, input: CheckInput): Promise<ArtworkCheck> {
   const { mediaType, data } = input.image;
   const image = { type: "image" as const, source: { type: "base64" as const, media_type: mediaType, data } };
-  const task = checkTask(input.sections);
+  const task = checkTask(input.sections, input.mediums);
   return asCheck(await claudeJson(client, task, [image, { type: "text", text: studentText(input) }]));
 }

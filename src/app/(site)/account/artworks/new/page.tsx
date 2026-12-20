@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { aiProvider } from "@/lib/ai";
-import { listFandoms, listSections } from "@/lib/artworks/repository";
+import { acceptingMediums } from "@/lib/artworks/mediums";
+import { listFandoms, listMediums, listSections } from "@/lib/artworks/repository";
 import { acceptingSections } from "@/lib/artworks/sections";
 import { requireStudentCorner } from "@/lib/auth/session";
 import { SubmitForm } from "./submit-form";
@@ -30,6 +31,7 @@ export default async function NewArtworkPage() {
       {profile.status === "active" ? (
         <SubmitForm
           sections={acceptingSections(await listSections())}
+          mediums={acceptingMediums(await listMediums())}
           fandoms={await listFandoms()}
           aiOn={aiProvider() !== null}
         />

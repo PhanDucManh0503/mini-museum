@@ -2,6 +2,7 @@ import { z } from "zod";
 import sample from "./sample.json";
 import type { PageStatus } from "./page-status";
 import { toPageStatus } from "./page-status";
+import { DEFAULT_MEDIUMS } from "./mediums";
 import type { Published } from "./published";
 import { ArtworkSchema, TourSchema, type Artwork, type Tour } from "./schema";
 import { SectionSchema, type Section } from "./sections";
@@ -28,6 +29,10 @@ export const SAMPLE_SECTIONS: Section[] = z.array(SectionSchema).parse(sample.se
 const sectionIds = new Set(SAMPLE_SECTIONS.map((s) => s.id));
 const strays = SAMPLE_ARTWORKS.filter((a) => !sectionIds.has(a.theme)).map((a) => a.code);
 if (strays.length) throw new Error(`Sample works in a section sample.json does not list: ${strays.join(", ")}`);
+
+const mediumIds = new Set(DEFAULT_MEDIUMS.map((m) => m.id));
+const noMedium = SAMPLE_ARTWORKS.filter((a) => a.medium && !mediumIds.has(a.medium)).map((a) => a.code);
+if (noMedium.length) throw new Error(`Sample works with a medium not in DEFAULT_MEDIUMS: ${noMedium.join(", ")}`);
 
 const known = new Set(SAMPLE_ARTWORKS.map((a) => a.code));
 const unknown = SAMPLE_TOUR.stops.filter((s) => !known.has(s.code)).map((s) => s.code);

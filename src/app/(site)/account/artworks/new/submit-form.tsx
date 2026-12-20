@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useLayoutEffect, useState, type FormEvent } from "react";
 import { finishSubmission, startSubmission } from "@/lib/artworks/actions";
 import { PROCESS_TYPE } from "@/lib/artworks/process";
+import type { Medium } from "@/lib/artworks/mediums";
 import type { Section } from "@/lib/artworks/sections";
 import { submissionSchema } from "@/lib/artworks/submission";
 import { browserSupabase } from "@/lib/supabase/browser";
@@ -22,10 +23,12 @@ const STEP_LABEL: Record<Step, string> = {
 
 export function SubmitForm({
   sections,
+  mediums,
   fandoms,
   aiOn = false,
 }: {
   sections: Section[];
+  mediums: Medium[];
   fandoms: string[];
   aiOn?: boolean;
 }) {
@@ -145,7 +148,7 @@ export function SubmitForm({
 
   return (
     <form key={round} onSubmit={submit} className="mt-8 space-y-8" aria-busy={busy}>
-      <ArtworkFields sections={sections} fandoms={fandoms} aiOn={aiOn} onPicture={setPicture} />
+      <ArtworkFields sections={sections} mediums={mediums} fandoms={fandoms} aiOn={aiOn} onPicture={setPicture} />
 
       <ProcessSteps key={round} picture={picture} onChange={setProcessFrames} />
 

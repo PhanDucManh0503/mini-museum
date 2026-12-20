@@ -16,6 +16,8 @@ import { collectionSlug } from "./collections";
 import { fetchNarrations, withNarration } from "./narrations";
 import { isArtworkRowStatus, type ArtworkRowStatus } from "./owner-status";
 import type { PageStatus } from "./page-status";
+import { fetchMediums } from "./medium-rows";
+import { DEFAULT_MEDIUMS, type Medium, type MediumId } from "./mediums";
 import { fetchPublished, publishedCodeStatus, publishedStatuses } from "./published";
 import { SAMPLE_SECTIONS, SAMPLE_TOUR, samplePublished, sampleStatus } from "./sample";
 import { normalizeForSearch } from "./search";
@@ -27,8 +29,6 @@ import { thumbPath } from "./thumbnail";
 import { fetchTour, resolveStops } from "./tours";
 import {
   PublicArtworkSchema,
-  mediumLabel,
-  type MediumId,
   type PublicArtwork,
   type ThemeId,
   type Tour,
@@ -86,18 +86,32 @@ export async function listPalettes(): Promise<Palette[]> {
   return supabaseConfig() ? fetchPalettes() : BUILTIN_PALETTES;
 }
 
+/**
+ * What works are drawn with (P3.14), in the order admins set: from the database, or the five first ones without
+ * Supabase. Pages that list mediums (the gallery filter, the posting form, statistics, the AI's prompt) read them here;
+ * a work on show already carries its medium's name (`mediumName`).
+ */
+export async function listMediums(): Promise<Medium[]> {
+  "use cache";
+  cacheTag(ARTWORKS_CACHE_TAG);
+  cacheLife("hours");
+
+  return supabaseConfig() ? fetchMediums() : DEFAULT_MEDIUMS;
+}
+
 /** The exhibition from its one source (./sources.ts); the functions below read only this. */
 async function collection(): Promise<Collection> {
   "use cache";
   cacheTag(ARTWORKS_CACHE_TAG);
   cacheLife("hours");
 
-  const [published, narrations, sections] = await Promise.all([
+  const [published, narrations, sections, mediums] = await Promise.all([
     supabaseConfig() ? fetchPublished() : samplePublished(),
     fetchNarrations(),
     listSections(),
+    listMediums(),
   ]);
-  const result = toCollection(published, sections);
+  const result = toCollection(published, sections, mediums);
   result.works = result.works.map((a) => withNarration(a, narrations.get(a.code)));
   return result;
 }
@@ -126,7 +140,7 @@ export async function listImportedCodes(): Promise<string[]> {
 
 /** Words a visitor may search for: title, artist, section, medium, the game/anime it comes from, description. */
 function searchText(a: ShownArtwork): string {
-  return [a.title, a.artistName, a.section.name.vi, a.medium && mediumLabel(a.medium), a.fandom, a.description]
+  return [a.title, a.artistName, a.section.name.vi, a.mediumName?.vi, a.fandom, a.description]
     .filter(Boolean)
     .join(" ");
 }

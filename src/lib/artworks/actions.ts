@@ -9,6 +9,7 @@ import {
   ORIGINALS_BUCKET as BUCKET,
   failed,
   poster,
+  mediumRefusal,
   sectionRefusal,
   storeThumbnail,
   type AdminClient,
@@ -45,7 +46,7 @@ export async function startSubmission(fields: Record<string, string>): Promise<S
   const parsed = submissionSchema.safeParse(fields);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const { title, theme, medium, fandom, description, imageType } = parsed.data;
-  const closed = await sectionRefusal(theme);
+  const closed = (await sectionRefusal(theme)) ?? (await mediumRefusal(medium));
   if (closed) return closed;
   const steps = processStepsSchema.safeParse(fields.processSteps ?? "0");
   if (!steps.success) return failed("start: bad processSteps");

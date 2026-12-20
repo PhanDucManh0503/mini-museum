@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Text } from "../i18n/lang.ts";
+import { MediumIdSchema, MediumNameSchema } from "./mediums.ts";
 import { SectionIdSchema, SectionTagSchema, type SectionId, type SectionTag } from "./sections.ts";
 
 export type ThemeId = SectionId;
@@ -11,38 +12,12 @@ export const ANONYMOUS_ARTIST = "Ẩn danh";
 export function summarizeArtwork(a: {
   title: string;
   section: SectionTag;
-  medium?: MediumId;
+  mediumName?: Text;
   artistName: string;
 }): string {
-  const medium = a.medium ? `, vẽ bằng ${mediumLabel(a.medium).toLowerCase()}` : "";
+  const medium = a.mediumName ? `, vẽ bằng ${a.mediumName.vi.toLowerCase()}` : "";
   const artist = a.artistName === ANONYMOUS_ARTIST ? "" : `, của ${a.artistName}`;
   return `${a.title}: tranh khu ${a.section.name.vi}${medium}${artist}.`;
-}
-
-/** What the work is drawn with: a second way to browse, across sections. */
-export const MEDIUMS = [
-  { id: "but-bi-xanh", label: "Bút bi xanh", en: "Blue ballpoint pen" },
-  { id: "but-bi-mau", label: "Bút bi màu", en: "Coloured ballpoint pens" },
-  { id: "chi-mau", label: "Chì màu", en: "Coloured pencils" },
-  { id: "chi-than", label: "Chì than", en: "Charcoal" },
-  { id: "mau-nuoc", label: "Màu nước", en: "Watercolour" },
-] as const;
-
-export const MediumIdSchema = z.enum(MEDIUMS.map((m) => m.id) as [MediumId, ...MediumId[]]);
-export type MediumId = (typeof MEDIUMS)[number]["id"];
-
-export function mediumLabel(id: MediumId): string {
-  return MEDIUMS.find((m) => m.id === id)?.label ?? id;
-}
-
-/** The medium's name in both interface languages. */
-export function mediumText(id: MediumId): Text {
-  const medium = MEDIUMS.find((m) => m.id === id);
-  return { vi: medium?.label ?? id, en: medium?.en ?? id };
-}
-
-export function isMediumId(value: unknown): value is MediumId {
-  return MediumIdSchema.safeParse(value).success;
 }
 
 /**
@@ -97,9 +72,13 @@ export type Artwork = z.infer<typeof ArtworkSchema>;
 
 /**
  * What the public site and API may expose: approved works, without moderation fields, with what pages show of their
- * section.
+ * section and medium.
  */
-export const PublicArtworkSchema = ArtworkSchema.omit({ status: true }).extend({ section: SectionTagSchema });
+export const PublicArtworkSchema = ArtworkSchema.omit({ status: true }).extend({
+  section: SectionTagSchema,
+  /** The medium's name (./mediums.ts), with `medium`. */
+  mediumName: MediumNameSchema.optional(),
+});
 export type PublicArtwork = z.infer<typeof PublicArtworkSchema>;
 
 export const TourSchema = z.object({

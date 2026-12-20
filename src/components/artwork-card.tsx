@@ -2,7 +2,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { Layers } from "lucide-react";
 import type { PublicArtwork } from "@/lib/artworks/schema";
-import { mediumText } from "@/lib/artworks/schema";
 import { T } from "@/components/i18n/t";
 import { artworkPath } from "@/lib/site";
 
@@ -30,10 +29,10 @@ export function ArtworkCard({ artwork, priority = false }: { artwork: PublicArtw
       <div className="mt-2 px-0.5 sm:mt-3 sm:px-1">
         <p className="truncate text-[0.65rem] font-semibold uppercase tracking-wider text-accent sm:text-xs">
           <T {...artwork.section.name} />
-          {artwork.medium && (
+          {artwork.mediumName && (
             <span className="text-ink-soft">
               {" "}
-              · <T {...mediumText(artwork.medium)} />
+              · <T {...artwork.mediumName} />
             </span>
           )}
         </p>

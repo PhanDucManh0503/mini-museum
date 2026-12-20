@@ -1,3 +1,4 @@
+import { DEFAULT_MEDIUMS, mediumText } from "@/lib/artworks/mediums";
 import { SAMPLE_SECTIONS } from "@/lib/artworks/sample";
 import type { PublicArtwork } from "@/lib/artworks/schema";
 import { sectionTag } from "@/lib/artworks/sections";
@@ -5,11 +6,13 @@ import type { DbStats } from "./read";
 
 /** Shared test data for the statistics modules: three days of numbers and a few works on show. Tests only. */
 
-/** A work on show in the sample's section `extra.theme` (anime by default). */
+/** A work on show in the sample's section `extra.theme` (anime by default), drawn with `extra.medium` if given. */
 export const work = (code: string, extra: Partial<PublicArtwork> = {}) => {
   const theme = extra.theme ?? "anime";
   const section = sectionTag(SAMPLE_SECTIONS, theme);
-  return { code, title: `Tranh ${code}`, theme, artistName: "Minh Anh", section, ...extra } as PublicArtwork;
+  const mediumName = extra.medium ? mediumText(DEFAULT_MEDIUMS, extra.medium) : undefined;
+  const artistName = "Minh Anh";
+  return { code, title: `Tranh ${code}`, theme, artistName, section, mediumName, ...extra } as PublicArtwork;
 };
 
 export const STATS: DbStats = {

@@ -10,8 +10,9 @@ import { WorkCount } from "@/components/i18n/work-count";
 import { SectionPicture } from "@/components/section-picture";
 import type { Text } from "@/lib/i18n/lang";
 import { collectionSlug, planSection } from "@/lib/artworks/collections";
-import { getExhibitionOrder, listArtworks, listSections } from "@/lib/artworks/repository";
-import { MEDIUMS, isMediumId, mediumText, type MediumId, type ThemeId } from "@/lib/artworks/schema";
+import { MediumIdSchema, mediumText, type MediumId } from "@/lib/artworks/mediums";
+import { getExhibitionOrder, listArtworks, listMediums, listSections } from "@/lib/artworks/repository";
+import type { ThemeId } from "@/lib/artworks/schema";
 import { sectionCover } from "@/lib/artworks/section-cover";
 import { sectionIntro } from "@/lib/artworks/section-intro";
 import { SectionIdSchema, sectionOf, sectionText, type Section } from "@/lib/artworks/sections";
@@ -38,9 +39,9 @@ function galleryHref({ theme, medium, collection, q }: Filter): string {
 }
 
 function readFilter(sp: Record<string, string | string[] | undefined>): Filter {
-  // Checked against the sections in GalleryResults: an unknown one shows the whole exhibition.
+  // Checked against the sections and mediums in GalleryResults: an unknown one shows the whole exhibition.
   const theme = SectionIdSchema.safeParse(sp.theme).success ? (sp.theme as string) : undefined;
-  const medium = typeof sp.medium === "string" && isMediumId(sp.medium) ? sp.medium : undefined;
+  const medium = MediumIdSchema.safeParse(sp.medium).success ? (sp.medium as string) : undefined;
   const q = typeof sp.q === "string" && sp.q.trim() ? sp.q.trim().slice(0, 100) : undefined;
   // A collection only makes sense inside its section ("bo" = bộ sưu tập).
   const collection = theme && typeof sp.bo === "string" && /^[a-z0-9-]{1,60}$/.test(sp.bo) ? sp.bo : undefined;
@@ -115,13 +116,16 @@ async function SectionHeader({ section }: { section: Section }) {
 
 async function GalleryResults({ filter }: { filter: Promise<Filter> }) {
   const asked = await filter;
-  const [sections, all] = await Promise.all([listSections(), listArtworks()]);
+  const [sections, mediums, all] = await Promise.all([listSections(), listMediums(), listArtworks()]);
   const theme = sections.some((s) => s.id === asked.theme) ? asked.theme : undefined;
-  const { medium, q } = asked;
+  const medium = mediums.some((m) => m.id === asked.medium) ? asked.medium : undefined;
+  const { q } = asked;
   const collection = theme ? asked.collection : undefined;
-  // Sections with works on show: a new or emptied one gets no chip of its own.
+  // Sections and mediums with works on show, in the admins' order: a new or emptied one gets no chip of its own.
   const withWorks = new Set(all.map((a) => a.theme));
   const chips = sections.filter((s) => withWorks.has(s.id) || s.id === theme);
+  const drawnWith = new Set(all.map((a) => a.medium));
+  const mediumChips = mediums.filter((m) => drawnWith.has(m.id) || m.id === medium);
   const [artworks, collections] = await Promise.all([
     listArtworks({ theme, medium, collection, q }),
     theme ? sectionCollections(sectionOf(sections, theme)) : Promise.resolve([]),
@@ -148,25 +152,29 @@ async function GalleryResults({ filter }: { filter: Promise<Filter> }) {
               />
             ))}
           </nav>
-          <SrName id="filter-medium-name" vi="Lọc theo chất liệu" en="Filter by medium" />
-          <nav
-            aria-labelledby="filter-medium-name"
-            className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0"
-          >
-            <span className="shrink-0 text-xs font-semibold text-ink-soft">
-              <T vi="Chất liệu:" en="Medium:" />
-            </span>
-            {MEDIUMS.map((m) => (
-              <ThemeChip
-                key={m.id}
-                small
-                // Clicking the active medium again clears it.
-                href={galleryHref({ theme, collection, medium: medium === m.id ? undefined : m.id, q })}
-                active={medium === m.id}
-                label={mediumText(m.id)}
-              />
-            ))}
-          </nav>
+          {mediumChips.length > 0 && (
+            <>
+              <SrName id="filter-medium-name" vi="Lọc theo chất liệu" en="Filter by medium" />
+              <nav
+                aria-labelledby="filter-medium-name"
+                className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0"
+              >
+                <span className="shrink-0 text-xs font-semibold text-ink-soft">
+                  <T vi="Chất liệu:" en="Medium:" />
+                </span>
+                {mediumChips.map((m) => (
+                  <ThemeChip
+                    key={m.id}
+                    small
+                    // Clicking the active medium again clears it.
+                    href={galleryHref({ theme, collection, medium: medium === m.id ? undefined : m.id, q })}
+                    active={medium === m.id}
+                    label={{ vi: m.label, en: m.en }}
+                  />
+                ))}
+              </nav>
+            </>
+          )}
         </div>
         <form action="/gallery" role="search" className="flex w-full items-center gap-2 lg:max-w-sm">
           {theme && <input type="hidden" name="theme" value={theme} />}
@@ -255,7 +263,7 @@ async function GalleryResults({ filter }: { filter: Promise<Filter> }) {
           vi={[
             `${artworks.length} tác phẩm`,
             current ? ` trong bộ sưu tập ${current.name.vi}` : theme ? ` trong khu ${themeText(theme).vi}` : "",
-            medium ? `, vẽ bằng ${mediumText(medium).vi.toLowerCase()}` : "",
+            medium ? `, vẽ bằng ${mediumText(mediums, medium).vi.toLowerCase()}` : "",
             q ? ` khớp với “${q}”` : "",
           ].join("")}
           en={[
@@ -265,7 +273,7 @@ async function GalleryResults({ filter }: { filter: Promise<Filter> }) {
               : theme
                 ? ` in the ${themeText(theme).en} section`
                 : "",
-            medium ? `, in ${mediumText(medium).en.toLowerCase()}` : "",
+            medium ? `, in ${mediumText(mediums, medium).en.toLowerCase()}` : "",
             q ? ` matching “${q}”` : "",
           ].join("")}
         />

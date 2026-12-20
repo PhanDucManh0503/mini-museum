@@ -48,7 +48,10 @@ describe("submissionSchema", () => {
   it("keeps a medium and a fandom when given", () => {
     const r = submissionSchema.parse({ ...valid, medium: "chi-mau", fandom: " Genshin  Impact " });
     expect(r).toMatchObject({ medium: "chi-mau", fandom: "Genshin Impact" });
-    expect(firstError({ ...valid, medium: "son-dau" })).toBeDefined();
+    // Only the id's form: whether the list has it, open for new works, is the server action's check (mayChooseMedium).
+    expect(submissionSchema.parse({ ...valid, medium: "son-dau" })).toMatchObject({ medium: "son-dau" });
+    expect(firstError({ ...valid, medium: "Sơn dầu" })).toBeDefined();
+    expect(firstError({ ...valid, medium: "khac" })).toBeDefined();
   });
 });
 

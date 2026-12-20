@@ -4,7 +4,7 @@ import imageCompression from "browser-image-compression";
 import { Crop } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { T } from "@/components/i18n/t";
-import { MEDIUMS } from "@/lib/artworks/schema";
+import type { Medium } from "@/lib/artworks/mediums";
 import type { Section } from "@/lib/artworks/sections";
 import { DESCRIPTION_MAX, FANDOM_MAX, IMAGE_TYPES, MAX_IMAGE_SIDE, TITLE_MAX } from "@/lib/artworks/submission";
 import { DescriptionHelpBox, PictureSuggestionBox, usePictureSuggestion } from "./ai-help";
@@ -37,6 +37,7 @@ export function isAcceptedImage(file: File): boolean {
 
 export function ArtworkFields({
   sections,
+  mediums,
   fandoms,
   defaults = EMPTY,
   currentImage,
@@ -45,6 +46,8 @@ export function ArtworkFields({
 }: {
   /** The sections the student may pick: open ones, and the work's own when editing (DB.11). */
   sections: Section[];
+  /** The mediums the student may pick: open ones, and the work's own when editing (P3.14). */
+  mediums: Medium[];
   fandoms: string[];
   defaults?: ArtworkDefaults;
   /** When editing: the small picture of the current one. The picture field is then optional. */
@@ -176,7 +179,9 @@ export function ArtworkFields({
         {original && straightening && (
           <Straightener file={original} onDone={(f) => use(f, true)} onCancel={() => setStraightening(false)} />
         )}
-        {aiOn && <PictureSuggestionBox state={suggestion.state} look={suggestion.look} sections={sections} />}
+        {aiOn && (
+          <PictureSuggestionBox state={suggestion.state} look={suggestion.look} sections={sections} mediums={mediums} />
+        )}
       </div>
 
       <div>
@@ -240,7 +245,7 @@ export function ArtworkFields({
           className="mt-2 w-full rounded-lg border border-ink/20 bg-white px-4 py-3 text-base"
         >
           <option value="">Không chọn</option>
-          {MEDIUMS.map((m) => (
+          {mediums.map((m) => (
             <option key={m.id} value={m.id}>
               {m.label}
             </option>

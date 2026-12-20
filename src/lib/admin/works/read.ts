@@ -1,6 +1,7 @@
 import { pageRange } from "@/lib/admin/paging";
 import { publicImageUrl } from "@/lib/artworks/published";
-import type { MediumId, ThemeId } from "@/lib/artworks/schema";
+import type { MediumId } from "@/lib/artworks/mediums";
+import type { ThemeId } from "@/lib/artworks/schema";
 import { serverSupabase, supabaseConfig } from "@/lib/supabase/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 

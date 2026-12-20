@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 import { ArtworkFigure } from "@/components/artwork-figure";
 import { NarrationPlayer } from "@/components/narration-player";
 import { lookingPrompts } from "@/lib/artworks/looking";
+import type { Medium } from "@/lib/artworks/mediums";
 import type { PublicArtwork } from "@/lib/artworks/schema";
-import { mediumText } from "@/lib/artworks/schema";
 import { T } from "@/components/i18n/t";
 
 /**
@@ -15,18 +15,21 @@ import { T } from "@/components/i18n/t";
  */
 export function ArtworkView({
   artwork,
+  medium,
   eyebrow,
   actions,
   aside,
 }: {
   artwork: PublicArtwork;
+  /** The work's medium from repository.listMediums(), for its looking prompt; none without one. */
+  medium?: Medium;
   /** Shown after the section name, e.g. "Tranh số 12/37". */
   eyebrow?: ReactNode;
   /** Buttons under the label (3D, share). */
   actions?: ReactNode;
   aside?: ReactNode;
 }) {
-  const prompts = lookingPrompts(artwork);
+  const prompts = lookingPrompts(artwork, medium);
   const paragraphs = artwork.description?.split(/\n\s*\n/).filter(Boolean) ?? [];
   // The English translation when there is one; otherwise the student's own words in both languages.
   const paragraphsEn = artwork.descriptionEn?.split(/\n\s*\n/).filter(Boolean) ?? paragraphs;
@@ -53,21 +56,21 @@ export function ArtworkView({
             </dt>
             <dd className="text-lg font-semibold text-ink">{artwork.artistName}</dd>
           </div>
-          {(artwork.medium || artwork.fandom) && (
+          {(artwork.mediumName || artwork.fandom) && (
             <div className="flex flex-wrap gap-x-2">
-              {artwork.medium && (
+              {artwork.medium && artwork.mediumName && (
                 <>
                   <dt className="sr-only">
                     <T vi="Chất liệu" en="Medium" />
                   </dt>
                   <dd>
                     <Link href={`/gallery?medium=${artwork.medium}`} className="hover:text-ink hover:underline">
-                      <T {...mediumText(artwork.medium)} />
+                      <T {...artwork.mediumName} />
                     </Link>
                   </dd>
                 </>
               )}
-              {artwork.medium && artwork.fandom && <span aria-hidden>·</span>}
+              {artwork.mediumName && artwork.fandom && <span aria-hidden>·</span>}
               {artwork.fandom && (
                 <>
                   <dt className="sr-only">

@@ -1,6 +1,6 @@
 import { splitSentences } from "@/components/speech";
 import type { Segment } from "@/components/gallery-3d/narrator";
-import { ANONYMOUS_ARTIST, mediumText } from "@/lib/artworks/schema";
+import { ANONYMOUS_ARTIST } from "@/lib/artworks/schema";
 import type { Lang } from "@/lib/i18n/lang";
 import type { PlacedArtwork } from "@/lib/gallery-3d/layout";
 import { totalMs } from "@/lib/process/timeline";
@@ -19,13 +19,13 @@ export function narrationScript({ artwork, note }: PlacedArtwork, playProcess: (
   const sentences: string[] = [];
   if (en) {
     sentences.push(anonymous ? `This is ${artwork.title}.` : `This is ${artwork.title}, by ${artwork.artistName}.`);
-    if (artwork.medium) sentences.push(`It is drawn in ${mediumText(artwork.medium).en.toLowerCase()}.`);
+    if (artwork.mediumName) sentences.push(`It is drawn in ${artwork.mediumName.en.toLowerCase()}.`);
   } else {
     sentences.push(
       anonymous ? `Đây là bức tranh ${artwork.title}.` : `Đây là bức tranh ${artwork.title}, của bạn ${artwork.artistName}.`,
     );
     // Notes often name the medium already ("vẽ bằng màu nước"); only say it when they don't.
-    const medium = artwork.medium && mediumText(artwork.medium).vi.toLowerCase();
+    const medium = artwork.mediumName?.vi.toLowerCase();
     if (medium && !note?.toLowerCase().includes(medium)) sentences.push(`Tranh vẽ bằng ${medium}.`);
   }
   const segments: Segment[] = sentences.map((text) => ({ text }));

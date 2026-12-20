@@ -51,7 +51,8 @@ export async function geminiJson<T>(
 /** The upload check (P4.2, P4.3) on Gemini: the drawing, then the student's own words. */
 export async function checkWithGemini(client: ModelsClient, input: CheckInput): Promise<ArtworkCheck> {
   const image = { inlineData: { mimeType: input.image.mediaType, data: input.image.data } };
-  return asCheck(await geminiJson(client, checkTask(input.sections), [image, { text: studentText(input) }]));
+  const task = checkTask(input.sections, input.mediums);
+  return asCheck(await geminiJson(client, task, [image, { text: studentText(input) }]));
 }
 
 /** How the answer ended: in full, cut short (token limit and the like), or stopped by a safety filter. */

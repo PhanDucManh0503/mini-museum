@@ -82,7 +82,8 @@ src/app/                  Trang (App Router)
   admin/                  Quản trị (chỉ admin), khung riêng có thanh bên: admin là trang Tổng quan (việc cần làm,
                           số liệu, biểu đồ); admin/review duyệt tranh và bản sửa; admin/artworks tranh đã đăng,
                           admin/reports báo cáo của người xem, admin/accounts tài khoản,
-                          admin/themes khu trưng bày, admin/tour sửa tour, admin/narration thuyết minh,
+                          admin/themes khu trưng bày, admin/mediums chất liệu, admin/tour sửa tour,
+                          admin/narration thuyết minh,
                           admin/labels in nhãn có mã QR, admin/assistant trợ lý hỏi đáp, admin/history lịch sử
                           thao tác; admin/dashboard phần dùng chung của dashboard (thẻ số, biểu đồ, bảng sắp xếp
                           được, chú thích khi rê chuột)
