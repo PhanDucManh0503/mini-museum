@@ -2,7 +2,7 @@
   "$comment": "Registry of the visitor flows covered by end-to-end tests. One flow = one file e2e/<id>.spec.ts. scripts/check-tests.mjs checks this file against the tests, the routes and docs/PLAN.md; see docs/TESTING.md.",
   "budget": { "e2eSeconds": 300, "slowTestSeconds": 90 },
   "flows": [
-    { "id": "browse", "name": "Trang chủ → triển lãm → lọc → mở tranh", "plan": ["P1.7", "DB.12"], "maxTests": 3 },
+    { "id": "browse", "name": "Trang chủ → triển lãm → lọc → mở tranh", "plan": ["P1.7", "DB.12", "P4.8"], "maxTests": 3 },
     { "id": "qr", "name": "Quét mã QR trên nhãn → đúng tranh", "plan": ["P1.7", "P1.12"], "maxTests": 3 },
     { "id": "not-found", "name": "Mã sai → 404", "plan": ["P1.7"], "maxTests": 3 },
     { "id": "tour", "name": "Tour trên web từ đầu tới cuối", "plan": ["P1.7"], "maxTests": 3 },

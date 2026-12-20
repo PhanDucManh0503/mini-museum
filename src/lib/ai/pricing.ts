@@ -8,6 +8,8 @@ export const PRICES = {
   "gemini-3.5-flash-lite": { input: 0.3, output: 2.5 },
   /** Text in, audio out (25 tokens a second of audio). Introductory price until 31/12/2026, then twice this. */
   "gemini-3.8-flash-tts": { input: 0.5, output: 9 },
+  /** Embeddings (P4.8): the image input price, the higher of the two (text is 0.2), since each call sends a picture. */
+  "gemini-embedding-2": { input: 0.45, output: 0 },
 } as const;
 
 export type AiModel = keyof typeof PRICES;

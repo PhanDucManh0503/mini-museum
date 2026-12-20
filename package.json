@@ -17,6 +17,7 @@
     "test:db": "node scripts/test-db.mjs",
     "ai:eval": "node --env-file-if-exists=.env.local scripts/ai-eval.mts",
     "translate": "node --env-file-if-exists=.env.local scripts/translate.mts",
+    "embed:missing": "node --env-file-if-exists=.env.local scripts/embed-missing.mts",
     "backup:storage": "node --env-file-if-exists=.env.local scripts/backup-storage.mts",
     "restore:storage": "node --env-file-if-exists=.env.local scripts/restore-storage.mts"
   },

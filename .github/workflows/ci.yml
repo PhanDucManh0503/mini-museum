@@ -21,10 +21,11 @@ jobs:
     name: Lint, typecheck, tests, build
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # An empty Postgres for the database access tests (npm run test:db): never the real Supabase project.
+    # An empty Postgres for the database access tests (npm run test:db): never the real Supabase project. With
+    # pgvector, which Supabase has and schema.sql uses for similar works (P4.8).
     services:
       postgres:
-        image: postgres:17
+        image: pgvector/pgvector:pg17
         env:
           POSTGRES_PASSWORD: postgres
         ports: ["5432:5432"]

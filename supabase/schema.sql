@@ -6,7 +6,8 @@
 -- So far: profiles (P2.1–P2.3), the exhibition's sections (DB.11), artworks with its private storage bucket (P2.4),
 -- and the admin side: review, audit_log, public pictures, works, accounts (P3.1–P3.5), AI review help (P4.3),
 -- statistics (P3.9), tours (P3.6) narrations (P3.7), removal requests (P2.7) and reports from visitors (P2.8), resolved
--- by admins (P3.8); room palettes and section pages (DB.12); mediums and the site's settings (P3.14).
+-- by admins (P3.8); room palettes and section pages (DB.12); mediums and the site's settings (P3.14); embeddings for
+-- similar works (P4.8).
 
 -- ─── profiles ────────────────────────────────────────────────────────────────────────────────────────────
 -- One row per signed-in person, created at the welcome step once they have picked a display name and
@@ -992,6 +993,46 @@ revoke all on function public.admin_save_artwork_check(uuid, text, text, boolean
   from public;
 grant execute on function public.admin_save_artwork_check(uuid, text, text, boolean, text, jsonb, text, numeric)
   to authenticated;
+
+-- ─── similar works (P4.8) ────────────────────────────────────────────────────────────────────────────────
+-- One embedding per work on show: its picture and its words (title, section, medium, fandom, description) as one
+-- vector, made by the server after a change to the public pages (src/lib/artworks/embeddings.ts). source_hash is of
+-- the model, picture and words it was made from: a work whose hash no longer matches is made again. Only the server
+-- (secret key) reads and writes the table; visitors get the nearest works on show through similar_artworks().
+-- pgvector lives in the extensions schema, as Supabase puts it.
+create schema if not exists extensions;
+create extension if not exists vector with schema extensions;
+
+create table if not exists public.artwork_embeddings (
+  code text primary key references public.artworks (code) on delete cascade,
+  model text not null check (char_length(model) between 1 and 60),
+  source_hash text not null check (source_hash ~ '^[0-9a-f]{64}$'),
+  embedding extensions.vector(768) not null,
+  embedded_at timestamptz not null default now()
+);
+
+alter table public.artwork_embeddings enable row level security;
+revoke all on public.artwork_embeddings from anon, authenticated;
+grant select, insert, update, delete on public.artwork_embeddings to service_role;
+
+-- The works on show nearest to one on show (cosine distance), nearest first, made by the same model. A few hundred
+-- works need no index: every one is compared.
+create or replace function public.similar_artworks(work_code text, how_many int default 4)
+returns table (code text, similarity real)
+language sql stable security definer set search_path = '' as $$
+  select o.code, (1 - (o.embedding operator(extensions.<=>) w.embedding))::real
+  from public.artwork_embeddings w
+  join public.artworks wa on wa.code = w.code and wa.status = 'approved'
+  join public.artwork_embeddings o on o.code <> w.code and o.model = w.model
+  join public.artworks a on a.code = o.code
+  left join public.profiles p on p.id = a.owner_id
+  where w.code = similar_artworks.work_code
+    and a.status = 'approved' and a.display_path is not null and (a.owner_id is null or p.status = 'active')
+  order by o.embedding operator(extensions.<=>) w.embedding, o.code
+  limit least(greatest(coalesce(similar_artworks.how_many, 4), 1), 12)
+$$;
+revoke all on function public.similar_artworks(text, int) from public;
+grant execute on function public.similar_artworks(text, int) to anon, authenticated;
 
 -- ─── statistics (P3.9) ───────────────────────────────────────────────────────────────────────────────────
 -- Page views of each work, one number per work and day (Vietnam time). Nothing about the visitor is kept: no

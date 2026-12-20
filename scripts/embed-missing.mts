@@ -1,0 +1,34 @@
+/**
+ * P4.8: gives every work on show that has no embedding, or a stale one, a new one now, for "Tranh tương tự" on its
+ * page. The site does the same by itself after each change to the public pages and once a day (src/lib/ai/index.ts);
+ * this is for the works already on show when the feature arrives, or after changing the embedding model.
+ *
+ *   npm run embed:missing
+ *
+ * Needs NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SECRET_KEY and GEMINI_API_KEY (from .env.local, or the environment), and
+ * schema.sql run on the project. Sends each work's 1024 px picture and its words (no artist) to Gemini. Pages show the
+ * new neighbours once their cache expires (within hours) or after the next change an admin makes.
+ */
+import { GoogleGenAI } from "@google/genai";
+import { createClient } from "@supabase/supabase-js";
+import { embedWithGemini } from "../src/lib/ai/embedding.ts";
+import { syncEmbeddings } from "../src/lib/artworks/embeddings.ts";
+
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const key = process.env.SUPABASE_SECRET_KEY;
+const geminiKey = process.env.GEMINI_API_KEY;
+if (!url || !key || !geminiKey) {
+  console.error("NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SECRET_KEY or GEMINI_API_KEY is not set. Nothing was embedded.");
+  process.exit(1);
+}
+const supabase = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+const gemini = new GoogleGenAI({ apiKey: geminiKey });
+
+const result = await syncEmbeddings({
+  supabase,
+  embed: (input) => embedWithGemini(gemini, input),
+  limit: Number.POSITIVE_INFINITY,
+});
+const cost = result.costUsd.toFixed(4);
+console.log(`Embedded ${result.embedded} work(s), ${result.failed} failed; ${cost} USD at the paid price.`);
+if (result.failed > 0) process.exit(1);
