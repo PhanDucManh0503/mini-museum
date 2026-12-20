@@ -4,9 +4,10 @@ import { aiProvider } from "@/lib/ai";
 import { canEdit } from "@/lib/artworks/editing";
 import { OWNER_STATUS } from "@/lib/artworks/owner-status";
 import { mayChooseMedium } from "@/lib/artworks/mediums";
-import { getMyArtwork, listFandoms, listMediums, listSections } from "@/lib/artworks/repository";
+import { getMyArtwork, getSiteSettings, listFandoms, listMediums, listSections } from "@/lib/artworks/repository";
 import { mayChooseSection } from "@/lib/artworks/sections";
 import { requireStudentCorner } from "@/lib/auth/session";
+import { SiteNotice } from "../../site-notice";
 import { CancelEdit } from "./cancel-edit";
 import { EditForm } from "./edit-form";
 
@@ -29,6 +30,7 @@ export default async function EditArtworkPage({ params }: PageProps<"/account/ar
   const work = await getMyArtwork(code);
   // A work on show: start from the edit last sent (waiting, or refused so the student can fix it), else from the work.
   const edit = work?.status === "approved" ? work.edit : null;
+  const settings = await getSiteSettings();
 
   let refusal: string | null = null;
   if (!work) refusal = "Em không có bức tranh nào với mã này.";
@@ -70,6 +72,7 @@ export default async function EditArtworkPage({ params }: PageProps<"/account/ar
             </p>
           )}
           {work.status === "approved" && <CancelEdit code={work.code} waiting={edit?.status === "pending"} />}
+          <SiteNotice settings={settings} />
           {edit?.status === "rejected" && edit.reviewNote && (
             <p className="mt-4 rounded-lg bg-wall-deep px-4 py-3 text-sm">
               <span className="font-semibold">Giáo viên chưa nhận bản sửa trước: </span>
@@ -82,34 +85,37 @@ export default async function EditArtworkPage({ params }: PageProps<"/account/ar
               {work.reviewNote}
             </p>
           )}
-          <EditForm
-            // Starts again from the work once the edit it showed is cancelled (CancelEdit).
-            key={edit?.status === "pending" ? edit.submittedAt : "work"}
-            code={work.code}
-            mode={work.status === "approved" ? "propose" : work.status === "changes_requested" ? "resubmit" : "save"}
-            // Open sections, and the one the work is in even if it has closed since (DB.11).
-            sections={(await listSections()).filter((s) => mayChooseSection([s], s.id, { current: work.theme }))}
-            // The same for the medium (P3.14).
-            mediums={(await listMediums()).filter((m) =>
-              mayChooseMedium([m], m.id, { current: work.medium ?? undefined }),
-            )}
-            fandoms={await listFandoms()}
-            currentImageUrl={work.thumbUrl}
-            extras={{
-              processSteps: work.processSteps,
-              hasVoice: work.hasVoice,
-              pictureUrl: work.pictureUrl,
-              voiceUrl: work.voiceUrl,
-            }}
-            aiOn={aiProvider() !== null}
-            defaults={{
-              title: (edit ?? work).title,
-              theme: (edit ?? work).theme,
-              medium: (edit ?? work).medium ?? "",
-              fandom: (edit ?? work).fandom ?? "",
-              description: (edit ?? work).description ?? "",
-            }}
-          />
+          {/* Closed by admins (P3.14): an edit is a submission too; cancelling one (above) still works. */}
+          {settings.accepting && (
+            <EditForm
+              // Starts again from the work once the edit it showed is cancelled (CancelEdit).
+              key={edit?.status === "pending" ? edit.submittedAt : "work"}
+              code={work.code}
+              mode={work.status === "approved" ? "propose" : work.status === "changes_requested" ? "resubmit" : "save"}
+              // Open sections, and the one the work is in even if it has closed since (DB.11).
+              sections={(await listSections()).filter((s) => mayChooseSection([s], s.id, { current: work.theme }))}
+              // The same for the medium (P3.14).
+              mediums={(await listMediums()).filter((m) =>
+                mayChooseMedium([m], m.id, { current: work.medium ?? undefined }),
+              )}
+              fandoms={await listFandoms()}
+              currentImageUrl={work.thumbUrl}
+              extras={{
+                processSteps: work.processSteps,
+                hasVoice: work.hasVoice,
+                pictureUrl: work.pictureUrl,
+                voiceUrl: work.voiceUrl,
+              }}
+              aiOn={aiProvider() !== null}
+              defaults={{
+                title: (edit ?? work).title,
+                theme: (edit ?? work).theme,
+                medium: (edit ?? work).medium ?? "",
+                fandom: (edit ?? work).fandom ?? "",
+                description: (edit ?? work).description ?? "",
+              }}
+            />
+          )}
         </>
       )}
     </div>

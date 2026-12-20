@@ -189,6 +189,13 @@ jobs:
           E2E_SUPABASE: 1
           NEXT_TELEMETRY_DISABLED: 1
 
+      # Alone, after the others: it stops students posting for a moment, which would fail the posting flows beside it.
+      - name: Site settings test
+        run: npx playwright test settings
+        env:
+          E2E_SUPABASE: 1
+          NEXT_TELEMETRY_DISABLED: 1
+
       - name: Upload test report
         if: ${{ failure() }}
         uses: actions/upload-artifact@v7

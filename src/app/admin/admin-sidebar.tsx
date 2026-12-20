@@ -16,6 +16,7 @@ import {
   LayoutDashboard,
   QrCode,
   Route,
+  Settings,
   Sparkles,
   Users,
   type LucideIcon,
@@ -50,6 +51,7 @@ const GROUPS: { title: string | null; items: Item[] }[] = [
     items: [
       { href: "/admin/assistant", label: "Trợ lý AI", icon: Sparkles },
       { href: "/admin/history", label: "Lịch sử thao tác", icon: History },
+      { href: "/admin/settings", label: "Cài đặt", icon: Settings },
     ],
   },
 ];

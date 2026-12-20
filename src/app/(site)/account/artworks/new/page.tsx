@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { aiProvider } from "@/lib/ai";
 import { acceptingMediums } from "@/lib/artworks/mediums";
-import { listFandoms, listMediums, listSections } from "@/lib/artworks/repository";
+import { getSiteSettings, listFandoms, listMediums, listSections } from "@/lib/artworks/repository";
 import { acceptingSections } from "@/lib/artworks/sections";
 import { requireStudentCorner } from "@/lib/auth/session";
+import { SiteNotice } from "../site-notice";
 import { SubmitForm } from "./submit-form";
 
 export const metadata: Metadata = { title: "Đăng tranh", robots: { index: false } };
@@ -15,6 +16,7 @@ export const instant = false;
 /** P2.4: a confirmed student posts a drawing. It waits for a teacher and is not public until approved. */
 export default async function NewArtworkPage() {
   const profile = await requireStudentCorner("/account/artworks/new");
+  const settings = await getSiteSettings();
 
   return (
     <div className="mx-auto max-w-lg px-4 py-8 sm:py-10">
@@ -28,13 +30,18 @@ export default async function NewArtworkPage() {
         Tranh em gửi sẽ chờ giáo viên duyệt. Khi được duyệt, tranh mới hiện trong triển lãm, kèm tên hiển thị của em.
       </p>
 
+      <SiteNotice settings={settings} />
+
       {profile.status === "active" ? (
-        <SubmitForm
-          sections={acceptingSections(await listSections())}
-          mediums={acceptingMediums(await listMediums())}
-          fandoms={await listFandoms()}
-          aiOn={aiProvider() !== null}
-        />
+        // Closed by admins (P3.14): the notice above says so; the server refuses a form left open anyway.
+        settings.accepting && (
+          <SubmitForm
+            sections={acceptingSections(await listSections())}
+            mediums={acceptingMediums(await listMediums())}
+            fandoms={await listFandoms()}
+            aiOn={aiProvider() !== null}
+          />
+        )
       ) : (
         <p className="mt-8 rounded-lg bg-danger-soft px-4 py-3 text-sm text-danger">
           {profile.status === "pending"

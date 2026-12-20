@@ -6,7 +6,7 @@ const works = [work("aaaaa1"), work("aaaaa2"), work("bbbbb1", { theme: "game" })
 
 describe("the statistics in words", () => {
   it("states the page's main numbers as sentences, each written the way the page writes it", () => {
-    expect(summaryFacts(STATS, works).map((f) => f.text)).toEqual([
+    expect(summaryFacts(STATS, works, 5).map((f) => f.text)).toEqual([
       "Lượt xem 3 ngày: 5; kỳ trước có 2 lượt, dưới 10 nên chưa so được.",
       "Học sinh gửi 4 tranh, 3 tranh được duyệt (kỳ trước: gửi 2, duyệt 1).",
       "2 tranh có quyết định; chờ trung vị 16 giờ, 100% được trả lời trong 48 giờ (mục tiêu).",
@@ -28,7 +28,7 @@ describe("the statistics in words", () => {
         { code: "bbbbb1", recent: 5, prev: 20, total: 25 },
       ],
     };
-    const texts = summaryFacts(stats, works).map((f) => f.text);
+    const texts = summaryFacts(stats, works, 5).map((f) => f.text);
     expect(texts[0]).toBe("Lượt xem 3 ngày: 5, −50.0% so với 3 ngày trước đó (10).");
     expect(texts).toContain("Khu tăng nhiều nhất: Anime, +50.0% lượt xem.");
     expect(texts).toContain("Khu giảm nhiều nhất: Game, −75.0% lượt xem.");
@@ -39,7 +39,7 @@ describe("the statistics in words", () => {
       { count: 3, oldest: "2026-12-10T07:00:00Z", over_48h: 1, flagged: 1 },
       { accounts: { count: 1, oldest: "2026-12-13T05:00:00Z" }, profiles: 2 },
     );
-    expect(summaryFacts(stats, works).find((f) => f.id === "waiting")?.text).toBe(
+    expect(summaryFacts(stats, works, 5).find((f) => f.id === "waiting")?.text).toBe(
       "Đang chờ admin: 3 tranh chờ duyệt (1 tranh quá 48 giờ), 1 tranh AI gắn cờ cần xem kỹ, " +
         "1 tài khoản chờ xác nhận, 2 hồ sơ chờ duyệt.",
     );
@@ -47,11 +47,11 @@ describe("the statistics in words", () => {
 
   it("leaves out what did not happen: no decisions, no views, no AI spending", () => {
     const quiet = { ...STATS, review_hours: [], views_by_day: [], views_by_code: [], ai_by_month: [] };
-    expect(summaryFacts(quiet, works).map((f) => f.id)).toEqual(["views", "works", "waiting", "unseen"]);
+    expect(summaryFacts(quiet, works, 5).map((f) => f.id)).toEqual(["views", "works", "waiting", "unseen"]);
   });
 
   it("trusts a paragraph only when every number in it comes from the facts", () => {
-    const input = summaryInput(STATS, summaryFacts(STATS, works));
+    const input = summaryInput(STATS, summaryFacts(STATS, works, 5));
     expect(input.period).toBe("3 ngày, từ 2026-12-11 đến 2026-12-13");
     expect(groundedIn("Trong 3 ngày có 5 lượt xem; 2 tranh có quyết định, chờ trung vị 16 giờ.", input)).toBe(true);
     // Rounded, added up or made up: not in the facts.

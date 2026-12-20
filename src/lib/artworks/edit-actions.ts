@@ -21,6 +21,7 @@ import { isArtworkRowStatus } from "./owner-status";
 import { allProcessPaths, processPath, sameShape } from "./process";
 import {
   ORIGINALS_BUCKET,
+  closedRefusal,
   failed,
   mediumRefusal,
   poster,
@@ -269,6 +270,8 @@ async function placeFiles(
 export async function saveEdit(code: string, fields: Record<string, string>): Promise<EditResult> {
   const who = await poster();
   if ("error" in who) return who;
+  const off = await closedRefusal();
+  if (off) return off;
   const parsed = parseDetails(fields);
   if ("error" in parsed) return parsed;
   const admin = adminSupabase();
@@ -298,6 +301,8 @@ const TOKEN_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
 export async function startEdit(code: string, fields: Record<string, string>): Promise<StartEditResult> {
   const who = await poster();
   if ("error" in who) return who;
+  const off = await closedRefusal();
+  if (off) return off;
   const parsed = parseDetails(fields);
   if ("error" in parsed) return parsed;
   const image = fields.imageType ? imageFileSchema.safeParse(fields) : null;

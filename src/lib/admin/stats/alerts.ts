@@ -1,7 +1,7 @@
 import { usd, waited } from "@/lib/admin/format";
 import type { OpenReports } from "@/lib/admin/reports/group";
 import { aiSpentThisMonth, type DbStats } from "./read";
-import { AI_BUDGET_USD, budgetTone, TONE_ORDER, WAIT_HOURS, waitTone, type Tone } from "./thresholds";
+import { budgetTone, budgetUse, TONE_ORDER, WAIT_HOURS, waitTone, type Tone } from "./thresholds";
 
 // ─── what needs doing: at the top of /admin ──────────────────────────────────────────────────────────────────────
 
@@ -26,8 +26,15 @@ export type WaitingEdits = { count: number; oldest: string | null } | null;
 /** What waits outside admin_stats(), each read on its own; null when it could not be read. */
 export type OtherWaiting = { removals?: RemovalRequests; reports?: OpenReports | null; edits?: WaitingEdits };
 
-/** What an admin should deal with, worst first. Empty when nothing is waiting. */
-export function alerts(stats: DbStats, { removals = null, reports = null, edits = null }: OtherWaiting = {}): Alert[] {
+/**
+ * What an admin should deal with, worst first. Empty when nothing is waiting. `budgetUsd`: the monthly AI budget
+ * (/admin/settings).
+ */
+export function alerts(
+  stats: DbStats,
+  budgetUsd: number,
+  { removals = null, reports = null, edits = null }: OtherWaiting = {},
+): Alert[] {
   const list: Alert[] = [];
   const { works, accounts, admin_requests: adminRequests, profiles } = stats.waiting;
 
@@ -127,12 +134,13 @@ export function alerts(stats: DbStats, { removals = null, reports = null, edits 
     });
   }
   const spent = aiSpentThisMonth(stats);
-  if (budgetTone(spent) !== "good") {
+  const tone = budgetTone(spent, budgetUsd);
+  if (tone !== "good") {
     list.push({
       id: "ai-budget",
-      tone: budgetTone(spent),
+      tone,
       title: `Chi phí AI tháng này ${usd(spent)}`,
-      detail: `${Math.round((spent / AI_BUDGET_USD) * 100)}% ngân sách ${AI_BUDGET_USD} USD/tháng.`,
+      detail: `${budgetUse(spent, budgetUsd)}/tháng.`,
       href: "/admin#numbers",
       action: "Xem chi phí",
     });

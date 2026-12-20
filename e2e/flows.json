@@ -17,6 +17,7 @@
     { "id": "imported", "name": "Tranh nhập từ Drive đọc từ cơ sở dữ liệu: admin ẩn → link hiện thông báo; hiện lại", "plan": ["DB.5", "DB.6"], "maxTests": 1, "needsSupabase": true },
     { "id": "sections", "name": "Admin thêm khu → học sinh chọn được khi đăng tranh; trang của khu: lời giới thiệu, ảnh khu, chuyển vài tranh sang khu khác; tạo bộ màu từ ba màu cho khu; chuyển hết tranh, xoá khu trống", "plan": ["DB.11", "DB.12"], "maxTests": 1, "needsSupabase": true },
     { "id": "mediums", "name": "Admin thêm chất liệu → học sinh chọn được khi đăng tranh; tắt nhận tranh → không còn trong form; xoá chất liệu chưa có tranh", "plan": ["P3.14"], "maxTests": 1, "needsSupabase": true },
+    { "id": "settings", "name": "Admin tạm ngưng nhận tranh kèm lời báo → học sinh thấy lời báo, không có form đăng tranh; mở lại", "plan": ["P3.14"], "maxTests": 1, "needsSupabase": true, "desktopOnly": true },
     { "id": "report", "name": "Báo cáo tranh: chọn lý do trong danh sách", "plan": ["P2.8"], "maxTests": 1 },
     { "id": "admin", "name": "Khu quản trị: cần đăng nhập bằng tài khoản admin", "plan": ["P3.1", "P3.4", "P3.5", "P3.6", "P3.7", "P3.9", "P4.3", "P4.7", "DB.11", "P3.14"], "maxTests": 2 },
     { "id": "room-3d", "name": "Phòng 3D: link tới tranh, sơ đồ triển lãm, phóng to, toàn màn hình", "plan": ["3D.11", "3D.16", "3D.17", "3D.18", "3D.19"], "maxTests": 4, "desktopOnly": true },

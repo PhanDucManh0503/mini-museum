@@ -11,6 +11,8 @@
  */
 import { cacheLife, cacheTag } from "next/cache";
 import { getCurrentUserId } from "@/lib/auth/session";
+import { fetchSiteSettings } from "@/lib/settings/read";
+import { DEFAULT_SETTINGS, type SiteSettings } from "@/lib/settings/site";
 import { serverSupabase, supabaseConfig } from "@/lib/supabase/server";
 import { collectionSlug } from "./collections";
 import { fetchNarrations, withNarration } from "./narrations";
@@ -97,6 +99,19 @@ export async function listMediums(): Promise<Medium[]> {
   cacheLife("hours");
 
   return supabaseConfig() ? fetchMediums() : DEFAULT_MEDIUMS;
+}
+
+/**
+ * What admins set for the whole site on /admin/settings (P3.14): whether new works are taken, the notice for
+ * students, the daily limit, the AI budget; the defaults without Supabase. For what pages show: the server's own
+ * checks read them fresh (src/lib/settings/read.ts), never from this cache.
+ */
+export async function getSiteSettings(): Promise<SiteSettings> {
+  "use cache";
+  cacheTag(ARTWORKS_CACHE_TAG);
+  cacheLife("hours");
+
+  return supabaseConfig() ? fetchSiteSettings() : DEFAULT_SETTINGS;
 }
 
 /** The exhibition from its one source (./sources.ts); the functions below read only this. */

@@ -3,7 +3,7 @@ import { onlyNumbersFrom } from "@/lib/admin/grounded";
 import type { PublicArtwork } from "@/lib/artworks/schema";
 import { aiSpentThisMonth, periodViews, type DbStats } from "./read";
 import { reviewTime, themeRows, worksWithViews } from "./report";
-import { AI_BUDGET_USD, MIN_BASE, WAIT_HOURS } from "./thresholds";
+import { budgetUse, MIN_BASE, WAIT_HOURS } from "./thresholds";
 
 /**
  * The statistics in words (P4.6). The facts are worked out here, from the same functions as the dashboard, so every
@@ -18,7 +18,8 @@ export type Fact = { id: string; text: string };
 /** What is sent to the AI: the period and the facts. No pictures, no student names; titles are public. */
 export type SummaryInput = { period: string; facts: string[] };
 
-export function summaryFacts(stats: DbStats, works: PublicArtwork[]): Fact[] {
+/** `budgetUsd`: the monthly AI budget the admins set (/admin/settings). */
+export function summaryFacts(stats: DbStats, works: PublicArtwork[], budgetUsd: number): Fact[] {
   const facts: Fact[] = [];
   const ky = `${stats.days} ngày`;
 
@@ -99,7 +100,7 @@ export function summaryFacts(stats: DbStats, works: PublicArtwork[]): Fact[] {
   if (spent > 0) {
     facts.push({
       id: "ai-cost",
-      text: `Chi phí AI tháng này: ${usd(spent)}, ${pct(spent / AI_BUDGET_USD)} ngân sách ${AI_BUDGET_USD} USD.`,
+      text: `Chi phí AI tháng này: ${usd(spent)}, ${budgetUse(spent, budgetUsd)}.`,
     });
   }
   return facts;
