@@ -26,7 +26,7 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
 | Giai đoạn | Nội dung | Trạng thái |
 |---|---|---|
 | 1 | Website triển lãm, mã QR, tour | Gần xong: 37 tranh, tour, nhãn QR, tiếng Anh, bộ màu mới; đã deploy (P1.9). Còn tên người vẽ và giấy đồng ý (D3), giáo viên duyệt tour (P1.2), thuyết minh lịch sử (D4, P1.3), thử link và QR thật (P1.4, P1.5) |
-| DB | Cơ sở dữ liệu Supabase | Gần xong: 10 bảng, RLS, 3 kho ảnh, keep-alive, dọn tranh bỏ dở; schema tự lên project thật (DB.10); 37 tranh đã chép vào project thật (DB.6 bước 1); sao lưu mỗi đêm cả dữ liệu lẫn file trong Storage (DB.7, M13); lịch keep-alive chạy thật (DB.8, M7). Trang chỉ đọc Supabase (DB.5). Còn `import:drive` ghi thẳng vào Supabase (DB.6 bước 2), thử khôi phục bản sao lưu (DB.7, M6) |
+| DB | Cơ sở dữ liệu Supabase | Gần xong: 10 bảng, RLS, 3 kho ảnh, keep-alive, dọn tranh bỏ dở; schema tự lên project thật (DB.10); 37 tranh đã chép vào project thật (DB.6 bước 1), tranh mới từ Drive nhập thẳng bằng `import:drive` (DB.6 bước 2); sao lưu mỗi đêm cả dữ liệu lẫn file trong Storage (DB.7, M13); lịch keep-alive chạy thật (DB.8, M7). Trang chỉ đọc Supabase (DB.5). Còn thử khôi phục bản sao lưu (DB.7, M6) |
 | 2 | Tài khoản học sinh, đăng tranh chờ duyệt | Gần xong: đăng nhập, hồ sơ, đăng/sửa tranh (cả tranh đã duyệt, P2.11), căn ảnh, xin gỡ, báo cáo; tài khoản bị xoá lúc đang đăng nhập thoát được khỏi `/welcome`. Còn duyệt bản quy định và bước đồng ý lại khi quy định đổi (P2.2) |
 | 3 | Khu quản trị | Xong: duyệt, tranh đã đăng, tài khoản, tour, thuyết minh, báo cáo, thống kê, trợ lý; test e2e admin duyệt và ẩn tranh (P3.10); khu admin có khung và đường dẫn riêng (P3.11); giáo viên xin quyền, mỗi vai trò vào đúng chỗ (P3.12); máy chủ ở Singapore, dashboard theo tab, danh sách có phân trang (P3.13). Mạnh đã review và thử trên bản thật (M14, 18/12/2026) |
 | 4 | Tích hợp AI | Xong phần chính: kiểm tranh, gợi ý khi đăng, sửa lời giới thiệu, dịch, giọng đọc, trợ lý. Tranh tương tự đã có (P4.8 phần 1); còn tìm theo ý nghĩa (P4.8 phần 2) |
@@ -43,14 +43,14 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
   chuyển sang đăng nhập Google. Sao lưu file trong Storage (M13), lịch cron trả 200 (M7); Mạnh thử luồng tài khoản, xin
   quyền giáo viên và dashboard (M14); trang quy định nói về bản sao lưu (19/12/2026).
 - **Việc của Mạnh:** [danh sách bên dưới](#việc-của-mạnh): thử các luồng cần đăng nhập (M3–M5), khôi phục sao lưu cả
-  dữ liệu lẫn file (M6), link và QR thật (M8), điện thoại thật (M9), chi phí (M11), `import:drive` ghi thẳng vào
-  Supabase (M12), kịch bản thử và phiếu góp ý cho lớp thử nghiệm (M15). M1, M2, M7, M13, M14 đã xong.
+  dữ liệu lẫn file (M6), link và QR thật (M8), điện thoại thật (M9), chi phí (M11), kịch bản thử và phiếu góp ý cho
+  lớp thử nghiệm (M15). M1, M2, M7, M12, M13, M14 đã xong.
 - **Cần giáo viên, nhà trường:** tên người vẽ và giấy đồng ý của phụ huynh (D3, D5); ai duyệt thuyết minh lịch sử (D4,
   rồi P1.3); duyệt tour (P1.2) và bản quy định (P2.2); Gmail giữ vai trò `super_admin` và email liên hệ
   (`CONTACT_EMAIL`, P2.2).
 - **Thử bằng tay:** dán link vào Zalo, Facebook (P1.4); in nhãn A4 và quét QR (P1.5); điện thoại thật cho trang web,
   phòng 3D, căn ảnh, thu âm (P1.10, 3D.2, QV.7); tham quan và tour nhóm với cả lớp cùng lúc (3D.12, 3D.13).
-- **Việc code còn mở:** `import:drive` ghi thẳng vào Supabase (DB.6 bước 2; giao Mạnh, M12); đổi ảnh quá trình vẽ và
+- **Việc code còn mở:** đổi ảnh quá trình vẽ và
   bản thu âm của tranh đang trưng bày (QV.3, 3D.7; nên chờ lớp thử nghiệm xem có cần không); tìm theo ý nghĩa ở
   `/gallery` (P4.8 phần 2).
 - **Sau đó:** thử nghiệm với một lớp (P5).
@@ -103,11 +103,13 @@ Soạn 15/12/2026, theo thứ tự nên làm. Mạnh giữ tài khoản Supabase
   chọn một lớp thử nghiệm (P5).
 - [ ] **M11. Chi phí (X3):** cuối tháng xem mức dùng của Vercel, Supabase (dung lượng kho ảnh, băng thông) và Gemini;
   ghi vào X3.
-- [ ] **M12. Nhập tranh mới từ Drive thẳng vào Supabase (DB.6 bước 2, việc code):** trang đã chỉ đọc cơ sở dữ
+- [x] **M12. Nhập tranh mới từ Drive thẳng vào Supabase (DB.6 bước 2, việc code):** trang đã chỉ đọc cơ sở dữ
   liệu khi có Supabase (DB.5 xong 15/12/2026). Hiện tranh mới phải qua hai bước: `npm run import:drive` (ghi
   `src/lib/artworks/sample.json` và `public/artworks/`) rồi `npm run import:supabase`. Cần: `import:drive` ghi thẳng
   dòng `artworks` và ảnh vào kho như `scripts/import-catalog.mjs` (giữ mã tính từ id file Drive, bỏ qua mã đã có),
   không sửa `sample.json`; test bằng job Supabase của CI. Chi tiết ở DB.6 bên dưới.
+  - Nhân làm thay (21/12/2026): xem DB.6 bước 2. Còn một việc cho Mạnh (máy Nhân không có `SUPABASE_SECRET_KEY`):
+    chạy `npm run import:drive -- --dry-run` trên project thật, phải báo "37 imported before, 0 new".
 - [x] **M13. Sao lưu ảnh trong Storage (DB.7, việc code):** bản sao lưu mỗi đêm hiện chỉ có dữ liệu; ảnh tranh, ảnh quá
   trình vẽ và bản thu âm của học sinh mất là không lấy lại được. Làm trước khi học sinh đăng tranh thật (P5).
   - Thêm một bước vào `.github/workflows/backup.yml`: tải mọi file của 3 kho (thêm `SUPABASE_SECRET_KEY` thành
@@ -237,7 +239,7 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
 
 ### Còn lại
 
-- [x] **P1.1. Đưa tác phẩm thật lên:** 37 tranh từ thư mục Drive, bằng `npm run import:drive` ([cách làm](IMAGE-STORAGE.md#đang-dùng-trước-khi-có-supabase-npm-run-importdrive)); bỏ hết dữ liệu và ảnh mẫu.
+- [x] **P1.1. Đưa tác phẩm thật lên:** 37 tranh từ thư mục Drive, bằng `npm run import:drive` ([cách làm](IMAGE-STORAGE.md#luồng-nhập-tranh-có-sẵn-từ-google-drive)); bỏ hết dữ liệu và ảnh mẫu.
   - Khu theo thư mục Drive: Anime, Manga, Game, Chân dung; lọc thêm theo chất liệu (bút bi xanh, bút bi màu, chì màu,
     chì than, màu nước) và "nhân vật từ" (tên game). Sửa tên tranh, người vẽ, mô tả trong
     `src/lib/artworks/catalog.json`; chạy lại script không ghi đè.
@@ -377,9 +379,9 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     dùng tour của `sample.json` (điểm dừng không có trong cơ sở dữ liệu bị bỏ qua), nên deploy không làm trống `/tour`.
     `codes.ts` không còn giữ riêng 37 mã (đã nằm trong bảng). `import:supabase` lưu tour mẫu nếu project chưa có.
     Test: unit test `sources`, `tour/read`; e2e thường 37/37; luồng Supabase trên CI.
-- [ ] **DB.6** · _nhantrnh_ (bước 1), _PhanDucManh0503_ (bước 2) · **Nhập tác phẩm của P1.1 vào cơ sở dữ liệu** ([luồng
+- [x] **DB.6** · _nhantrnh_ · **Nhập tác phẩm của P1.1 vào cơ sở dữ liệu** ([luồng
   nhập](IMAGE-STORAGE.md#luồng-nhập-tranh-có-sẵn-từ-google-drive)):
-  đổi `scripts/import-drive.mjs` từ ghi `catalog.json` + `public/artworks/` sang ghi bảng `artworks` + Storage; giữ
+  đổi `import:drive` từ ghi `catalog.json` + `public/artworks/` sang ghi bảng `artworks` + Storage; giữ
   nguyên mã 6 ký tự đang có để QR đã in vẫn mở được. Cần: P1.1, DB.5.
   - Bước 1 (14/12/2026): `npm run import:supabase` (`scripts/import-catalog.mjs`) chép 37 tranh của `catalog.json` sang
     bảng `artworks` và kho ảnh, giữ mã; chạy lại bỏ qua mã đã có
@@ -388,8 +390,16 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Test: job Supabase của CI chạy script hai lần (lần hai không chép gì) rồi luồng e2e `imported` (người xem nhận bản
     trong Supabase; admin ẩn → link hiện thông báo dù `catalog.json` ghi đã duyệt; hiện lại tạo ảnh từ ảnh gốc đã chép).
   - Trên project thật (15/12/2026): đã chép; `/gallery` bản thật có 37 tranh, ảnh lấy từ kho Supabase.
-  - Còn (bước 2, Mạnh, M12): `import:drive` ghi thẳng vào bảng `artworks` và kho ảnh, thay vì ghi `sample.json` +
-    `public/artworks/` rồi chạy `import:supabase`. `sample.json` giữ làm bản mẫu cho máy không có Supabase và e2e.
+  - Bước 2 (21/12/2026, M12): `npm run import:drive` (`scripts/import-drive.mts`, logic trong
+    `src/lib/artworks/drive-import.ts`) ghi thẳng dòng `artworks` đã duyệt và ảnh vào kho, tạo ảnh bằng hàm của luồng
+    duyệt; không sửa `sample.json` hay `public/artworks/`
+    ([cách làm](IMAGE-STORAGE.md#nhập-tranh-mới-từ-drive-db6-bước-2-npm-run-importdrive)). File đã nhập nhận ra nhờ
+    dòng `audit_log` `import` (`drive:<id>`), không đổi schema; `-- --rotate <mã>=90` xoay ảnh tranh đã nhập.
+    `sample.json` giữ làm bản mẫu cho máy không có Supabase và e2e; `import:supabase` vẫn chép nó vào project mới.
+  - Test: unit test `drive-import.test.ts` (đọc thư mục, phân loại, mã giữ nguyên, chọn file cần nhập, thứ tự ghi và
+    lỗi giữa chừng với Supabase giả, xoay ảnh). Đã chạy phần đọc Drive với thư mục thật: 38 ảnh, 37 tranh của
+    `sample.json` và 1 file `ignored`, 0 tranh mới; 36/37 mã tính lại khớp (`n6c2go` là mã đặt tay). Không thêm bước
+    CI: job Supabase không nên phụ thuộc vào thư mục Drive thật.
   - Cùng QV.4 (14/12/2026): lệnh chép mang theo ảnh quá trình vẽ của tranh trong catalog (`n6c2go`, 3 ảnh) như khi duyệt:
     `originals/catalog/{code}/process-k.jpg`, `artworks/{code}/v1/process-k.webp`, `process_steps`; bước kiểm cuối báo
     lỗi nếu số bước không khớp.

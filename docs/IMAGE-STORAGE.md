@@ -267,7 +267,7 @@ tên miền ảnh Supabase vào `images.remotePatterns` trong `next.config.ts`.
 flowchart TD
   T[Thầy cô gom tranh vào một thư mục Drive<br/>một file ảnh = một tranh, kèm bảng tính tên tranh, chủ đề, tên hiển thị] --> C{Đã có đồng ý<br/>của học sinh, phụ huynh? D3}
   C -- chưa --> W[Chưa nhập]
-  C -- rồi --> S[Script scripts/import-drive.mjs<br/>chạy trên máy, tài khoản dịch vụ chỉ đọc thư mục đó]
+  C -- rồi --> S[Script scripts/import-drive.mts<br/>chạy trên máy, đọc thư mục Drive công khai]
   S --> D[Tải từng ảnh, xoay đúng chiều,<br/>bỏ thông tin EXIF như vị trí GPS]
   D --> O[Ghi bản gốc vào originals]
   D --> G[Tạo display.webp, texture.webp<br/>ghi vào artworks]
@@ -275,27 +275,36 @@ flowchart TD
   R --> K[Kiểm tra trên /gallery rồi mới in mã QR]
 ```
 
-Script chạy lại được (bỏ qua ảnh đã nhập, nhận ra nhờ id file Drive lưu trong `audit_log` hoặc một cột riêng).
+Script chạy lại được: bỏ qua ảnh đã nhập, nhận ra nhờ id file Drive lưu trong `audit_log`.
 
-### Đang dùng (trước khi có Supabase): `npm run import:drive`
+### Nhập tranh mới từ Drive (DB.6, bước 2): `npm run import:drive`
 
-Bản đơn giản của luồng trên, đã chạy cho 37 tranh đầu tiên:
+`scripts/import-drive.mts` (logic trong `src/lib/artworks/drive-import.ts`) đọc thư mục Drive rồi ghi thẳng vào
+Supabase, không sửa `sample.json` hay `public/artworks/`:
 
-- **Đọc thư mục Drive công khai** (ai có link xem được) qua trang xem thư mục của Drive, không cần API key; id thư mục
-  lưu trong `src/lib/artworks/sample.json`. Thư mục rất lớn hoặc riêng tư thì dùng tài khoản dịch vụ như sơ đồ trên.
+- **Đọc thư mục Drive công khai** (ai có link xem được) qua trang xem thư mục của Drive, không cần API key; mặc định là
+  thư mục ghi trong `sample.json` (`source.folderId`), `-- --folder <id>` để đổi.
 - **Phân loại theo đường dẫn thư mục:** `2D/anime|manga|game/…` và `Chân dung/…` thành khu trưng bày; thư mục con là
-  chất liệu (bút bi xanh, chì màu…) hoặc tên game. Tên tranh tạm lấy từ tên file; file kiểu Zalo
-  (`1796890791427_….jpg`) thành "Chưa đặt tên".
-- **Mã 6 ký tự tính từ id file Drive** nên chạy lại hay chạy máy khác vẫn ra cùng mã, QR đã in không đổi.
-- **Ảnh:** bản gốc tải về `.cache/drive/` (không lên git), từ đó tạo `public/artworks/<mã>.webp` (2000 px) và
-  `public/artworks/tex/<mã>.webp` (1024 px, phòng 3D); xoay theo EXIF rồi bỏ toàn bộ EXIF (kể cả GPS).
-- **Sửa tay trong `sample.json`:** `title`, `artistName`, `description`, `status`, `drive.rotate` (90/180/270 cho ảnh
-  chụp ngang); chạy lại script không ghi đè các trường này, chỉ thêm file mới. Đổi `rotate` thì chạy
-  `npm run import:drive -- --force` để tạo lại ảnh.
-- **File bỏ qua** (vd. ảnh chụp trùng) ghi vào `ignored` để không bị thêm lại. File bị xoá khỏi Drive: script chỉ cảnh
-  báo, không tự gỡ tranh.
-- Ảnh hiển thị đang nằm trong repo (khoảng 17 MB cho 37 tranh). Có Supabase (DB.6) thì script ghi vào Storage thay cho
-  `public/artworks/`.
+  chất liệu (bút bi xanh, chì màu…) hoặc tên game. Khu hay chất liệu không còn trong bảng `themes`, `mediums` thì
+  bỏ qua file đó và báo lý do. Tên tranh tạm lấy từ tên file; file kiểu Zalo (`1796890791427_….jpg`) thành "Chưa đặt
+  tên".
+- **Mã 6 ký tự tính từ id file Drive** (như 36/37 tranh đầu), tránh mọi mã đã có trong bảng `artworks`.
+- **Ảnh như một lần duyệt:** bản gốc xoay theo EXIF, bỏ toàn bộ EXIF (kể cả GPS), lưu ở
+  `originals/catalog/<mã>/original.jpg`; từ đó `makePublicImages` (cùng hàm của luồng duyệt) tạo
+  `artworks/<mã>/v1/display.webp`, `texture.webp`, `share.jpg`. Tải ảnh lên trước, ghi dòng sau.
+- **Dòng** `artworks`: đã duyệt, không chủ, người vẽ "Ẩn danh"; một dòng `audit_log` `import` ghi `drive:<id file>`.
+  Ghi được dòng tranh mà không ghi được dòng log thì xoá lại dòng tranh, để lần sau không nhập trùng dưới mã khác.
+- **Chạy lại** bỏ qua file đã có dòng `import` (cả tranh admin đã gỡ), file của 37 tranh trong `sample.json` (việc của
+  `import:supabase`) và file trong `ignored` của `sample.json` (vd. ảnh chụp trùng). File bị xoá khỏi Drive: script
+  chỉ cảnh báo. Cuối script kiểm tranh vừa nhập có trong `list_public_artworks()` với ảnh.
+- **Sau khi nhập:** sửa tên, người vẽ, ẩn tranh trùng ở `/admin/artworks`. Trang hiện tranh mới khi cache hết hạn
+  (trong vòng 1 giờ) hoặc sau lần sửa tiếp theo của admin. Ảnh chụp ngang: `npm run import:drive -- --rotate <mã>=90`
+  (hoặc 180, 270, theo chiều kim đồng hồ) xoay bản gốc và tạo ảnh công khai phiên bản mới; không dùng cho tranh học
+  sinh hay tranh có ảnh quá trình vẽ.
+- `-- --dry-run` liệt kê tranh sẽ nhập, không ghi gì. Cần `NEXT_PUBLIC_SUPABASE_URL` và `SUPABASE_SECRET_KEY`.
+
+Trước DB.6 bước 2 (12/2026), 37 tranh đầu được nhập vào `sample.json` và `public/artworks/` rồi chép lên bằng
+`import:supabase` (dưới đây); `sample.json` giữ làm bản mẫu cho máy không có Supabase và e2e.
 
 ### Chép sang Supabase (DB.6, bước 1): `npm run import:supabase`
 
@@ -315,7 +324,6 @@ Bản đơn giản của luồng trên, đã chạy cho 37 tranh đầu tiên:
 - **Trang đọc (DB.5, 15/12/2026):** có Supabase thì chỉ cơ sở dữ liệu; không có (máy chưa có khoá, e2e thường của
   CI) thì chỉ `sample.json`: `src/lib/artworks/sources.ts`. Project mới phải chạy script trước khi deploy, không thì
   triển lãm trống.
-- **Còn (DB.6 bước 2):** `import:drive` ghi thẳng vào Supabase thay vì qua `sample.json` và `public/artworks/`.
 
 ## Vì sao không đọc ảnh thẳng từ Google Drive
 
@@ -343,8 +351,6 @@ Số liệu gói miễn phí hay đổi: kiểm tra lại trang giá Supabase, V
 - DB.2: thêm cột ảnh, trạng thái `changes_requested`.
 - DB.3: RLS cho `storage.objects` theo bảng [Ai được làm gì](#ai-được-làm-gì).
 - DB.4: tạo 3 bucket, hàm `publicImageUrl()`, cấu hình `images.remotePatterns`.
-- DB.6: đổi `scripts/import-drive.mjs` (đang ghi `sample.json`) sang ghi cơ sở dữ liệu và Storage theo luồng nhập từ
-  Drive.
 - P2.4, QV.3: luồng đăng tranh (link tải lên, báo đã xong, dọn tranh bỏ dở).
 - P3.3, P3.4: luồng duyệt (tạo WebP bằng `sharp`, `updateTag`), ẩn/gỡ xoá ảnh công khai.
 - 3D.3: phòng 3D đã dùng ảnh 1024 px (`textureUrl`); có Storage thì trỏ sang `texture.webp`.

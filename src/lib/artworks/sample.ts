@@ -13,7 +13,8 @@ import { SectionSchema, type Section } from "./sections";
  * database only (./repository.ts), and admins change them on /admin.
  *
  * sample.json holds the exhibition's first sections (in the database: the `themes` table), the 37 works first imported
- * from the exhibition's Google Drive folder (`npm run import:drive`, pictures in public/artworks/) and the first tour.
+ * from the exhibition's Google Drive folder (pictures in public/artworks/) and the first tour. Works added to that
+ * folder since go straight into the database (`npm run import:drive`), never into this file.
  * It is also what `npm run import:supabase` copies into a project (the works it does not have yet, and the tour if none
  * is saved), so a new project starts from the same exhibition.
  *

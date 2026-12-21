@@ -2,8 +2,8 @@
 /**
  * Copies the works of src/lib/artworks/sample.json into Supabase (DB.6): one row in `artworks` per work, with the same
  * 6-character code, so printed QR codes keep working, and its pictures in Storage; and its tour, if the project has
- * none saved yet. sample.json holds the works imported from the exhibition's Google Drive folder (`npm run
- * import:drive`), so this is also how works added to that folder later reach the site.
+ * none saved yet. sample.json holds the first 37 works of the exhibition's Google Drive folder, so a new project starts
+ * from them; works added to that folder later go straight into the database (`npm run import:drive`).
  *
  *   npm run import:supabase              # import the works not in the database yet
  *   npm run import:supabase -- --dry-run # list what would be imported, write nothing
@@ -13,7 +13,7 @@
  * change imported works there afterwards (hide, edit, show again); likewise a saved tour is never replaced. With
  * Supabase configured the site shows only what the database holds (src/lib/artworks/repository.ts).
  *
- * Per work, from the files `npm run import:drive` made in public/artworks/:
+ * Per work, from its files in public/artworks/:
  *   artworks bucket  <code>/v1/display.<ext>, texture.<ext>, share.<ext>   the public pictures, as an approval makes
  *   originals bucket catalog/<code>/original.<ext>                         the display picture, kept as the original
  *                                                                          that "show again" remakes the pictures from
