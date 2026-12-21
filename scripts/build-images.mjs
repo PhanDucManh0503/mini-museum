@@ -10,7 +10,7 @@
  *   src/app/opengraph-image.jpg       link preview for every other page: the first tour stops side by side.
  *   src/app/favicon.ico, src/app/apple-icon.png  the site icon, drawn from src/app/icon.svg.
  *
- * sample.json gets `shareImageUrl` for each work that has a preview. import:drive runs this after it adds works.
+ * sample.json gets `shareImageUrl` for each work that has a preview.
  */
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";

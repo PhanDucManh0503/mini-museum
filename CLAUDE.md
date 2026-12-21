@@ -34,8 +34,8 @@ Cho cả người và AI agent. Cách chạy, cấu trúc thư mục: [README.md
   `requestAnimationFrame`, không qua state React. Thử nhiều tranh: `/gallery/3d?demo=300` (chỉ bản dev).
 - Có Supabase thì trang chỉ đọc cơ sở dữ liệu; không có (máy mới clone, e2e thường của CI) thì chỉ đọc triển lãm mẫu
   `src/lib/artworks/sample.json` (`sources.ts`), không bao giờ trộn hai nguồn. Sửa tranh trên bản thật ở
-  `/admin/artworks`; sửa `sample.json` chỉ đổi bản mẫu. Tranh mới từ Drive: `npm run import:drive` (ghi `sample.json`
-  và `public/artworks/`), rồi `npm run import:supabase` để chép lên project.
+  `/admin/artworks`; sửa `sample.json` chỉ đổi bản mẫu. Tranh mới từ Drive: `npm run import:drive` ghi thẳng vào
+  Supabase (không sửa `sample.json`); `npm run import:supabase` chỉ để chép bản mẫu vào project mới.
 
 ## Trẻ em và dữ liệu
 
