@@ -269,6 +269,48 @@ test("confirming an account, closing a work's reports, granting a teacher admin 
   await expect(page.getByRole("heading", { level: 1, name: "Tổng quan" })).toBeVisible();
 });
 
+test("an account deleted while still signed in: /welcome says so and signs out, it never fails on save", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  // An admin deletes an account whose owner is still on /welcome: the session token stays valid for up to an hour,
+  // so before #19 saving failed with "Chưa lưu được…" forever and the page had no way to sign out.
+  const db = secretClient();
+  const deleted = async (id: string) => {
+    const { error } = await db.auth.admin.deleteUser(id);
+    if (error) throw error;
+  };
+  const signedOut = async () => {
+    await expect(page).toHaveURL(/\/login\?error=deleted$/, { timeout: 30_000 });
+    await expect(page.getByRole("alert").filter({ hasText: "Tài khoản này đã bị xoá" })).toBeVisible();
+    // Signed out for real: /welcome now asks to sign in instead of showing the form again.
+    await page.goto("/welcome");
+    await expect(page).toHaveURL(/\/login\?next=/);
+  };
+
+  // Deleted, then the page is loaded again: a notice and a sign-out button instead of the form.
+  const reloaded = await signedInAccount(db, baseURL!, { withProfile: false });
+  await context.addCookies(reloaded.cookies);
+  await page.goto("/welcome");
+  await expect(page.getByRole("button", { name: "Dùng Gmail khác" })).toBeVisible();
+  await deleted(reloaded.id);
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: "Tài khoản này đã bị xoá" })).toBeVisible();
+  await page.getByRole("button", { name: "Đăng xuất" }).click();
+  await signedOut();
+
+  // Deleted while the form is open: saving signs out with the same message.
+  const saving = await signedInAccount(db, baseURL!, { withProfile: false });
+  await context.addCookies(saving.cookies);
+  await page.goto("/welcome");
+  await page.getByLabel("Tên hiển thị").fill("Bạn Bị Xoá");
+  await page.getByRole("checkbox").check();
+  await deleted(saving.id);
+  await page.getByRole("button", { name: "Bắt đầu" }).click();
+  await signedOut();
+});
+
 test("a student edits a work on show: it stays as it was until an admin accepts the edit", async ({
   page,
   context,
