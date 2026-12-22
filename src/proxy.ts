@@ -39,7 +39,12 @@ import { supabaseConfig } from "@/lib/supabase/server";
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   if (pathname === "/admin" || pathname.startsWith("/admin/")) return adminOnly(request);
-  const page = await pageFor(pathname);
+  const page = await pageFor(pathname).catch((error: unknown): Page => {
+    // The database did not answer. Left to the page: a cached one still opens, and any other shows the site's error
+    // page (src/app/(site)/error.tsx). Thrown here, a scanned QR code would get a bare "Internal Server Error".
+    console.error(JSON.stringify({ proxy: "lookup_failed", error: error instanceof Error ? error.message : String(error) }));
+    return "ok";
+  });
   if (page === "not_found") return NextResponse.rewrite(new URL(NOT_FOUND, request.url));
   if (page !== "ok") {
     // Same search (an RSC request's own parameter included): only the route changes, the visitor's URL stays.

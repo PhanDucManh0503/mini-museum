@@ -1,0 +1,37 @@
+import { NextRequest } from "next/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const lookups = vi.hoisted(() => ({ artworkPageStatus: vi.fn(), tourStepExists: vi.fn(), getPublicProfile: vi.fn() }));
+vi.mock("@/lib/artworks/repository", () => lookups);
+vi.mock("@/lib/profile/public", () => lookups);
+vi.mock("@/lib/supabase/server", () => ({ supabaseConfig: () => null }));
+
+import { proxy } from "./proxy";
+
+const open = (path: string) => proxy(new NextRequest(`https://museum.test${path}`));
+const rewrittenTo = (response: Response) => {
+  const to = response.headers.get("x-middleware-rewrite");
+  return to && new URL(to).pathname;
+};
+
+describe("opening a work's link (a printed QR code)", () => {
+  beforeEach(() => vi.resetAllMocks());
+  afterEach(() => vi.restoreAllMocks());
+
+  it("shows the page, a 404 or the notice, by the work's status", async () => {
+    lookups.artworkPageStatus.mockResolvedValueOnce("approved").mockResolvedValueOnce(null).mockResolvedValueOnce("hidden");
+    expect(rewrittenTo(await open("/artworks/abc123"))).toBeNull();
+    expect(rewrittenTo(await open("/artworks/zzz999"))).toBe("/khong-tim-thay");
+    expect(rewrittenTo(await open("/artworks/abc123"))).toBe("/khong-trung-bay/hidden");
+  });
+
+  it("leaves the page to open from its cache when the database does not answer (P1.15)", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const down = new Error("fetch failed");
+    for (const lookup of Object.values(lookups)) lookup.mockRejectedValue(down);
+    for (const path of ["/artworks/abc123", "/tour/1", "/artists/abc123"]) {
+      expect(rewrittenTo(await open(path)), path).toBeNull();
+    }
+    expect(log).toHaveBeenCalledTimes(3);
+  });
+});

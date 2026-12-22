@@ -19,14 +19,14 @@ kiểm tra vẫn không lộ dữ liệu. `npm run test:db` nạp `supabase/test
 thật. Thêm bảng, hàm hay quyền mới trong `schema.sql` thì thêm kiểm tra vào `rls.sql`: cả phía được phép lẫn bị chặn.
 
 **Luồng cần đăng nhập** (P2.10, P3.10, DB.6, 3D.13): luồng có `"needsSupabase": true` trong `flows.json` (`posting`,
-`reviewing`, `imported`, `group-tour`, `sections`, `mediums`, `admin-session`, `rules-update`, `settings`) chỉ chạy khi có `E2E_SUPABASE`. Job "Posting and reviewing with Supabase" của CI
+`reviewing`, `imported`, `similar`, `group-tour`, `sections`, `mediums`, `admin-session`, `rules-update`, `settings`) chỉ chạy khi có `E2E_SUPABASE`. Job "Posting and reviewing with Supabase" của CI
 dựng Supabase tạm có Realtime (`supabase start`, cấu hình `supabase/config.toml`), nạp `schema.sql`, chép 37 tranh vào
 bằng `npm run import:supabase` (chạy hai lần: lần hai phải không chép gì), build với khóa của nó rồi chạy các luồng này;
 test tạo tài khoản học sinh và admin bằng khóa bí mật (`e2e/supabase.ts`) và đăng nhập bằng mật khẩu thay cho Google.
 Trên máy cần Docker và Supabase CLI; không có thì `npm run test:e2e` bỏ qua chúng. Chạy trên máy giống CI:
 `supabase start` như trong `ci.yml`, nạp `schema.sql`, đặt ba biến Supabase theo `supabase status -o env` (`API_URL`,
 `ANON_KEY`, `SERVICE_ROLE_KEY`), `npm run import:supabase`, `npm run build`, rồi
-`CI=1 E2E_SUPABASE=1 npx playwright test posting reviewing imported group-tour sections mediums admin-session rules-update`, rồi riêng
+`CI=1 E2E_SUPABASE=1 npx playwright test posting reviewing imported similar group-tour sections mediums admin-session rules-update`, rồi riêng
 `... npx playwright test settings` (luồng này tạm đóng nhận tranh, chạy cùng lúc thì luồng đăng tranh hỏng). Chỉ chạy
 riêng các luồng này: với
 Supabase, ảnh tranh nằm ở Supabase trên máy (`127.0.0.1`) mà `next/image` không tải, nên luồng khác thấy lỗi 400 trong

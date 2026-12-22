@@ -335,6 +335,16 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     `apple-icon.png`), ảnh xem trước khi chia sẻ (`npm run images -- --force`, ảnh của tranh học sinh đăng:
     `src/lib/admin/pictures/images.ts`), sảnh và khung tranh phòng 3D, bản đồ nhỏ, chữ trên canvas. Màu đánh giá ở
     trang quản trị và màu riêng từng phòng 3D giữ nguyên.
+- [x] **P1.15** · _nhantrnh_ · **Trang báo lỗi và header bảo mật.**
+  - Đã làm (22/12/2026): trang hỏng thì báo lỗi song ngữ, có "Thử lại", trong khung của khu đang xem
+    (`(site)/error.tsx`, `admin/error.tsx`; cả khung cũng hỏng thì `global-error.tsx`). Cơ sở dữ liệu không trả lời thì
+    `src/proxy.ts` để trang tự mở: tranh đã cache vẫn xem được từ mã QR, trước đây ra lỗi 500 thô.
+  - Trang trong `(site)` tự gọi `notFound()` dùng `(site)/not-found.tsx`, không còn hai lần header.
+  - Header ở `next.config.ts`: không trang nào khác nhúng được trang này vào khung, `nosniff`, `Referrer-Policy`,
+    micro chỉ cho chính trang (thu âm 3D.7). Chưa giới hạn script (CSP `script-src`): cần nonce mỗi lần tải, không đi
+    cùng trang đã cache.
+  - Test: `page-error.spec.ts`, `src/proxy.test.ts`. Đã thử trên bản build với Supabase bị tắt giữa chừng.
+
 ---
 
 ## Cơ sở dữ liệu (làm trước giai đoạn 2)
@@ -416,6 +426,7 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - File trong Storage: đã sao lưu mỗi đêm (M13, 17/12/2026).
   - Lỗi ở lần chạy 22/12/2026 (artifact dữ liệu gần nhất: 20/12): bước kiểm dùng `grep -q`, thoát ngay khi thấy bảng
     `artworks`, làm `gzip` vỡ ống khi phần còn lại của bản dump đủ lớn. Đã sửa (22/12/2026): `grep` đọc hết.
+  - Chạy theo lịch mà lỗi thì workflow tự mở issue "Sao lưu hằng đêm bị lỗi", hoặc thêm vào issue đang mở (22/12/2026).
   - Còn: thử khôi phục cả dữ liệu lẫn file vào project trống (M6).
 - [ ] **DB.8. Không để project ngủ:** gói miễn phí tự tạm dừng sau 7 ngày không ai truy cập, làm mã QR đã in không mở
   được. Nâng gói Pro trong thời gian triển lãm hoặc đặt lịch gọi định kỳ.
@@ -953,7 +964,8 @@ mỗi việc đều thử trên tranh thật trước khi chốt.
     công khai (`publicPagesChanged`, tối đa 20 tranh một lần), bù mỗi ngày qua `/api/keep-alive` và bằng
     `npm run embed:missing`; ảnh hay chữ đổi thì tạo lại (`source_hash`). Trang tranh hiện "Tranh tương tự" (4 tranh,
     mọi khu), chưa có embedding thì vẫn "Cùng khu". Quy định thêm dòng gửi tranh đã duyệt cho AI (`2026-12-21-draft-7`).
-    Chỉ chạy khi có `GEMINI_API_KEY`; CI không có khoá nên chỉ unit test và `rls.sql`.
+    Chỉ chạy khi có `GEMINI_API_KEY`; CI không có khoá nên test bằng unit test,
+    `rls.sql` và e2e `similar` với embedding giả.
   - Kiểm bản thật (22/12/2026): mới 6/49 tranh có embedding. Gọi thử bằng khoá trên máy Nhân, Google từ chối 14/20 lần
     với lỗi 403 "Access requires an eligible paid billing account in a supported region" (M16). Đã sửa cùng ngày: bị
     từ chối cả tài khoản (401, 403, 429) thì dừng và ghi lỗi, không gọi tiếp từng tranh; quá 20 tranh thì bắt đầu ở

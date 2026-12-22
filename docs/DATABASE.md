@@ -33,6 +33,8 @@ workflow.
 - Cần 2 secret của repo: `SUPABASE_DB_URL` (như mục trên) và `BACKUP_PASSPHRASE` (chuỗi ngẫu nhiên dài, vd.
   `openssl rand -base64 32`). Mất mật khẩu này thì không mở được bản nào: cất thêm một bản ngoài GitHub. Thiếu một trong
   hai thì workflow bỏ qua.
+- Chạy theo lịch mà một job lỗi thì workflow mở issue "Sao lưu hằng đêm bị lỗi" (hoặc thêm vào issue đang mở). Sửa xong,
+  chạy tay cho xanh rồi đóng issue.
 
 Khôi phục vào một project trống: chạy `schema.sql` trước, rồi
 
