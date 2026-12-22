@@ -57,8 +57,10 @@ jobs:
             pg_dump "$SUPABASE_DB_URL" --data-only --no-owner --no-privileges \
             --table='public.*' --table=auth.users --table=auth.identities \
             | gzip -9 > backup.sql.gz
-          # A dump without the works table means the wrong database or a broken dump: fail so the run shows red.
-          gzip -dc backup.sql.gz | grep -q '^COPY public.artworks '
+          # A dump without the works table means the wrong database or a broken dump: fail so the run shows red. Not
+          # `grep -q`: it stops at the match, so gzip dies of a broken pipe once the rest of the dump outgrows the
+          # pipe, and pipefail turns a good backup into a failed run.
+          gzip -dc backup.sql.gz | grep '^COPY public.artworks ' > /dev/null
           gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 \
             -o backup.sql.gz.gpg backup.sql.gz <<< "$BACKUP_PASSPHRASE"
           rm backup.sql.gz

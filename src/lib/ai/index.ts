@@ -200,7 +200,10 @@ async function embedStale(limit: number): Promise<number> {
     gemini ??= new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
     const client = gemini;
     const result = await syncEmbeddings({ supabase, embed: (input) => embedWithGemini(client, input), limit });
-    if (result.embedded || result.failed) {
+    if (result.refused) {
+      // Not something a later run fixes by itself: someone has to look at the Google account.
+      console.error(JSON.stringify({ ai: "embeddings", provider: "gemini", ...result }));
+    } else if (result.embedded || result.failed) {
       console.info(JSON.stringify({ ai: "embeddings", provider: "gemini", ...result }));
     }
     return result.embedded;

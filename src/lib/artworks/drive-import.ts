@@ -233,8 +233,10 @@ export async function saveImportedWork(db: Db, work: NewWork, source: Uint8Array
 }
 
 /**
- * Turns a work imported from Drive by `degrees` (a photo taken sideways): its original is replaced, and if it is on
- * show its public pictures are made again as the next version. Not for students' works, nor for works with
+ * Turns a work imported from Drive by `degrees` (a photo taken sideways): the turned original is a new file, and if the
+ * work is on show its public pictures are made again as the next version. The row is pointed at all of them in one
+ * update at the end, and only then is the old original removed: a failure before that changes nothing, so running it
+ * again never turns the picture twice. Not for students' works, nor for works with
  * drawing-process photos, which are aligned onto the picture as it is.
  */
 export async function rotateImportedWork(db: Db, code: string, degrees: 90 | 180 | 270): Promise<{ version: number }> {
@@ -253,7 +255,8 @@ export async function rotateImportedWork(db: Db, code: string, degrees: 90 | 180
   const { data: file, error: downloadError } = await db.storage.from(ORIGINALS).download(work.original_path);
   if (downloadError || !file) throw new Error(`download ${work.original_path}: ${downloadError?.message ?? "no file"}`);
   const original = await uprightOriginal(new Uint8Array(await file.arrayBuffer()), degrees);
-  await upload(db, ORIGINALS, work.original_path, original, "image/jpeg");
+  const originalPath = turnedPath(work.original_path);
+  await upload(db, ORIGINALS, originalPath, original, "image/jpeg");
 
   const { width = 0, height = 0 } = await sharp(original).metadata();
   // A hidden work gets new public pictures from this original when it is shown again (src/lib/admin/pictures).
@@ -261,10 +264,18 @@ export async function rotateImportedWork(db: Db, code: string, degrees: 90 | 180
     work.status === "approved" ? await newVersion(db, code, work.image_version + 1, original) : {};
   const { error: saveError } = await db
     .from("artworks")
-    .update({ image_width: width, image_height: height, ...update })
+    .update({ original_path: originalPath, image_width: width, image_height: height, ...update })
     .eq("id", work.id);
   if (saveError) throw new Error(`update ${code}: ${saveError.message}`);
+  const { error: removeError } = await db.storage.from(ORIGINALS).remove([work.original_path]);
+  if (removeError) console.warn(`  ${code}: old original not removed (${removeError.message})`);
   return { version: (update.image_version as number | undefined) ?? work.image_version };
+}
+
+/** Where the original goes once turned, in the same folder: original.jpg → original-r1.jpg → original-r2.jpg. */
+function turnedPath(path: string): string {
+  const turns = Number(/-r(\d+)\.jpg$/.exec(path)?.[1] ?? 0);
+  return `${path.slice(0, path.lastIndexOf("/"))}/original-r${turns + 1}.jpg`;
 }
 
 async function newVersion(db: Db, code: string, version: number, original: Buffer) {
