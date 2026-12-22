@@ -81,12 +81,20 @@ Soạn 15/12/2026, theo thứ tự nên làm. Mạnh giữ tài khoản Supabase
   đóng báo cáo).
 - [ ] **M5. Thử tour nhóm (3D.13):** tài khoản giáo viên bấm "Dẫn nhóm" trong phòng 3D, một điện thoại khác (không đăng
   nhập) nhập mã rồi đi theo; tài khoản học sinh thì không thấy nút "Dẫn nhóm".
-- [ ] **M6. Khôi phục sao lưu (DB.7):** tải artifact mới nhất của workflow "Database backup", giải mã bằng
+- [x] **M6. Khôi phục sao lưu (DB.7):** tải artifact mới nhất của workflow "Database backup", giải mã bằng
   `BACKUP_PASSPHRASE`, khôi phục vào một Postgres tạm hoặc project Supabase trống theo [cách
   khôi phục](DATABASE.md#sao-lưu-db7), đếm số dòng bảng `artworks` (khoảng 37 cộng tranh thử). Cất passphrase ở một
   chỗ ngoài GitHub.
   - Cả file trong Storage (M13): tải artifact `supabase-storage-<ngày>`, giải mã, `npm run restore:storage -- <thư
     mục> --yes` vào cùng project trống, mở vài trang tranh xem ảnh hiện.
+  - Xong (23/12/2026): bản sao lưu chạy tay lúc 00:14 ngày 23/12, khôi phục vào project trống `restore-test`
+    (Singapore): `schema.sql` rồi `backup.sql` bằng `psql` 17 theo DATABASE.md, không có lỗi. Đếm lại khớp project
+    thật: `artworks` 55, `profiles` 15, `auth.users` 15, `audit_log` 94, `themes` 4, `mediums` 5. File:
+    `restore:storage` chép 224 file (`artworks` 145, `originals` 79), không file nào lỗi; `storage.objects` đếm lại
+    đúng 145 và 79. Đã xoá project thử và thư mục giải mã.
+  - Passphrase cũ không còn ai giữ, nên đặt lại `BACKUP_PASSPHRASE` (23/12/2026) rồi chạy tay workflow. Artifact
+    trước ngày đó mã hoá bằng passphrase cũ, không mở được nữa (chúng hết hạn dần trong 90 ngày). Mạnh giữ passphrase
+    mới ngoài GitHub.
 - [x] **M7. Lịch cron (DB.8, DB.9):** Vercel → Settings → Cron Jobs: `/api/keep-alive` và `/api/clean-drafts` có lần
   chạy thành công (200, không phải 401). 401 nghĩa là chưa đặt `CRON_SECRET` trên Vercel.
   - Đã xong (12/2026): Vercel Logs có lần chạy theo lịch của cả hai đường dẫn trả 200. Mở đường dẫn bằng trình duyệt
@@ -416,7 +424,7 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Cùng QV.4 (14/12/2026): lệnh chép mang theo ảnh quá trình vẽ của tranh trong catalog (`n6c2go`, 3 ảnh) như khi duyệt:
     `originals/catalog/{code}/process-k.jpg`, `artworks/{code}/v1/process-k.webp`, `process_steps`; bước kiểm cuối báo
     lỗi nếu số bước không khớp.
-- [ ] **DB.7** · _nhantrnh_ · **Sao lưu:** bật sao lưu tự động hoặc lịch xuất dữ liệu định kỳ; thử khôi phục một lần.
+- [x] **DB.7** · _nhantrnh_ · **Sao lưu:** bật sao lưu tự động hoặc lịch xuất dữ liệu định kỳ; thử khôi phục một lần.
   - Đã làm (15/12/2026): gói Free không có bản sao lưu tải về, nên dùng workflow `.github/workflows/backup.yml`: 2 giờ
     sáng mỗi ngày `pg_dump` dữ liệu (`public`, `auth.users`, `auth.identities`), mã hoá gpg (repo công khai), lưu
     artifact 90 ngày ([cách khôi phục](DATABASE.md#sao-lưu-db7)). Đã thử cả vòng trên Postgres tạm.
@@ -425,7 +433,7 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Lỗi ở lần chạy 22/12/2026 (artifact dữ liệu gần nhất: 20/12): bước kiểm dùng `grep -q`, thoát ngay khi thấy bảng
     `artworks`, làm `gzip` vỡ ống khi phần còn lại của bản dump đủ lớn. Đã sửa (22/12/2026): `grep` đọc hết.
   - Chạy theo lịch mà lỗi thì workflow tự mở issue "Sao lưu hằng đêm bị lỗi", hoặc thêm vào issue đang mở (22/12/2026).
-  - Còn: thử khôi phục cả dữ liệu lẫn file vào project trống (M6).
+  - Đã thử khôi phục cả dữ liệu lẫn file vào project trống (M6, 23/12/2026): số dòng và số file khớp project thật.
 - [ ] **DB.8. Không để project ngủ:** gói miễn phí tự tạm dừng sau 7 ngày không ai truy cập, làm mã QR đã in không mở
   được. Nâng gói Pro trong thời gian triển lãm hoặc đặt lịch gọi định kỳ.
   - Đã có (13/12/2026): `vercel.json` đặt lịch Vercel gọi `/api/keep-alive` mỗi ngày (một truy vấn nhỏ
