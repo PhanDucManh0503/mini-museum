@@ -20,4 +20,12 @@ describe("safeNext", () => {
       expect(safeNext(next)).toBe("/account");
     }
   });
+
+  it("refuses paths that become another site's address once resolved, and keeps ordinary ones with dots", () => {
+    for (const next of ["/.//evil.com", "/x/..//evil.com", "/./\\evil.com", "/%2e//evil.com", "/a/b/../..//evil.com"]) {
+      expect(safeNext(next), next).toBe("/account");
+    }
+    expect(safeNext("/tour/../gallery")).toBe("/gallery");
+    expect(safeNext("/gallery//x")).toBe("/gallery//x");
+  });
 });

@@ -44,14 +44,14 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
   quyền giáo viên và dashboard (M14); trang quy định nói về bản sao lưu (19/12/2026).
 - **Việc của Mạnh:** [danh sách bên dưới](#việc-của-mạnh): thử các luồng cần đăng nhập (M3–M5), khôi phục sao lưu cả
   dữ liệu lẫn file (M6), link và QR thật (M8), điện thoại thật (M9), chi phí (M11), kịch bản thử và phiếu góp ý cho
-  lớp thử nghiệm (M15), tài khoản Gemini đang bị từ chối embedding (M16, làm trước). M1, M2, M7, M12, M13, M14 đã xong.
+  lớp thử nghiệm (M15). M1, M2, M7, M12, M13, M14 đã xong.
 - **Cần giáo viên, nhà trường:** tên người vẽ và giấy đồng ý của phụ huynh (D3, D5); ai duyệt thuyết minh lịch sử (D4,
   rồi P1.3); duyệt tour (P1.2) và bản quy định (P2.2); Gmail giữ vai trò `super_admin` và email liên hệ
   (`CONTACT_EMAIL`, P2.2).
 - **Thử bằng tay:** dán link vào Zalo, Facebook (P1.4); in nhãn A4 và quét QR (P1.5); điện thoại thật cho trang web,
   phòng 3D, căn ảnh, thu âm (P1.10, 3D.2, QV.7); tham quan và tour nhóm với cả lớp cùng lúc (3D.12, 3D.13).
 - **Việc code còn mở:** đổi ảnh quá trình vẽ và bản thu âm của tranh đang trưng bày (QV.3, 3D.7; nên chờ lớp thử
-  nghiệm xem có cần không); tìm theo ý nghĩa ở `/gallery` (P4.8 phần 2, chờ M16).
+  nghiệm xem có cần không); tìm theo ý nghĩa ở `/gallery` (P4.8 phần 2) tạm dừng vì bỏ M16.
 - **Sau đó:** thử nghiệm với một lớp (P5).
 
 ### Việc của Mạnh
@@ -151,12 +151,10 @@ Soạn 15/12/2026, theo thứ tự nên làm. Mạnh giữ tài khoản Supabase
     xem triển lãm, quét QR, đi tour nhóm), mỗi bước ghi "xong khi".
   - Phiếu góp ý Google Form ngắn (dưới 10 câu): dễ dùng không, bước nào khó, lỗi gặp phải. Không hỏi tên thật, lớp,
     trường của học sinh.
-- [ ] **M16. Tài khoản Gemini (P4.8):** Google từ chối phần lớn lời gọi `gemini-embedding-2` (403, "Access requires an
-  eligible paid billing account in a supported region"). Mở Google AI Studio, xem project của `GEMINI_API_KEY` đã bật
-  thanh toán chưa; muốn dùng thì bật (khoảng 0,00012 USD mỗi tranh) và đặt hạn mức chi tiêu. Xong thì chạy
-  `npm run embed:missing`. Đổi sang gói trả phí thì đọc lại điều khoản dữ liệu của Google và sửa dòng "Google có thể
-  dùng ảnh và chữ này" trong quy định nếu không còn đúng. Không bật thì "Tranh tương tự" giữ "Cùng khu" cho các tranh
-  chưa có embedding.
+- [ ] ~~**M16. Tài khoản Gemini (P4.8)**~~: bỏ qua (Nhân, 22/12/2026), Mạnh không cần làm. Google từ chối phần lớn lời gọi
+  `gemini-embedding-2` (403) khi tài khoản chưa bật thanh toán. Tranh chưa có embedding giữ "Cùng khu". Muốn làm lại:
+  bật thanh toán, đặt hạn mức chi tiêu, chạy `npm run embed:missing`, rồi xem lại dòng "Google có thể dùng ảnh và chữ
+  này" trong quy định.
 
 ---
 
@@ -971,7 +969,7 @@ mỗi việc đều thử trên tranh thật trước khi chốt.
     từ chối cả tài khoản (401, 403, 429) thì dừng và ghi lỗi, không gọi tiếp từng tranh; quá 20 tranh thì bắt đầu ở
     chỗ ngẫu nhiên, để tranh lỗi mãi không chặn tranh khác; tranh của học sinh chưa đồng ý bản quy định hiện tại thì
     chưa gửi (`withheld` trong log).
-  - Còn: chạy `npm run embed:missing` trên project thật sau khi xong M16; phần 2, tìm theo ý nghĩa ở `/gallery`
+  - Tạm dừng (bỏ M16): `npm run embed:missing` trên project thật; phần 2, tìm theo ý nghĩa ở `/gallery`
     (câu tìm gửi cho Gemini, không lưu; chọn ngưỡng bằng một bộ câu thử).
 
 ---

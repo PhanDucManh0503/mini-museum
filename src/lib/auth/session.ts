@@ -106,8 +106,9 @@ export async function requireStudentCorner(returnTo: string, { changes = false }
 export function safeNext(next: unknown, fallback = "/account"): string {
   if (typeof next !== "string" || !next.startsWith("/")) return fallback;
   // Parse it as the browser will: it drops tabs and newlines and reads "\" as "/", so "/\t/evil.com" and
-  // "/\evil.com" both mean "//evil.com". Only a result still on this site is kept, rebuilt from its parts.
+  // "/\evil.com" both mean "//evil.com". Only a result still on this site is kept, rebuilt from its parts. Resolving
+  // "." and ".." can leave a path that itself starts with "//", which would be read as another site again.
   const base = "http://same.site";
   const url = new URL(next, base);
-  return url.origin === base ? url.pathname + url.search + url.hash : fallback;
+  return url.origin === base && !url.pathname.startsWith("//") ? url.pathname + url.search + url.hash : fallback;
 }
