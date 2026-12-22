@@ -1,12 +1,14 @@
-import { isAdmin } from "@/lib/auth/roles";
-import { RULES_VERSION } from "@/lib/auth/rules";
 import type { Profile } from "@/lib/auth/session";
+import { isAdmin } from "./roles.ts";
+import { RULES_VERSION } from "./rules.ts";
 
 /**
  * Asking again when the rules change (P2.2): the rules page promises that anyone who accepted earlier rules accepts
  * the new ones before the site stores or shows more of them. Until then they may still look at their corner and
  * delete or take down their works, but not post, edit or change their profile. Admins are not asked: the rules are
  * written for students.
+ *
+ * Relative imports: `npm run embed:missing` reaches this file with plain Node (src/lib/artworks/embeddings.ts).
  */
 export function needsRulesConsent(profile: Pick<Profile, "role" | "status" | "rulesVersion"> | null): boolean {
   return profile !== null && !isAdmin(profile) && profile.rulesVersion !== RULES_VERSION;

@@ -6,8 +6,9 @@
  *   npm run embed:missing
  *
  * Needs NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SECRET_KEY and GEMINI_API_KEY (from .env.local, or the environment), and
- * schema.sql run on the project. Sends each work's 1024 px picture and its words (no artist) to Gemini. Pages show the
- * new neighbours once their cache expires (within hours) or after the next change an admin makes.
+ * schema.sql run on the project. Sends each work's 1024 px picture and its words (no artist) to Gemini, except works
+ * whose owner has not accepted the current rules. Stops when Gemini refuses the account (key, billing, quota). Pages
+ * show the new neighbours once their cache expires (within hours) or after the next change an admin makes.
  */
 import { GoogleGenAI } from "@google/genai";
 import { createClient } from "@supabase/supabase-js";
@@ -31,4 +32,10 @@ const result = await syncEmbeddings({
 });
 const cost = result.costUsd.toFixed(4);
 console.log(`Embedded ${result.embedded} work(s), ${result.failed} failed; ${cost} USD at the paid price.`);
+if (result.withheld > 0) {
+  console.log(`${result.withheld} not sent: their owners have not accepted the current rules yet.`);
+}
+if (result.refused) {
+  console.error(`Stopped, ${result.left} not tried: Gemini refused this account. ${result.refused}`);
+}
 if (result.failed > 0) process.exit(1);

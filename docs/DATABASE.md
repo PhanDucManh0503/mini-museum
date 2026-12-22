@@ -220,6 +220,7 @@ Học sinh sửa tranh `approved` thì bản sửa chờ admin, tranh đang hi�
 
 - `artwork_embeddings (code, model, source_hash, embedding, embedded_at)`: mỗi tranh đang trưng bày một vector 768
   chiều (`extensions.vector`, pgvector), làm từ ảnh và chữ của tranh (`src/lib/artworks/embeddings.ts`).
+  Tranh của học sinh chỉ gửi cho AI khi chủ tranh đã đồng ý bản quy định hiện tại (`consentedCodes`).
   `source_hash` là dấu của model, ảnh và chữ: khác thì tạo lại. Xoá tranh thì xoá theo. Chỉ máy chủ (khoá bí mật) đọc
   ghi; khách, học sinh, admin đều không đọc thẳng.
 - `similar_artworks(work_code, how_many)`: tranh đang trưng bày gần nhất (cosine) với một tranh đang trưng bày, cùng

@@ -117,7 +117,7 @@ describe("choosing what to import", () => {
 type Call = { op: string; table?: string; bucket?: string; path?: string; row?: Record<string, unknown> };
 
 /** A fake Supabase recording what is written; `fail` makes one step return an error. */
-function fakeDb(options: { fail?: "insert" | "audit"; work?: Record<string, unknown>; original?: Buffer } = {}) {
+function fakeDb(options: { fail?: "insert" | "audit" | "display"; work?: Record<string, unknown>; original?: Buffer } = {}) {
   const calls: Call[] = [];
   const uploads = new Map<string, Buffer>();
   const error = (message: string) => ({ message });
@@ -125,9 +125,14 @@ function fakeDb(options: { fail?: "insert" | "audit"; work?: Record<string, unkn
     storage: {
       from: (bucket: string) => ({
         upload: async (path: string, body: Buffer) => {
+          if (options.fail === "display" && path.endsWith("display.webp")) return { data: null, error: error("nope") };
           calls.push({ op: "upload", bucket, path });
           uploads.set(`${bucket}/${path}`, body);
           return { data: {}, error: null };
+        },
+        remove: async (paths: string[]) => {
+          calls.push({ op: "remove", bucket, path: paths.join() });
+          return { data: [], error: null };
         },
         download: async () => ({ data: new Blob([new Uint8Array(options.original ?? Buffer.alloc(0))]), error: null }),
       }),
@@ -236,14 +241,15 @@ describe("turning an imported work", () => {
     expect(await rotateImportedWork(db, "abc123", 90)).toEqual({ version: 2 });
 
     expect(calls.filter((c) => c.op === "upload").map((c) => `${c.bucket}/${c.path}`)).toEqual([
-      "originals/catalog/abc123/original.jpg",
+      "originals/catalog/abc123/original-r1.jpg",
       "artworks/abc123/v2/display.webp",
       "artworks/abc123/v2/texture.webp",
       "artworks/abc123/v2/share.jpg",
     ]);
-    const original = await sharp(uploads.get("originals/catalog/abc123/original.jpg")).metadata();
+    const original = await sharp(uploads.get("originals/catalog/abc123/original-r1.jpg")).metadata();
     expect([original.width, original.height]).toEqual([20, 40]);
-    expect(calls.at(-1)?.row).toEqual({
+    expect(calls.at(-2)?.row).toEqual({
+      original_path: "catalog/abc123/original-r1.jpg",
       image_version: 2,
       image_width: 20,
       image_height: 40,
@@ -251,13 +257,36 @@ describe("turning an imported work", () => {
       texture_path: "abc123/v2/texture.webp",
       share_path: "abc123/v2/share.jpg",
     });
+    // Only once the row points at the turned one.
+    expect(calls.at(-1)).toEqual({ op: "remove", bucket: "originals", path: "catalog/abc123/original.jpg" });
+  });
+
+  it("leaves the work and its original alone when it fails half-way, so a retry turns it once", async () => {
+    const { db, calls } = fakeDb({ fail: "display", work: imported, original: await upright() });
+    await expect(rotateImportedWork(db, "abc123", 90)).rejects.toThrow("display.webp: nope");
+    expect(calls.map((c) => `${c.op} ${c.path}`)).toEqual(["upload catalog/abc123/original-r1.jpg"]);
+  });
+
+  it("gives every turn a new file, also for an original kept as WebP", async () => {
+    for (const [from, to] of [
+      ["catalog/abc123/original-r1.jpg", "catalog/abc123/original-r2.jpg"],
+      ["catalog/abc123/original.webp", "catalog/abc123/original-r1.jpg"],
+    ]) {
+      const { db, calls } = fakeDb({ work: { ...imported, original_path: from }, original: await upright() });
+      await rotateImportedWork(db, "abc123", 90);
+      expect([calls[0].path, calls.at(-1)?.path]).toEqual([to, from]);
+    }
   });
 
   it("only turns the original of a hidden work, which gets new pictures when shown again", async () => {
     const { db, calls } = fakeDb({ work: { ...imported, status: "hidden" }, original: await upright() });
     expect(await rotateImportedWork(db, "abc123", 180)).toEqual({ version: 1 });
     expect(calls.filter((c) => c.op === "upload")).toHaveLength(1);
-    expect(calls.at(-1)?.row).toEqual({ image_width: 40, image_height: 20 });
+    expect(calls.at(-2)?.row).toEqual({
+      original_path: "catalog/abc123/original-r1.jpg",
+      image_width: 40,
+      image_height: 20,
+    });
   });
 
   it("refuses students' works, works with process photos and unknown codes", async () => {
