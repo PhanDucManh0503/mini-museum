@@ -22,9 +22,10 @@ Trình duyệt ──► src/app/ (trang, Server Action, route handler)
 - **Hai khung giao diện:** trang cho người xem và học sinh nằm trong nhóm `src/app/(site)/` (thư mục trong ngoặc không
   thành đường dẫn), dùng chung header, footer của triển lãm (`(site)/layout.tsx`); trang của học sinh (`/account`) có
   thêm thanh "Góc của em". Khu quản trị `src/app/admin/` có khung riêng: thanh bên tối màu, không có header triển lãm
-  (`admin/layout.tsx`). Trang 404 (`src/app/not-found.tsx`) nằm ngoài hai nhóm nên tự mang header, footer. Trang mới
-  cho người xem hay học sinh thì đặt trong `(site)/`; trang quản trị mới thì đặt trong `admin/` và thêm một dòng vào
-  menu `admin/admin-sidebar.tsx`.
+  (`admin/layout.tsx`). Trang 404 (`src/app/not-found.tsx`) nằm ngoài hai nhóm nên tự mang header, footer; trang trong
+  `(site)` tự gọi `notFound()` thì dùng `(site)/not-found.tsx`. Trang hỏng: `error.tsx` của từng nhóm (P1.15). Trang
+  mới cho người xem hay học sinh thì đặt trong `(site)/`; trang quản trị mới thì đặt trong `admin/` và thêm một dòng
+  vào menu `admin/admin-sidebar.tsx`.
 - **Quyền vào `/admin`:** `src/proxy.ts` chặn trước khi vẽ (chưa đăng nhập thì sang `/login`, không phải admin thì 404
   thật), trang kiểm lại bằng `requireAdmin`, cơ sở dữ liệu kiểm lần ba. Phiên admin hết hạn sau 2 giờ không dùng hoặc
   8 giờ từ lúc đăng nhập (`src/lib/auth/admin-session.ts`): proxy đăng xuất và chuyển sang `/login?error=expired`;

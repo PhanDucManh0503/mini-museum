@@ -20,6 +20,15 @@ export function useT(): (vi: string, en: string) => string {
   return useCallback((vi: string, en: string) => (lang === "en" ? en : vi), [lang]);
 }
 
+/** Shows the page in the language chosen before, for a page on which LANG_SCRIPT (the root layout's) did not run. */
+export function restoreLang(): void {
+  try {
+    document.documentElement.lang = parseLang(localStorage.getItem(LANG_STORAGE_KEY));
+  } catch {
+    // Storage blocked: Vietnamese, as anywhere else.
+  }
+}
+
 export function setLang(lang: Lang) {
   document.documentElement.lang = lang;
   try {
