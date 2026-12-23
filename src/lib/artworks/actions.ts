@@ -87,28 +87,32 @@ export async function startSubmission(fields: Record<string, string>): Promise<S
       ...allProcessPaths(profile.id, artworkId),
       ...allVoicePaths(profile.id, artworkId),
     ];
-    await admin.storage.from(BUCKET).remove(leftovers);
+    // They must go: the links below cannot write over a file that is there.
+    const { error: clearError } = await admin.storage.from(BUCKET).remove(leftovers);
+    if (clearError) return failed("start: clear the draft's files", clearError);
   } else {
     const created = await insertWithNewCode(admin, { ...details, owner_id: profile.id });
     if ("error" in created) return created;
     artworkId = created.id;
   }
 
-  // upsert: a retry after a failed upload may write the same path again. Supabase keeps the link valid for 2 hours.
+  // Each link writes its file once and never over it (no upsert), though Supabase keeps a link valid for 2 hours:
+  // once finishSubmission has checked the files, the student cannot put others in their place before or after a
+  // teacher looks at them. A retry starts again here, which clears the files and makes new links.
   const path = originalPath(profile.id, artworkId, imageType);
-  const { data, error } = await admin.storage.from(BUCKET).createSignedUploadUrl(path, { upsert: true });
+  const { data, error } = await admin.storage.from(BUCKET).createSignedUploadUrl(path);
   if (error || !data) return failed("start: signed upload link", error);
   const process: Upload[] = [];
   for (let step = 1; step <= steps.data; step++) {
     const stepPath = processPath(profile.id, artworkId, step);
-    const link = await admin.storage.from(BUCKET).createSignedUploadUrl(stepPath, { upsert: true });
+    const link = await admin.storage.from(BUCKET).createSignedUploadUrl(stepPath);
     if (link.error || !link.data) return failed("start: signed upload link for a process photo", link.error);
     process.push({ path: stepPath, token: link.data.token });
   }
   let voice: Upload | null = null;
   if (voiceType) {
     const recording = voicePath(profile.id, artworkId, voiceType.data);
-    const link = await admin.storage.from(BUCKET).createSignedUploadUrl(recording, { upsert: true });
+    const link = await admin.storage.from(BUCKET).createSignedUploadUrl(recording);
     if (link.error || !link.data) return failed("start: signed upload link for the recording", link.error);
     voice = { path: recording, token: link.data.token };
   }
@@ -200,6 +204,7 @@ export async function finishSubmission(
 
   await storeThumbnail(admin, path, bytes);
 
+  const now = new Date().toISOString();
   const { error: updateError } = await admin
     .from("artworks")
     .update({
@@ -208,7 +213,8 @@ export async function finishSubmission(
       image_height: check.height,
       process_steps: parsed.data.processSteps,
       audio_path: voice ? voice.path : null,
-      submitted_at: new Date().toISOString(),
+      submitted_at: now,
+      edited_at: now,
     })
     .eq("id", work.id)
     .is("original_path", null);

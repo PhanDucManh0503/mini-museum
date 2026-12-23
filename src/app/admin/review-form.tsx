@@ -9,9 +9,10 @@ import { useActionNotice } from "./action-notices";
 /**
  * The three decisions on one work of the queue (P3.3). The note goes to the student with "needs changes" or a refusal.
  * A decision takes the work off the queue, and this card with it, so the confirmation also goes to ActionNotices above
- * the queue (action-notices.tsx).
+ * the queue (action-notices.tsx). `seen` says which copy of the work this card shows: the server decides nothing on a
+ * work its student has changed since.
  */
-export function ReviewForm({ artworkId, title }: { artworkId: string; title: string }) {
+export function ReviewForm({ artworkId, seen, title }: { artworkId: string; seen: string; title: string }) {
   const notify = useActionNotice(artworkId);
   const [state, action, pending] = useActionState<ReviewState, FormData>(async (previous, form) => {
     const next = await reviewArtwork(previous, form);
@@ -37,6 +38,7 @@ export function ReviewForm({ artworkId, title }: { artworkId: string; title: str
   return (
     <form action={action} className="mt-4" aria-label={`Duyệt tranh ${title}`}>
       <input type="hidden" name="artworkId" value={artworkId} />
+      <input type="hidden" name="seen" value={seen} />
       <label htmlFor={noteId} className="text-sm font-semibold">
         Lời nhắn cho học sinh <span className="font-normal text-ink-soft">(cần khi yêu cầu sửa hoặc từ chối)</span>
       </label>

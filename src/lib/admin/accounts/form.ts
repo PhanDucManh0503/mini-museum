@@ -8,6 +8,22 @@ export const LOCK_NOTE_MAX = 200;
  * What an admin can do to an account on /admin/accounts (P3.5). The database checks again who may do what
  * (can_manage_account(), set_role() in supabase/schema.sql); this checks the form.
  */
+/**
+ * The name and bio waiting for review as the admin's page showed them (null: not asked for; bio "": remove it), sent
+ * back as JSON with the decision: admin_review_profile() decides nothing when the student has asked for others since.
+ */
+const seenProfileSchema = z
+  .string()
+  .transform((text, ctx) => {
+    try {
+      return JSON.parse(text) as unknown;
+    } catch {
+      ctx.addIssue({ code: "custom", message: "Tải lại trang rồi thử lại." });
+      return z.NEVER;
+    }
+  })
+  .pipe(z.object({ name: z.string().nullable(), bio: z.string().nullable() }));
+
 export const accountOpSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("confirm"), accountId: z.uuid() }),
   z.object({
@@ -21,8 +37,8 @@ export const accountOpSchema = z.discriminatedUnion("op", [
   }),
   z.object({ op: z.literal("unlock"), accountId: z.uuid() }),
   z.object({ op: z.literal("rename"), accountId: z.uuid(), name: displayNameSchema }),
-  z.object({ op: z.literal("accept_profile"), accountId: z.uuid() }),
-  z.object({ op: z.literal("reject_profile"), accountId: z.uuid() }),
+  z.object({ op: z.literal("accept_profile"), accountId: z.uuid(), seen: seenProfileSchema }),
+  z.object({ op: z.literal("reject_profile"), accountId: z.uuid(), seen: seenProfileSchema }),
   z.object({ op: z.literal("make_admin"), accountId: z.uuid() }),
   z.object({ op: z.literal("make_student"), accountId: z.uuid() }),
   // The second step of deleting: the admin types the account's display name.
@@ -34,7 +50,7 @@ export type AccountOpName = AccountOp["op"];
 /** Reads the form of one action. The first problem, in words for the admin, or the operation. */
 export function readAccountOp(form: FormData): { op: AccountOp } | { error: string } {
   const fields: Record<string, unknown> = {};
-  for (const key of ["op", "accountId", "note", "name", "confirmName"]) {
+  for (const key of ["op", "accountId", "note", "name", "confirmName", "seen"]) {
     const value = form.get(key);
     if (typeof value === "string") fields[key] = value;
   }
@@ -42,7 +58,7 @@ export function readAccountOp(form: FormData): { op: AccountOp } | { error: stri
   if (parsed.success) return { op: parsed.data };
   const issue = parsed.error.issues[0];
   // A bad op or id only comes from a stale or edited page; anything else is the admin's typing.
-  if (issue.path[0] === "op" || issue.path[0] === "accountId") return { error: "Tải lại trang rồi thử lại." };
+  if (["op", "accountId", "seen"].includes(String(issue.path[0]))) return { error: "Tải lại trang rồi thử lại." };
   return { error: issue.message };
 }
 

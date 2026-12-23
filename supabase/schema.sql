@@ -37,6 +37,9 @@ alter table public.profiles add column if not exists status_note text check (cha
 -- like any new account, until the super admin grants `admin` (set_role) or turns the request down; they cannot post
 -- works meanwhile. Set once at the welcome step and never by its owner afterwards.
 alter table public.profiles add column if not exists wants_admin boolean not null default false;
+-- The status a locked account had before: unlocking gives it back, so an account locked while still waiting for a
+-- teacher is not confirmed by being unlocked. Null when not locked (or locked before this column: it was active).
+alter table public.profiles add column if not exists locked_from text check (locked_from in ('pending', 'active'));
 
 -- P2.3: the public profile.
 -- public_code: 6 letters or digits in /artists/<code>, so a profile link never shows the account's id. Made here,
@@ -364,6 +367,10 @@ alter table public.artworks add column if not exists description_en text check (
 -- the public copies sit next to the display picture, in the same version folder: {code}/v{n}/process-{i}.webp.
 alter table public.artworks add column if not exists process_steps smallint not null default 0
   check (process_steps between 0 and 5);
+-- When the student last sent or changed the work (its words, picture, process photos or recording): set by the server
+-- on every such save. The review queue shows it to the admin, and review_artwork() refuses a decision made on an
+-- older copy, so nothing a teacher has not seen is approved.
+alter table public.artworks add column if not exists edited_at timestamptz not null default now();
 -- 3D.7: `audio_path` (above) is the student's own recording about the work, made in the browser while posting: in the
 -- originals bucket at {owner}/{artwork}/voice.{webm|m4a|ogg}, private until the work is shown; then a copy sits next to
 -- the display picture, {code}/v{n}/voice.{ext}. Commentaries admins set on /admin/narration still replace it.
@@ -474,7 +481,9 @@ create index if not exists audit_log_actor_at on public.audit_log (actor_id, at 
 -- The decision on a work waiting for review, with its log line, in one step. Only a work that is pending and has
 -- its picture can be reviewed, so a double click or two admins at once decide it only once. Approving also records
 -- the public pictures the server has just made from the original (docs/IMAGE-STORAGE.md, "Luồng: admin duyệt tranh").
--- Returns the work's code.
+-- `seen_edited_at` is the work's edited_at as the admin's page showed it: when the student has changed the work
+-- since (P0004), nothing is decided, and the admin looks again. Returns the work's code.
+drop function if exists public.review_artwork(uuid, text, text, int, text, text, text);
 create or replace function public.review_artwork(
   artwork_id uuid,
   decision text,
@@ -482,7 +491,8 @@ create or replace function public.review_artwork(
   version int default null,
   display_path text default null,
   texture_path text default null,
-  share_path text default null
+  share_path text default null,
+  seen_edited_at timestamptz default null
 ) returns text
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -511,8 +521,13 @@ begin
     approved_at = case when decision = 'approve' then now() else a.approved_at end,
     approved_by = case when decision = 'approve' then (select auth.uid()) else a.approved_by end
   where a.id = review_artwork.artwork_id and a.status = 'pending' and a.original_path is not null
+    and (seen_edited_at is null or a.edited_at = seen_edited_at)
   returning a.code into work_code;
   if work_code is null then
+    if exists (select 1 from public.artworks a
+      where a.id = review_artwork.artwork_id and a.status = 'pending' and a.original_path is not null) then
+      raise exception 'this work was changed after it was looked at' using errcode = 'P0004';
+    end if;
     raise exception 'this work is not waiting for review' using errcode = 'P0002';
   end if;
 
@@ -521,8 +536,8 @@ begin
   return work_code;
 end
 $$;
-revoke all on function public.review_artwork(uuid, text, text, int, text, text, text) from public;
-grant execute on function public.review_artwork(uuid, text, text, int, text, text, text) to authenticated;
+revoke all on function public.review_artwork(uuid, text, text, int, text, text, text, timestamptz) from public;
+grant execute on function public.review_artwork(uuid, text, text, int, text, text, text, timestamptz) to authenticated;
 
 -- What visitors see of the works in this table (DB.5, first part: catalog.json still holds the 37 imported works
 -- until DB.6), through this function only. Approved works with what the page shows; hidden and removed ones with
@@ -686,11 +701,18 @@ revoke all on function public.admin_list_accounts() from public;
 grant execute on function public.admin_list_accounts() to authenticated;
 
 -- Confirm (pending → active), lock (with a reason the student sees on /account) or unlock an account.
-create or replace function public.admin_set_account_status(account_id uuid, new_status text, note text default null)
-returns text
+-- `expected` is the status the admin's page showed ('pending' for "Xác nhận", 'locked' for "Mở khoá"): another status
+-- means the page is stale (P0002). Unlocking gives back the status the account had before it was locked, so locking
+-- then unlocking an account that still waits for a teacher never confirms it. Returns the account's new status.
+drop function if exists public.admin_set_account_status(uuid, text, text);
+create or replace function public.admin_set_account_status(
+  account_id uuid, new_status text, note text default null, expected text default null
+) returns text
 language plpgsql security definer set search_path = '' as $$
 declare
   old_status text;
+  before_lock text;
+  result text;
 begin
   if not public.can_manage_account(account_id) then
     raise exception 'you cannot change this account' using errcode = '42501';
@@ -701,13 +723,20 @@ begin
   if new_status = 'locked' and coalesce(btrim(note), '') = '' then
     raise exception 'locking needs a reason for the student' using errcode = '22023';
   end if;
-  select p.status into old_status from public.profiles p where p.id = account_id for update;
+  select p.status, p.locked_from into old_status, before_lock
+  from public.profiles p where p.id = account_id for update;
   if old_status = new_status then
     raise exception 'the account is already %', new_status using errcode = 'P0002';
   end if;
+  if expected is not null and old_status is distinct from expected then
+    raise exception 'the account is %, not %', old_status, expected using errcode = 'P0002';
+  end if;
+  result := case when new_status = 'active' and old_status = 'locked' then coalesce(before_lock, 'active')
+    else new_status end;
   update public.profiles p set
-    status = new_status,
-    status_note = case when new_status = 'locked' then left(btrim(note), 200) end
+    status = result,
+    status_note = case when new_status = 'locked' then left(btrim(note), 200) end,
+    locked_from = case when new_status = 'locked' then old_status end
   where p.id = account_id;
   insert into public.audit_log (actor_id, action, account_id, note)
   values (
@@ -717,11 +746,11 @@ begin
     account_id,
     case when new_status = 'locked' then left(btrim(note), 200) end
   );
-  return new_status;
+  return result;
 end
 $$;
-revoke all on function public.admin_set_account_status(uuid, text, text) from public;
-grant execute on function public.admin_set_account_status(uuid, text, text) to authenticated;
+revoke all on function public.admin_set_account_status(uuid, text, text, text) from public;
+grant execute on function public.admin_set_account_status(uuid, text, text, text) to authenticated;
 
 -- A teacher picks the name shown for a student (D5: "đổi tên hiển thị rồi xác nhận"). A change the student asked for
 -- is dropped: the teacher's choice replaces it. The server checks the name the same way as the student's form.
@@ -739,7 +768,11 @@ revoke all on function public.admin_rename_account(uuid, text) from public;
 grant execute on function public.admin_rename_account(uuid, text) to authenticated;
 
 -- Approve or refuse the name and bio a student asked for (P2.3); the public page keeps the old ones until approved.
-create or replace function public.admin_review_profile(account_id uuid, accept boolean) returns void
+-- `seen` is what the admin's page showed, {"name": …, "bio": …} (null for one not asked for): when the student has
+-- asked for something else since (P0004), nothing is decided, so a name or bio no teacher read is never published.
+drop function if exists public.admin_review_profile(uuid, boolean);
+create or replace function public.admin_review_profile(account_id uuid, accept boolean, seen jsonb default null)
+returns void
 language plpgsql security definer set search_path = '' as $$
 begin
   if not public.can_manage_account(account_id) then
@@ -750,16 +783,22 @@ begin
     bio = case when accept and p.pending_bio is not null then nullif(p.pending_bio, '') else p.bio end,
     pending_display_name = null,
     pending_bio = null
-  where p.id = account_id and (p.pending_display_name is not null or p.pending_bio is not null);
+  where p.id = account_id and (p.pending_display_name is not null or p.pending_bio is not null)
+    and (seen is null or (p.pending_display_name is not distinct from seen ->> 'name'
+      and p.pending_bio is not distinct from seen ->> 'bio'));
   if not found then
+    if exists (select 1 from public.profiles p
+      where p.id = account_id and (p.pending_display_name is not null or p.pending_bio is not null)) then
+      raise exception 'the request was changed after it was looked at' using errcode = 'P0004';
+    end if;
     raise exception 'nothing is waiting for review on this account' using errcode = 'P0002';
   end if;
   insert into public.audit_log (actor_id, action, account_id)
   values ((select auth.uid()), case when accept then 'approve_profile' else 'reject_profile' end, account_id);
 end
 $$;
-revoke all on function public.admin_review_profile(uuid, boolean) from public;
-grant execute on function public.admin_review_profile(uuid, boolean) to authenticated;
+revoke all on function public.admin_review_profile(uuid, boolean, jsonb) from public;
+grant execute on function public.admin_review_profile(uuid, boolean, jsonb) to authenticated;
 
 -- Make an account admin or student again. Only the super_admin, never on themselves or another super_admin; only a
 -- confirmed account becomes admin (D5), while any admin can be made a student again, locked or not.

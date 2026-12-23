@@ -41,4 +41,17 @@ describe("readAccountOp", () => {
     expect(readAccountOp(form({ op: "drop_table", accountId }))).toEqual({ error: "Tải lại trang rồi thử lại." });
     expect(readAccountOp(form({ op: "confirm", accountId: "x" }))).toEqual({ error: "Tải lại trang rồi thử lại." });
   });
+
+  it("reads the name and bio the page showed with a decision on them, and asks to reload without them", () => {
+    const seen = JSON.stringify({ name: "Minh Anh", bio: null });
+    expect(readAccountOp(form({ op: "accept_profile", accountId, seen }))).toEqual({
+      op: { op: "accept_profile", accountId, seen: { name: "Minh Anh", bio: null } },
+    });
+    const bads: Record<string, string>[] = [{}, { seen: "not json" }, { seen: JSON.stringify({ name: 1 }) }];
+    for (const bad of bads) {
+      expect(readAccountOp(form({ op: "reject_profile", accountId, ...bad }))).toEqual({
+        error: "Tải lại trang rồi thử lại.",
+      });
+    }
+  });
 });

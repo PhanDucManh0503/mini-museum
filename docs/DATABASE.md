@@ -129,7 +129,8 @@ mới (P2.11) thì `process_steps` về 0 và ảnh quá trình cũ bị xoá: c
   `get_public_profile`) do người làm DB.5 chọn; bắt buộc: tranh `pending`, `changes_requested`, `rejected` không bao
   giờ lọt ra.
 - **Kho `originals`**: học sinh không đọc, không ghi tự do. Máy chủ cấp **link tải lên cho đúng một đường dẫn**
-  `originals/{owner_id}/{id}/original.<đuôi>` (Supabase đặt hạn 2 giờ, không đổi được). Không cần RLS cho học sinh
+  `originals/{owner_id}/{id}/original.<đuôi>` (Supabase đặt hạn 2 giờ, không đổi được; link không ghi đè được
+  file đã có, nên file đã kiểm tra thì không tráo được). Không cần RLS cho học sinh
   trên kho.
 
 ### Mã 6 ký tự

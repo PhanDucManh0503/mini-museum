@@ -11,7 +11,8 @@ type Props = {
   displayName: string;
   status: "pending" | "active" | "locked";
   role: "student" | "admin" | "super_admin";
-  hasChanges: boolean;
+  /** The name and bio waiting for review, as this page shows them; null when nothing waits. */
+  waiting: { name: string | null; bio: string | null } | null;
   canSetRole: boolean;
   /** Asked for admin rights at the welcome step (P3.12): answered by the super admin, not confirmed as a student. */
   wantsAdmin: boolean;
@@ -29,7 +30,7 @@ const FIELD = "mt-1 w-full rounded-lg border border-ink/20 bg-white px-3 py-2 te
  * takes the account out of the tab shown (confirming one in "Chờ xác nhận", deleting) takes this card with it, so the
  * confirmation also goes to ActionNotices above the list (../action-notices.tsx).
  */
-export function AccountControls({ accountId, displayName, status, role, hasChanges, canSetRole, wantsAdmin }: Props) {
+export function AccountControls({ accountId, displayName, status, role, waiting, canSetRole, wantsAdmin }: Props) {
   const notify = useActionNotice(accountId);
   const [state, action, pending] = useActionState<AccountState, FormData>(async (previous, form) => {
     const next = await changeAccount(previous, form);
@@ -93,14 +94,16 @@ export function AccountControls({ accountId, displayName, status, role, hasChang
             </button>
           </Op>
         )}
-        {hasChanges && (
+        {waiting && (
           <>
             <Op op="accept_profile" action={action} accountId={accountId}>
+              <input type="hidden" name="seen" value={JSON.stringify(waiting)} />
               <button type="submit" disabled={pending} className={PRIMARY}>
                 Duyệt tên, giới thiệu mới
               </button>
             </Op>
             <Op op="reject_profile" action={action} accountId={accountId}>
+              <input type="hidden" name="seen" value={JSON.stringify(waiting)} />
               <button type="submit" disabled={pending} className={SECONDARY}>
                 Bỏ, giữ bản cũ
               </button>

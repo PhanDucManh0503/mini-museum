@@ -8,11 +8,14 @@ export type Decision = (typeof DECISIONS)[number];
 
 /**
  * An admin's decision on a work waiting for review (P3.3). Asking for changes or refusing tells the student why,
- * so it needs a note; approving needs none. review_artwork() in the database checks the same again.
+ * so it needs a note; approving needs none. review_artwork() in the database checks the same again. `seen` ties the
+ * decision to the copy of the work the admin looked at: a work its student changed since is not decided.
  */
 export const reviewSchema = z
   .object({
     artworkId: z.uuid({ message: "Không rõ là tranh nào, tải lại trang rồi thử lại." }),
+    /** The work's edited_at as the queue showed it, passed back as it came: review_artwork() compares it. */
+    seen: z.string().min(1, { message: "Tải lại trang rồi thử lại." }).max(40),
     decision: z.enum(DECISIONS, { message: "Chọn Duyệt, Yêu cầu sửa hoặc Từ chối." }),
     note: z
       .string()

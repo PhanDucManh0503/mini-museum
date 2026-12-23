@@ -861,6 +861,74 @@ reset role;
 delete from public.artworks where code = 'emb002';
 select test.eq((select count(*) from public.artwork_embeddings where code = 'emb002'), 0,
   'a deleted work''s embedding goes with it');
+
+-- ─── deciding on what was looked at ─────────────────────────────────────────────────────────────────────
+-- A work, a name change and an account that waits, each decided by a teacher whose page may be stale.
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000c1', 'seen@example.com');
+insert into public.profiles (id, display_name, role, status, rules_version, public_code, pending_display_name) values
+  ('00000000-0000-0000-0000-0000000000c1', 'Bạn Chờ', 'student', 'pending', 'v', 'seen01', 'Tên Đã Đọc');
+insert into public.artworks (id, code, owner_id, title, theme, status, original_path, image_width, image_height,
+  submitted_at, edited_at) values
+  ('10000000-0000-0000-0000-0000000000c1', 'seen01', '00000000-0000-0000-0000-0000000000a2', 'Bản đã xem',
+    (select id from public.themes order by position limit 1), 'pending', 'a2/c1/original.jpg', 800, 600, now(),
+    '2026-12-20 08:00:00.123456+00');
+set role authenticated;
+select set_config('test.uid', '00000000-0000-0000-0000-0000000000aa', false);
+
+-- The student saves again after the teacher's page was made: the decision on the older copy is refused.
+do $$
+begin
+  perform public.review_artwork('10000000-0000-0000-0000-0000000000c1', 'approve', null, 1, 'seen01/v1/display.webp',
+    'seen01/v1/texture.webp', 'seen01/v1/share.jpg', '2026-12-20 07:59:00+00');
+  raise exception 'FAIL: an admin approved a work changed after they looked at it';
+exception when sqlstate 'P0004' then null;
+end $$;
+do $$
+begin
+  perform public.review_artwork('10000000-0000-0000-0000-0000000000c1', 'reject', 'Không phải tranh tự vẽ', null, null,
+    null, null, '2026-12-20 07:59:00+00');
+  raise exception 'FAIL: an admin refused a work changed after they looked at it';
+exception when sqlstate 'P0004' then null;
+end $$;
+select test.yes((select status = 'pending' and display_path is null from public.artworks where code = 'seen01'),
+  'a work changed since it was looked at stays waiting');
+select test.yes(public.review_artwork('10000000-0000-0000-0000-0000000000c1', 'approve', null, 1,
+  'seen01/v1/display.webp', 'seen01/v1/texture.webp', 'seen01/v1/share.jpg', '2026-12-20 08:00:00.123456+00')
+  = 'seen01', 'an admin approves the copy of the work they looked at');
+
+-- The same for a name and bio waiting for review.
+do $$
+begin
+  perform public.admin_review_profile('00000000-0000-0000-0000-0000000000c1', true,
+    '{"name": "Tên Cũ Hơn", "bio": null}');
+  raise exception 'FAIL: an admin accepted a name they had not read';
+exception when sqlstate 'P0004' then null;
+end $$;
+select test.yes((select display_name = 'Bạn Chờ' and pending_display_name = 'Tên Đã Đọc' from public.profiles
+  where id = '00000000-0000-0000-0000-0000000000c1'), 'a name changed since it was read stays waiting');
+select public.admin_review_profile('00000000-0000-0000-0000-0000000000c1', true, '{"name": "Tên Đã Đọc", "bio": null}');
+select test.yes((select display_name = 'Tên Đã Đọc' and pending_display_name is null from public.profiles
+  where id = '00000000-0000-0000-0000-0000000000c1'), 'an admin accepts the name they read');
+
+-- Locking then unlocking an account that still waits for a teacher does not confirm it.
+select test.yes(public.admin_set_account_status('00000000-0000-0000-0000-0000000000c1', 'locked', 'Tên không phù hợp')
+  = 'locked', 'an admin locks an account that waits');
+do $$
+begin
+  perform public.admin_set_account_status('00000000-0000-0000-0000-0000000000c1', 'active', null, 'pending');
+  raise exception 'FAIL: a stale page confirmed a locked account';
+exception when no_data_found then null;
+end $$;
+select test.yes(public.admin_set_account_status('00000000-0000-0000-0000-0000000000c1', 'active', null, 'locked')
+  = 'pending', 'unlocking gives a never confirmed account its wait back');
+select test.yes((select status = 'pending' and locked_from is null and status_note is null from public.profiles
+  where id = '00000000-0000-0000-0000-0000000000c1'), 'the unlocked account still waits for a teacher');
+select test.yes(public.admin_set_account_status('00000000-0000-0000-0000-0000000000c1', 'active', null, 'pending')
+  = 'active', 'an admin confirms it');
+select public.admin_set_account_status('00000000-0000-0000-0000-0000000000c1', 'locked', 'Lý do');
+select test.yes(public.admin_set_account_status('00000000-0000-0000-0000-0000000000c1', 'active', null, 'locked')
+  = 'active', 'unlocking a confirmed account makes it active again');
+reset role;
 rollback;
 
 -- ─── group tours in the 3D room (3D.13) ──────────────────────────────────────────────────────────────────

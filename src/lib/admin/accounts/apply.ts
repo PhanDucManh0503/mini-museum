@@ -15,6 +15,7 @@ import type { AccountOp } from "./form";
 export type ManageResult =
   | { ok: true }
   | { ok: false; reason: "stale" }
+  | { ok: false; reason: "changed" }
   | { ok: false; reason: "not_allowed" }
   | { ok: false; reason: "wrong_name" }
   | { ok: false; reason: "no_secret_key" }
@@ -24,18 +25,31 @@ type Client = Pick<SupabaseClient, "rpc">;
 type SecretClient = Pick<SupabaseClient, "storage" | "auth" | "from">;
 
 const RPC: Record<Exclude<AccountOp["op"], "delete">, (op: AccountOp) => [string, Record<string, unknown>]> = {
-  confirm: (op) => ["admin_set_account_status", { account_id: op.accountId, new_status: "active" }],
-  unlock: (op) => ["admin_set_account_status", { account_id: op.accountId, new_status: "active" }],
+  // `expected`: confirming is for an account that waits, unlocking for a locked one, which gets back the status it
+  // had before (so unlocking never confirms). A page showing anything else is stale.
+  confirm: (op) => [
+    "admin_set_account_status",
+    { account_id: op.accountId, new_status: "active", expected: "pending" },
+  ],
+  unlock: (op) => [
+    "admin_set_account_status",
+    { account_id: op.accountId, new_status: "active", expected: "locked" },
+  ],
   lock: (op) => [
     "admin_set_account_status",
     { account_id: op.accountId, new_status: "locked", note: op.op === "lock" ? op.note : null },
   ],
   rename: (op) => ["admin_rename_account", { account_id: op.accountId, new_name: op.op === "rename" ? op.name : "" }],
-  accept_profile: (op) => ["admin_review_profile", { account_id: op.accountId, accept: true }],
-  reject_profile: (op) => ["admin_review_profile", { account_id: op.accountId, accept: false }],
+  // `seen`: the name and bio the admin's page showed; a request changed since is not decided.
+  accept_profile: (op) => ["admin_review_profile", { account_id: op.accountId, accept: true, seen: seenOf(op) }],
+  reject_profile: (op) => ["admin_review_profile", { account_id: op.accountId, accept: false, seen: seenOf(op) }],
   make_admin: (op) => ["set_role", { account_id: op.accountId, new_role: "admin" }],
   make_student: (op) => ["set_role", { account_id: op.accountId, new_role: "student" }],
 };
+
+function seenOf(op: AccountOp): { name: string | null; bio: string | null } | null {
+  return op.op === "accept_profile" || op.op === "reject_profile" ? op.seen : null;
+}
 
 export async function manageAccount(
   asAdmin: Client,
@@ -88,6 +102,7 @@ async function deleteAccount(
 function refusal(fn: string, error: { code?: string; message: string }): ManageResult {
   if (error.code === "42501") return { ok: false, reason: "not_allowed" };
   if (error.code === "P0002") return { ok: false, reason: "stale" };
+  if (error.code === "P0004") return { ok: false, reason: "changed" };
   return failed(fn, error);
 }
 

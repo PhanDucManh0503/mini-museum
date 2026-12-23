@@ -165,6 +165,8 @@ async function save(
       ...(steps !== undefined && { process_steps: steps }),
       ...(voice && { audio_path: voice === "remove" ? null : voicePath(work.owner_id, work.id, voice) }),
       ...(again && { status: "pending", submitted_at: new Date().toISOString() }),
+      // A teacher who opened the work before this save decides nothing on it (review_artwork()'s seen_edited_at).
+      edited_at: new Date().toISOString(),
     })
     .eq("id", work.id)
     .eq("status", work.status)

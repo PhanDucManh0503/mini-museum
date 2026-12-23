@@ -44,6 +44,12 @@ test("a student posts a straightened drawing with a process photo and a recordin
   await page.getByRole("button", { name: "Dừng thu" }).click();
   await expect(page.getByRole("button", { name: "Bỏ bản thu" })).toBeVisible();
 
+  // The links the browser uploads with, kept as a student could keep them.
+  const uploadLinks: string[] = [];
+  page.on("request", (r) => {
+    if (r.method() === "PUT" && r.url().includes("/object/upload/sign/originals/")) uploadLinks.push(r.url());
+  });
+
   await page.getByLabel("Tên tranh").fill(title);
   await page.getByText("Anime", { exact: true }).click();
   await page.getByRole("checkbox", { name: /Em là người vẽ bức tranh này/ }).check();
@@ -67,6 +73,25 @@ test("a student posts a straightened drawing with a process photo and a recordin
   const folder = row.data!.original_path.replace(/\/original\.jpg$/, "");
   const stored = await admin.storage.from("originals").list(folder);
   expect(stored.data?.map((f) => f.name)).toEqual(expect.arrayContaining(["process-1.jpg", "voice.webm"]));
+
+  // Once the server has checked the files, the same links cannot put others in their place: what a teacher looks at
+  // is what gets published.
+  expect(uploadLinks).toHaveLength(3);
+  const sizes = async () =>
+    Promise.all(
+      [row.data!.original_path, `${folder}/process-1.jpg`, row.data!.audio_path].map(
+        async (path) => (await admin.storage.from("originals").download(path)).data?.size,
+      ),
+    );
+  const checked = await sizes();
+  for (const link of uploadLinks) {
+    const again = await request.put(link, {
+      data: Buffer.from("not what was checked"),
+      headers: { "content-type": "image/jpeg", "x-upsert": "true" },
+    });
+    expect(again.ok(), `a used upload link wrote again: ${new URL(link).pathname}`).toBe(false);
+  }
+  expect(await sizes()).toEqual(checked);
 
   // The student sees it among their works, waiting.
   await page.goto("/account/artworks");

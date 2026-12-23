@@ -209,7 +209,7 @@ function QueueCard({ item, aiOn, now, sections, mediums }: CardProps & { item: Q
           sections={sections}
           mediums={mediums}
         />
-        <ReviewForm artworkId={item.id} title={item.title} />
+        <ReviewForm artworkId={item.id} seen={item.seen} title={item.title} />
       </div>
     </li>
   );
