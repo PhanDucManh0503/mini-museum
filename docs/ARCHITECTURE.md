@@ -70,7 +70,7 @@ Admin duyệt, ẩn, sửa tranh bằng phiên của mình; cơ sở dữ liệu
   thuyết minh gốc), các khu trưng bày (`listSections()`: bảng `themes` qua `themes.ts`, không có Supabase thì
   `sections` của `sample.json`; DB.11).
 - Hàm đọc dùng `"use cache"` + `cacheTag(ARTWORKS_CACHE_TAG)`; action duyệt, ẩn, sửa tranh gọi
-  `updateTag(ARTWORKS_CACHE_TAG)` để trang công khai đọc lại. Trang admin, học sinh đọc theo phiên, không cache.
+  `publicPagesChanged()` (`public-pages.ts`) để trang công khai đọc lại, không gọi `updateTag` thẳng (CLAUDE.md). Trang admin, học sinh đọc theo phiên, không cache.
 - Mã tranh sai phải trả 404 thật: `src/proxy.ts` kiểm tra trước khi trang chạy (CLAUDE.md). Link của tranh đã ẩn
   hay gỡ cũng do proxy quyết, theo cơ sở dữ liệu ở mỗi request: chuyển sang trang thông báo `/khong-trung-bay`.
   Có cơ sở dữ liệu thì proxy cũng đóng file ảnh mẫu `/artworks/*.webp|jpg`.
@@ -123,7 +123,8 @@ thì không hiện (`groundedAnswer`). Action: `actions.ts`; trang: `src/app/adm
 | `avatar-preview.tsx` | Nhân vật xoay tròn trong bảng chọn nhân vật |
 | `palettes.ts`, `canvas-textures.ts`, `pointer.ts` | Màu từng phòng; chữ và hình vẽ lên canvas; phân biệt chạm với kéo |
 | `scene-types.ts` | Trang gửi gì cho cảnh (đi tới đâu, xuất hiện ở đâu, người xem khác) |
-| `live-panel.tsx`, `controls.tsx`, `narration-script.ts` | Bảng xem cùng nhau; các nút; lời thuyết minh |
+| `load-boundary.tsx` | Ảnh hay mô hình tải lỗi thì chỉ chỗ đó trống và thử lại; thứ gì tải file (`useTexture`, `useGLTF`) đều bọc trong nó |
+| `live-panel.tsx`, `controls.tsx`, `room-select.tsx`, `narration-script.ts` | Bảng xem cùng nhau; các nút; ô chọn khu; lời thuyết minh |
 | `live-visitors.ts`, `group-tour.ts`, `narrator.ts` | Người xem khác (Supabase Realtime); đi theo nhóm; đọc thuyết minh |
 
 Thứ đổi theo từng khung hình cập nhật qua `ref` trong `useFrame`, không qua state React (CLAUDE.md).

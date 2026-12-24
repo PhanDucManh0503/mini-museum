@@ -67,6 +67,8 @@ việc hiếm khi sửa chung file test.
 
 ## Sau mỗi lần chạy e2e trong CI
 
+Chỉ cho e2e thường: luồng cần Supabase chạy ở job khác, chập chờn hay chậm thì xem log của job đó.
+
 Bước "E2E report" ghi vào trang tóm tắt của lần chạy bảng theo luồng (lượt chạy, đạt, bỏ qua, chập chờn, lỗi, thời
 gian) và cảnh báo, không chặn, khi:
 

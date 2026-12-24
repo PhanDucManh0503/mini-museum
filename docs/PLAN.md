@@ -341,6 +341,21 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     `apple-icon.png`), ảnh xem trước khi chia sẻ (`npm run images -- --force`, ảnh của tranh học sinh đăng:
     `src/lib/admin/pictures/images.ts`), sảnh và khung tranh phòng 3D, bản đồ nhỏ, chữ trên canvas. Màu đánh giá ở
     trang quản trị và màu riêng từng phòng 3D giữ nguyên.
+- [x] **P1.22** · _nhantrnh_ · **Phòng 3D chịu được mạng yếu, tour nhóm theo đúng tranh** (đợt review 24/12/2026, nhóm 4
+  phần A).
+  - Ảnh hay mô hình tải lỗi: chỉ chỗ đó trống, tự thử lại hai lần (`load-boundary.tsx`). Trước đây cả phòng thành trang
+    lỗi.
+  - Tour nhóm: gửi mã tranh thay số thứ tự; người dẫn nghe xong trước thì người theo vẫn nghe hết; tự đi chỗ khác thì
+    hiện "Đang xem riêng" và nút "Quay lại nhóm"; người dẫn mất kết nối thì thấy ngay; người dẫn tải lại trang nhiều lần
+    vẫn theo được. Trang mở từ trước bản này phải tải lại mới vào nhóm được.
+  - Bản thu của học sinh phát cả khi máy không có giọng đọc tiếng Việt; lời giới thiệu luôn nói chất liệu.
+  - Cả lớp cùng vào phòng không gửi dồn vị trí; đổi phòng lúc mạng chậm không mất kết nối.
+  - Mỗi phòng một mã riêng; biển cửa bộ sưu tập ghi đủ các phần; phòng 3D kết thúc ở điểm dừng cuối của tour, có lời
+    dẫn hay không.
+  - Phím tắt của trình duyệt dùng được; chọn khu bằng phím mũi tên chỉ sang khu dừng lại; con trỏ và lệnh đi cũ không
+    theo sang phòng mới.
+  - Test: `group`, `layout`, `collections`, `narration-script`, e2e `room-3d` (ảnh tải lỗi), `group-tour` (quay lại nhóm).
+  - Phần B (trang người xem): chưa làm.
 - [x] **P1.21** · _nhantrnh_ · **Số liệu và báo cáo đúng** (đợt review 24/12/2026, nhóm 3 phần B).
   - Tranh nhập từ Drive (không có chủ) không còn tính là học sinh gửi, admin duyệt, ở số theo kỳ, theo tháng, theo
     trạng thái. Số "Tranh đang triển lãm" vẫn tính cả chúng.

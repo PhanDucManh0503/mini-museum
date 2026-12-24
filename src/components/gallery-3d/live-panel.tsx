@@ -31,6 +31,8 @@ export function LivePanel({
   groupStatus,
   followers,
   onGroup,
+  strayed,
+  onRejoin,
 }: {
   on: boolean;
   connected: boolean;
@@ -47,6 +49,9 @@ export function LivePanel({
   groupStatus: GroupStatus;
   followers: number;
   onGroup: (group: GroupRole | null) => void;
+  /** Following a group, but gone somewhere by themselves since the leader's last move. */
+  strayed: boolean;
+  onRejoin: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -56,8 +61,11 @@ export function LivePanel({
 
   const t = useT();
   const lang = useLang();
+  const alone = strayed && group?.kind === "follow" && groupStatus === "on";
   const label = group
-    ? groupLabel(group, groupStatus, followers, t)
+    ? alone
+      ? t("Đang xem riêng", "On your own")
+      : groupLabel(group, groupStatus, followers, t)
     : !on
     ? t("Không hiện người xem khác", "Other visitors hidden")
     : !connected
@@ -82,8 +90,18 @@ export function LivePanel({
         className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-white/85 px-2.5 py-1.5 text-xs font-medium shadow-sm backdrop-blur hover:bg-white sm:px-3 sm:text-sm"
       >
         <Users aria-hidden className={`size-4 ${on && connected && others > 0 ? "text-accent" : "text-ink-soft"}`} />
-        {label}
+        {/* On phones the button beside it needs the room. */}
+        <span className={alone ? "max-sm:sr-only" : undefined}>{label}</span>
       </button>
+      {alone && (
+        <button
+          type="button"
+          onClick={onRejoin}
+          className="ml-1.5 whitespace-nowrap rounded-full bg-accent px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-accent/90 sm:px-3 sm:text-sm"
+        >
+          <T vi="Quay lại nhóm" en="Back to the group" />
+        </button>
+      )}
       {open && (
         <div className="mt-2 max-h-[calc(100dvh-12rem)] w-[min(86vw,19rem)] overflow-y-auto rounded-2xl bg-white/95 p-3 text-sm shadow-lg backdrop-blur">
           <p className="text-ink-soft">
@@ -183,6 +201,7 @@ export function LivePanel({
 
 function groupLabel(group: GroupRole, status: GroupStatus, followers: number, t: (vi: string, en: string) => string) {
   if (group.kind === "lead") {
+    if (status !== "on") return t(`Đang kết nối nhóm ${group.code}…`, `Connecting group ${group.code}…`);
     return t(`Nhóm ${group.code} · ${followers} người theo`, `Group ${group.code} · ${followers} following`);
   }
   if (status === "no-leader") return t("Nhóm đã kết thúc", "The group has ended");
@@ -273,12 +292,21 @@ function GroupSection({
             <T vi="Đọc mã này cho cả nhóm:" en="Read this code out to the group:" />
           </p>
           <p className="font-display text-3xl font-bold tracking-[0.2em] tabular-nums">{group.code}</p>
-          <p className="text-xs text-ink-soft">
-            <T
-              vi={`${followers} người đang theo. Bạn sang phòng, tới tranh hay bật thuyết minh thì cả nhóm làm theo.`}
-              en={`${followers} following. When you change rooms, go to a work or play its narration, the group does too.`}
-            />
-          </p>
+          {status === "on" ? (
+            <p className="text-xs text-ink-soft">
+              <T
+                vi={`${followers} người đang theo. Bạn sang phòng, tới tranh hay bật thuyết minh thì cả nhóm làm theo.`}
+                en={`${followers} following. When you change rooms, go to a work or play its narration, the group does too.`}
+              />
+            </p>
+          ) : (
+            <p role="status" className="text-xs font-semibold text-danger">
+              <T
+                vi="Chưa kết nối được, đang thử lại. Lúc này cả nhóm chưa theo được bạn."
+                en="Not connected, trying again. The group cannot follow you yet."
+              />
+            </p>
+          )}
           <button
             type="button"
             onClick={() => onGroup(null)}
@@ -298,8 +326,8 @@ function GroupSection({
               />
             ) : (
               <T
-                vi={`Bạn đang theo nhóm ${group.code}: phòng, tranh và thuyết minh đổi theo người dẫn.`}
-                en={`You are following group ${group.code}: rooms, works and narration follow the leader.`}
+                vi={`Bạn đang theo nhóm ${group.code}: phòng, tranh và thuyết minh đổi theo người dẫn. Tự đi chỗ khác thì bấm “Quay lại nhóm”, hoặc đợi người dẫn sang chỗ mới.`}
+                en={`You are following group ${group.code}: rooms, works and narration follow the leader. If you wander off, press “Back to the group”, or wait for the leader's next move.`}
               />
             )}
           </p>

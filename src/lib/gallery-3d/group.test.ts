@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   cleanGroupCode,
   currentLeader,
+  hear,
+  hearsOut,
   isGroupCode,
   newGroupCode,
   parseGroupState,
   pickLeader,
   sameGroupState,
 } from "./group";
-
-const rooms = new Set(["lobby", "anime", "game.genshin"]);
 
 describe("group codes", () => {
   it("are five digits", () => {
@@ -25,50 +25,74 @@ describe("group codes", () => {
   });
 });
 
+const SAID = { room: "anime", painting: "abc123", narrating: true, paused: false, finished: false };
+
 describe("parseGroupState", () => {
   it("accepts what the leader sends", () => {
-    expect(parseGroupState({ room: "anime", painting: 3, narrating: true, paused: false }, rooms, 10)).toEqual({
-      room: "anime",
-      painting: 3,
-      narrating: true,
-      paused: false,
-    });
-    expect(parseGroupState({ room: "lobby", painting: null, narrating: false, paused: false }, rooms, 10)).toEqual({
-      room: "lobby",
-      painting: null,
-      narrating: false,
-      paused: false,
-    });
+    expect(parseGroupState(SAID)).toEqual(SAID);
+    const hall = { room: "lobby", painting: null, narrating: false, paused: false, finished: false };
+    expect(parseGroupState(hall)).toEqual(hall);
   });
 
-  it("rejects rooms and paintings this exhibition does not have", () => {
-    expect(parseGroupState({ room: "nowhere", painting: 1, narrating: false, paused: false }, rooms, 10)).toBeNull();
-    expect(parseGroupState({ room: "anime", painting: 10, narrating: false, paused: false }, rooms, 10)).toBeNull();
-    expect(parseGroupState({ room: "anime", painting: 1.5, narrating: false, paused: false }, rooms, 10)).toBeNull();
-    expect(parseGroupState({ room: "anime", painting: "1", narrating: false, paused: false }, rooms, 10)).toBeNull();
-    expect(parseGroupState({ room: "anime", painting: 1, narrating: "yes", paused: false }, rooms, 10)).toBeNull();
-    expect(parseGroupState("anime", rooms, 10)).toBeNull();
+  it("refuses anything that is not a room, a work's code and flags", () => {
+    expect(parseGroupState({ ...SAID, room: 3 })).toBeNull();
+    expect(parseGroupState({ ...SAID, painting: 3 })).toBeNull();
+    expect(parseGroupState({ ...SAID, painting: "Hello there" })).toBeNull();
+    expect(parseGroupState({ ...SAID, narrating: "yes" })).toBeNull();
+    expect(parseGroupState({ room: "anime", painting: "abc123", narrating: true })).toBeNull();
+    expect(parseGroupState("anime")).toBeNull();
   });
 
-  it("pauses only a narration that is playing", () => {
-    expect(parseGroupState({ room: "anime", painting: 2, narrating: true, paused: true }, rooms, 10)?.paused).toBe(true);
-    expect(parseGroupState({ room: "anime", painting: 2, narrating: false, paused: true }, rooms, 10)?.paused).toBe(false);
-    expect(parseGroupState({ room: "anime", painting: 2, narrating: true }, rooms, 10)).toBeNull();
+  it("pauses only a narration that is playing, and finishes only one that is not", () => {
+    expect(parseGroupState({ ...SAID, paused: true })?.paused).toBe(true);
+    expect(parseGroupState({ ...SAID, narrating: false, paused: true })?.paused).toBe(false);
+    expect(parseGroupState({ ...SAID, finished: true })?.finished).toBe(false);
+    expect(parseGroupState({ ...SAID, narrating: false, finished: true })?.finished).toBe(true);
   });
 
   it("never narrates without a painting", () => {
-    expect(parseGroupState({ room: "anime", painting: null, narrating: true, paused: false }, rooms, 10)?.narrating).toBe(false);
+    expect(parseGroupState({ ...SAID, painting: null })?.narrating).toBe(false);
   });
 });
 
 describe("helpers", () => {
   it("compares states and picks one leader the same way everywhere", () => {
-    const a = { room: "anime", painting: 2, narrating: false, paused: false };
-    expect(sameGroupState(a, { ...a })).toBe(true);
-    expect(sameGroupState(a, { ...a, narrating: true, paused: false })).toBe(false);
-    expect(sameGroupState(null, a)).toBe(false);
+    expect(sameGroupState(SAID, { ...SAID })).toBe(true);
+    expect(sameGroupState(SAID, { ...SAID, narrating: false })).toBe(false);
+    expect(sameGroupState(SAID, { ...SAID, finished: true })).toBe(false);
+    expect(sameGroupState(null, SAID)).toBe(false);
     expect(pickLeader(["b", "a"])).toBe("a");
     expect(pickLeader([])).toBeNull();
+  });
+});
+
+describe("hearsOut", () => {
+  const ended = { ...SAID, narrating: false, finished: true };
+
+  it("lets a follower hear the narration out when the leader's ended", () => {
+    expect(hearsOut(ended, "anime", "abc123")).toBe(true);
+    expect(hearsOut({ ...ended, painting: null }, "anime", "abc123")).toBe(true);
+  });
+
+  it("does not when the leader stopped it, or went to another painting or room", () => {
+    expect(hearsOut({ ...ended, finished: false }, "anime", "abc123")).toBe(false);
+    expect(hearsOut({ ...ended, painting: "zzz999" }, "anime", "abc123")).toBe(false);
+    expect(hearsOut({ ...ended, painting: null, room: "game" }, "anime", "abc123")).toBe(false);
+    expect(hearsOut(ended, "anime", null)).toBe(false);
+  });
+});
+
+describe("hear", () => {
+  it("still hears a teacher who comes back under a new id again and again", () => {
+    const heard = new Map<string, number>();
+    for (let i = 0; i < 12; i++) hear(heard, `t${i}`, i * 13_000, 12_000);
+    expect([...heard.keys()]).toEqual(["t11"]);
+  });
+
+  it("keeps a handful of senders at once", () => {
+    const heard = new Map<string, number>();
+    for (let i = 0; i < 12; i++) hear(heard, `t${i}`, i, 12_000);
+    expect(heard.size).toBe(8);
   });
 });
 

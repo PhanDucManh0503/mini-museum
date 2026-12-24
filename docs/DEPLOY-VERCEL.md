@@ -50,10 +50,11 @@ Project → **Settings** → **Environment Variables**, thêm cho **Production**
 
 | Tên | Giá trị | Để làm gì |
 |---|---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | Địa chỉ project Supabase, `https://<mã>.supabase.co` (không có `/rest/v1/`) | Bật "Tham quan cùng mọi người" trong phòng 3D |
+| `NEXT_PUBLIC_SUPABASE_URL` | Địa chỉ project Supabase, `https://<mã>.supabase.co` (không có `/rest/v1/`) | **Bắt buộc với bản thật.** Có hai biến này thì web đọc tranh, tour, tài khoản từ cơ sở dữ liệu; thiếu thì chỉ hiện triển lãm mẫu, không đăng nhập được |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Khóa `sb_publishable_…` ở Supabase → Project Settings → API Keys | Như trên |
 | `SUPABASE_SECRET_KEY` | Khóa `sb_secret_…`, cùng chỗ trên. **Không** có tiền tố `NEXT_PUBLIC_` | Học sinh đăng tranh (P2.4): máy chủ ghi bảng `artworks`, cấp link tải ảnh lên. Xoá tài khoản (P3.5), dọn tranh bỏ dở hằng ngày (`/api/clean-drafts`, DB.9), đếm lượt xem tranh (`/api/views`, P3.9) |
 | `CRON_SECRET` | Chuỗi ngẫu nhiên dài: `openssl rand -hex 32` | Vercel gửi kèm khi chạy lịch hằng ngày (`vercel.json`); thiếu thì lịch bị từ chối. `/api/keep-alive` giữ project Supabase không tự tạm dừng sau 7 ngày không dùng (DB.8); `/api/clean-drafts` xoá tranh bỏ dở (DB.9) |
+| `GEMINI_API_KEY` | Khoá ở Google AI Studio (hoặc `ANTHROPIC_API_KEY` của Claude, dùng khi không có khoá Gemini) | AI gợi ý và gắn cờ khi duyệt, tóm tắt thống kê, trợ lý admin. Giọng đọc `/admin/narration` chỉ chạy với Gemini. Thiếu thì chỉ mất các phần này |
 | `NEXT_PUBLIC_SITE_URL` | Tên miền chính thức, vd. `https://ten-mien-cua-trien-lam.vn`. Chỉ đặt khi đã chốt tên miền | Địa chỉ in trong mã QR. Chưa đặt thì ảnh xem trước khi chia sẻ link và sitemap dùng tên miền production của Vercel (`trien-lam-tranh-thcs.vercel.app`) |
 
 - Nhân gửi URL và khóa qua tin nhắn riêng. **Không** dán khóa vào repo, issue hay nhóm chat chung.

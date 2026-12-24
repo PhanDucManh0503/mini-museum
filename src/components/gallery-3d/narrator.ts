@@ -9,7 +9,7 @@ import type { Lang } from "@/lib/i18n/lang";
  * - A segment with `audioUrl` plays that file (a student's recording or pre-generated voice).
  * - Otherwise the text is spoken by the browser's voice for the narration's language (Vietnamese or English), one
  *   sentence at a time so the subtitle always matches what is being said.
- * - With no voice for that language (or with the voice turned off) the subtitles advance on a reading timer, so the
+ * - With no voice for that language (or with the sound turned off, recordings included) the subtitles advance on a reading timer, so the
  *   narration still flows and no foreign voice mangles the text.
  */
 export type Segment = {
@@ -21,7 +21,8 @@ export type Segment = {
   minMs?: number;
 };
 
-export type VoiceMode = "voice" | "subtitles";
+/** "recordings": no voice for the language, but a recording still plays; "subtitles": the visitor turned sound off. */
+export type VoiceMode = "voice" | "recordings" | "subtitles";
 
 type Run = {
   segments: Segment[];
@@ -45,6 +46,8 @@ function canSpeak(lang: Lang): boolean {
 
 export function useNarrator(mode: VoiceMode) {
   const [caption, setCaption] = useState<string | null>(null);
+  /** What is being said now is a recording, not the browser's voice. */
+  const [recorded, setRecorded] = useState(false);
   const run = useRef<Run | null>(null);
   const modeRef = useRef(mode);
 
@@ -65,8 +68,10 @@ export function useNarrator(mode: VoiceMode) {
         return;
       }
       const token = ++r.token;
+      r.audio = undefined;
       const segment = r.segments[r.index];
       setCaption(segment.text);
+      setRecorded(Boolean(segment.audioUrl));
       if (r.started !== r.index) {
         r.started = r.index;
         r.startedAt = performance.now();
@@ -88,12 +93,19 @@ export function useNarrator(mode: VoiceMode) {
         r.timer = setTimeout(next, ms);
       };
 
-      if (segment.audioUrl && modeRef.current === "voice") {
+      if (segment.audioUrl && modeRef.current !== "subtitles") {
         const audio = new Audio(segment.audioUrl);
         r.audio = audio;
         audio.onended = next;
-        audio.onerror = next;
-        audio.play().catch(next);
+        // Not loaded, or the browser refuses to play: keep its subtitle up long enough to read.
+        let failed = false;
+        const onFail = () => {
+          if (failed || run.current !== r || r.paused || r.token !== token) return;
+          failed = true;
+          onTimer(readingTimeMs(segment.text));
+        };
+        audio.onerror = onFail;
+        audio.play().catch(onFail);
         return;
       }
       if (modeRef.current === "voice" && canSpeak(r.lang)) {
@@ -154,8 +166,11 @@ export function useNarrator(mode: VoiceMode) {
   // Switching voice on/off mid-sentence restarts that sentence in the new mode.
   useEffect(() => {
     if (modeRef.current === mode) return;
+    const wasOn = modeRef.current !== "subtitles";
     modeRef.current = mode;
     const r = run.current;
+    // A recording plays on when only the browser's voices turned out to be there or not.
+    if (r?.audio && wasOn && mode !== "subtitles") return;
     if (r && !r.paused) {
       halt(r);
       play(r);
@@ -164,5 +179,5 @@ export function useNarrator(mode: VoiceMode) {
 
   useEffect(() => stop, [stop]);
 
-  return { caption, speak, stop, pause, resume };
+  return { caption, recorded, speak, stop, pause, resume };
 }

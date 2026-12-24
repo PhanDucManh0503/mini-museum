@@ -95,7 +95,8 @@ artworks/                      công khai: chỉ tranh đã duyệt
 | Máy chủ (khóa service role, chỉ ở server) | đọc, ghi, xoá | ghi, xoá |
 
 RLS trên `storage.objects`: `originals` không có luật cho học sinh hay người xem, chỉ máy chủ (khoá bí mật) đọc, ghi;
-học sinh xem ảnh nhỏ tranh mình bằng link xem tạm máy chủ ký (P2.5). `artworks`: đọc công khai, chỉ service role ghi.
+học sinh xem ảnh nhỏ tranh mình bằng link xem tạm máy chủ ký (P2.5). `artworks`: đọc công khai; ghi, xoá là phiên của
+admin đang hoạt động (`is_admin()`, `storage.objects` trong `schema.sql`) và máy chủ.
 
 ## Dữ liệu liên quan tới ảnh
 
@@ -234,7 +235,7 @@ sequenceDiagram
   APP->>APP: sharp: display.webp 2000 px, texture.webp 1024 px,<br/>share.jpg, process-k.webp
   APP->>PUB: ghi vào artworks/{code}/v{n}/
   APP->>DB: status = approved, đường dẫn ảnh,<br/>approved_at, approved_by, ghi audit_log
-  APP->>APP: updateTag("artworks")
+  APP->>APP: publicPagesChanged()
   APP-->>B: tranh hiện ngay ở /gallery, phòng 3D, tour
 ```
 

@@ -64,6 +64,14 @@ test("only a teacher leads a group tour; a visitor with the code follows into an
   await expect(teacherPage.locator("select")).toHaveValue("game");
   await expect(visitor.locator("select")).toHaveValue("game", { timeout: 30_000 });
 
+  // The visitor goes off by themselves: the page says so, and one button brings them back.
+  await visitor.locator("select").selectOption("anime");
+  await expect(visitor.locator("select")).toHaveValue("anime");
+  await expect(visitor.getByRole("button", { name: "Đang xem riêng" })).toBeVisible();
+  await visitor.getByRole("button", { name: "Quay lại nhóm" }).click();
+  await expect(visitor.locator("select")).toHaveValue("game");
+  await expect(visitor.getByRole("button", { name: `Đang theo nhóm ${code}` })).toBeVisible();
+
   // Someone who is not a teacher sends on the group's channel as a leader would, with an id every follower would
   // pick before the teacher's: the channel refuses it, so the visitor stays with the teacher.
   const intruder = visitorClient();
@@ -78,7 +86,7 @@ test("only a teacher leads a group tour; a visitor with the code follows into an
     await channel.send({
       type: "broadcast",
       event: "state",
-      payload: { id: "0", room: "manga", painting: null, narrating: false, paused: false },
+      payload: { id: "0", room: "manga", painting: null, narrating: false, paused: false, finished: false },
     });
     await visitor.waitForTimeout(1000);
   }

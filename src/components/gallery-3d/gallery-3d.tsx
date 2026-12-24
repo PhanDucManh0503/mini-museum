@@ -23,7 +23,7 @@ import { useFullscreen } from "@/components/gallery-3d/fullscreen";
 import { ExhibitionMap, Minimap } from "@/components/gallery-3d/exhibition-map";
 import { useLiveVisitors, type Pose } from "@/components/gallery-3d/live-visitors";
 import { useGroupTour, type GroupRole } from "@/components/gallery-3d/group-tour";
-import type { GroupState } from "@/lib/gallery-3d/group";
+import { hearsOut, type GroupState } from "@/lib/gallery-3d/group";
 import { GalleryScene, useHoverCursorReset } from "@/components/gallery-3d/scene";
 import type { CameraView } from "@/components/gallery-3d/camera-rig";
 import type { ProcessPlay, SpawnRequest, WalkRequest } from "@/components/gallery-3d/scene-types";
@@ -47,10 +47,11 @@ import { BASE_FOV } from "@/lib/gallery-3d/zoom";
 import { paintingInFront } from "@/lib/gallery-3d/facing";
 import { artworkPath } from "@/lib/site";
 import { ControlButton, ListenButton, LoadingOverlay } from "@/components/gallery-3d/controls";
+import { RoomSelect } from "@/components/gallery-3d/room-select";
 import { LivePanel } from "@/components/gallery-3d/live-panel";
 import { narrationScript } from "@/components/gallery-3d/narration-script";
 
-export type Gallery3DEntry = { artwork: PublicArtwork; note?: string; noteEn?: string };
+export type Gallery3DEntry = { artwork: PublicArtwork; note?: string; noteEn?: string; closing?: boolean };
 
 /** Set when the visitor turned off visiting together. */
 const LIVE_OFF_KEY = "mm-live-off";
@@ -158,7 +159,14 @@ export default function Gallery3D({
 
   // Narration is spoken in the interface language.
   const noVoice = useVoice(lang) === "no";
-  const { caption, speak, stop: stopNarration, pause, resume } = useNarrator(voiceOn && !noVoice ? "voice" : "subtitles");
+  const {
+    caption,
+    recorded,
+    speak,
+    stop: stopNarration,
+    pause,
+    resume,
+  } = useNarrator(!voiceOn ? "subtitles" : noVoice ? "recordings" : "voice");
 
   /** Plays a painting's drawing process on the wall (restarts it if already playing). */
   const playProcess = useCallback((index: number) => {
@@ -176,6 +184,8 @@ export default function Gallery3D({
       roomRef.current = to;
       setRoomIdState(to);
       setHovered(null);
+      // The doorway or painting under the mouse is gone without the mouse having left it.
+      document.body.style.cursor = "";
       setProcessPlay(null);
       setSpawn({ ...arrivalPoint(layout, to, from), id: ++spawnId.current });
       setVisit((v) => v + 1);
@@ -206,6 +216,8 @@ export default function Gallery3D({
   const listenRef = useRef<{ index: number; seen: boolean } | null>(null);
   /** That narration is paused (it goes on from the start of the interrupted sentence). */
   const [paused, setPausedState] = useState(false);
+  /** The last narration played to its end: a group's followers, a little behind, then hear theirs out too. */
+  const [finished, setFinished] = useState(false);
   const pausedRef = useRef(false);
   const setNarrationPaused = useCallback(
     (on: boolean) => {
@@ -222,6 +234,7 @@ export default function Gallery3D({
     listenRef.current = null;
     pausedRef.current = false;
     setPausedState(false);
+    setFinished(false);
     setListeningState(null);
     stopNarration();
   }, [stopNarration]);
@@ -232,6 +245,7 @@ export default function Gallery3D({
       listenRef.current = { index, seen: false };
       pausedRef.current = false;
       setPausedState(false);
+      setFinished(false);
       setListeningState(index);
       speak(
         narrationScript(layout.items[index], () => playProcess(index), lang),
@@ -240,6 +254,7 @@ export default function Gallery3D({
           listenRef.current = null;
           pausedRef.current = false;
           setPausedState(false);
+          setFinished(true);
           setListeningState(null);
         },
         lang,
@@ -247,6 +262,24 @@ export default function Gallery3D({
     },
     [layout, speak, playProcess, lang],
   );
+
+  // In a group (3D.13): a follower who goes somewhere by themselves is on their own until the leader's next move, or
+  // until they press "Quay lại nhóm".
+  const [group, setGroupState] = useState<GroupRole | null>(null);
+  const [strayed, setStrayedState] = useState(false);
+  const strayedRef = useRef(false);
+  const setStrayed = useCallback((on: boolean) => {
+    strayedRef.current = on;
+    setStrayedState(on);
+  }, []);
+  const setGroup = useCallback(
+    (next: GroupRole | null) => {
+      setGroupState(next);
+      setStrayed(false);
+    },
+    [setStrayed],
+  );
+  const stray = useCallback(() => setStrayed(true), [setStrayed]);
 
   // Which painting the visitor stands at (polled from the per-frame pose, so React only
   // re-renders when it changes), and the end of a narration they walked away from.
@@ -259,20 +292,24 @@ export default function Gallery3D({
       const listen = listenRef.current;
       if (!listen) return;
       if (index === listen.index) listen.seen = true;
-      else if (listen.seen) stopListening();
+      else if (listen.seen) {
+        stray();
+        stopListening();
+      }
     }, FACING_CHECK_MS);
     return () => clearInterval(id);
-  }, [room, stopListening]);
+  }, [room, stopListening, stray]);
 
   /** Clicking a painting: walk up to it and show its panel. */
   const selectPainting = useCallback(
     (index: number) => {
+      stray();
       if (listenRef.current?.index !== index) stopListening();
       setSelected(index);
       setShowHelp(false);
       walkToPainting(index);
     },
-    [walkToPainting, stopListening],
+    [walkToPainting, stopListening, stray],
   );
 
   /**
@@ -281,6 +318,7 @@ export default function Gallery3D({
    */
   const toggleListen = useCallback(
     (index: number) => {
+      stray();
       if (listenRef.current?.index === index) {
         stopListening();
         return;
@@ -293,37 +331,48 @@ export default function Gallery3D({
         walkToPainting(index);
       }
     },
-    [layout, stopListening, listenTo, walkToPainting],
+    [layout, stopListening, listenTo, walkToPainting, stray],
   );
 
+  /** The listen button on the card or panel of the painting the visitor is at. */
+  const toggleHere = (index: number) => {
+    stray();
+    if (listening === index) stopListening();
+    else listenTo(index);
+  };
+
   // Visiting as a group (3D.13): the leader's room, painting and narration, copied by everyone who typed its code.
-  const [group, setGroup] = useState<GroupRole | null>(null);
   const roomIds = useMemo(() => new Set<string>([layout.lobby.id, ...layout.rooms.map((r) => r.id)]), [layout]);
+  const codeOf = useCallback((index: number | null) => (index === null ? null : layout.items[index].artwork.code), [layout]);
   const followGroup = useCallback(
     (s: GroupState) => {
+      // The leader's narration ending is not a move: whoever went off by themselves is left alone.
+      if (strayedRef.current && s.finished) return;
       setShowHelp(false);
-      if (s.painting === null) {
+      setStrayed(false);
+      if (hearsOut(s, roomRef.current, codeOf(listenRef.current?.index ?? null))) return;
+      // This page may not have the leader's work or room, when the exhibition changed since one of them opened it.
+      const painting = layout.items.findIndex((item) => item.artwork.code === s.painting);
+      if (painting < 0) {
         stopListening();
         setSelected(null);
-        enterRoom(s.room as RoomId);
+        if (roomIds.has(s.room)) enterRoom(s.room as RoomId);
         return;
       }
       if (!s.narrating) stopListening();
       else {
-        if (listenRef.current?.index !== s.painting) listenTo(s.painting);
+        if (listenRef.current?.index !== painting) listenTo(painting);
         setNarrationPaused(s.paused);
       }
-      setSelected(s.narrating ? null : s.painting);
-      walkToPainting(s.painting);
+      setSelected(s.narrating ? null : painting);
+      walkToPainting(painting);
     },
-    [stopListening, enterRoom, listenTo, setNarrationPaused, walkToPainting],
+    [layout, roomIds, codeOf, setStrayed, stopListening, enterRoom, listenTo, setNarrationPaused, walkToPainting],
   );
   const groupTour = useGroupTour({
     role: group,
-    state: { room: roomId, painting: listening ?? selected, narrating: listening !== null, paused },
+    state: { room: roomId, painting: codeOf(listening ?? selected), narrating: listening !== null, paused, finished },
     onState: followGroup,
-    rooms: roomIds,
-    paintings: total,
   });
 
   // /gallery/3d?tranh=<code> (from an artwork page) opens in front of that painting. Read once, in the browser:
@@ -340,22 +389,24 @@ export default function Gallery3D({
 
   const walkFloor = useCallback(
     (x: number, z: number) => {
+      stray();
       stopListening();
       setSelected(null);
       setWalkTo({ x, z, id: ++requestId.current });
     },
-    [stopListening],
+    [stopListening, stray],
   );
 
   /** Going to another room stops the narration of a painting left behind. */
   const goToRoom = useCallback(
     (to: RoomId) => {
+      stray();
       stopListening();
       setSelected(null);
       setShowHelp(false);
       enterRoom(to);
     },
-    [stopListening, enterRoom],
+    [stopListening, enterRoom, stray],
   );
   const onDoor = useCallback((door: Door) => goToRoom(door.to), [goToRoom]);
   const goFromMap = useCallback(
@@ -507,9 +558,9 @@ export default function Gallery3D({
           <span className="sr-only">
             <T vi="Đi tới khu" en="Go to section" />
           </span>
-          <select
+          <RoomSelect
             value={roomId}
-            onChange={(e) => goToRoom(e.target.value as RoomId)}
+            onGo={goToRoom}
             // A native select is as wide as its longest option: keep long sub-room names from covering the buttons beside it.
             className="max-w-[34vw] cursor-pointer truncate rounded-full bg-transparent py-0.5 pr-1 font-semibold outline-offset-2 sm:max-w-[18rem]"
           >
@@ -520,7 +571,7 @@ export default function Gallery3D({
                 {r.kind === "sub" ? `\u00a0\u00a0\u00a0${nameOf(r)}` : r.title[lang]} ({r.items.length})
               </option>
             ))}
-          </select>
+          </RoomSelect>
         </label>
       </div>
 
@@ -539,6 +590,11 @@ export default function Gallery3D({
           groupStatus={groupTour.status}
           followers={groupTour.followers}
           onGroup={setGroup}
+          strayed={strayed}
+          onRejoin={() => {
+            setStrayed(false);
+            groupTour.rejoin();
+          }}
         />
       )}
 
@@ -637,7 +693,7 @@ export default function Gallery3D({
           <div className="mt-1.5 flex flex-wrap justify-center gap-1.5">
             <ListenButton
               playing={listening === atPainting.index}
-              onClick={() => (listening === atPainting.index ? stopListening() : listenTo(atPainting.index))}
+              onClick={() => toggleHere(atPainting.index)}
               paused={paused}
               onPause={() => setNarrationPaused(!paused)}
             />
@@ -653,17 +709,15 @@ export default function Gallery3D({
       )}
 
       {/* Subtitles */}
-      {listening !== null && (caption || noVoice) && (
+      {listening !== null && caption && (
         <div className="pointer-events-none absolute inset-x-0 bottom-16 flex flex-col items-center gap-1 px-3 sm:bottom-20">
-          {caption && (
-            <p
-              aria-live="polite"
-              className="max-w-2xl rounded-xl bg-black/70 px-3 py-1.5 text-center text-sm leading-relaxed text-white sm:px-4 sm:py-2 sm:text-lg [@media(max-height:500px)]:py-1 [@media(max-height:500px)]:text-sm"
-            >
-              {caption}
-            </p>
-          )}
-          {noVoice && voiceOn && (
+          <p
+            aria-live="polite"
+            className="max-w-2xl rounded-xl bg-black/70 px-3 py-1.5 text-center text-sm leading-relaxed text-white sm:px-4 sm:py-2 sm:text-lg [@media(max-height:500px)]:py-1 [@media(max-height:500px)]:text-sm"
+          >
+            {caption}
+          </p>
+          {noVoice && voiceOn && !recorded && (
             <p className="rounded-full bg-black/65 px-3 py-1 text-xs text-white">
               <T
                 vi="Máy chưa có giọng đọc tiếng Việt nên đang hiện phụ đề."
@@ -711,7 +765,7 @@ export default function Gallery3D({
           <div className="mt-3 flex flex-wrap gap-1.5">
             <ListenButton
               playing={listening === current.index}
-              onClick={() => (listening === current.index ? stopListening() : listenTo(current.index))}
+              onClick={() => toggleHere(current.index)}
               paused={paused}
               onPause={() => setNarrationPaused(!paused)}
             />

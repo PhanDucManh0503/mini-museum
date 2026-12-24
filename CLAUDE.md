@@ -19,7 +19,7 @@ Cho cả người và AI agent. Cách chạy, cấu trúc thư mục: [README.md
   một lần sau vài giây, để `/gallery`, tour, phòng 3D không giữ bản render xong ngay sau thay đổi.
 - Mã tranh hay bước tour sai phải trả 404 thật. Với Cache Components, `notFound()` chạy sau khi trang đã gửi 200, nên
   `src/proxy.ts` kiểm tra trước (`artworkPageStatus`, `tourStepExists` trong repository). Route động mới cần 404 khi
-  mã sai thì thêm vào `matcher` của proxy.
+  mã sai thì thêm kiểm tra vào `pageFor` của proxy (`matcher` đã gồm mọi trang).
 - Tranh đã ẩn hay gỡ: proxy đọc trạng thái trong cơ sở dữ liệu ở mỗi request và chuyển link sang
   `/khong-trung-bay/<lý do>` (trang không đọc dữ liệu), không dựa vào trang tranh đã cache: Next có thể giữ một bản
   render xong ngay sau khi admin ẩn tranh (`src/lib/artworks/page-status.ts`).
