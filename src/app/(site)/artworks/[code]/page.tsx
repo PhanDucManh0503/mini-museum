@@ -32,7 +32,8 @@ export const instant = false;
 
 export async function generateStaticParams() {
   const codes = await listPublicCodes();
-  return codes.map((code) => ({ code }));
+  // Cache Components needs at least one param to build: a project with no works yet gets a code that is nobody's.
+  return (codes.length > 0 ? codes : ["000000"]).map((code) => ({ code }));
 }
 
 export async function generateMetadata({ params }: PageProps<"/artworks/[code]">): Promise<Metadata> {

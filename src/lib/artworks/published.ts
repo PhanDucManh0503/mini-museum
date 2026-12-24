@@ -6,6 +6,7 @@
  * Read as an anonymous visitor through list_public_artworks() in supabase/schema.sql, so the answer never depends on
  * who is signed in and holds nothing a visitor may not see.
  */
+import { readAll } from "@/lib/supabase/read-all";
 import { anonSupabase, supabaseConfig } from "@/lib/supabase/server";
 import { toPageStatus, type PageStatus } from "./page-status";
 import { publicProcessPaths } from "./process";
@@ -110,10 +111,12 @@ export async function fetchPublished(): Promise<Published> {
   const config = supabaseConfig();
   const supabase = anonSupabase();
   if (!config || !supabase) return { works: [], gone: [] };
-  const { data, error } = await supabase.rpc("list_public_artworks");
+  const { data, error } = await readAll<PublishedRow>((from, to) =>
+    supabase.rpc("list_public_artworks").order("code").range(from, to),
+  );
   if (error && missingFunction(error)) return { works: [], gone: [] };
   if (error) throw new Error(`Could not read published works: ${error.message}`);
-  return readPublishedRows((data ?? []) as PublishedRow[], config.url);
+  return readPublishedRows(data, config.url);
 }
 
 /**
@@ -121,28 +124,25 @@ export async function fetchPublished(): Promise<Published> {
  * uncached lookup, for src/proxy.ts (see ./page-status.ts).
  */
 export async function publishedCodeStatus(code: string): Promise<PageStatus | null> {
-  if (!ArtworkCodeSchema.safeParse(code).success) return null;
-  const supabase = anonSupabase();
-  if (!supabase) return null;
-  const { data, error } = await supabase.rpc("list_public_artworks").select("code, status").eq("code", code).limit(1);
-  if (error && missingFunction(error)) return null;
-  if (error) throw new Error(`Could not look up work ${code}: ${error.message}`);
-  const row = Array.isArray(data) ? (data[0] as { status?: string } | undefined) : undefined;
-  return toPageStatus(row?.status);
+  return (await publishedStatuses([code])).get(code) ?? null;
 }
 
 /**
  * What each of these codes opens now, for those the database has: one small lookup, for the tour's steps in
- * src/proxy.ts. A code it does not have is left out.
+ * src/proxy.ts. A code it does not have is left out. public_artwork_statuses() finds them by code; until schema.sql has
+ * run again after a deploy, list_public_artworks() answers, which builds the whole exhibition for it.
  */
 export async function publishedStatuses(codes: string[]): Promise<Map<string, PageStatus>> {
   const statuses = new Map<string, PageStatus>();
   const valid = codes.filter((c) => ArtworkCodeSchema.safeParse(c).success);
   const supabase = anonSupabase();
   if (!supabase || valid.length === 0) return statuses;
-  const { data, error } = await supabase.rpc("list_public_artworks").select("code, status").in("code", valid);
+  let { data, error } = await supabase.rpc("public_artwork_statuses", { codes: valid });
+  if (error?.code === "PGRST202") {
+    ({ data, error } = await supabase.rpc("list_public_artworks").select("code, status").in("code", valid));
+  }
   if (error && missingFunction(error)) return statuses;
-  if (error) throw new Error(`Could not look up the tour's works: ${error.message}`);
+  if (error) throw new Error(`Could not look up ${valid.length} works: ${error.message}`);
   for (const r of (Array.isArray(data) ? data : []) as { code: string; status: string }[]) {
     const status = toPageStatus(r.status);
     if (status) statuses.set(r.code, status);

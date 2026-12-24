@@ -29,6 +29,7 @@ import type { CameraView } from "@/components/gallery-3d/camera-rig";
 import type { ProcessPlay, SpawnRequest, WalkRequest } from "@/components/gallery-3d/scene-types";
 import type { Palette } from "@/lib/artworks/palettes";
 import type { PublicArtwork } from "@/lib/artworks/schema";
+import { ArtistName } from "@/components/artist-name";
 import { T } from "@/components/i18n/t";
 import { useLang, useT } from "@/components/i18n/use-lang";
 import {
@@ -750,16 +751,23 @@ export default function Gallery3D({
           </div>
           <h2 className="mt-1 font-display text-lg font-bold leading-snug sm:text-xl">{current.artwork.title}</h2>
           <p className="text-sm text-ink-soft">
-            <T vi="Người vẽ:" en="Artist:" /> <span className="font-semibold text-ink">{current.artwork.artistName}</span>
+            <T vi="Người vẽ:" en="Artist:" /> {" "}
+            <span className="font-semibold text-ink">
+              <ArtistName name={current.artwork.artistName} />
+            </span>
           </p>
           {current.note && (
             <p className="mt-3 border-l-4 border-frame pl-3 text-sm italic text-ink-soft">
-              {t(current.note, current.noteEn ?? current.note)}
+              <T vi={current.note} en={current.noteEn ?? current.note} enLang={current.noteEn ? "en" : "vi"} />
             </p>
           )}
           {current.artwork.description && (
             <p className="mt-3 text-sm leading-relaxed">
-              {t(current.artwork.description, current.artwork.descriptionEn ?? current.artwork.description)}
+              <T
+                vi={current.artwork.description}
+                en={current.artwork.descriptionEn ?? current.artwork.description}
+                enLang={current.artwork.descriptionEn ? "en" : "vi"}
+              />
             </p>
           )}
           <div className="mt-3 flex flex-wrap gap-1.5">

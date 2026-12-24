@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { Footprints } from "lucide-react";
+import { ArtistName } from "@/components/artist-name";
 import { T } from "@/components/i18n/t";
 import { getTour } from "@/lib/artworks/repository";
 
@@ -19,11 +20,11 @@ export default async function TourPage() {
         <T vi="Tham quan theo tour" en="Guided tour" />
       </p>
       <h1 className="mt-2 font-display text-[1.75rem] font-bold leading-tight sm:text-4xl">
-        <T vi={tour.title} en={tour.titleEn ?? tour.title} />
+        <T vi={tour.title} en={tour.titleEn ?? tour.title} enLang={tour.titleEn ? "en" : "vi"} />
       </h1>
       {tour.intro && (
         <p className="mt-3 text-base text-ink-soft sm:mt-4 sm:text-lg">
-          <T vi={tour.intro} en={tour.introEn ?? tour.intro} />
+          <T vi={tour.intro} en={tour.introEn ?? tour.intro} enLang={tour.introEn ? "en" : "vi"} />
         </p>
       )}
 
@@ -53,7 +54,9 @@ export default async function TourPage() {
                   />
                   <span className="min-w-0">
                     <span className="block text-sm font-semibold sm:text-base">{stop.artwork.title}</span>
-                    <span className="block text-xs text-ink-soft sm:text-sm">{stop.artwork.artistName}</span>
+                    <span className="block text-xs text-ink-soft sm:text-sm">
+                      <ArtistName name={stop.artwork.artistName} />
+                    </span>
                   </span>
                 </Link>
               </li>

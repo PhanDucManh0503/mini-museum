@@ -8,6 +8,11 @@ export type ThemeId = SectionId;
 /** Artist name used until the real name is confirmed (and for students who prefer not to be named). */
 export const ANONYMOUS_ARTIST = "Ẩn danh";
 
+/** An artist's name in the interface's language: a name stays as it is, "Ẩn danh" is a word. */
+export function artistNameIn(lang: "vi" | "en", name: string): string {
+  return lang === "en" && name === ANONYMOUS_ARTIST ? "Anonymous" : name;
+}
+
 /** One-line summary for search results and link previews when the student wrote no description. */
 export function summarizeArtwork(a: {
   title: string;

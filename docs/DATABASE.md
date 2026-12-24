@@ -166,7 +166,10 @@ Action quên kiểm tra thì học sinh vẫn bị chặn.
   `waiting_since` (P1.21): với một lần duyệt, lúc tranh được gửi; trống ở việc khác và ở lần duyệt cũ không còn biết.
 - `list_public_artworks()`: phần người xem thấy của `artworks` (DB.5, phần đầu), gọi bằng khoá công khai. Tranh
   `approved`: đủ cột trang cần, tên người vẽ = tên hiển thị hiện tại của chủ, mã hồ sơ công khai. Tranh `hidden`,
-  `removed`: chỉ mã và trạng thái. Tranh của tài khoản không `active` không hiện, như trang hồ sơ.
+  `removed`: chỉ mã và trạng thái. Tranh của tài khoản không `active` không hiện, như trang hồ sơ. Mỗi lần gọi trả tối
+  đa 1000 dòng, nên code đọc theo trang (`readAll`, `src/lib/supabase/read-all.ts`), xếp theo mã.
+- `public_artwork_statuses(codes)` (P1.23): trạng thái của vài mã, cùng điều kiện hiện với `list_public_artworks()`; đổi
+  điều kiện thì đổi cả hai (`rls.sql` so hai hàm). Proxy gọi ở mỗi lần mở link tranh.
 - Kho `artworks` (công khai): `<mã>/v<n>/display.webp`, `texture.webp`, `share.jpg`; chỉ admin ghi.
 
 ## Quản lý tranh (P3.4)

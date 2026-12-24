@@ -16,6 +16,11 @@ test("a visitor opens the report dialog, must pick a reason, and can cancel", as
   await dialog.getByRole("button", { name: "Gửi báo cáo" }).click();
   await expect(dialog.getByRole("alert")).toContainText("Bạn hãy chọn một lý do.");
 
+  // While the dialog is open the arrow keys are its own; closed, they turn to the next work (tour-keys.tsx).
+  const next = (await page.locator('a[rel="next"]').getAttribute("href"))!;
+  await page.keyboard.press("ArrowRight");
   await dialog.getByRole("button", { name: "Thôi" }).click();
   await expect(dialog).toBeHidden();
+  await page.keyboard.press("ArrowRight");
+  await expect(page).toHaveURL(next);
 });

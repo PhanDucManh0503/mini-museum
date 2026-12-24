@@ -7,7 +7,8 @@ vi.mock("@/lib/artworks/repository", () => lookups);
 vi.mock("@/lib/profile/public", () => lookups);
 vi.mock("@/lib/supabase/server", () => ({ supabaseConfig: () => config.supabase }));
 
-import { proxy } from "./proxy";
+import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
+import { config as proxyConfig, proxy } from "./proxy";
 
 const open = (path: string) => proxy(new NextRequest(`https://museum.test${path}`));
 const rewrittenTo = (response: Response) => {
@@ -34,6 +35,27 @@ describe("opening a work's link (a printed QR code)", () => {
       expect(rewrittenTo(await open(path)), path).toBeNull();
     }
     expect(log).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("links with a full stop in them", () => {
+  beforeEach(() => vi.resetAllMocks());
+
+  it("are looked up like any other, so a stray one is a 404", async () => {
+    lookups.artworkPageStatus.mockResolvedValue(null);
+    lookups.tourStepExists.mockResolvedValue(false);
+    lookups.getPublicProfile.mockResolvedValue(null);
+    for (const path of ["/artworks/abc123.", "/artworks/abc123.png", "/tour/2.0", "/artists/abc123.x"]) {
+      expect(rewrittenTo(await open(path)), path).toBe("/khong-tim-thay");
+    }
+  });
+
+  it("reach the proxy whatever they end in, the admin area's too", () => {
+    const runs = (url: string) => unstable_doesMiddlewareMatch({ config: proxyConfig, url });
+    for (const path of ["/artworks/abc123.png", "/tour/2.png", "/artists/a.json", "/admin/themes/x.png", "/admin", "/"]) {
+      expect(runs(path), path).toBe(true);
+    }
+    for (const path of ["/avatars/a.png", "/_next/static/a.js", "/api/artworks"]) expect(runs(path), path).toBe(false);
   });
 });
 

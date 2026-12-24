@@ -64,13 +64,15 @@ export const config = {
   matcher: [
     // Pages only: skip Next's own files, API routes and static assets (artwork images, 3D models, sounds).
     "/((?!_next/static|_next/image|api/|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|glb|gltf|bin|mp3|ogg|wav|json)$).*)",
-    // The sample's pictures (4 above).
-    "/artworks/(.*\\..*)",
+    // Paths with an id at the end, whatever it ends in: "/artworks/abc123.png", "/admin/themes/x.png". The first also
+    // covers the sample's pictures (4 above).
+    "/(artworks|tour|artists|admin)/(.*\\..*)",
   ],
 };
 
 const NOT_FOUND = "/khong-tim-thay";
-const SAMPLE_FILE = /^\/artworks\/.*\./;
+/** Pictures, by their type: "/artworks/abc123." with a stray full stop is a mistyped link, not a file. */
+const SAMPLE_FILE = /^\/artworks\/.+\.(?:webp|jpg)$/;
 const ARTWORK_CODE = /^[a-z0-9]{6}$/;
 
 type Page = "ok" | "not_found" | { rewrite: string };
@@ -86,8 +88,7 @@ async function pageFor(pathname: string): Promise<Page> {
   // A student's edit page (P2.6): only the code's shape is checked here; whose work it is, the page checks.
   const edit = /^\/account\/artworks\/([^/]+)\/edit$/.exec(pathname);
   if (edit) return ARTWORK_CODE.test(edit[1]) ? "ok" : "not_found";
-  // No "." in the id: the works' image files (public/artworks/<code>.webp) are not pages.
-  const match = /^\/(artworks|tour|artists)\/([^/.]+)$/.exec(pathname);
+  const match = /^\/(artworks|tour|artists)\/([^/]+)$/.exec(pathname);
   if (!match) return "ok";
   const [, kind, id] = match;
   if (kind === "artists") return (await getPublicProfile(id)) !== null ? "ok" : "not_found";

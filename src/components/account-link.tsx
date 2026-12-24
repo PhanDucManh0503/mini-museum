@@ -6,7 +6,7 @@ import { supabaseConfig } from "@/lib/supabase/server";
 import { LinkPending } from "./link-pending";
 
 const CLASS =
-  "flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-1.5 text-sm font-medium text-ink-soft transition hover:bg-wall-deep hover:text-ink sm:px-3";
+  "relative flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-1.5 text-sm font-medium text-ink-soft transition hover:bg-wall-deep hover:text-ink sm:px-3";
 
 /**
  * The header's account entry: "Đăng nhập", or the person's display name, leading to their home: the admin area for
@@ -35,7 +35,8 @@ export async function AccountLink() {
     >
       <CircleUserRound aria-hidden className="size-5 text-accent" />
       <span className="hidden max-w-32 truncate sm:inline">{name}</span>
-      <LinkPending className="size-3.5 text-accent" />
+      {/* Around the icon on phones, whose header has no room for a spinner of its own. */}
+      <LinkPending className="absolute inset-0 m-auto size-7 text-accent sm:static sm:m-0 sm:size-3.5" />
     </Link>
   );
 }

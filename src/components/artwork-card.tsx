@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Layers } from "lucide-react";
 import type { PublicArtwork } from "@/lib/artworks/schema";
+import { ArtistName } from "@/components/artist-name";
 import { T } from "@/components/i18n/t";
 import { artworkPath } from "@/lib/site";
 
@@ -39,7 +40,9 @@ export function ArtworkCard({ artwork, priority = false }: { artwork: PublicArtw
         <h3 className="mt-0.5 font-display text-base font-semibold leading-snug group-hover:underline sm:text-lg">
           {artwork.title}
         </h3>
-        <p className="text-xs text-ink-soft sm:text-sm">{artwork.artistName}</p>
+        <p className="text-xs text-ink-soft sm:text-sm">
+          <ArtistName name={artwork.artistName} />
+        </p>
       </div>
     </Link>
   );

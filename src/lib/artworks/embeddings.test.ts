@@ -113,13 +113,19 @@ async function fakeSupabase(
     artwork_embeddings: made,
     artworks: owners,
   };
+  /** A read that can be narrowed and paged like supabase-js's, and awaited as it is. */
+  const query = (data: unknown[]) => {
+    const whole = Promise.resolve({ data, error: null });
+    return Object.assign(whole, {
+      eq: () => query(data),
+      order: () => query(data),
+      range: async (from: number, to: number) => ({ data: data.slice(from, to + 1), error: null }),
+    });
+  };
   const supabase = {
-    rpc: async () => ({ data: rows, error: null }),
+    rpc: () => query(rows),
     from: (table: string) => ({
-      select: () => {
-        const result = Promise.resolve({ data: tables[table], error: null });
-        return Object.assign(result, { eq: () => result });
-      },
+      select: () => query(tables[table]),
       upsert: async (value: Record<string, unknown>) => (saved.push(value), { error: null }),
     }),
     storage: {

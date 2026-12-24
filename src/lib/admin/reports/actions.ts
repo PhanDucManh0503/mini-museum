@@ -5,6 +5,7 @@ import { z } from "zod";
 import { currentAdmin } from "@/lib/admin/access";
 import { REVIEW_NOTE_MAX } from "@/lib/admin/review/form";
 import { manageWork } from "@/lib/admin/works/apply";
+import { NUMBERS_MOVED } from "@/lib/admin/works/form";
 import { publicPagesChanged } from "@/lib/artworks/public-pages";
 import { ArtworkCodeSchema } from "@/lib/artworks/schema";
 import { serverSupabase } from "@/lib/supabase/server";
@@ -79,5 +80,5 @@ export async function resolveReports(_: ResolveState, form: FormData): Promise<R
     return { error: hide ? "Đã ẩn tranh nhưng chưa đóng được báo cáo, thử lại." : "Chưa lưu được, thử lại sau ít phút." };
   }
   refresh();
-  return { done: hide ? "Đã ẩn tranh và đánh dấu báo cáo đã xử lý." : "Đã đánh dấu báo cáo đã xử lý." };
+  return { done: hide ? `Đã ẩn tranh và đánh dấu báo cáo đã xử lý. ${NUMBERS_MOVED}` : "Đã đánh dấu báo cáo đã xử lý." };
 }

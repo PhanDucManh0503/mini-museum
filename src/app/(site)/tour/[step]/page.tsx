@@ -21,8 +21,9 @@ export async function generateStaticParams() {
 
 async function loadStop(stepParam: string) {
   const tour = await getTour();
+  // As tourStepExists: "2.0" and "02" are not addresses of step 2.
+  if (!/^[1-9]\d*$/.test(stepParam)) return null;
   const step = Number(stepParam);
-  if (!Number.isInteger(step)) return null;
   const stop = tour.stops.find((s) => s.step === step);
   return stop ? { stop, total: tour.stops.length } : null;
 }
@@ -71,7 +72,7 @@ export default async function TourStepPage({ params }: PageProps<"/tour/[step]">
 
       {stop.note && (
         <p className="mb-6 border-l-4 border-frame pl-4 font-display text-base italic text-ink-soft sm:mb-8 sm:text-lg">
-          <T vi={stop.note} en={stop.noteEn ?? stop.note} />
+          <T vi={stop.note} en={stop.noteEn ?? stop.note} enLang={stop.noteEn ? "en" : "vi"} />
         </p>
       )}
 

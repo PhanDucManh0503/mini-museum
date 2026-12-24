@@ -22,7 +22,8 @@ import { fetchMediums } from "./medium-rows";
 import { DEFAULT_MEDIUMS, type Medium, type MediumId } from "./mediums";
 import { fetchPublished, publishedCodeStatus, publishedStatuses } from "./published";
 import { SAMPLE_SECTIONS, SAMPLE_TOUR, samplePublished, sampleStatus } from "./sample";
-import { normalizeForSearch } from "./search";
+import { oldestFirst } from "./order";
+import { searchMatcher, searchText } from "./search";
 import { fetchSimilarCodes } from "./similar";
 import { BUILTIN_PALETTES, type Palette } from "./palettes";
 import type { Section } from "./sections";
@@ -49,19 +50,6 @@ export type TourStop = { step: number; note?: string; noteEn?: string; artwork: 
 /** Drops moderation fields (and anything else not in the public schema) before data leaves the server. */
 function toPublic(artwork: ShownArtwork): PublicArtwork {
   return PublicArtworkSchema.parse(artwork);
-}
-
-/**
- * Typed without diacritics ("voi"): ignore diacritics, so it finds "voi", "Võ", "với".
- * Typed with diacritics ("voi" vs "Võ"): the visitor meant that exact word, so match the diacritics too.
- */
-function searchMatcher(q: string | undefined): (text: string) => boolean {
-  const query = q?.trim().toLowerCase().normalize("NFC");
-  if (!query) return () => true;
-  if (normalizeForSearch(query) !== query) {
-    return (text) => text.toLowerCase().normalize("NFC").includes(query);
-  }
-  return (text) => normalizeForSearch(text).includes(query);
 }
 
 /**
@@ -154,16 +142,9 @@ export async function listImportedCodes(): Promise<string[]> {
   return (await collection()).imported;
 }
 
-/** Words a visitor may search for: title, artist, section, medium, the game/anime it comes from, description. */
-function searchText(a: ShownArtwork): string {
-  return [a.title, a.artistName, a.section.name.vi, a.mediumName?.vi, a.fandom, a.description]
-    .filter(Boolean)
-    .join(" ");
-}
-
 /**
  * Approved works, newest first, optionally filtered by section, medium and collection (slug of `fandom`, see
- * collections.ts), and by a search (see searchText).
+ * collections.ts), and by a search (./search.ts).
  */
 export async function listArtworks(
   filter: { theme?: ThemeId; medium?: MediumId; collection?: string; q?: string } = {},
@@ -426,15 +407,24 @@ export async function getArtworkByCode(code: string): Promise<ArtworkLookup> {
 
 /**
  * The works on show most like this one (P4.8), by picture and words, nearest first; empty when there are no
- * embeddings yet (no Supabase or no AI key: the page falls back to works of the same section).
+ * embeddings yet (no Supabase or no AI key: the page falls back to works of the same section) or they cannot be read.
  */
 export async function listSimilarArtworks(code: string, howMany = 4): Promise<PublicArtwork[]> {
   "use cache";
   cacheTag(ARTWORKS_CACHE_TAG);
-  cacheLife("hours");
 
-  if (!supabaseConfig()) return [];
-  const [codes, { works }] = await Promise.all([fetchSimilarCodes(code, howMany), collection()]);
+  let codes: string[] = [];
+  try {
+    if (supabaseConfig()) codes = await fetchSimilarCodes(code, howMany);
+  } catch (e) {
+    // The page falls back too, but for a minute: kept for hours, one failed read would hide the similar works all day.
+    cacheLife("minutes");
+    console.error("[similar]", e instanceof Error ? e.message : e);
+    return [];
+  }
+  cacheLife("hours");
+  if (codes.length === 0) return [];
+  const { works } = await collection();
   const byCode = new Map(works.map((a) => [a.code, a]));
   return codes.flatMap((c) => byCode.get(c) ?? []).map(toPublic);
 }
@@ -484,9 +474,9 @@ export type ExhibitEntry = {
 };
 
 /**
- * Every approved work in hanging order: the tour first, then the rest, newest first. `number` is the work's
- * number on its printed label, so "next work" on a phone is also the next one on the wall, and the 3D gallery
- * hangs them in the same order.
+ * Every approved work in hanging order: the tour first, then the rest, oldest first (./order.ts). `number` is the
+ * work's number on its printed label, so "next work" on a phone is also the next one on the wall, and the 3D gallery
+ * hangs them in the same order. A new work takes the last number; hiding or removing one moves up those after it.
  */
 export async function getExhibitionOrder(): Promise<ExhibitEntry[]> {
   "use cache";
@@ -503,7 +493,10 @@ export async function getExhibitionOrder(): Promise<ExhibitEntry[]> {
       closing: i > 0 && i === tour.stops.length - 1,
       artwork: s.artwork,
     })),
-    ...all.filter((a) => !inTour.has(a.code)).map((artwork) => ({ artwork })),
+    ...all
+      .filter((a) => !inTour.has(a.code))
+      .sort(oldestFirst)
+      .map((artwork) => ({ artwork })),
   ].map((entry, i) => ({ number: i + 1, ...entry }));
 }
 
