@@ -28,6 +28,8 @@ export type Emote = (typeof EMOTES)[number];
 export type ShownEmote = { emoji: Emote; key: number };
 
 const MAX_SHOWN = 20;
+/** How soon someone who comes in is told where the others are. */
+const GREET_WITHIN_MS = 1500;
 const SEND_EVERY_MS = 350;
 const HEARTBEAT_MS = 5000;
 /**
@@ -172,6 +174,9 @@ export function useLiveVisitors({
     const supabase = browserSupabase();
     if (!supabase || !enabled) return;
     const remotePoses = poses.current;
+    let greeting: ReturnType<typeof setTimeout> | undefined;
+    /** This room was left: its channel still reports CLOSED once the server answers, when the next one may be open. */
+    let left = false;
     const channel = supabase.channel(`museum:room:${roomId}`, {
       config: { presence: { key: selfId }, broadcast: { self: false } },
     });
@@ -192,9 +197,14 @@ export function useLiveVisitors({
           ),
         );
       })
-      // Someone came in: tell them where we are now rather than at the next heartbeat.
+      // Someone came in: tell them where we are soon, rather than at the next heartbeat. Once for everyone who came,
+      // and not all of us at the same moment: a class walking in together would send hundreds of messages at once.
       .on("presence", { event: "join" }, ({ key }) => {
-        if (key !== selfId) sendPose(true);
+        if (key === selfId || greeting) return;
+        greeting = setTimeout(() => {
+          greeting = undefined;
+          sendPose(true);
+        }, Math.random() * GREET_WITHIN_MS);
       })
       .on("broadcast", { event: "pose" }, ({ payload }) => {
         const { id, x, z, yaw } = (payload ?? {}) as Record<string, unknown>;
@@ -209,6 +219,7 @@ export function useLiveVisitors({
         showEmote(id, emoji as Emote);
       })
       .subscribe((status) => {
+        if (left) return;
         if (status === "SUBSCRIBED") {
           channelRef.current = channel;
           lastSent.current = null;
@@ -223,6 +234,8 @@ export function useLiveVisitors({
 
     const timer = setInterval(() => sendPose(false), SEND_EVERY_MS);
     return () => {
+      left = true;
+      clearTimeout(greeting);
       clearInterval(timer);
       channelRef.current = null;
       remotePoses.clear();

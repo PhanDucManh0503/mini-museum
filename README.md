@@ -36,7 +36,7 @@ Biến trong `.env.local` đều không bắt buộc: thiếu biến nào thì w
 
 | Biến | Bật phần |
 |---|---|
-| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Nút "Tham quan cùng mọi người" trong phòng 3D |
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Đọc tranh, tour, tài khoản từ cơ sở dữ liệu thay cho triển lãm mẫu; đăng nhập; "Tham quan cùng mọi người" trong phòng 3D |
 | `SUPABASE_SECRET_KEY` (cùng hai biến trên) | Đăng tranh (`/account/artworks/new`). Chỉ dùng ở máy chủ, trong `src/lib/supabase/admin.ts` |
 | `GEMINI_API_KEY` (dùng trước, có gói miễn phí) hoặc `ANTHROPIC_API_KEY` | AI: gợi ý chủ đề, gắn cờ "cần xem kỹ", tóm tắt trang thống kê, trợ lý admin. Giọng đọc `/admin/narration` (3D.8) chỉ chạy với `GEMINI_API_KEY` |
 

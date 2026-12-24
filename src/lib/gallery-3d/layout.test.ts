@@ -8,14 +8,15 @@ import { demoEntries } from "./demo";
 import { arrivalPoint, layoutGallery, PHONE_STEP_BACK, stepBack, type GalleryLayout, type RoomLayout } from "./layout";
 import { BODY_RADIUS, grow, inside, stepToward, type Point } from "./obstacles";
 
-type Entry = { artwork: PublicArtwork; note?: string };
+type Entry = { artwork: PublicArtwork; note?: string; closing?: boolean };
 
 const real: Entry[] = toCollection(samplePublished(), SAMPLE_SECTIONS, DEFAULT_MEDIUMS).works.map((artwork) => ({
   artwork,
 }));
-// A tour stop with a note, in the middle of the list: as the tour's last stop with a note, it must end the 3D tour.
+// The tour's last stop, in the middle of the list, without a note: it must end the 3D tour all the same.
 const closing = real[5];
-closing.note = "closing";
+closing.closing = true;
+real[2].note = "a stop on the way";
 
 /** Today's 37 works, and made-up exhibitions as big as the sub-room design is meant for. */
 const sizes: [string, Entry[]][] = [
@@ -121,6 +122,36 @@ describe.each(sizes)("layoutGallery with %s", (_, entries) => {
 
 test("ends the 3D tour on the tour's closing work, wherever it is in the list", () => {
   expect(layoutGallery(real).items.at(-1)!.artwork.code).toBe(closing.artwork.code);
+  // Also when it is the first of its section.
+  for (const theme of new Set(real.slice(1).map((e) => e.artwork.theme))) {
+    const first = real.find((e) => e.artwork.theme === theme)!;
+    const entries = real.map((e) => ({ ...e, closing: e === first }));
+    expect(layoutGallery(entries).items.at(-1)!.artwork.code, theme).toBe(first.artwork.code);
+  }
+});
+
+/** `count` works of one section, by collection, on top of the others. */
+function gameWorks(collections: [string | undefined, number][]): Entry[] {
+  const base = real.find((e) => e.artwork.theme === "game")!.artwork;
+  let n = 0;
+  return collections.flatMap(([fandom, count]) =>
+    Array.from({ length: count }, () => ({ artwork: { ...base, code: `w${n++}`, fandom } })),
+  );
+}
+
+test("the sign over a collection's archway covers all its parts", () => {
+  const { rooms } = layoutGallery(gameWorks([[undefined, 1], ["Genshin Impact", 30]]));
+  const arches = rooms.find((r) => r.id === "game")!.doors.filter((d) => d.kind === "arch");
+  expect(arches).toHaveLength(1);
+  expect(arches[0]).toMatchObject({ title: { vi: "G.1–G.2 · Genshin Impact" }, count: 30 });
+});
+
+test("gives every room its own id, whatever the collections are called", () => {
+  const layout = layoutGallery(
+    gameWorks([[undefined, 1], ["Khác", 12], ["Genshin Impact", 30], ["Genshin Impact 2", 12], [undefined, 30]]),
+  );
+  const ids = layout.rooms.map((r) => r.id);
+  expect(new Set(ids).size).toBe(ids.length);
 });
 
 test("names rooms in both languages and colours and numbers them from their section", () => {

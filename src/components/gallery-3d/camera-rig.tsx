@@ -89,8 +89,13 @@ export function CameraRig({
   // Must run before the walk effect: entering a room and walking to a painting there can arrive together. Layout
   // effects, so no frame sees the new room with the old position (a deferred effect let a follower of a group, moved
   // by a network message, stand in the new room's doorway for a frame and walk straight back out).
+  // Each request once: these effects run again when the scene comes back from waiting for a model, and an old walk
+  // would then set off in the new room.
+  const placed = useRef<number | null>(null);
+  const walked = useRef<number | null>(null);
   useLayoutEffect(() => {
-    if (!spawn) return;
+    if (!spawn || placed.current === spawn.id) return;
+    placed.current = spawn.id;
     pos.current.set(spawn.x, spawn.z);
     look.current = { yaw: spawn.yaw, pitch: 0 };
     behind.current = null;
@@ -100,7 +105,8 @@ export function CameraRig({
   }, [spawn]);
 
   useLayoutEffect(() => {
-    if (!walkTo) return;
+    if (!walkTo || walked.current === walkTo.id) return;
+    walked.current = walkTo.id;
     goal.current = {
       x: walkTo.x,
       z: walkTo.z,
@@ -192,6 +198,8 @@ export function CameraRig({
     };
     const movementKeys = new Set(["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"]);
     const onKeyDown = (e: KeyboardEvent) => {
+      // The browser's own shortcuts (Cmd+D, Alt+←). With Cmd held, macOS never says the letter was released.
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       if (target?.closest("input, textarea, select, [contenteditable=true]")) return;
       const key = e.key.toLowerCase();

@@ -6,6 +6,7 @@ import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js
 import { useLang } from "@/components/i18n/use-lang";
 import { visitorLook, type Pose, type RemotePose, type ShownEmote } from "@/components/gallery-3d/live-visitors";
 import { AVATAR_ANIMATIONS, AVATAR_CLIPS, AVATAR_HEIGHT, avatarModel, type AvatarId } from "@/lib/gallery-3d/avatars";
+import { LoadBoundary } from "@/components/gallery-3d/load-boundary";
 import { shortestAngle } from "@/components/gallery-3d/camera-rig";
 
 /** People in the rooms: characters standing or strolling, and other visitors shown live (live-visitors.ts). */
@@ -45,8 +46,16 @@ function useStandingCopy(scene: THREE.Object3D, height: number) {
   }, [scene, height]);
 }
 
-/** A piece of furniture or decoration. */
-export function Model({
+/** A piece of furniture or decoration; left out when it cannot load. */
+export function Model(props: Parameters<typeof LoadedModel>[0]) {
+  return (
+    <LoadBoundary clear={() => useGLTF.clear(props.url)}>
+      <LoadedModel {...props} />
+    </LoadBoundary>
+  );
+}
+
+function LoadedModel({
   url,
   height,
   position,
@@ -70,9 +79,19 @@ export function Model({
 
 /**
  * A character (avatars.ts), standing or walking. All share one skeleton, so the same two animation files,
- * loaded once, drive every character. Characters face +z.
+ * loaded once, drive every character. Characters face +z. Left out when it cannot load (another visitor's name still
+ * shows).
  */
-export function Character({
+export function Character(props: Parameters<typeof LoadedCharacter>[0]) {
+  const files = [avatarModel(props.avatar), ...Object.values(AVATAR_ANIMATIONS)];
+  return (
+    <LoadBoundary key={props.avatar} clear={() => files.forEach((url) => useGLTF.clear(url))}>
+      <LoadedCharacter {...props} />
+    </LoadBoundary>
+  );
+}
+
+function LoadedCharacter({
   avatar,
   height = AVATAR_HEIGHT,
   position = [0, 0, 0],

@@ -33,7 +33,7 @@ export function collectionSlug(name: string): string {
 }
 
 export type SubRoomPlan<T> = {
-  /** "game.genshin-impact", "game.genshin-impact-2", "anime.khac". */
+  /** "game.genshin-impact", "game.genshin-impact_2", "anime._khac". A slug never has "_", so no two are the same. */
   id: string;
   /** "G.1": rooms are numbered by wing, like a museum's, from the section's letter. */
   code: string;
@@ -123,7 +123,7 @@ export function planSection<T extends { artwork: Pick<PublicArtwork, "fandom"> }
     const parts = chunkEvenly(group.entries, Math.ceil(group.entries.length / ROOM_MAX));
     parts.forEach((part, i) => {
       subRooms.push({
-        id: `${section}.${slug}${i ? `-${i + 1}` : ""}`,
+        id: `${section}.${slug}${i ? `_${i + 1}` : ""}`,
         code: "",
         title: parts.length > 1 ? same(`${group.name} ${ROMAN[i] ?? i + 1}`) : same(group.name),
         collection: slug,
@@ -142,7 +142,7 @@ export function planSection<T extends { artwork: Pick<PublicArtwork, "fandom"> }
       const numbered = rooms.length ? parts.length > 1 : true;
       const number = ` ${ROMAN[rooms.length ? i : i + 1] ?? i + 2}`;
       subRooms.push({
-        id: `${section}.khac${i ? `-${i + 1}` : ""}`,
+        id: `${section}._khac${i ? `_${i + 1}` : ""}`,
         code: "",
         title: numbered ? { vi: base.vi + number, en: base.en + number } : base,
         collection: null,

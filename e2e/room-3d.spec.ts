@@ -34,7 +34,8 @@ test("the exhibition map shows where you are and takes you to another section", 
 
   await map.getByRole("button", { name: /Khu Game/ }).click();
   await expect(map).toHaveCount(0);
-  await expect(page.locator("select")).toHaveValue("game");
+  const rooms = page.locator("select");
+  await expect(rooms).toHaveValue("game");
   // The new room's paintings load behind it, each appearing when it arrives: the loading screen never comes back.
   await page.waitForTimeout(2000);
   expect(await loadingScreenShows(page)).toBe(1);
@@ -44,7 +45,17 @@ test("the exhibition map shows where you are and takes you to another section", 
   await expect(map).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(map).toHaveCount(0);
+
   expect(errors).toEqual([]);
+
+  // Pictures that cannot load leave their frames empty; the room stays, instead of the site's error page. In a room
+  // not fetched ahead (neither the first one nor the one after this).
+  await page.route(/\/artworks\/tex\//, (route) => route.abort());
+  await rooms.selectOption("anime");
+  await expect.poll(() => errors.length, { timeout: 30_000 }).toBeGreaterThan(0);
+  await expect(rooms).toHaveValue("anime");
+  await expect(page.locator("canvas")).toBeVisible();
+  expect(errors.filter((e) => !e.startsWith("Could not load /artworks/tex/"))).toEqual([]);
 });
 
 /** Two fingers moving apart (or together) from the middle of the screen, as raw touches. */

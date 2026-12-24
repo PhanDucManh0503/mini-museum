@@ -81,7 +81,8 @@ export function GalleryScene({
   const palette = roomColours(palettes, room.palette);
   useEffect(() => {
     if (!nextRoomTextures.length) return;
-    useTexture.preload(nextRoomTextures);
+    // One by one, as the paintings ask for them.
+    nextRoomTextures.forEach((url) => useTexture.preload(url));
     ROOM_EXTRAS.forEach((id) => useGLTF.preload(avatarModel(id)));
   }, [nextRoomTextures]);
 
@@ -127,7 +128,10 @@ export function GalleryScene({
           />
         </Suspense>
       ))}
-      <Furnishings room={room} />
+      {/* On its own: waiting for a character must not hide the room. */}
+      <Suspense fallback={null}>
+        <Furnishings room={room} />
+      </Suspense>
       {live?.ids.map((id) => (
         // Each visitor's character loads on its own, the first time someone shows up as it.
         <Suspense key={id} fallback={null}>

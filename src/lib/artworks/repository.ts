@@ -474,7 +474,14 @@ export async function tourStepExists(step: string): Promise<boolean> {
   return stops.filter((s) => statuses.get(s.code) === "approved").length >= n;
 }
 
-export type ExhibitEntry = { number: number; note?: string; noteEn?: string; artwork: PublicArtwork };
+export type ExhibitEntry = {
+  number: number;
+  note?: string;
+  noteEn?: string;
+  /** The tour's last stop, which the 3D room ends on too. */
+  closing?: boolean;
+  artwork: PublicArtwork;
+};
 
 /**
  * Every approved work in hanging order: the tour first, then the rest, newest first. `number` is the work's
@@ -489,7 +496,13 @@ export async function getExhibitionOrder(): Promise<ExhibitEntry[]> {
   const [tour, all] = await Promise.all([getTour(), listArtworks()]);
   const inTour = new Set(tour.stops.map((s) => s.artwork.code));
   return [
-    ...tour.stops.map((s) => ({ note: s.note, noteEn: s.noteEn, artwork: s.artwork })),
+    ...tour.stops.map((s, i) => ({
+      note: s.note,
+      noteEn: s.noteEn,
+      // A tour of one stop opens on it: nothing to end on.
+      closing: i > 0 && i === tour.stops.length - 1,
+      artwork: s.artwork,
+    })),
     ...all.filter((a) => !inTour.has(a.code)).map((artwork) => ({ artwork })),
   ].map((entry, i) => ({ number: i + 1, ...entry }));
 }

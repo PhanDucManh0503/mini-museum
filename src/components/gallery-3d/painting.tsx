@@ -6,6 +6,7 @@ import { useLang } from "@/components/i18n/use-lang";
 import type { PlacedArtwork } from "@/lib/gallery-3d/layout";
 import { frameAt, totalMs } from "@/lib/process/timeline";
 import { listenTexture, textTexture } from "@/components/gallery-3d/canvas-textures";
+import { LoadBoundary } from "@/components/gallery-3d/load-boundary";
 import { COLORS } from "@/components/gallery-3d/palettes";
 import { isTap } from "@/components/gallery-3d/pointer";
 import { Glow } from "@/components/gallery-3d/room";
@@ -13,18 +14,7 @@ import type { ProcessPlay } from "@/components/gallery-3d/scene-types";
 
 /** A painting on the wall: frame, label, listen button, the drawing process layers, and its spotlight. */
 
-export function Painting({
-  item,
-  hovered,
-  active,
-  ceilingHeight,
-  onHover,
-  onSelect,
-  listening,
-  onListen,
-  process,
-  onProcessDone,
-}: {
+type PaintingProps = {
   item: PlacedArtwork;
   hovered: boolean;
   active: boolean;
@@ -35,19 +25,48 @@ export function Painting({
   onListen: (index: number) => void;
   process: ProcessPlay | null;
   onProcessDone: (id: number) => void;
-}) {
+};
+
+/** The painting once its picture has loaded; an empty frame, still labelled and clickable, when it cannot. */
+export function Painting(props: PaintingProps) {
+  const url = pictureOf(props.item);
+  return (
+    <LoadBoundary clear={() => useTexture.clear(url)} fallback={<HungPainting {...props} texture={null} />}>
+      <LoadedPainting {...props} />
+    </LoadBoundary>
+  );
+}
+
+/** The small copy made for 3D when there is one: a full-size image per painting is too much for phones. */
+const pictureOf = (item: PlacedArtwork) => item.artwork.textureUrl ?? item.artwork.imageUrl;
+
+function LoadedPainting(props: PaintingProps) {
+  const texture = useTexture(pictureOf(props.item), (loaded) => {
+    loaded.colorSpace = THREE.SRGBColorSpace;
+    loaded.anisotropy = 4;
+  });
+  return <HungPainting {...props} texture={texture} />;
+}
+
+function HungPainting({
+  texture,
+  item,
+  hovered,
+  active,
+  ceilingHeight,
+  onHover,
+  onSelect,
+  listening,
+  onListen,
+  process,
+  onProcessDone,
+}: PaintingProps & { texture: THREE.Texture | null }) {
   const frames = item.artwork.processFrames;
   const lang = useLang();
   // Fetch the process photos while walking up to the painting, so the reveal starts on time.
   useEffect(() => {
     if (frames && active) useTexture.preload(frames);
   }, [frames, active]);
-
-  // The small copy made for 3D when there is one: a full-size image per painting is too much for phones.
-  const texture = useTexture(item.artwork.textureUrl ?? item.artwork.imageUrl, (loaded) => {
-    loaded.colorSpace = THREE.SRGBColorSpace;
-    loaded.anisotropy = 4;
-  });
 
   const plaque = useMemo(
     () =>
@@ -110,12 +129,22 @@ export function Painting({
       </mesh>
       <mesh position={[0, 0, 0.042]} {...handlers}>
         <planeGeometry args={[w, h]} />
-        <meshBasicMaterial map={texture} toneMapped={false} fog={false} />
+        {texture ? (
+          <meshBasicMaterial map={texture} toneMapped={false} fog={false} />
+        ) : (
+          <meshBasicMaterial color="#e6dfd0" toneMapped={false} fog={false} />
+        )}
       </mesh>
       {frames && process && (
-        <Suspense fallback={null}>
-          <ProcessLayers key={process.id} frames={frames} width={w} height={h} onDone={() => onProcessDone(process.id)} />
-        </Suspense>
+        <LoadBoundary
+          key={process.id}
+          clear={() => useTexture.clear(frames)}
+          onFail={() => onProcessDone(process.id)}
+        >
+          <Suspense fallback={null}>
+            <ProcessLayers frames={frames} width={w} height={h} onDone={() => onProcessDone(process.id)} />
+          </Suspense>
+        </LoadBoundary>
       )}
       {/* Wall label beside the painting, at reading height. */}
       <mesh position={[w / 2 + 0.55, -0.35, 0.01]} {...handlers}>

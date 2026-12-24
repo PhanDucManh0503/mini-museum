@@ -192,7 +192,13 @@ export type GalleryLayout = {
   items: PlacedArtwork[];
 };
 
-type Entry = { artwork: PublicArtwork; note?: string; noteEn?: string };
+type Entry = {
+  artwork: PublicArtwork;
+  note?: string;
+  noteEn?: string;
+  /** The last stop of the tour (repository.getExhibitionOrder): the 3D tour ends on it. */
+  closing?: boolean;
+};
 
 /** A section as the layout needs it: from its works' section tag. */
 type Section = { id: string; name: Text; letter: string; palette: string };
@@ -434,13 +440,13 @@ export function layoutGallery(entries: Entry[]): GalleryLayout {
     bySection.set(entry.artwork.theme, list);
   }
   const order = [...bySection.keys()];
-  // The tour's closing work (its last stop with a note) still ends the 3D tour: last in its section's own room,
-  // that section visited last, and its sub-rooms (if any) before its own room.
-  const closing = entries.findLast((e) => e.note);
+  // The tour's closing work still ends the 3D tour: last in its section's own room, that section visited last, and its
+  // sub-rooms (if any) before its own room.
+  const closing = entries.findLast((e) => e.closing);
   if (closing) {
     const id = closing.artwork.theme;
     const list = bySection.get(id)!;
-    if (list[0] !== closing) list.push(...list.splice(list.indexOf(closing), 1));
+    list.push(...list.splice(list.indexOf(closing), 1));
     order.push(...order.splice(order.indexOf(id), 1));
   }
   // Each work carries its section's name, letter and colours (src/lib/artworks/sections.ts).
@@ -515,7 +521,7 @@ export function layoutGallery(entries: Entry[]): GalleryLayout {
     const collectionArches: Link[] = plan.subRooms
       .filter((sub) => sub.part === 0)
       .map((sub) => {
-        const parts = plan.subRooms.filter((other) => other.name === sub.name && other.collection === sub.collection);
+        const parts = plan.subRooms.filter((other) => other.collection === sub.collection);
         const codes = parts.length > 1 ? `${parts[0].code}–${parts[parts.length - 1].code}` : sub.code;
         return {
           ...subLink(sub),

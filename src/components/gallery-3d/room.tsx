@@ -7,6 +7,7 @@ import type { Lang } from "@/lib/i18n/lang";
 import { doorPlacement, type Door, type RoomLayout, type WallId } from "@/lib/gallery-3d/layout";
 import { glowTexture, textTexture, VISTA_H, VISTA_W, vistaTexture } from "@/components/gallery-3d/canvas-textures";
 import { Bystander, Character, EXTRAS, Model, MODELS, Walker } from "@/components/gallery-3d/figures";
+import { LoadBoundary } from "@/components/gallery-3d/load-boundary";
 import { COLORS, type RoomPalette } from "@/components/gallery-3d/palettes";
 import { isTap } from "@/components/gallery-3d/pointer";
 
@@ -507,14 +508,16 @@ export function Doorway({
           </mesh>
         )}
         {door.peek && (
-          <Suspense fallback={null}>
-            <PeekArt
-              url={door.peek}
-              position={[(vista.art.cx / VISTA_W - 0.5) * w, h - (vista.art.cy / VISTA_H) * h, 0.015]}
-              maxWidth={(vista.art.maxW / VISTA_W) * w}
-              maxHeight={(vista.art.maxW / VISTA_H) * h * 1.2}
-            />
-          </Suspense>
+          <LoadBoundary key={door.peek} clear={() => useTexture.clear(door.peek!)}>
+            <Suspense fallback={null}>
+              <PeekArt
+                url={door.peek}
+                position={[(vista.art.cx / VISTA_W - 0.5) * w, h - (vista.art.cy / VISTA_H) * h, 0.015]}
+                maxWidth={(vista.art.maxW / VISTA_W) * w}
+                maxHeight={(vista.art.maxW / VISTA_H) * h * 1.2}
+              />
+            </Suspense>
+          </LoadBoundary>
         )}
         {/* Sign above the opening. */}
         <mesh position={[0, h + (big ? 0.75 : arch ? 0.6 : 0.55), 0.03]}>

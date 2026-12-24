@@ -392,5 +392,7 @@ Học sinh sửa tranh `approved` thì bản sửa chờ admin, tranh đang hi�
   `is_admin()`) được gửi trạng thái tour. Học sinh không dẫn được nhóm, kể cả khi tự gửi tin lên kênh.
 - Người theo chọn người dẫn theo ai gửi tin (chỉ giáo viên gửi được), không theo presence, vì presence ai cũng khai
   được. Kênh "N người ở khu này" (3D.12) vẫn là kênh công khai, không bị các chính sách này ảnh hưởng.
+- Tin chỉ có mã phòng, mã tranh và ba cờ (đang nghe, tạm dừng, đã nghe hết); máy người theo tự tra trong triển lãm của
+  mình (`src/lib/gallery-3d/group.ts`), không hiện chữ nào người khác gửi.
 - Trình duyệt dùng phiên đăng nhập trong cookie (`src/lib/supabase/browser.ts`), nên kết nối Realtime của giáo viên
   mang tài khoản của họ.

@@ -13,7 +13,7 @@ import { totalMs } from "@/lib/process/timeline";
  * In English (the interface's language) the student's words are spoken only when the work has an English
  * translation (`narrationEn`, `descriptionEn`); a recording by the artist is still played, said to be in Vietnamese.
  */
-export function narrationScript({ artwork, note }: PlacedArtwork, playProcess: () => void, lang: Lang): Segment[] {
+export function narrationScript({ artwork }: Pick<PlacedArtwork, "artwork">, playProcess: () => void, lang: Lang): Segment[] {
   const en = lang === "en";
   const anonymous = artwork.artistName === ANONYMOUS_ARTIST;
   const sentences: string[] = [];
@@ -24,9 +24,7 @@ export function narrationScript({ artwork, note }: PlacedArtwork, playProcess: (
     sentences.push(
       anonymous ? `Đây là bức tranh ${artwork.title}.` : `Đây là bức tranh ${artwork.title}, của bạn ${artwork.artistName}.`,
     );
-    // Notes often name the medium already ("vẽ bằng màu nước"); only say it when they don't.
-    const medium = artwork.mediumName?.vi.toLowerCase();
-    if (medium && !note?.toLowerCase().includes(medium)) sentences.push(`Tranh vẽ bằng ${medium}.`);
+    if (artwork.mediumName) sentences.push(`Tranh vẽ bằng ${artwork.mediumName.vi.toLowerCase()}.`);
   }
   const segments: Segment[] = sentences.map((text) => ({ text }));
 
