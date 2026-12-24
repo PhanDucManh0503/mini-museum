@@ -341,6 +341,15 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     `apple-icon.png`), ảnh xem trước khi chia sẻ (`npm run images -- --force`, ảnh của tranh học sinh đăng:
     `src/lib/admin/pictures/images.ts`), sảnh và khung tranh phòng 3D, bản đồ nhỏ, chữ trên canvas. Màu đánh giá ở
     trang quản trị và màu riêng từng phòng 3D giữ nguyên.
+- [x] **P1.18** · _nhantrnh_ · **Không làm mất tranh và giọng của học sinh** (đợt review 24/12/2026, nhóm 2 phần A).
+  - Đăng tranh từ hai tab: mỗi tab một tranh. Chỉ dùng lại bản bỏ dở của chính form đó, bản cũ hơn 3 giờ (link tải lên
+    sống 2 giờ), hoặc bản cũ nhất khi đã có 10 bản.
+  - Mất mạng đúng lúc gửi xong: bấm gửi lại thì hỏi lần trước đã tới chưa, không đăng thành hai tranh.
+  - Gửi bản sửa hai lần, hay admin nhận bản sửa đúng lúc học sinh gửi bản khác: không xoá ảnh tranh đang dùng.
+  - "Thu lại" mà micro không mở được: bản thu trước còn nguyên, có báo. Rời đi lúc đang thu: bỏ bản thu dở.
+  - `/welcome` báo lỗi thì giữ lựa chọn "Giáo viên". AI sửa lời giới thiệu kiểm tra đồng ý quy định như khi đăng tranh.
+  - Test: `actions.test.ts` (hai tab, gửi hai lần), `resend.test.ts`, e2e `posting`, `reviewing`.
+  - Phần B (chưa làm): sửa chữ thuyết minh không làm mất giọng học sinh; ảnh quá trình vẽ căn và chỉnh màu đúng.
 - [x] **P1.17** · _nhantrnh_ · **Gỡ là gỡ thật** (đợt review 24/12/2026, nhóm 1 phần B).
   - "Gỡ hẳn" xoá ngay mọi file của tranh: ảnh gốc, ảnh quá trình vẽ, bản thu âm, thuyết minh; tranh cũng rời tour, mất
     dữ liệu "Tranh tương tự" và bản sửa đang chờ. Học sinh tự xoá tranh cũng vậy; file chưa xoá được thì báo thật.

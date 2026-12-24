@@ -98,7 +98,11 @@ export async function decideEdit(
   if (error || typeof code !== "string") return failed("record decision", error);
 
   if (!newPicture) return { ok: true, code, originals: { kind: "none" } };
-  if (!accept) return { ok: true, code, originals: { kind: "dropped", path: newPicture } };
+  if (!accept) {
+    // Sent while an admin was accepting the edit before it, this one can carry the picture that is now the work's own.
+    const inUse = newPicture === work.original_path;
+    return { ok: true, code, originals: inUse ? { kind: "none" } : { kind: "dropped", path: newPicture } };
+  }
   // The version on show before: nothing links to it any more. A file that fails to go is only logged.
   const old = [work.display_path, work.texture_path, work.share_path].filter((p): p is string => !!p);
   if (work.display_path) old.push(...publicProcessPaths(work.display_path, work.process_steps));

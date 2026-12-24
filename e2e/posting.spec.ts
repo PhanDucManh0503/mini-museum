@@ -44,6 +44,19 @@ test("a student posts a straightened drawing with a process photo and a recordin
   await page.getByRole("button", { name: "Dừng thu" }).click();
   await expect(page.getByRole("button", { name: "Bỏ bản thu" })).toBeVisible();
 
+  // Recording again with a microphone that no longer opens keeps that recording, on screen and in what is sent (P1.18).
+  await page.evaluate(() => {
+    const { mediaDevices } = navigator;
+    const open = mediaDevices.getUserMedia.bind(mediaDevices);
+    mediaDevices.getUserMedia = async () => {
+      mediaDevices.getUserMedia = open;
+      throw new DOMException("busy", "NotReadableError");
+    };
+  });
+  await page.getByRole("button", { name: "Thu lại" }).click();
+  await expect(page.getByText("Bản thu trước vẫn còn và sẽ được gửi.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Bỏ bản thu" })).toBeVisible();
+
   // The links the browser uploads with, kept as a student could keep them.
   const uploadLinks: string[] = [];
   page.on("request", (r) => {
@@ -104,6 +117,12 @@ test("a student posts a straightened drawing with a process photo and a recordin
   await page.goto(`/account/artworks/${code}/edit`);
   await page.getByRole("button", { name: "Làm lại ảnh quá trình" }).click();
   await expect(page.getByLabel("Thêm ảnh quá trình")).toHaveCount(1, { timeout: 30_000 });
+  // Going back to the old recording while making a new one drops the new one (P1.18).
+  await page.getByRole("button", { name: "Thu bản mới" }).click();
+  await page.getByRole("button", { name: "Bắt đầu thu" }).click();
+  await expect(page.getByText(/Đang thu 0:0[1-9]/)).toBeVisible({ timeout: 10_000 });
+  await page.getByRole("button", { name: "Giữ bản thu cũ" }).click();
+  await expect(page.getByText("Tranh có bản thu âm của em.")).toBeVisible();
   await page.getByRole("button", { name: "Thu bản mới" }).click();
   await page.getByRole("button", { name: "Bắt đầu thu" }).click();
   await expect(page.getByText(/Đang thu 0:0[2-9]/)).toBeVisible({ timeout: 10_000 });

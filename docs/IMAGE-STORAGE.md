@@ -207,7 +207,8 @@ sequenceDiagram
   APP-->>B: "Đã gửi, đang chờ duyệt"
 ```
 
-- Tranh `pending` sau 24 giờ vẫn chưa có file (học sinh bỏ dở) thì lịch dọn dẹp xoá (Vercel Cron hoặc `pg_cron`).
+- Tranh `pending` sau 24 giờ vẫn chưa có file (học sinh bỏ dở) thì lịch dọn dẹp xoá (Vercel Cron hoặc `pg_cron`). Gửi lại từ
+  chính form đó thì dùng tiếp bản bỏ dở; tab khác tạo bản riêng, chỉ lấy bản cũ hơn 3 giờ (P1.18).
 - Trình duyệt tự nén ảnh để điện thoại 4G tải lên nhanh; máy chủ vẫn kiểm tra lại, không tin trình duyệt.
 
 ## Luồng: admin duyệt tranh

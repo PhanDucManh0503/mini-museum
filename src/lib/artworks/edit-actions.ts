@@ -44,8 +44,9 @@ import { allVoicePaths, checkVoice, voicePath } from "./voice";
  * Without a new file it is one step, saveEdit. With one, like posting: startEdit returns signed links for new paths,
  * the browser uploads, and finishEdit checks the files and saves everything together, so a failed upload changes
  * nothing: new files wait under names nothing reads until the edit is saved (editing.ts, staged paths). Writes go
- * through the secret key (students cannot write to `artworks`), each only if the work's status is still the one the
- * student saw: a teacher deciding at the same moment wins, and the student is told.
+ * through the secret key (students cannot write to `artworks`), each only if the work is still as this request read it:
+ * a teacher deciding at the same moment wins, and the student is told. A file the work uses is never deleted, even when
+ * the same request arrives twice.
  */
 
 type Picture = { path: string; width: number; height: number };
@@ -60,7 +61,8 @@ export type StartEditResult =
   | { token: string; picture: Upload | null; process: Upload[]; voice: Upload | null };
 export type CancelEditResult = { error: string } | { ok: true };
 
-const CHANGED_MEANWHILE = "Giáo viên vừa xem bức tranh này. Em tải lại trang để xem tình trạng mới nhé.";
+const CHANGED_MEANWHILE =
+  "Bức tranh này vừa có thay đổi: giáo viên vừa xem, hoặc em vừa sửa ở chỗ khác. Em tải lại trang rồi thử lại nhé.";
 const NOT_EDITABLE = "Bức tranh này không sửa được nữa.";
 const ON_SHOW_EXTRAS = "Tranh đang trưng bày: ảnh quá trình vẽ và bản thu âm chưa đổi được.";
 
@@ -74,6 +76,7 @@ type Work = {
   owner_id: string;
   image_width: number;
   image_height: number;
+  edited_at: string;
 };
 
 /**
@@ -89,7 +92,7 @@ async function editableWork(
   if (!ArtworkCodeSchema.safeParse(code).success) return { error: NOT_EDITABLE };
   const { data, error } = await admin
     .from("artworks")
-    .select("id, code, theme, medium, status, original_path, owner_id, image_width, image_height")
+    .select("id, code, theme, medium, status, original_path, owner_id, image_width, image_height, edited_at")
     .eq("code", code)
     .eq("owner_id", ownerId)
     .maybeSingle();
@@ -171,6 +174,7 @@ async function save(
     .eq("id", work.id)
     .eq("status", work.status)
     .eq("original_path", work.original_path)
+    .eq("edited_at", work.edited_at)
     .select("id");
   if (error) return failed("edit: save", error);
   if (data.length === 0) return { error: CHANGED_MEANWHILE };
@@ -369,6 +373,21 @@ async function checkStagedProcess(
 }
 
 /**
+ * Which of a refused edit's uploads may be deleted: none if the work was saved meanwhile (maybe by this same edit sent
+ * twice, whose files are now being placed) or cannot be read, and never a picture the work or its waiting edit uses.
+ * What stays is private and goes with the work.
+ */
+async function unusedOf(admin: AdminClient, work: Work, staged: string[]): Promise<string[]> {
+  const [now, edit] = await Promise.all([
+    admin.from("artworks").select("original_path, edited_at").eq("id", work.id).maybeSingle(),
+    admin.from("artwork_edits").select("original_path").eq("artwork_id", work.id).maybeSingle(),
+  ]);
+  if (now.error || edit.error || !now.data || now.data.edited_at !== work.edited_at) return [];
+  const used = [now.data.original_path, edit.data?.original_path];
+  return staged.filter((path) => !used.includes(path));
+}
+
+/**
  * Step 2: checks what was uploaded, then saves it with the details. The files it replaces are deleted after. `token`
  * is startEdit's, and every path is made from it and the work (never one the browser sends): never another student's
  * file, nor one in use. `imageType` is null when the edit keeps the picture.
@@ -399,11 +418,13 @@ export async function finishEdit(
   const asked = extrasFor(work, fields);
   if ("error" in asked) return asked;
   const { extras } = asked;
+  const path = imageType ? replacementPath(work.owner_id, work.id, imageType, token) : null;
+  // Sent twice (a retry after a lost answer): this edit is already in, and its picture is the one in use.
+  if (path && path === work.original_path) return { code: work.code, outcome: "saved" };
   const limited = await limitFor(work, who.profile.id);
   if (limited) return limited;
 
   const bucket = admin.storage.from(ORIGINALS_BUCKET);
-  const path = imageType ? replacementPath(work.owner_id, work.id, imageType, token) : null;
   const newVoice = extras.voice && extras.voice !== "remove" ? extras.voice : null;
   const staged = [
     ...(path ? [path] : []),
@@ -412,8 +433,12 @@ export async function finishEdit(
     ),
     ...(newVoice ? [stagedVoicePath(work.owner_id, work.id, token, newVoice)] : []),
   ];
+  // With nothing uploaded it is saveEdit's, which checks the rules and whether the site takes edits. An upload has
+  // passed them in startEdit, and one under way when an admin turns edits off is let through, as in posting.
+  if (staged.length === 0) return failed("edit: finish without uploads");
   async function refuse(error: string): Promise<EditResult> {
-    await bucket.remove(staged);
+    const unused = await unusedOf(admin!, work, staged);
+    if (unused.length > 0) await bucket.remove(unused);
     return { error };
   }
 

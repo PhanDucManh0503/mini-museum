@@ -7,6 +7,7 @@ import { checkImage } from "./check-image";
 import { newArtworkCode } from "./codes";
 import {
   ORIGINALS_BUCKET as BUCKET,
+  TRY_LATER,
   failed,
   poster,
   postingRefusal,
@@ -39,7 +40,22 @@ type Upload = { path: string; token: string };
 export type StartResult = { error: string } | ({ artworkId: string; process: Upload[]; voice: Upload | null } & Upload);
 export type FinishResult = { error: string } | { code: string };
 
-export async function startSubmission(fields: Record<string, string>): Promise<StartResult> {
+/**
+ * How long a started work is left alone: another tab may still be uploading to it, since its links work for 2 hours.
+ * Past that nothing can arrive any more, and the next attempt takes it over.
+ */
+const DRAFT_IN_USE_MS = 3 * 60 * 60 * 1000;
+/** With this many unfinished works, the oldest is taken over anyway, so repeated attempts never pile up rows. */
+const MAX_DRAFTS = 10;
+
+/**
+ * `previous` is the work the same form started before and could not finish (lost signal), so a retry goes on with it
+ * instead of starting another. Two tabs never share one: each posts its own drawing.
+ */
+export async function startSubmission(
+  fields: Record<string, string>,
+  previous: string | null = null,
+): Promise<StartResult> {
   const who = await poster();
   if ("error" in who) return who;
   const { profile } = who;
@@ -63,22 +79,12 @@ export async function startSubmission(fields: Record<string, string>): Promise<S
 
   const details = { title, theme, medium: medium ?? null, fandom: fandom ?? null, description: description ?? null };
 
-  // An earlier attempt that never finished uploading (closed tab, lost signal): reuse it rather than pile up rows.
-  const { data: draft, error: draftError } = await admin
-    .from("artworks")
-    .select("id")
-    .eq("owner_id", profile.id)
-    .is("original_path", null)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (draftError) return failed("start: find draft", draftError);
+  const draft = await takeDraft(admin, profile.id, details, previous);
+  if ("error" in draft) return draft;
 
   let artworkId: string;
-  if (draft) {
+  if (draft.id) {
     artworkId = draft.id;
-    const { error } = await admin.from("artworks").update(details).eq("id", artworkId);
-    if (error) return failed("start: update draft", error);
     // A file that arrived but was never checked may sit there, maybe of another type: start clean.
     const originals = (Object.keys(IMAGE_TYPES) as ImageType[]).map((t) => originalPath(profile.id, artworkId, t));
     const leftovers = [
@@ -117,6 +123,59 @@ export async function startSubmission(fields: Record<string, string>): Promise<S
     voice = { path: recording, token: link.data.token };
   }
   return { artworkId, path, token: data.token, process, voice };
+}
+
+/**
+ * An earlier attempt that never finished uploading (closed tab, lost signal), now holding `details`: reused rather
+ * than piling up rows. The id is null when there is none to take. Taking one moves its created_at to now, which is
+ * how other tabs, and a finishSubmission still running for the old attempt, see that it is no longer theirs.
+ */
+async function takeDraft(
+  admin: AdminClient,
+  ownerId: string,
+  details: Record<string, string | null>,
+  previous: string | null,
+): Promise<{ id: string | null } | { error: string }> {
+  const { data: drafts, error } = await admin
+    .from("artworks")
+    .select("id, created_at")
+    .eq("owner_id", ownerId)
+    .is("original_path", null)
+    .order("created_at", { ascending: true })
+    .limit(MAX_DRAFTS);
+  if (error) return failed("start: find drafts", error);
+
+  if (previous && z.uuid().safeParse(previous).success) {
+    const { data: earlier, error: earlierError } = await admin
+      .from("artworks")
+      .select("code, original_path")
+      .eq("id", previous)
+      .eq("owner_id", ownerId)
+      .maybeSingle();
+    if (earlierError) return failed("start: find the previous attempt", earlierError);
+    // It arrived after all, and only the answer was lost: sending again would make a second copy.
+    if (earlier?.original_path) {
+      return { error: `Lần gửi trước đã tới nơi rồi (mã tranh ${earlier.code}). Muốn đổi gì, em sửa ở "Tranh của em" nhé.` };
+    }
+  }
+
+  const oldest = drafts[0];
+  const free =
+    oldest &&
+    (drafts.length >= MAX_DRAFTS || Date.now() - new Date(oldest.created_at).getTime() > DRAFT_IN_USE_MS);
+  const draft = drafts.find((d) => d.id === previous) ?? (free ? oldest : null);
+  if (!draft) return { id: null };
+
+  const { data: taken, error: takeError } = await admin
+    .from("artworks")
+    .update({ ...details, created_at: new Date().toISOString() })
+    .eq("id", draft.id)
+    .eq("created_at", draft.created_at)
+    .is("original_path", null)
+    .select("id");
+  if (takeError) return failed("start: take the draft", takeError);
+  // Taken or finished by another tab a moment ago: start a new one.
+  return { id: taken.length > 0 ? draft.id : null };
 }
 
 /** Inserts a pending work with a fresh code, trying again if the code is taken. */
@@ -163,7 +222,7 @@ export async function finishSubmission(
   // Only the student's own work, found by id and owner together.
   const { data: work, error } = await admin
     .from("artworks")
-    .select("id, code, original_path")
+    .select("id, code, original_path, created_at")
     .eq("id", parsed.data.artworkId)
     .eq("owner_id", profile.id)
     .maybeSingle();
@@ -176,6 +235,19 @@ export async function finishSubmission(
   const limit = await checkSubmissionLimit(profile.id);
   if (!limit.ok) return { error: limit.message };
 
+  // Deletes files that failed a check, unless the row moved on meanwhile (the same request sent twice, or the draft
+  // taken over): they may be the ones in use now. What stays goes with the draft (DB.9).
+  const drop = async (paths: string[]) => {
+    const { data: now } = await admin
+      .from("artworks")
+      .select("id")
+      .eq("id", work.id)
+      .eq("created_at", work.created_at)
+      .is("original_path", null)
+      .maybeSingle();
+    if (now) await admin.storage.from(BUCKET).remove(paths);
+  };
+
   const path = originalPath(profile.id, work.id, parsed.data.imageType);
   const { data: file, error: downloadError } = await admin.storage.from(BUCKET).download(path);
   if (downloadError || !file) {
@@ -186,26 +258,26 @@ export async function finishSubmission(
   const bytes = new Uint8Array(await file.arrayBuffer());
   const check = await checkImage(bytes, parsed.data.imageType);
   if (!check.ok) {
-    await admin.storage.from(BUCKET).remove([path]);
+    await drop([path]);
     return { error: check.message };
   }
 
   const steps = await checkProcessPhotos(admin, profile.id, work.id, parsed.data.processSteps, check);
   if (!steps.ok) {
-    await admin.storage.from(BUCKET).remove(allProcessPaths(profile.id, work.id));
+    await drop(allProcessPaths(profile.id, work.id));
     return { error: "Ảnh quá trình vẽ chưa tải lên được, em gửi lại nhé." };
   }
 
   const voice = parsed.data.voiceType ? await checkRecording(admin, profile.id, work.id, parsed.data.voiceType) : null;
   if (voice && !voice.ok) {
-    await admin.storage.from(BUCKET).remove(allVoicePaths(profile.id, work.id));
+    await drop(allVoicePaths(profile.id, work.id));
     return { error: voice.message };
   }
 
   await storeThumbnail(admin, path, bytes);
 
   const now = new Date().toISOString();
-  const { error: updateError } = await admin
+  const { data: recorded, error: updateError } = await admin
     .from("artworks")
     .update({
       original_path: path,
@@ -217,8 +289,15 @@ export async function finishSubmission(
       edited_at: now,
     })
     .eq("id", work.id)
-    .is("original_path", null);
+    .eq("created_at", work.created_at)
+    .is("original_path", null)
+    .select("id");
   if (updateError) return failed("finish: record upload", updateError);
+  if (recorded.length === 0) {
+    // The same request twice at once: the other one recorded it. Otherwise a retry has taken the draft over.
+    const { data: now } = await admin.from("artworks").select("original_path").eq("id", work.id).maybeSingle();
+    return now?.original_path ? { code: work.code } : { error: TRY_LATER };
+  }
   // Nothing public changes: the work is pending, and only approving it (P3.3) refreshes the exhibition.
   return { code: work.code };
 }

@@ -143,6 +143,12 @@ describe("decideEdit", () => {
     });
   });
 
+  it("refuses an edit that carries the work's own picture (P1.18): the picture stays", async () => {
+    const { client } = await fakeAdmin({ edit: { ...withPicture, original_path: onShow.original_path } });
+    const result = await decideEdit(client, { artworkId, submittedAt, decision: "refuse", note: "Sai chính tả" });
+    expect(result).toEqual({ ok: true, code: "abc123", originals: { kind: "none" } });
+  });
+
   it.each([
     ["no edit", { edit: null }],
     ["an edit the student replaced", { edit: { ...withPicture, submitted_at: "2026-12-14T11:00:00+00:00" } }],

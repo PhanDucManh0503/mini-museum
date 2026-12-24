@@ -62,7 +62,7 @@ export function WelcomeForm({ next }: { next: string }) {
                 type="radio"
                 name="accountType"
                 value={role.value}
-                defaultChecked={role.value === "student"}
+                defaultChecked={role.value === (state.accountType ?? "student")}
                 className="mt-1 size-4 shrink-0 accent-accent"
               />
               <span>

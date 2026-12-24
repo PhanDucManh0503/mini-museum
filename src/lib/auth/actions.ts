@@ -64,7 +64,8 @@ const welcomeSchema = z.object({
   next: z.string().optional(),
 });
 
-export type WelcomeState = { error?: string; displayName?: string };
+/** After an error, what the person had filled in: React empties the form when the action returns. */
+export type WelcomeState = { error?: string; displayName?: string; accountType?: "student" | "teacher" };
 
 /** The welcome step: creates the profile once the person has picked a name and accepted the rules. */
 export async function completeWelcome(_prev: WelcomeState, formData: FormData): Promise<WelcomeState> {
@@ -73,8 +74,9 @@ export async function completeWelcome(_prev: WelcomeState, formData: FormData): 
 
   const parsed = welcomeSchema.safeParse(Object.fromEntries(formData));
   const typed = String(formData.get("displayName") ?? "");
-  if (!parsed.success) return { error: parsed.error.issues[0].message, displayName: typed };
-  const teacher = parsed.data.accountType === "teacher";
+  const accountType = formData.get("accountType") === "teacher" ? "teacher" : "student";
+  if (!parsed.success) return { error: parsed.error.issues[0].message, displayName: typed, accountType };
+  const teacher = accountType === "teacher";
   // A new account has no rights yet: a teacher waits on /account for the super admin, and nobody may go on to a page of
   // the admin area, which would be a 404.
   const next = teacher ? "/account" : landingFor(null, safeNext(parsed.data.next));
@@ -93,7 +95,7 @@ export async function completeWelcome(_prev: WelcomeState, formData: FormData): 
     // The account was deleted by an admin after this session began: saving can never work, so sign out.
     if (accountGone(error)) await signOutDeletedAccount();
     if (error && !(error.code === "23505" && (await profileExists(userId)))) {
-      return { error: "Chưa lưu được, em thử lại sau ít phút nhé.", displayName: typed };
+      return { error: "Chưa lưu được, em thử lại sau ít phút nhé.", displayName: typed, accountType };
     }
   }
   redirect(next);

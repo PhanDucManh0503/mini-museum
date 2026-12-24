@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useLayoutEffect, useState, type FormEvent } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { finishSubmission, startSubmission } from "@/lib/artworks/actions";
 import { PROCESS_TYPE } from "@/lib/artworks/process";
 import type { Medium } from "@/lib/artworks/mediums";
+import { samePicture, sameSending, type Sending } from "@/lib/artworks/resend";
 import type { Section } from "@/lib/artworks/sections";
 import { submissionSchema } from "@/lib/artworks/submission";
 import { browserSupabase } from "@/lib/supabase/browser";
@@ -42,6 +43,13 @@ export function SubmitForm({
   const [processFrames, setProcessFrames] = useState<Blob[] | null>([]);
   /** The student's own recording about it (3D.7). */
   const [voice, setVoice] = useState<Voice>(null);
+  /**
+   * The last attempt that did not end in "sent". `finish` asks for its result again; it is set only while that answer
+   * is missing (the signal dropped), when the work may be in already.
+   */
+  const last = useRef<{ sending: Sending; id: string; finish: (() => ReturnType<typeof finishSubmission>) | null } | null>(
+    null,
+  );
   const busy = step !== "idle";
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -63,20 +71,33 @@ export function SubmitForm({
     const frames = processFrames;
     if (voice === "recording") return setError("Em đang thu âm: bấm Dừng thu, nghe lại rồi gửi nhé.");
     const recording = voice;
+    const sending: Sending = { fields, picture: picked, frames, voice: recording?.blob ?? null };
 
     try {
+      if (last.current?.finish && sameSending(last.current.sending, sending)) {
+        setStep("checking");
+        const finished = await last.current.finish();
+        if ("code" in finished) return setSentCode(finished.code);
+        last.current.finish = null;
+      }
       setStep("compressing");
       const file = await shrinkImage(picked);
 
       setStep("uploading");
-      const started = await startSubmission({
-        ...fields,
-        imageType: file.type,
-        imageBytes: String(file.size),
-        processSteps: String(frames.length),
-        ...(recording && { voiceType: recording.type }),
-      });
+      const again = last.current && samePicture(last.current.sending.picture, picked) ? last.current.id : null;
+      const started = await startSubmission(
+        {
+          ...fields,
+          imageType: file.type,
+          imageBytes: String(file.size),
+          processSteps: String(frames.length),
+          ...(recording && { voiceType: recording.type }),
+        },
+        again,
+      );
       if ("error" in started) return setError(started.error);
+      const attempt: NonNullable<typeof last.current> = { sending, id: started.artworkId, finish: null };
+      last.current = attempt;
       const supabase = browserSupabase();
       if (!supabase) return setError("Chưa gửi được, em thử lại sau ít phút nhé.");
       const originals = supabase.storage.from("originals");
@@ -95,7 +116,9 @@ export function SubmitForm({
       }
 
       setStep("checking");
-      const finished = await finishSubmission(started.artworkId, file.type, frames.length, recording?.type ?? null);
+      attempt.finish = () => finishSubmission(started.artworkId, file.type, frames.length, recording?.type ?? null);
+      const finished = await attempt.finish();
+      attempt.finish = null;
       if ("error" in finished) return setError(finished.error);
       setSentCode(finished.code);
     } catch {
@@ -111,6 +134,7 @@ export function SubmitForm({
     setPicture(null);
     setProcessFrames([]);
     setVoice(null);
+    last.current = null;
   }
 
   // Next keeps a page we leave and shows it as it was when we come back (Activity): after sending, coming back to

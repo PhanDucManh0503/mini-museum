@@ -4,8 +4,9 @@ import { listFiles } from "@/lib/supabase/storage";
 /**
  * DB.9: posting a drawing writes its row before the picture is uploaded (P2.4, src/lib/artworks/actions.ts). A student
  * who closes the tab half-way leaves a row with no `original_path`, and maybe a file that was never checked. Such
- * drafts are never shown or counted, and the same student's next attempt reuses one; this removes those still there a
- * day later, with whatever file they hold. Run daily by the Vercel cron (vercel.json → /api/clean-drafts).
+ * drafts are never shown or counted, and a later attempt of the student may take one over (its created_at then moves to
+ * now); this removes those still there a day later, with whatever file they hold. Run daily by the Vercel cron
+ * (vercel.json → /api/clean-drafts).
  *
  * A day is safe: the signed upload link of a draft works for 2 hours only, so nothing can still be arriving.
  */
