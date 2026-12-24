@@ -238,8 +238,14 @@ test("confirming an account, closing a work's reports, granting a teacher admin 
   await context.addCookies(teacher.cookies);
   await page.goto("/account");
   await expect(page).toHaveURL(/\/welcome/);
-  await page.getByLabel("Tên hiển thị").fill(teacherName);
+  // A refused name keeps the choice: falling back to "student" would lose the request for good (P1.18).
+  await page.getByLabel("Tên hiển thị").fill("cô 0912345678");
   await page.getByRole("radio", { name: /Giáo viên, cán bộ nhà trường/ }).check();
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Bắt đầu" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Tên hiển thị" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("radio", { name: /Giáo viên, cán bộ nhà trường/ })).toBeChecked();
+  await page.getByLabel("Tên hiển thị").fill(teacherName);
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Bắt đầu" }).click();
   await expect(page.getByRole("heading", { name: "Đang chờ cấp quyền quản trị" })).toBeVisible({ timeout: 30_000 });

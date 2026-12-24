@@ -342,7 +342,7 @@ create table if not exists public.artworks (
   -- Why a work was refused or needs changes, shown to its owner (P2.5).
   review_note text check (char_length(review_note) <= 300),
   -- originals/{owner_id}/{id}/original.<ext>. Null until the upload is checked: such a row is an abandoned draft,
-  -- never counted, reused by the same student's next attempt and cleaned up by DB.9.
+  -- never counted, reused by a later attempt of the same student (created_at then moves) and cleaned up by DB.9.
   original_path text,
   image_width int check (image_width > 0),
   image_height int check (image_height > 0),

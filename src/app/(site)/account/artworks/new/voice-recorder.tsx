@@ -13,7 +13,9 @@ const CANDIDATES = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opu
 /** Speech needs little: about 350 KB for 90 seconds, quick to send over a phone's connection. */
 const BITS_PER_SECOND = 32_000;
 
-type Phase = "idle" | "starting" | "recording" | "done" | "unsupported" | "denied";
+type Phase = "idle" | "starting" | "recording" | "done";
+/** Why recording did not start. A recording made before stays, on screen and in what the form sends. */
+type Problem = "unsupported" | "denied";
 
 const time = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const CHIP =
@@ -22,7 +24,7 @@ const CHIP =
 /**
  * The student's own recording about their work (docs/PLAN.md, 3D.7), made in the browser: record, listen back, record
  * again or drop it. Stops itself at MAX_VOICE_SECONDS. The form uploads it next to the picture; it is public only once
- * an admin has listened and approved the work.
+ * an admin has listened and approved the work. Leaving while recording drops the unfinished take, never the one before.
  */
 export function VoiceRecorder({ onChange }: { onChange: (voice: Voice) => void }) {
   const [phase, setPhase] = useState<Phase>("idle");
@@ -31,6 +33,16 @@ export function VoiceRecorder({ onChange }: { onChange: (voice: Voice) => void }
   const recorder = useRef<MediaRecorder | null>(null);
   const stream = useRef<MediaStream | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  /** The finished recording the form holds. */
+  const take = useRef<Exclude<Voice, "recording">>(null);
+  /** True from "record" until a take is finished or fails; still true on coming back means it was cut short. */
+  const active = useRef(false);
+  const gone = useRef(false);
+  const report = useRef(onChange);
+  useEffect(() => {
+    report.current = onChange;
+  });
 
   function release() {
     if (timer.current) clearInterval(timer.current);
@@ -39,37 +51,63 @@ export function VoiceRecorder({ onChange }: { onChange: (voice: Voice) => void }
     stream.current = null;
   }
 
-  // Leaving the page while recording turns the microphone off.
-  useEffect(() => () => release(), []);
+  // Leaving the page while recording turns the microphone off, and the cut take is not sent. Next may keep the page and
+  // show it again (Activity): the recorder then goes back to the last finished take.
+  useEffect(() => {
+    gone.current = false;
+    // Its link was revoked on leaving (below).
+    if (take.current) setUrl(URL.createObjectURL(take.current.blob));
+    if (active.current) {
+      active.current = false;
+      setPhase(take.current ? "done" : "idle");
+      report.current(take.current);
+    }
+    return () => {
+      gone.current = true;
+      if (recorder.current) recorder.current.onstop = null;
+      release();
+    };
+  }, []);
   useEffect(() => () => void (url && URL.revokeObjectURL(url)), [url]);
 
   async function start() {
-    if (typeof MediaRecorder === "undefined" || !navigator.mediaDevices?.getUserMedia) return setPhase("unsupported");
+    setProblem(null);
+    if (typeof MediaRecorder === "undefined" || !navigator.mediaDevices?.getUserMedia) return setProblem("unsupported");
     const mimeType = CANDIDATES.find((t) => MediaRecorder.isTypeSupported(t));
+    const fail = (why: Problem) => {
+      active.current = false;
+      release();
+      setPhase(take.current ? "done" : "idle");
+      setProblem(why);
+    };
+    active.current = true;
     setPhase("starting");
+    let opened: MediaStream;
     try {
-      stream.current = await navigator.mediaDevices.getUserMedia({
+      opened = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true },
       });
     } catch {
-      return setPhase("denied");
+      return gone.current ? undefined : fail("denied");
     }
-    const rec = new MediaRecorder(stream.current, { ...(mimeType && { mimeType }), audioBitsPerSecond: BITS_PER_SECOND });
+    // Left while the browser was asking: the microphone must not stay on.
+    if (gone.current || !active.current) return opened.getTracks().forEach((track) => track.stop());
+    stream.current = opened;
+    const rec = new MediaRecorder(opened, { ...(mimeType && { mimeType }), audioBitsPerSecond: BITS_PER_SECOND });
     const type = voiceTypeOf(rec.mimeType || mimeType || "");
-    if (!type) {
-      release();
-      return setPhase("unsupported");
-    }
+    if (!type) return fail("unsupported");
     const chunks: Blob[] = [];
     rec.ondataavailable = (e) => {
       if (e.data.size > 0) chunks.push(e.data);
     };
     rec.onstop = () => {
       release();
+      active.current = false;
       const blob = new Blob(chunks, { type });
+      take.current = { blob, type };
       setUrl(URL.createObjectURL(blob));
       setPhase("done");
-      onChange({ blob, type });
+      report.current(take.current);
     };
     recorder.current = rec;
     const began = Date.now();
@@ -91,6 +129,8 @@ export function VoiceRecorder({ onChange }: { onChange: (voice: Voice) => void }
   function drop() {
     setUrl(null);
     setPhase("idle");
+    setProblem(null);
+    take.current = null;
     onChange(null);
   }
 
@@ -110,7 +150,7 @@ export function VoiceRecorder({ onChange }: { onChange: (voice: Voice) => void }
       </p>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        {(phase === "idle" || phase === "starting" || phase === "denied" || phase === "unsupported") && (
+        {(phase === "idle" || phase === "starting") && (
           <button type="button" onClick={() => void start()} disabled={phase === "starting"} className={CHIP}>
             <Mic aria-hidden className="size-4 text-accent" /> <T vi="Bắt đầu thu" en="Start recording" />
           </button>
@@ -144,7 +184,15 @@ export function VoiceRecorder({ onChange }: { onChange: (voice: Voice) => void }
         )}
       </div>
 
-      {phase === "denied" && (
+      {problem && phase === "done" && (
+        <p className="mt-2 text-sm text-ink-soft">
+          <T
+            vi="Bản thu trước vẫn còn và sẽ được gửi. Không muốn gửi thì bấm Bỏ bản thu."
+            en="Your last recording is still here and will be sent. If you do not want that, remove it."
+          />
+        </p>
+      )}
+      {problem === "denied" && (
         <p role="alert" className="mt-2 text-sm text-danger">
           <T
             vi="Chưa mở được micro. Em cho phép trang này dùng micro (biểu tượng ổ khoá cạnh địa chỉ trang) rồi bấm lại nhé."
@@ -152,7 +200,7 @@ export function VoiceRecorder({ onChange }: { onChange: (voice: Voice) => void }
           />
         </p>
       )}
-      {phase === "unsupported" && (
+      {problem === "unsupported" && (
         <p role="alert" className="mt-2 text-sm text-danger">
           <T
             vi="Trình duyệt này chưa thu âm được. Em thử Chrome hoặc Safari bản mới nhé; không thu cũng gửi tranh được."

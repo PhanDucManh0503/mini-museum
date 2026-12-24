@@ -80,6 +80,9 @@ export async function helpWithIntroduction(fields: Record<string, string>): Prom
   if (!aiProvider()) return { error: "Chưa bật AI." };
   const who = await poster();
   if ("error" in who) return who;
+  // As in suggestFromPicture: a student's text goes to the AI only under rules they accepted.
+  const off = await postingRefusal(who.profile);
+  if (off) return off;
 
   // An empty field means not filled in.
   const filled = Object.fromEntries(Object.entries(fields).filter(([, v]) => typeof v === "string" && v.trim()));
