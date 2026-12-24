@@ -24,6 +24,8 @@ async function fakeAdmin({
     original_path: "u/1/original.png",
     image_version: 0,
   } as Work | null,
+  /** The work as it is when read again after a failure or an approval. */
+  after = undefined as (Work & { owner?: { status: string } }) | undefined,
   rpcError = null as { code: string; message: string } | null,
   uploadError = null as { message: string } | null,
 } = {}) {
@@ -32,15 +34,16 @@ async function fakeAdmin({
     .toBuffer();
   const uploads: { bucket: string; path: string; contentType?: string }[] = [];
   const downloads: string[] = [];
+  const removed: string[] = [];
   const rpc = vi.fn(async (name: string, args: Record<string, unknown>) => {
     void name;
     void args;
     return rpcError ? { data: null, error: rpcError } : { data: work?.code ?? "abc123", error: null };
   });
+  let reads = 0;
+  const read = async () => ({ data: reads++ > 0 && after ? after : work, error: null });
   const client = {
-    from: () => ({
-      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: work, error: null }) }) }),
-    }),
+    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: read }) }) }),
     storage: {
       from: (bucket: string) => ({
         download: async (path: string) => {
@@ -51,11 +54,20 @@ async function fakeAdmin({
           uploads.push({ bucket, path, contentType: options.contentType });
           return { data: uploadError ? null : { path }, error: uploadError };
         },
+        list: async (folder: string) => {
+          if (folder === "abc123") return { data: [{ name: "v1", id: null }], error: null };
+          const files = uploads.filter((u) => u.path.startsWith(`${folder}/`));
+          return { data: files.map((u) => ({ name: u.path.split("/").pop(), id: u.path })), error: null };
+        },
+        remove: async (paths: string[]) => {
+          removed.push(...paths);
+          return { data: [], error: null };
+        },
       }),
     },
     rpc,
   } as unknown as Parameters<typeof decide>[0];
-  return { client, uploads, downloads, rpc };
+  return { client, uploads, downloads, removed, rpc };
 }
 
 describe("decide", () => {
@@ -160,5 +172,26 @@ describe("decide", () => {
   ])("reads the database's refusal %s", async (code, reason) => {
     const { client } = await fakeAdmin({ rpcError: { code, message: "no" } });
     expect(await decide(client, { artworkId, seen, decision: "request_changes", note: "Sửa" })).toEqual({ ok: false, reason });
+  });
+
+  const v1 = ["abc123/v1/display.webp", "abc123/v1/texture.webp", "abc123/v1/share.jpg"];
+  const approved = { code: "abc123", status: "approved", original_path: "u/1/original.png", image_version: 1 };
+
+  it("deletes the public pictures of an approval that was not recorded", async () => {
+    const { client, removed } = await fakeAdmin({ rpcError: { code: "P0004", message: "no" } });
+    expect(await decide(client, { artworkId, seen, decision: "approve" })).toEqual({ ok: false, reason: "changed" });
+    expect(removed).toEqual(v1);
+  });
+
+  it("keeps them when another admin recorded the same approval first: they are the work's pictures", async () => {
+    const { client, removed } = await fakeAdmin({ rpcError: { code: "P0002", message: "no" }, after: approved });
+    expect(await decide(client, { artworkId, seen, decision: "approve" })).toEqual({ ok: false, reason: "not_waiting" });
+    expect(removed).toEqual([]);
+  });
+
+  it("leaves no public pictures for a work whose owner is locked", async () => {
+    const { client, removed } = await fakeAdmin({ after: { ...approved, owner: { status: "locked" } } });
+    expect(await decide(client, { artworkId, seen, decision: "approve" })).toEqual({ ok: true, code: "abc123" });
+    expect(removed).toEqual(v1);
   });
 });

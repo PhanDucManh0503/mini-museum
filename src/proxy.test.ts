@@ -2,9 +2,10 @@ import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const lookups = vi.hoisted(() => ({ artworkPageStatus: vi.fn(), tourStepExists: vi.fn(), getPublicProfile: vi.fn() }));
+const config = vi.hoisted(() => ({ supabase: null as { url: string; key: string } | null }));
 vi.mock("@/lib/artworks/repository", () => lookups);
 vi.mock("@/lib/profile/public", () => lookups);
-vi.mock("@/lib/supabase/server", () => ({ supabaseConfig: () => null }));
+vi.mock("@/lib/supabase/server", () => ({ supabaseConfig: () => config.supabase }));
 
 import { proxy } from "./proxy";
 
@@ -33,5 +34,17 @@ describe("opening a work's link (a printed QR code)", () => {
       expect(rewrittenTo(await open(path)), path).toBeNull();
     }
     expect(log).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("the sample exhibition's own files", () => {
+  afterEach(() => void (config.supabase = null));
+
+  it("answer only on a copy without a database", async () => {
+    expect((await open("/artworks/abc123.webp")).status).toBe(200);
+    config.supabase = { url: "https://x.supabase.co", key: "k" };
+    for (const file of ["abc123.webp", "tex/abc123.webp", "share/abc123.jpg", "process/abc123-1.jpg"]) {
+      expect((await open(`/artworks/${file}`)).status, file).toBe(404);
+    }
   });
 });

@@ -3,11 +3,13 @@
 import { refresh } from "next/cache";
 import { mayChooseMedium } from "@/lib/artworks/mediums";
 import { publicPagesChanged } from "@/lib/artworks/public-pages";
+import { deleteRemovedFiles, type RemovedWork } from "@/lib/artworks/removed-files";
 import { listMediums } from "@/lib/artworks/repository";
+import { adminSupabase } from "@/lib/supabase/admin";
 import { serverSupabase } from "@/lib/supabase/server";
 import { currentAdmin } from "@/lib/admin/access";
 import { manageWork, type WorkResult } from "./apply";
-import { readWorkOp, WORK_DONE, WORK_STALE, type WorkOpName } from "./form";
+import { readWorkOp, REMOVED_FILES_LEFT, WORK_DONE, WORK_STALE, type WorkOpName } from "./form";
 
 export type WorkState = { error?: string; done?: { op: WorkOpName; code: string; message: string } };
 
@@ -34,8 +36,31 @@ export async function changeWork(_: WorkState, form: FormData): Promise<WorkStat
     return { error: "Chưa lưu được, thử lại sau ít phút." };
   }
 
+  const filesLeft = op.op === "remove" && !(await removedFilesGone(op.artworkId));
+
   // Every change here shows on public pages (the exhibition, the work's page, the 3D room).
   publicPagesChanged();
   refresh();
-  return { done: { op: op.op, code: result.code, message: WORK_DONE[op.op] } };
+  return { done: { op: op.op, code: result.code, message: filesLeft ? REMOVED_FILES_LEFT : WORK_DONE[op.op] } };
+}
+
+/**
+ * Deletes a removed work's files, the private ones included, once the database has recorded the removal. When some
+ * stay, the removal stands and the daily cron deletes them (src/lib/artworks/removed-files.ts).
+ */
+async function removedFilesGone(artworkId: string): Promise<boolean> {
+  const secret = adminSupabase();
+  if (!secret) {
+    console.error("[works] removed work's files not deleted: SUPABASE_SECRET_KEY is not set");
+    return false;
+  }
+  const { data, error } = await secret
+    .from("artworks")
+    .select("id, code, owner_id, original_path")
+    .eq("id", artworkId)
+    .eq("status", "removed")
+    .maybeSingle<RemovedWork>();
+  const problem = data ? await deleteRemovedFiles(secret, data) : (error?.message ?? "the work is not removed");
+  if (problem) console.error("[works] removed work's files left behind:", problem);
+  return problem === null;
 }

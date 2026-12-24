@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backupProblem, listFiles, localPath, PAGE_SIZE, summarize, type ListEntry, type StoredFile } from "./storage";
+import { backupProblem, listFiles, localPath, PAGE_SIZE, restorable, summarize, type ListEntry, type StoredFile } from "./storage";
 
 const file = (name: string, size = 10, mimetype = "image/webp"): ListEntry => ({
   name,
@@ -105,5 +105,50 @@ describe("backupProblem", () => {
 
   it("flags files that could not be downloaded", () => {
     expect(backupProblem(["artworks", "originals"], ok, 2)).toMatch(/2 file\(s\)/);
+  });
+});
+
+describe("restorable", () => {
+  const stored = (path: string): StoredFile => {
+    const [bucket, ...rest] = path.split("/");
+    return { bucket, path: rest.join("/"), size: 1, contentType: "image/webp" };
+  };
+  const work = (id: string, status: string, owner_id: string | null = "u1") => ({
+    id,
+    code: `code0${id}`,
+    owner_id,
+    status,
+    original_path: `${owner_id ?? "catalog"}/${id}/original.jpg`,
+    display_path: status === "approved" ? `code0${id}/v2/display.webp` : null,
+  });
+
+  it("leaves out removed works, deleted accounts, and public pictures of works not on show", () => {
+    const works = [work("1", "approved"), work("2", "hidden"), work("3", "removed"), work("4", "approved", "locked"), work("5", "approved", null)];
+    const back = [
+      "originals/u1/1/original.jpg",
+      "originals/u1/1/voice.webm",
+      "artworks/code01/v2/display.webp",
+      "originals/u1/2/original.jpg",
+      "originals/locked/4/original.jpg",
+      "originals/catalog/5/original.jpg",
+      "artworks/code05/v2/share.jpg",
+      "narrations/code01/used.mp3",
+      "sections/anime/cover.webp",
+    ];
+    const out = [
+      "artworks/code01/v1/display.webp",
+      "artworks/code02/v1/display.webp",
+      "originals/u1/3/original.jpg",
+      "artworks/code03/v1/display.webp",
+      "artworks/code04/v2/display.webp",
+      "originals/deleted-account/9/original.jpg",
+      "narrations/code03/old.mp3",
+    ];
+    const kept = restorable([...back, ...out].map(stored), {
+      works,
+      lockedOwners: new Set(["locked"]),
+      narrationAudio: new Set(["code01/used.mp3"]),
+    });
+    expect(kept.map((f) => `${f.bucket}/${f.path}`)).toEqual(back);
   });
 });

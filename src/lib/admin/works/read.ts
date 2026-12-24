@@ -80,7 +80,7 @@ type Row = {
   original_path: string;
   texture_path: string | null;
   artist_name: string | null;
-  owner: { display_name: string; public_code: string } | null;
+  owner: { display_name: string; public_code: string; status: string } | null;
 };
 
 /** Works per page of the admin list, until the admin picks another size. */
@@ -126,7 +126,7 @@ export async function loadWorks(
     .from("artworks")
     .select(
       "id, code, title, theme, medium, fandom, description, status, review_note, submitted_at, removal_requested_at, " +
-        "original_path, texture_path, artist_name, owner:profiles!owner_id(display_name, public_code)",
+        "original_path, texture_path, artist_name, owner:profiles!owner_id(display_name, public_code, status)",
       { count: "exact" },
     )
     .not("original_path", "is", null);
@@ -159,8 +159,9 @@ export async function loadWorks(
   counts[REMOVAL_VIEW.id] = removalCount?.count ?? 0;
   const rows = data ?? [];
 
-  // Originals of the works not on show, for their thumbnails.
-  const privatePaths = rows.filter((r) => !r.texture_path).map((r) => r.original_path);
+  // Originals of the works not on show, for their thumbnails. A locked account's have no public pictures either.
+  const publicTexture = (r: Row) => (r.owner?.status === "locked" ? null : r.texture_path);
+  const privatePaths = rows.filter((r) => !publicTexture(r)).map((r) => r.original_path);
   const links = new Map<string, string>();
   if (privatePaths.length > 0) {
     const { data: signed, error: linkError } = await supabase.storage
@@ -170,6 +171,10 @@ export async function loadWorks(
     for (const l of signed ?? []) if (!l.error && l.path && l.signedUrl) links.set(l.path, l.signedUrl);
   }
 
+  const thumbOf = (r: Row) => {
+    const texture = publicTexture(r);
+    return texture ? publicImageUrl(config.url, texture) : (links.get(r.original_path) ?? null);
+  };
   const works = rows.map((r) => ({
     id: r.id,
     code: r.code,
@@ -184,7 +189,7 @@ export async function loadWorks(
     removalRequestedAt: REMOVABLE.includes(r.status) ? r.removal_requested_at : null,
     artist: r.owner ? { displayName: r.owner.display_name, publicCode: r.owner.public_code } : null,
     artistName: r.artist_name,
-    thumbUrl: r.texture_path ? publicImageUrl(config.url, r.texture_path) : (links.get(r.original_path) ?? null),
+    thumbUrl: thumbOf(r),
   }));
   return { works, counts, total: count ?? works.length };
 }

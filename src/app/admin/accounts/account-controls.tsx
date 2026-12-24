@@ -128,6 +128,9 @@ export function AccountControls({ accountId, displayName, status, role, waiting,
         {status !== "locked" && (
           <More summary="Khoá tài khoản">
             <Op op="lock" action={action} accountId={accountId}>
+              <p className="mb-2 text-ink-soft">
+                Tranh của em ấy rời khỏi triển lãm và ảnh công khai bị xoá. Mở khoá thì ảnh được tạo lại từ ảnh gốc.
+              </p>
               <label className="block">
                 Lý do <span className="text-ink-soft">(em ấy sẽ thấy ở trang tài khoản)</span>
                 <textarea name="note" required rows={2} maxLength={LOCK_NOTE_MAX} className={FIELD} />

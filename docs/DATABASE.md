@@ -74,7 +74,9 @@ npm run restore:storage -- storage-backup --yes        # chép thật
 ```
 
 `restore:storage` chép vào project của `NEXT_PUBLIC_SUPABASE_URL` trong `.env.local` (kiểm tra kỹ project ở dòng đầu khi
-chạy thử), cần các kho đã có (`schema.sql` tạo), không ghi đè file đã có nên chạy lại được. Xong thì xoá
+chạy thử), cần các kho đã có (`schema.sql` tạo), không ghi đè file đã có nên chạy lại được. Chỉ chép file mà cơ sở
+dữ liệu còn dùng: bỏ qua tranh đã gỡ, tài khoản đã xoá; cơ sở dữ liệu trống thì dừng. Khôi phục cả dữ liệu từ bản cũ
+thì việc gỡ, xoá làm sau ngày sao lưu cũng mất: phải gỡ, xoá lại trước khi chép file. Xong thì xoá
 `storage-backup/` và file giải mã. Đã thử trên máy: tải 218 file từ project thật, mã hoá, giải mã, so lại giống hệt,
 chạy thử khôi phục; còn chép thật vào project trống (cùng M6).
 
@@ -175,6 +177,8 @@ Action quên kiểm tra thì học sinh vẫn bị chặn.
   `review_note`. Trạng thái đã đổi thì báo lỗi (bấm hai lần chỉ có hiệu lực một lần).
 - `admin_edit_artwork(artwork_id, title, theme, medium, fandom, description)`: sửa thông tin tranh chưa gỡ.
 - Kho `artworks`: admin xoá được file (ẩn, gỡ xoá ảnh công khai, trong `src/lib/admin/works/apply.ts`).
+- Gỡ (P1.17) còn xoá thuyết minh, bản sửa đang chờ, embedding, điểm dừng trong tour, và đặt `files_due_at` để
+  `/api/clean-drafts` xoá file thêm lần nữa ([IMAGE-STORAGE.md](IMAGE-STORAGE.md#vòng-đời-của-một-bức-tranh)).
 - Tranh bỏ dở (DB.9): `/api/clean-drafts` dùng khoá bí mật xoá tranh chưa có ảnh gốc sau 24 giờ
   (`src/lib/artworks/drafts.ts`).
 

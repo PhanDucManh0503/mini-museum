@@ -51,9 +51,12 @@ export function readWorkOp(form: FormData): { op: WorkOp } | { error: string } {
 export const WORK_DONE: Record<WorkOpName, string> = {
   hide: "Đã ẩn: link và mã QR của tranh hiện thông báo tranh không còn trưng bày.",
   show: "Đã hiện lại trong triển lãm.",
-  remove: "Đã gỡ hẳn.",
+  remove: "Đã gỡ hẳn và xoá mọi file của tranh.",
   edit: "Đã lưu thông tin mới.",
 };
+
+/** After removing, when some files could not be deleted at once. */
+export const REMOVED_FILES_LEFT = "Đã gỡ hẳn. Vài file của tranh chưa xoá được, trang web sẽ tự xoá tiếp trong đêm nay.";
 
 export const WORK_STALE: Record<WorkOpName, string> = {
   hide: "Chỉ tranh đang triển lãm mới ẩn được.",

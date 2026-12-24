@@ -29,6 +29,7 @@
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.121.0",
     "@types/qrcode": "^1.5.6",
+    "@vercel/functions": "^4.0.8",
     "browser-image-compression": "^2.0.2",
     "fflate": "^0.8.4",
     "gifenc": "^1.0.3",

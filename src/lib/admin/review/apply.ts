@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { publishPictures, type Pictures } from "@/lib/admin/pictures/publish";
+import { dropUnrecorded, withholdIfLocked } from "@/lib/admin/pictures/remove";
 import { processPaths } from "@/lib/artworks/process";
 import type { Decision } from "./form";
 
@@ -9,7 +10,8 @@ import type { Decision } from "./form";
  * or change the work.
  *
  * Approving makes the public pictures from the original first, then records the decision; if making them fails, the
- * work stays pending and the admin can press again (docs/IMAGE-STORAGE.md, "Luồng: admin duyệt tranh").
+ * work stays pending and the admin can press again (docs/IMAGE-STORAGE.md, "Luồng: admin duyệt tranh"). Pictures of
+ * an approval that was not recorded are deleted.
  */
 export type DecideResult =
   | { ok: true; code: string }
@@ -26,6 +28,7 @@ export async function decide(
   { artworkId, seen, decision, note }: { artworkId: string; seen: string; decision: Decision; note?: string },
 ): Promise<DecideResult> {
   let pictures: Pictures | null = null;
+  let drop = async () => {};
 
   if (decision === "approve") {
     const { data: work, error } = await supabase
@@ -47,6 +50,8 @@ export async function decide(
     // decision, for a change made while the pictures below are being made.
     if (Date.parse(work.edited_at) !== Date.parse(seen)) return { ok: false, reason: "changed" };
 
+    const { code, image_version } = work;
+    drop = () => dropUnrecorded(supabase, code, image_version + 1);
     const process = processPaths(work.original_path, work.process_steps);
     const published = await publishPictures(supabase, {
       ...work,
@@ -54,7 +59,10 @@ export async function decide(
       process,
       voice: work.audio_path,
     });
-    if (!published.ok) return failed(published.step, published.error);
+    if (!published.ok) {
+      await drop();
+      return failed(published.step, published.error);
+    }
     pictures = published.pictures;
   }
 
@@ -65,10 +73,12 @@ export async function decide(
     ...pictures,
     seen_edited_at: seen,
   });
+  if (error || typeof code !== "string") await drop();
   if (error?.code === "P0002") return { ok: false, reason: "not_waiting" };
   if (error?.code === "P0004") return { ok: false, reason: "changed" };
   if (error?.code === "42501") return { ok: false, reason: "not_admin" };
   if (error || typeof code !== "string") return failed("record decision", error);
+  if (pictures) await withholdIfLocked(supabase, code);
   return { ok: true, code };
 }
 

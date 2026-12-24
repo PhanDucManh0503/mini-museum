@@ -91,3 +91,41 @@ export function backupProblem(buckets: readonly string[], files: readonly Stored
   if (failed > 0) return `${failed} file(s) could not be downloaded`;
   return null;
 }
+
+/** What the restored database says is still to be kept: read by scripts/restore-storage.mts. */
+export type Kept = {
+  works: {
+    id: string;
+    code: string;
+    owner_id: string | null;
+    status: string;
+    original_path: string | null;
+    display_path: string | null;
+  }[];
+  /** Accounts that are locked: their public pictures are deleted until they are unlocked. */
+  lockedOwners: ReadonlySet<string>;
+  /** Audio files in use (narrations.audio_path). */
+  narrationAudio: ReadonlySet<string>;
+};
+
+/**
+ * The files a restore may put back: never a removed work's or a deleted account's, which a backup up to 90 days old
+ * still holds, nor public pictures of a work that is not on show. Buckets without works (`sections`) are kept whole.
+ */
+export function restorable(files: readonly StoredFile[], kept: Kept): StoredFile[] {
+  const originals = new Set<string>();
+  const shown = new Set<string>();
+  const folderOf = (path: string) => path.slice(0, path.lastIndexOf("/"));
+  for (const work of kept.works) {
+    if (work.status === "removed") continue;
+    if (work.original_path) originals.add(folderOf(work.original_path));
+    if (work.status !== "approved" || !work.display_path) continue;
+    if (!work.owner_id || !kept.lockedOwners.has(work.owner_id)) shown.add(folderOf(work.display_path));
+  }
+  return files.filter((file) => {
+    if (file.bucket === "originals") return originals.has(folderOf(file.path));
+    if (file.bucket === "artworks") return shown.has(folderOf(file.path));
+    if (file.bucket === "narrations") return kept.narrationAudio.has(file.path);
+    return true;
+  });
+}

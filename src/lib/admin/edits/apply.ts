@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { publishPictures, type Pictures } from "@/lib/admin/pictures/publish";
+import { dropUnrecorded, withholdIfLocked } from "@/lib/admin/pictures/remove";
+import { forgetResizedPictures } from "@/lib/artworks/image-cache";
 import { processPaths, publicProcessPaths } from "@/lib/artworks/process";
 import { PUBLIC_BUCKET } from "@/lib/artworks/published";
 import { publicVoicePath } from "@/lib/artworks/voice";
@@ -76,7 +78,10 @@ export async function decideEdit(
   if (accept && newPicture) {
     // The student's recording is about the work, not the picture: it moves to the new version with it.
     const published = await publishPictures(supabase, { ...work, original_path: newPicture, voice: work.audio_path });
-    if (!published.ok) return failed(published.step, published.error);
+    if (!published.ok) {
+      await dropUnrecorded(supabase, work.code, work.image_version + 1);
+      return failed(published.step, published.error);
+    }
     pictures = published.pictures;
   }
 
@@ -87,6 +92,7 @@ export async function decideEdit(
     note: note ?? null,
     ...pictures,
   });
+  if (pictures && (error || typeof code !== "string")) await dropUnrecorded(supabase, work.code, pictures.version);
   if (error?.code === "P0002") return { ok: false, reason: "not_waiting" };
   if (error?.code === "42501") return { ok: false, reason: "not_admin" };
   if (error || typeof code !== "string") return failed("record decision", error);
@@ -100,7 +106,9 @@ export async function decideEdit(
   if (old.length > 0) {
     const { error: removeError } = await supabase.storage.from(PUBLIC_BUCKET).remove(old);
     if (removeError) console.error("[edits] old public pictures left behind", removeError.message);
+    else await forgetResizedPictures(old);
   }
+  await withholdIfLocked(supabase, code);
   const oldProcess = work.original_path ? processPaths(work.original_path, work.process_steps) : [];
   return { ok: true, code, originals: { kind: "replaced", newPath: newPicture, oldPath: work.original_path, oldProcess } };
 }
