@@ -249,6 +249,15 @@ test("confirming an account, closing a work's reports, granting a teacher admin 
     .getByRole("listitem")
     .filter({ has: page.locator(`a[href="/artworks/${reported.code}"]`) })
     .filter({ has: page.getByRole("button", { name: "Đánh dấu đã xử lý" }) });
+  // Another report arrives while the page is open: closing leaves it open, and the card shows it (P1.21).
+  const newer = await db.from("reports").insert({ code: reported.code, reason: "not_own_work" });
+  if (newer.error) throw newer.error;
+  await card.getByRole("button", { name: "Đánh dấu đã xử lý" }).click();
+  await expect(page.getByRole("status").getByRole("listitem").filter({ hasText: reported.title })).toBeVisible({
+    timeout: 30_000,
+  });
+  const open = await db.from("reports").select("reason").eq("code", reported.code).eq("status", "open");
+  expect(open.data).toEqual([{ reason: "not_own_work" }]);
   await card.getByRole("button", { name: "Đánh dấu đã xử lý" }).click();
   await expect(card).toHaveCount(0, { timeout: 30_000 });
   await expect(page.getByRole("status").getByRole("listitem").filter({ hasText: reported.title })).toContainText(

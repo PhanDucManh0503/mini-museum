@@ -22,3 +22,14 @@ update public.palettes set accent = '#000000' where id = 'co-dien';
 delete from public.mediums where id = 'mau-nuoc';
 update public.mediums set label = 'Chì đen', accepting = false where id = 'chi-than';
 update public.site_settings set accepting = false, notice = 'Nghỉ Tết', submissions_per_day = 3, ai_budget_usd = 2;
+
+-- Decisions logged before audit_log.waiting_since (P1.21): one on a work not sent again since, one on a work that was.
+insert into public.artworks (id, code, owner_id, title, theme, status, original_path, image_width, image_height,
+  submitted_at) values
+  ('10000000-0000-0000-0000-0000000000e1', 'log001', '00000000-0000-0000-0000-0000000000a2', 'Một lần', 'anime',
+    'rejected', 'a2/e1/original.jpg', 800, 600, '2026-12-01 00:00:00+00'),
+  ('10000000-0000-0000-0000-0000000000e2', 'log002', '00000000-0000-0000-0000-0000000000a2', 'Gửi lại', 'anime',
+    'pending', 'a2/e2/original.jpg', 800, 600, '2026-12-05 00:00:00+00');
+insert into public.audit_log (action, artwork_id, at) values
+  ('reject', '10000000-0000-0000-0000-0000000000e1', '2026-12-02 00:00:00+00'),
+  ('request_changes', '10000000-0000-0000-0000-0000000000e2', '2026-12-02 00:00:00+00');

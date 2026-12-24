@@ -10,7 +10,7 @@ import {
   startSectionPictureUploadAction,
   type SectionsState,
 } from "@/lib/admin/themes/actions";
-import { SECTION_LIMITS, type SectionRow } from "@/lib/admin/themes/form";
+import { SECTION_LIMITS, SECTION_WORKS_LIMIT, type SectionRow } from "@/lib/admin/themes/form";
 import type { SectionCounts, SectionExtra, SectionWork } from "@/lib/admin/themes/read";
 import { browserSupabase } from "@/lib/supabase/browser";
 import { BADGE, FIELD, Message, PRIMARY, RoomPreview, SMALL, Swatch } from "../parts";
@@ -160,13 +160,16 @@ function Fields({
       form.set("letter", letter);
       form.set("palette", palette);
       form.set("accepting", accepting ? "1" : "");
-      form.set("coverCode", cover.kind === "work" ? cover.code : "");
+      form.set("coverCode", cover.kind === "work" && !coverGone ? cover.code : "");
       form.set("coverPath", coverPath);
       form.set("base", section.updatedAt);
       onMessage(await saveSectionAction(form).catch(() => ({ error: OFFLINE })));
     });
 
   const coverWork = cover.kind === "work" ? onShow.find((w) => w.code === cover.code) : undefined;
+  // The section's picture was hidden, removed or moved since: saving lets it go. Not told from a list that was cut.
+  const coverGone =
+    cover.kind === "work" && !coverWork && works !== null && works.length < SECTION_WORKS_LIMIT;
   const coverUrl = cover.kind === "saved" || cover.kind === "new" ? cover.url : (coverWork?.thumbUrl ?? null);
 
   return (
@@ -370,7 +373,7 @@ function Fields({
                     className={FIELD}
                   >
                     {!coverWork && (
-                      <option value={cover.code}>Tranh {cover.code} (không còn trưng bày ở khu này)</option>
+                      <option value={cover.code}>Tranh {cover.code} (không còn trưng bày ở khu này, lưu thì bỏ)</option>
                     )}
                     {onShow.map((w) => (
                       <option key={w.code} value={w.code}>

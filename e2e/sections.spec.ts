@@ -159,10 +159,13 @@ test("an admin adds a section, gives it a picture, moves its works, makes it a p
   await page.goto(`/admin/themes/${id}`);
   await page.getByRole("group", { name: "Màu phòng 3D" }).getByText(palette, { exact: true }).click();
   await expect(page.getByRole("radio", { name: palette })).toBeChecked();
+  // Its picture was hidden while the page was open: the section saves, without that picture (P1.21).
+  await db.from("artworks").update({ status: "hidden" }).eq("code", shownCode);
   await page.getByRole("button", { name: "Lưu khu" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Đã lưu khu." })).toBeVisible();
-  const painted = await db.from("themes").select("palette").eq("id", id).single();
-  expect(painted.data?.palette).toBe(colours.data?.[0].id);
+  const painted = await db.from("themes").select("palette, cover_code").eq("id", id).single();
+  expect(painted.data).toEqual({ palette: colours.data?.[0].id, cover_code: null });
+  await db.from("artworks").update({ status: "approved" }).eq("code", shownCode);
 
   // Its last work moves to Anime with the whole-section move, which also clears its picture.
   await page.goto("/admin/themes");
