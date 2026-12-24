@@ -26,6 +26,12 @@ export type WaitingEdits = { count: number; oldest: string | null } | null;
 /** What waits outside admin_stats(), each read on its own; null when it could not be read. */
 export type OtherWaiting = { removals?: RemovalRequests; reports?: OpenReports | null; edits?: WaitingEdits };
 
+/** The lists of `other` that were asked for and could not be read: nothing may be called empty because of them. */
+export function unreadLists(other: OtherWaiting): string[] {
+  const names = { reports: "báo cáo", edits: "bản sửa", removals: "yêu cầu gỡ tranh" } as const;
+  return (Object.keys(names) as (keyof typeof names)[]).filter((k) => other[k] === null).map((k) => names[k]);
+}
+
 /**
  * What an admin should deal with, worst first. Empty when nothing is waiting. `budgetUsd`: the monthly AI budget
  * (/admin/settings).

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pageCount, pageLinks, pageOf, pageRange, parsePage, parsePageSize, sizeParam } from "./paging";
+import { pageCount, pageLinks, pageOf, pageRange, parsePage, parsePageSize, readPageOf, sizeParam } from "./paging";
 
 describe("parsePage", () => {
   it("reads a whole number of at least 1", () => {
@@ -30,6 +30,33 @@ describe("pageOf", () => {
   });
   it("shows the last page for a page past the end", () => {
     expect(pageOf(items, 9, 20)).toMatchObject({ items: [40, 41, 42, 43, 44], page: 3 });
+  });
+});
+
+describe("readPageOf", () => {
+  /** Answers a range the way PostgREST does: 416 when it starts past the last row, no rows when it starts right after. */
+  const table = (total: number) => {
+    const rows = Array.from({ length: total }, (_, i) => i);
+    return async (from: number, to: number) =>
+      from > total
+        ? { data: null, count: null, error: { code: "PGRST103", message: "Requested range not satisfiable" } }
+        : { data: rows.slice(from, to + 1), count: total, error: null };
+  };
+  it("reads the page asked for", async () => {
+    expect(await readPageOf(2, 5, table(12))).toMatchObject({ data: [5, 6, 7, 8, 9], count: 12, page: 2 });
+  });
+  it("shows the last page for a page past the end, refused or empty", async () => {
+    expect(await readPageOf(9, 5, table(12))).toMatchObject({ data: [10, 11], count: 12, page: 3 });
+    // The only work of page 3 has just been decided.
+    expect(await readPageOf(3, 5, table(10))).toMatchObject({ data: [5, 6, 7, 8, 9], count: 10, page: 2 });
+    expect(await readPageOf(2, 5, table(5))).toMatchObject({ data: [0, 1, 2, 3, 4], page: 1 });
+  });
+  it("is page 1 of an empty list", async () => {
+    expect(await readPageOf(4, 5, table(0))).toMatchObject({ data: [], count: 0, page: 1 });
+  });
+  it("passes any other failure on", async () => {
+    const error = { code: "42501", message: "permission denied" };
+    expect(await readPageOf(4, 5, async () => ({ data: null, count: null, error }))).toMatchObject({ error, page: 4 });
   });
 });
 

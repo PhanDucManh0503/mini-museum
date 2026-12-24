@@ -45,6 +45,25 @@ describe("the statistics in words", () => {
     );
   });
 
+  it("never says nothing waits while a report, an edit, a removal or an admin request does, or could not be read", () => {
+    const said = (other: Parameters<typeof summaryFacts>[3], stats = STATS) =>
+      summaryFacts(stats, works, 5, other).find((f) => f.id === "waiting")?.text;
+    const none = { count: 0, oldest: null };
+    const read = { reports: { works: 0, serious: 0, oldest: null }, edits: none, removals: none };
+    expect(said(read)).toBe("Không có việc nào đang chờ admin.");
+    expect(said({ ...read, reports: { works: 1, serious: 0, oldest: null } })).toBe("Đang chờ admin: 1 tranh bị báo cáo.");
+    expect(said({ ...read, edits: { count: 2, oldest: null }, removals: { count: 1, oldest: null } })).toBe(
+      "Đang chờ admin: 2 bản sửa chờ duyệt, 1 tranh học sinh xin gỡ.",
+    );
+    expect(said(read, waiting({}, { admin_requests: { count: 1, oldest: null } }))).toBe(
+      "Đang chờ admin: 1 giáo viên xin quyền quản trị.",
+    );
+    expect(said({ ...read, reports: null })).toBe("Chưa đọc được danh sách báo cáo.");
+    expect(said({ reports: null, edits: { count: 1, oldest: null }, removals: null })).toBe(
+      "Đang chờ admin: 1 bản sửa chờ duyệt. Chưa đọc được danh sách báo cáo, yêu cầu gỡ tranh.",
+    );
+  });
+
   it("leaves out what did not happen: no decisions, no views, no AI spending", () => {
     const quiet = { ...STATS, review_hours: [], views_by_day: [], views_by_code: [], ai_by_month: [] };
     expect(summaryFacts(quiet, works, 5).map((f) => f.id)).toEqual(["views", "works", "waiting", "unseen"]);

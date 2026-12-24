@@ -64,9 +64,10 @@ function isCurrent(pathname: string, href: string): boolean {
 /**
  * The admin area's own frame: a dark side bar on wide screens, a dark bar with a scrolling menu on phones. It looks
  * nothing like the exhibition on purpose, so an organiser always knows which side of the site they are on. `account`
- * is the signed-in admin's name and sign-out, read on the server.
+ * is the signed-in admin's name and sign-out, read on the server, at the foot of the side bar; `signOut` is the button
+ * alone, in the phone's bar: admins have no other page to sign out on.
  */
-export function AdminSidebar({ account }: { account: React.ReactNode }) {
+export function AdminSidebar({ account, signOut }: { account: React.ReactNode; signOut: React.ReactNode }) {
   const pathname = usePathname();
   return (
     <aside className="bg-ink text-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col print:hidden">
@@ -80,12 +81,15 @@ export function AdminSidebar({ account }: { account: React.ReactNode }) {
             <span className="block text-xs text-white/60">Khu quản trị</span>
           </span>
         </Link>
-        <Link
-          href="/"
-          className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs text-white/70 hover:bg-white/10 hover:text-white lg:hidden"
-        >
-          Trang triển lãm <ExternalLink aria-hidden className="size-3.5" />
-        </Link>
+        <div className="flex items-center gap-1 lg:hidden">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs text-white/70 hover:bg-white/10 hover:text-white"
+          >
+            Trang triển lãm <ExternalLink aria-hidden className="size-3.5" />
+          </Link>
+          {signOut}
+        </div>
       </div>
 
       <nav aria-label="Khu quản trị" className="overflow-x-auto px-3 pb-3 lg:flex-1 lg:overflow-y-auto lg:pb-6">

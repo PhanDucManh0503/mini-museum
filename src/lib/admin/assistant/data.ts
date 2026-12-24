@@ -2,6 +2,7 @@ import { dayTime, int, pct, signedPct, usd, waited } from "@/lib/admin/format";
 import { aiSpentThisMonth, monthRows, periodViews, PERIODS, type DbStats, type Period } from "@/lib/admin/stats/read";
 import { countShown, DECISIONS, reviewTime, themeRows, worksWithViews } from "@/lib/admin/stats/report";
 import { onlyNumbersFrom } from "@/lib/admin/grounded";
+import { unreadLists, type OtherWaiting } from "@/lib/admin/stats/alerts";
 import { budgetUse, MIN_BASE, WAIT_HOURS } from "@/lib/admin/stats/thresholds";
 import { ACCOUNT_STATUSES } from "@/lib/admin/accounts/read";
 import { WORK_STATUSES } from "@/lib/admin/works/read";
@@ -23,18 +24,21 @@ export type AssistantData = { today: string; sections: DataSection[] };
 /** How many of the most viewed works each period lists. */
 const TOP_WORKS = 5;
 
-/** `byPeriod` is admin_stats() for each period of the statistics page; works are those on show. */
-/** `budgetUsd`: the monthly AI budget the admins set (/admin/settings). */
+/**
+ * `byPeriod` is admin_stats() for each period of the statistics page; works are those on show. `budgetUsd`: the monthly
+ * AI budget the admins set (/admin/settings). `other`: the lists that wait outside admin_stats().
+ */
 export function assistantData(
   byPeriod: Record<Period, DbStats>,
   works: PublicArtwork[],
   budgetUsd: number,
+  other: OtherWaiting = {},
 ): AssistantData {
   const stats = byPeriod[30];
   return {
     today: stats.today,
     sections: [
-      waitingSection(stats),
+      waitingSection(stats, other),
       ...PERIODS.map((p) => periodSection(byPeriod[p], works)),
       shownSection(works),
       statusSection(stats),
@@ -44,8 +48,9 @@ export function assistantData(
   };
 }
 
-function waitingSection(stats: DbStats): DataSection {
-  const { works, accounts, profiles } = stats.waiting;
+function waitingSection(stats: DbStats, other: OtherWaiting): DataSection {
+  const { works, accounts, admin_requests: adminRequests, profiles } = stats.waiting;
+  const { reports, edits, removals } = other;
   const since = (at: string) => `${dayTime(at)}, đã chờ ${waited((Date.parse(stats.now) - Date.parse(at)) / 36e5)}`;
   const lines = [
     `Tranh chờ duyệt: ${int(works.count)}; trong đó quá ${WAIT_HOURS.mid} giờ: ${int(works.over_24h)}, quá ` +
@@ -56,7 +61,13 @@ function waitingSection(stats: DbStats): DataSection {
   ];
   if (works.oldest) lines.splice(1, 0, `Tranh chờ lâu nhất được gửi lúc ${since(works.oldest)}.`);
   if (accounts.oldest) lines.push(`Tài khoản chờ lâu nhất đăng ký lúc ${since(accounts.oldest)}.`);
-  return { id: "waiting", title: "Việc đang chờ admin", href: "/admin/review", lines };
+  if (reports) lines.push(`Tranh bị báo cáo: ${int(reports.works)}; cần xem ngay: ${int(reports.serious)}.`);
+  if (edits) lines.push(`Bản sửa tranh đang trưng bày chờ duyệt: ${int(edits.count)}.`);
+  if (removals) lines.push(`Tranh học sinh xin gỡ: ${int(removals.count)}.`);
+  if (adminRequests) lines.push(`Giáo viên xin quyền quản trị: ${int(adminRequests.count)}.`);
+  const unread = unreadLists(other);
+  if (unread.length > 0) lines.push(`Chưa đọc được danh sách ${unread.join(", ")}: không biết có việc chờ hay không.`);
+  return { id: "waiting", title: "Việc đang chờ admin", href: "/admin#todo", lines };
 }
 
 function periodSection(stats: DbStats, works: PublicArtwork[]): DataSection {

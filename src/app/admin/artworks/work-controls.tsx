@@ -7,6 +7,7 @@ import type { Medium } from "@/lib/artworks/mediums";
 import type { Section } from "@/lib/artworks/sections";
 import { DESCRIPTION_MAX, FANDOM_MAX, TITLE_MAX } from "@/lib/artworks/submission";
 import type { AdminWork } from "@/lib/admin/works/read";
+import { useActionNotice } from "../action-notices";
 
 const SECONDARY =
   "rounded-full border border-ink/15 px-4 py-1.5 text-sm font-semibold transition hover:bg-wall-deep disabled:opacity-60";
@@ -17,9 +18,10 @@ const REMOVED_ON_REQUEST = "Gỡ theo yêu cầu của em.";
 /**
  * What an admin can do to one posted work (P3.4). Everything opens first, so a stray click changes nothing; removing
  * also asks to tick a box, because it cannot be undone. A work its student asked to take down (P2.7) has "Gỡ hẳn"
- * already open.
+ * already open. A change that takes the work off the list on show takes this card too, so its confirmation also goes to
+ * ActionNotices above the list (action-notices.tsx).
+ * `sections`, `mediums`: every one, closed ones too: an admin may file a work anywhere (DB.11, P3.14).
  */
-/** `sections`, `mediums`: every one, closed ones too: an admin may file a work anywhere (DB.11, P3.14). */
 export function WorkControls({
   work,
   sections,
@@ -29,7 +31,12 @@ export function WorkControls({
   sections: Section[];
   mediums: Medium[];
 }) {
-  const [state, action, pending] = useActionState<WorkState, FormData>(changeWork, {});
+  const notify = useActionNotice(work.id);
+  const [state, action, pending] = useActionState<WorkState, FormData>(async (previous, form) => {
+    const next = await changeWork(previous, form);
+    if (next.done) notify({ title: work.title, message: next.done.message });
+    return next;
+  }, {});
   const op = (name: string) => ({ name, action, artworkId: work.id });
 
   return (

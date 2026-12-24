@@ -1,4 +1,4 @@
-import { pageRange, type PageSize } from "@/lib/admin/paging";
+import { readPageOf, type PageSize } from "@/lib/admin/paging";
 import { publicImageUrl } from "@/lib/artworks/published";
 import type { MediumId } from "@/lib/artworks/mediums";
 import type { ThemeId } from "@/lib/artworks/schema";
@@ -32,12 +32,17 @@ export function parseWorkView(value: unknown): WorkView {
   return WORK_VIEWS.find((s) => s.id === value)?.id ?? "approved";
 }
 
-/** A search typed by the admin: a work's 6-character code finds that work, anything else searches titles. */
-export function parseWorkSearch(value: unknown): { code: string } | { title: string } | null {
+/**
+ * A search typed by the admin: titles, and first the work with that code when it looks like one (6 letters or digits).
+ * "Furina" does too, so a code nobody has is searched as a title (loadWorks).
+ */
+export type WorkSearch = { title: string; code?: string };
+
+export function parseWorkSearch(value: unknown): WorkSearch | null {
   if (typeof value !== "string") return null;
   const q = value.normalize("NFC").replace(/\s+/g, " ").trim().slice(0, 120);
   if (!q) return null;
-  return /^[a-z0-9]{6}$/i.test(q) ? { code: q.toLowerCase() } : { title: q };
+  return /^[a-z0-9]{6}$/i.test(q) ? { title: q, code: q.toLowerCase() } : { title: q };
 }
 
 /** `%`, `_` and `\` mean something in a LIKE pattern: typed by the admin they mean themselves. */
@@ -107,44 +112,59 @@ export async function readRemovalRequests(
 }
 
 /**
- * Works of one view (or found by code in any status), and how many each view has. Statuses newest first; removal
- * requests oldest request first, so the student who waited longest is answered first.
+ * Works of one view, or the one work whose code was searched, in any status (`byCode`); and how many each view has.
+ * Statuses newest first; removal requests oldest request first, so the student who waited longest is answered first.
+ * `page` is the page the list holds, the last one when a later one was asked for.
  */
 export async function loadWorks(
   view: WorkView,
-  search: ReturnType<typeof parseWorkSearch>,
+  search: WorkSearch | null,
   page = 1,
   size: PageSize = WORKS_PAGE_SIZE,
-): Promise<{ works: AdminWork[]; counts: Record<WorkView, number>; total: number }> {
+): Promise<{ works: AdminWork[]; counts: Record<WorkView, number>; total: number; page: number; byCode: boolean }> {
   const supabase = await serverSupabase();
   const config = supabaseConfig();
   const counts = Object.fromEntries(WORK_VIEWS.map((s) => [s.id, 0])) as Record<WorkView, number>;
-  if (!supabase || !config) return { works: [], counts, total: 0 };
+  if (!supabase || !config) return { works: [], counts, total: 0, page: 1, byCode: false };
 
   // Abandoned drafts (no picture yet) are not works; DB.9 cleans them up.
-  let query = supabase
-    .from("artworks")
-    .select(
-      "id, code, title, theme, medium, fandom, description, status, review_note, submitted_at, removal_requested_at, " +
-        "original_path, texture_path, artist_name, owner:profiles!owner_id(display_name, public_code, status)",
-      { count: "exact" },
-    )
-    .not("original_path", "is", null);
-  const removals = view === REMOVAL_VIEW.id && !(search && "code" in search);
-  if (search && "code" in search) query = query.eq("code", search.code);
-  else {
-    if (removals) {
-      query = query.filter("removal_requested_at", "not.is", null);
-      query = query.filter("status", "in", `(${REMOVABLE.join(",")})`);
-    } else query = query.eq("status", view);
-    if (search) query = query.ilike("title", likePattern(search.title));
-  }
-  const ordered = removals
-    ? query.order("removal_requested_at", { ascending: true })
-    : query.order("submitted_at", { ascending: false });
-  const [from, to] = pageRange(page, size);
-  const [{ data, error, count }, removalCount, ...countResults] = await Promise.all([
-    ordered.range(from, to).overrideTypes<Row[], { merge: false }>(),
+  const posted = () =>
+    supabase
+      .from("artworks")
+      .select(
+        "id, code, title, theme, medium, fandom, description, status, review_note, submitted_at, removal_requested_at, " +
+          "original_path, texture_path, artist_name, owner:profiles!owner_id(display_name, public_code, status)",
+        { count: "exact" },
+      )
+      .not("original_path", "is", null);
+  const withCode = (code: string) =>
+    readPageOf<Row>(1, size, (from, to) =>
+      posted().eq("code", code).range(from, to).overrideTypes<Row[], { merge: false }>(),
+    );
+  const ofView = () =>
+    readPageOf<Row>(page, size, (from, to) => {
+      const removals = view === REMOVAL_VIEW.id;
+      let query = posted();
+      if (removals) {
+        query = query.filter("removal_requested_at", "not.is", null);
+        query = query.filter("status", "in", `(${REMOVABLE.join(",")})`);
+      } else query = query.eq("status", view);
+      if (search) query = query.ilike("title", likePattern(search.title));
+      const ordered = removals
+        ? query.order("removal_requested_at", { ascending: true })
+        : query.order("submitted_at", { ascending: false });
+      return ordered.range(from, to).overrideTypes<Row[], { merge: false }>();
+    });
+  const find = async () => {
+    if (search?.code) {
+      const coded = await withCode(search.code);
+      if (coded.error || coded.data?.length) return { ...coded, byCode: true };
+    }
+    return { ...(await ofView()), byCode: false };
+  };
+
+  const [{ data, error, count, page: shown, byCode }, removalCount, ...countResults] = await Promise.all([
+    find(),
     readRemovalRequests(supabase),
     ...WORK_STATUSES.map((s) =>
       supabase
@@ -191,5 +211,5 @@ export async function loadWorks(
     artistName: r.artist_name,
     thumbUrl: thumbOf(r),
   }));
-  return { works, counts, total: count ?? works.length };
+  return { works, counts, total: count ?? works.length, page: shown, byCode };
 }

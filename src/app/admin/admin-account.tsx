@@ -13,16 +13,23 @@ export async function AdminAccount() {
         <span className="block truncate font-semibold">{profile.displayName}</span>
         <span className="block text-xs text-white/55">{profile.role === "super_admin" ? "Quản trị chính" : "Quản trị"}</span>
       </p>
-      <form action={signOut}>
-        <button
-          type="submit"
-          className="flex size-8 items-center justify-center rounded-md text-white/70 transition hover:bg-white/10 hover:text-white"
-          aria-label="Đăng xuất"
-          title="Đăng xuất"
-        >
-          <LogOut aria-hidden className="size-4" />
-        </button>
-      </form>
+      <AdminSignOut />
     </div>
+  );
+}
+
+/** Signing out, on its own in the bar of phones and tablets, where the block above has no room. */
+export function AdminSignOut() {
+  return (
+    <form action={signOut}>
+      <button
+        type="submit"
+        className="flex size-9 items-center justify-center rounded-md text-white/70 transition hover:bg-white/10 hover:text-white"
+        aria-label="Đăng xuất"
+        title="Đăng xuất"
+      >
+        <LogOut aria-hidden className="size-4" />
+      </button>
+    </form>
   );
 }

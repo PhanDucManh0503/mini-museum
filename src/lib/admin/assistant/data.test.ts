@@ -17,7 +17,7 @@ describe("what the admin assistant reads", () => {
   it("has what is waiting, each period of the statistics page, works on show, statuses, months and the guide", () => {
     expect(data.today).toBe("2026-12-13");
     expect(data.sections.map((s) => [s.id, s.href])).toEqual([
-      ["waiting", "/admin/review"],
+      ["waiting", "/admin#todo"],
       ["period-7", "/admin?ky=7"],
       ["period-30", "/admin?ky=30"],
       ["period-90", "/admin?ky=90"],
@@ -56,6 +56,19 @@ describe("what the admin assistant reads", () => {
       "Tài khoản học sinh chờ xác nhận: 1.",
       "Hồ sơ (tên hiển thị, lời giới thiệu) chờ duyệt: 2.",
       "Tài khoản chờ lâu nhất đăng ký lúc 2026-12-13 12:00, đã chờ 2 giờ.",
+    ]);
+  });
+
+  it("counts the reports, edits, removals and admin requests waiting too, and says which it could not read", () => {
+    const stats = waiting({}, { admin_requests: { count: 1, oldest: "2026-12-13T05:00:00Z" } });
+    const other = { reports: { works: 2, serious: 1, oldest: null }, edits: { count: 3, oldest: null }, removals: null };
+    const lines = assistantData({ 7: stats, 30: stats, 90: stats }, works, 5, other).sections[0].lines;
+    expect(lines.slice(-5)).toEqual([
+      "Hồ sơ (tên hiển thị, lời giới thiệu) chờ duyệt: 0.",
+      "Tranh bị báo cáo: 2; cần xem ngay: 1.",
+      "Bản sửa tranh đang trưng bày chờ duyệt: 3.",
+      "Giáo viên xin quyền quản trị: 1.",
+      "Chưa đọc được danh sách yêu cầu gỡ tranh: không biết có việc chờ hay không.",
     ]);
   });
 
@@ -112,7 +125,7 @@ describe("what is sent and what is shown", () => {
 
   it("links the sections an answer used, in the data's order, and ignores ids it does not know", () => {
     expect(sourcesOf(["months", "nope", "waiting", "months"], data)).toEqual([
-      { title: "Việc đang chờ admin", href: "/admin/review" },
+      { title: "Việc đang chờ admin", href: "/admin#todo" },
       { title: "Theo tháng, 12 tháng gần nhất", href: "/admin" },
     ]);
   });

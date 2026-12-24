@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { STATS, waiting } from "./fixture";
-import { alerts } from "./alerts";
+import { alerts, unreadLists } from "./alerts";
 
 /** The monthly AI budget the admins set (/admin/settings): the first one, 5 USD. */
 const BUDGET = 5;
@@ -81,5 +81,12 @@ describe("what needs doing", () => {
     expect(spent(5, 10)).toEqual([]);
     // Last month's spending does not count against this month.
     expect(alerts({ ...STATS, ai_by_month: [{ month: "2026-11", checks: 1, cost_usd: 9 }] }, BUDGET)).toEqual([]);
+  });
+});
+
+describe("unreadLists", () => {
+  it("names the lists that failed, not those read or not asked for", () => {
+    expect(unreadLists({ reports: null, edits: { count: 0, oldest: null } })).toEqual(["báo cáo"]);
+    expect(unreadLists({})).toEqual([]);
   });
 });

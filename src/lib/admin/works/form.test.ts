@@ -52,8 +52,8 @@ describe("readWorkOp", () => {
 });
 
 describe("searching works", () => {
-  it("finds a work by its code, in any case, and searches titles otherwise", () => {
-    expect(parseWorkSearch(" AbC123 ")).toEqual({ code: "abc123" });
+  it("searches titles, and a code too when it looks like one, in any case", () => {
+    expect(parseWorkSearch(" AbC123 ")).toEqual({ title: "AbC123", code: "abc123" });
     expect(parseWorkSearch("Furina   Genshin")).toEqual({ title: "Furina Genshin" });
     expect(parseWorkSearch("   ")).toBeNull();
     expect(parseWorkSearch(["a"])).toBeNull();

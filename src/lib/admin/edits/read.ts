@@ -79,12 +79,13 @@ export async function readWaitingEdits(
   return rows && { count: rows.length, oldest: rows[0]?.submitted_at ?? null };
 }
 
-/** Edits waiting for an admin, oldest first, each beside the version on show. */
-export async function loadEditQueue(): Promise<EditItem[]> {
+/** Edits waiting for an admin, oldest first, each beside the version on show; null when they could not be read. */
+export async function loadEditQueue(): Promise<EditItem[] | null> {
   const supabase = await serverSupabase();
   const config = supabaseConfig();
   if (!supabase || !config) return [];
-  const rows = (await listEdits(supabase)) ?? [];
+  const rows = await listEdits(supabase);
+  if (!rows) return null;
   const paths = rows.flatMap((r) => (r.original_path ? [r.original_path] : []));
   const links = new Map<string, string>();
   if (paths.length > 0) {

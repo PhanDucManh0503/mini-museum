@@ -55,6 +55,10 @@ export const WORK_DONE: Record<WorkOpName, string> = {
   edit: "Đã lưu thông tin mới.",
 };
 
+/** After showing a work again whose student's account is locked. */
+export const SHOWN_WHILE_LOCKED =
+  "Đã hiện lại, nhưng tài khoản của học sinh đang khoá: mở khoá thì tranh mới lên triển lãm.";
+
 /** After removing, when some files could not be deleted at once. */
 export const REMOVED_FILES_LEFT = "Đã gỡ hẳn. Vài file của tranh chưa xoá được, trang web sẽ tự xoá tiếp trong đêm nay.";
 

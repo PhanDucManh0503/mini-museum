@@ -5,9 +5,13 @@ import { publicPagesChanged } from "@/lib/artworks/public-pages";
 import { serverSupabase } from "@/lib/supabase/server";
 import { currentAdmin } from "@/lib/admin/access";
 import { decide, type DecideResult } from "./apply";
-import { DONE_MESSAGE, reviewSchema, type Decision } from "./form";
+import { APPROVED_WHILE_LOCKED, DONE_MESSAGE, reviewSchema, type Decision } from "./form";
 
-export type ReviewState = { error?: string; done?: { code: string; decision: Decision; message: string } };
+export type ReviewState = {
+  error?: string;
+  /** `onShow`: approved, and visitors can open its page. */
+  done?: { code: string; decision: Decision; message: string; onShow: boolean };
+};
 
 const NOT_ADMIN = "Chỉ tài khoản admin mới duyệt được tranh.";
 
@@ -46,5 +50,6 @@ export async function reviewArtwork(_: ReviewState, form: FormData): Promise<Rev
   const { decision } = parsed.data;
   if (decision === "approve") publicPagesChanged();
   refresh();
-  return { done: { code: result.code, decision, message: DONE_MESSAGE[decision] } };
+  const message = result.ownerLocked ? APPROVED_WHILE_LOCKED : DONE_MESSAGE[decision];
+  return { done: { code: result.code, decision, message, onShow: decision === "approve" && !result.ownerLocked } };
 }

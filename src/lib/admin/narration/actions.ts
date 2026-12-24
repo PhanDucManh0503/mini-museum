@@ -78,10 +78,22 @@ export async function makeAiVoiceAction(
   }
 
   if (typeof replacing === "string" && replacing !== stored.path && isAudioPathOf(work.data, replacing)) {
-    const kept = (await fetchNarrations(work.data)).get(work.data)?.audioPath;
-    if (replacing !== kept) await deleteAudio(supabase, [replacing]);
+    await deleteUnsaved(supabase, work.data, replacing);
   }
   return { path: stored.path, url: narrationAudioUrl(config.url, stored.path) };
+}
+
+/**
+ * Deletes a file made for a commentary that does not use it. When that cannot be checked, the file stays: it costs a
+ * little storage, and the answer the admin waits for matters more.
+ */
+async function deleteUnsaved(supabase: Parameters<typeof deleteAudio>[0], code: string, path: string): Promise<void> {
+  try {
+    const kept = (await fetchNarrations(code)).get(code)?.audioPath;
+    if (path !== kept) await deleteAudio(supabase, [path]);
+  } catch (e) {
+    console.error("[narration] unsaved audio not checked", e instanceof Error ? e.message : e);
+  }
 }
 
 export type NarrationState = { error?: string; saved?: string; base?: string };
@@ -97,9 +109,11 @@ export async function saveNarrationAction(form: FormData): Promise<NarrationStat
 
   const result = await saveNarration(supabase, narration);
   if (!result.ok) {
-    // A file uploaded for this save and not kept: nothing else knows its new, random path.
-    const kept = (await fetchNarrations(narration.code)).get(narration.code)?.audioPath;
-    if (narration.audioPath && narration.audioPath !== kept) await deleteAudio(supabase, [narration.audioPath]);
+    // A file uploaded for this save: nothing else knows its new, random path, and the next save uploads it again. An AI
+    // voice is not made again (it costs, and the page still plays it), so it waits for the next try.
+    const tryAgain = result.reason === "failed" || result.reason === "invalid";
+    const keep = tryAgain && form.get("audioKind") === "ai";
+    if (narration.audioPath && !keep) await deleteUnsaved(supabase, narration.code, narration.audioPath);
     if (result.reason === "not_allowed") return { error: NOT_ADMIN };
     if (result.reason === "stale") {
       return {

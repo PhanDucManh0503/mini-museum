@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { AdminAccount } from "./admin-account";
+import { AdminAccount, AdminSignOut } from "./admin-account";
 import { AdminSidebar } from "./admin-sidebar";
 
 export const metadata: Metadata = { robots: { index: false } };
@@ -19,6 +19,7 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
             <AdminAccount />
           </Suspense>
         }
+        signOut={<AdminSignOut />}
       />
       <main className="min-w-0 flex-1">{children}</main>
     </div>

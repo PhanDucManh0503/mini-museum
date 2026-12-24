@@ -16,6 +16,7 @@ import { mediumLabel, type Medium } from "@/lib/artworks/mediums";
 import { listMediums, listSections } from "@/lib/artworks/repository";
 import { sectionLabel, type Section } from "@/lib/artworks/sections";
 import { day } from "@/lib/admin/format";
+import { ActionNotices } from "../action-notices";
 import { WorkControls } from "./work-controls";
 
 export const metadata: Metadata = { title: "Tranh · Quản trị", robots: { index: false } };
@@ -42,12 +43,11 @@ export default async function WorksPage({
   const params = await searchParams;
   const view = parseWorkView(params.trang_thai);
   const search = parseWorkSearch(params.q);
-  const page = parsePage(params.trang);
   const size = parsePageSize(params.so, WORKS_PAGE_SIZE);
   // The rows a page the admin picked, kept when they search or change status.
   const so = sizeParam(size, WORKS_PAGE_SIZE);
-  const [{ works, counts, total }, sections, mediums] = await Promise.all([
-    loadWorks(view, search, page, size),
+  const [{ works, counts, total, page, byCode }, sections, mediums] = await Promise.all([
+    loadWorks(view, search, parsePage(params.trang), size),
     listSections(),
     listMediums(),
   ]);
@@ -97,7 +97,7 @@ export default async function WorksPage({
         </button>
       </form>
 
-      {!(search && "code" in search) && (
+      {!byCode && (
         <nav aria-label="Lọc theo trạng thái" className="mt-4 flex flex-wrap gap-2 text-sm">
           {WORK_VIEWS.map((s) => (
             <Link
@@ -112,7 +112,7 @@ export default async function WorksPage({
         </nav>
       )}
 
-      {view === REMOVAL_VIEW.id && !(search && "code" in search) && (
+      {view === REMOVAL_VIEW.id && !byCode && (
         <p className="mt-4 text-sm text-ink-soft">
           Học sinh xin gỡ tranh đang trưng bày hoặc đang ẩn; xin sớm nhất đứng trước. Không cần lý do: quy định hứa gỡ
           bất cứ lúc nào. Tranh chưa từng trưng bày thì học sinh tự xoá, không vào đây. Học sinh huỷ yêu cầu thì tranh
@@ -120,32 +120,37 @@ export default async function WorksPage({
         </p>
       )}
 
-      {total === 0 ? (
-        <p className="mt-6 text-ink-soft">
-          {search
-            ? "Không tìm thấy tranh nào."
-            : view === REMOVAL_VIEW.id
-              ? "Không có yêu cầu gỡ nào."
-              : "Không có tranh nào ở đây."}
-        </p>
-      ) : (
-        <>
-          <ul aria-label="Các tranh" className="mt-6 space-y-4">
-            {works.map((w) => (
-              <WorkCard key={w.id} work={w} sections={sections} mediums={mediums} />
-            ))}
-          </ul>
-          <Pager
-            base="/admin/artworks"
-            query={{ trang_thai: view, q: typed || undefined }}
-            page={page}
-            pages={pages}
-            total={total}
-            size={size}
-            defaultSize={WORKS_PAGE_SIZE}
-          />
-        </>
-      )}
+      {/* Hiding, showing or removing often takes the work off this list: its confirmation stays above it. */}
+      <div className="mt-6">
+        <ActionNotices>
+          {total === 0 ? (
+            <p className="text-ink-soft">
+              {search
+                ? "Không tìm thấy tranh nào."
+                : view === REMOVAL_VIEW.id
+                  ? "Không có yêu cầu gỡ nào."
+                  : "Không có tranh nào ở đây."}
+            </p>
+          ) : (
+            <>
+              <ul aria-label="Các tranh" className="space-y-4">
+                {works.map((w) => (
+                  <WorkCard key={w.id} work={w} sections={sections} mediums={mediums} />
+                ))}
+              </ul>
+              <Pager
+                base="/admin/artworks"
+                query={{ trang_thai: view, q: typed || undefined }}
+                page={page}
+                pages={pages}
+                total={total}
+                size={size}
+                defaultSize={WORKS_PAGE_SIZE}
+              />
+            </>
+          )}
+        </ActionNotices>
+      </div>
     </div>
   );
 }

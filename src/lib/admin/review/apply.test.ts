@@ -191,7 +191,11 @@ describe("decide", () => {
 
   it("leaves no public pictures for a work whose owner is locked", async () => {
     const { client, removed } = await fakeAdmin({ after: { ...approved, owner: { status: "locked" } } });
-    expect(await decide(client, { artworkId, seen, decision: "approve" })).toEqual({ ok: true, code: "abc123" });
+    expect(await decide(client, { artworkId, seen, decision: "approve" })).toEqual({
+      ok: true,
+      code: "abc123",
+      ownerLocked: true,
+    });
     expect(removed).toEqual(v1);
   });
 });

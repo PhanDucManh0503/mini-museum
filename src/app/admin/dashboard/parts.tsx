@@ -128,18 +128,30 @@ export function Kpi({
   );
 }
 
-/** "Việc cần làm": what is late or waiting, worst first, each with where to fix it. */
-export function AlertList({ alerts }: { alerts: Alert[] }) {
-  if (alerts.length === 0) {
+/**
+ * "Việc cần làm": what is late or waiting, worst first, each with where to fix it. `unread`: the lists that could not
+ * be read, said first; then nothing claims that all is done.
+ */
+export function AlertList({ alerts, unread }: { alerts: Alert[]; unread: string[] }) {
+  if (alerts.length === 0 && unread.length === 0) {
     return (
       <p className="flex items-center gap-2 rounded-xl border border-ink/10 bg-white/70 px-4 py-3 text-sm">
         <ToneIcon tone="good" />
-        Không có việc gì đang chờ: hàng chờ duyệt và tài khoản đều trống.
+        Không có việc gì đang chờ admin.
       </p>
     );
   }
   return (
     <ul className="divide-y divide-ink/10 overflow-hidden rounded-xl border border-ink/10 bg-white/70">
+      {unread.length > 0 && (
+        <li className="flex items-center gap-x-4 px-4 py-3">
+          <ToneIcon tone="mid" className="size-5" />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold">Chưa đọc được danh sách {unread.join(", ")}</p>
+            <p className="text-xs text-ink-soft">Có thể vẫn có việc đang chờ. Tải lại trang để thử lại.</p>
+          </div>
+        </li>
+      )}
       {alerts.map((a) => (
         <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
           <ToneIcon tone={a.tone} className="size-5" />

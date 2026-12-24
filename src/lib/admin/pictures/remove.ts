@@ -41,16 +41,18 @@ export async function dropUnrecorded(supabase: Reader, code: string, version: nu
 
 /**
  * A work put on show while its owner's account is locked: visitors do not see it, so its pictures wait too. Unlocking
- * makes them again (src/lib/admin/accounts/pictures.ts).
+ * makes them again (src/lib/admin/accounts/pictures.ts). Answers whether the account is locked, for what the admin is
+ * told; an owner that cannot be read counts as not locked.
  */
-export async function withholdIfLocked(supabase: Reader, code: string): Promise<void> {
+export async function withholdIfLocked(supabase: Reader, code: string): Promise<boolean> {
   const { data, error } = await supabase
     .from("artworks")
     .select("owner:profiles!owner_id(status)")
     .eq("code", code)
     .maybeSingle<{ owner: { status: string } | null }>();
-  if (error) return console.error("[pictures] owner not checked", error.message);
-  if (data?.owner?.status !== "locked") return;
+  if (error) console.error("[pictures] owner not checked", error.message);
+  if (data?.owner?.status !== "locked") return false;
   const removed = await deletePublicPictures(supabase, code);
   if (removed.error) console.error("[pictures] a locked account's pictures left behind", removed.error.message);
+  return true;
 }

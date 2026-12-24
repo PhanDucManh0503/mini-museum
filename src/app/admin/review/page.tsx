@@ -18,6 +18,7 @@ import { QueueProcess } from "../queue-process";
 import { Legend, Section, ToneIcon } from "../dashboard/parts";
 import { EditReviewForm } from "../edit-review-form";
 import { ReviewForm } from "../review-form";
+import { VoicePlayer } from "../voice-player";
 
 export const metadata: Metadata = { title: "Duyệt tranh · Quản trị", robots: { index: false } };
 
@@ -37,10 +38,9 @@ export default async function ReviewPage({
 }) {
   await requireAdmin("/admin/review");
   const params = await searchParams;
-  const page = parsePage(params.trang);
   const size = parsePageSize(params.so, QUEUE_PAGE_SIZE);
-  const [{ items: queue, total }, edits, sections, mediums] = await Promise.all([
-    loadQueue(page, size),
+  const [{ items: queue, total, page }, edits, sections, mediums] = await Promise.all([
+    loadQueue(parsePage(params.trang), size),
     loadEditQueue(),
     listSections(),
     listMediums(),
@@ -89,11 +89,15 @@ export default async function ReviewPage({
 
       <Section
         id="edits"
-        title={`Bản sửa tranh đang trưng bày${edits.length > 0 ? ` (${edits.length})` : ""}`}
+        title={`Bản sửa tranh đang trưng bày${edits?.length ? ` (${edits.length})` : ""}`}
         lead="Học sinh sửa tranh đã duyệt. Triển lãm vẫn hiện bản cũ tới khi duyệt bản sửa."
       >
         <ActionNotices>
-          {edits.length === 0 ? (
+          {!edits ? (
+            <p role="alert" className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              Chưa đọc được danh sách bản sửa. Tải lại trang để thử lại.
+            </p>
+          ) : edits.length === 0 ? (
             <p className="text-ink-soft">Không có bản sửa nào đang chờ.</p>
           ) : (
             <ol className="mt-4 space-y-6">
@@ -196,9 +200,7 @@ function QueueCard({ item, aiOn, now, sections, mediums }: CardProps & { item: Q
               Duyệt thì người xem nghe được ở trang tranh và trong phòng 3D: nghe hết trước khi duyệt.
             </p>
             {/* A private file behind a 10-minute link, loaded only when the admin presses play. */}
-            <audio controls preload="none" src={item.voiceUrl} className="mt-1 w-full">
-              Trình duyệt không phát được âm thanh.
-            </audio>
+            <VoicePlayer src={item.voiceUrl} />
           </div>
         )}
         <AiNoteBox
@@ -209,6 +211,11 @@ function QueueCard({ item, aiOn, now, sections, mediums }: CardProps & { item: Q
           sections={sections}
           mediums={mediums}
         />
+        {item.ownerLocked && (
+          <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            Tài khoản của học sinh đang khoá: duyệt bây giờ thì tranh chưa hiện, mở khoá mới lên triển lãm.
+          </p>
+        )}
         <ReviewForm artworkId={item.id} seen={item.seen} title={item.title} />
       </div>
     </li>
