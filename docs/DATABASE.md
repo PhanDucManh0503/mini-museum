@@ -223,7 +223,7 @@ Học sinh sửa tranh `approved` thì bản sửa chờ admin, tranh đang hi�
 - `artwork_checks`: mỗi tranh chờ duyệt (hoặc ảnh mới của bản sửa chờ duyệt, P2.11) AI đã xem một dòng:
   `original_path` (ảnh đã xem; ảnh mới thì xem lại),
   `outcome` (`ok`; `refused`: bộ lọc an toàn không chịu xem; `unusable`: không đọc được câu trả lời), `needs_review`,
-  `reason`, `suggestion` (khu, chất liệu, tên, nhân vật AI đoán), `provider`, `cost_usd`, `checked_at`. Xoá tranh thì
+  `reason`, `suggestion` (khu, chất liệu, tên, nhân vật AI đoán), `provider`, `cost_usd` (lần xem này), `checked_at`. Xoá tranh thì
   xoá theo. Chỉ admin đọc; học sinh không đọc được, kể cả tranh của mình.
 - `admin_save_artwork_check()`: admin lưu kết quả cho tranh còn `pending` với đúng ảnh đó, hoặc cho ảnh mới của bản
   sửa còn chờ của tranh đang trưng bày; ghi đè lần trước.
@@ -245,12 +245,15 @@ Học sinh sửa tranh `approved` thì bản sửa chờ admin, tranh đang hi�
   mã, không nối `artworks`, để lượt xem của tranh đã xoá vẫn còn. Chỉ admin đọc.
 - `count_artwork_view(code)`: cộng một lượt; chỉ khoá bí mật gọi được (route `/api/views`), vì với khoá công khai ai
   cũng thêm được mã bịa.
+- `ai_spend (month, task, calls, cost_usd)` (P1.24): tổng chi phí AI mỗi tháng (giờ Việt Nam) theo loại việc; không cột
+  nào về tranh hay người. `count_ai_calls(task, cost_usd, calls)` cộng vào, chỉ khoá bí mật gọi được
+  (`src/lib/ai/spend.ts`); admin đọc qua `admin_stats()`.
 - `admin_stats(days)`: mọi con số của hai dashboard admin trong một lần gọi; chỉ admin gọi. `days` 1–366, ngày theo giờ
   Việt Nam; "kỳ trước" là `days` ngày ngay trước đó. Trả về: tranh theo trạng thái, theo tháng; tranh gửi và được
   duyệt trong kỳ và kỳ trước (`period`); việc đang chờ (`waiting`: tranh chờ duyệt, cái cũ nhất, số tranh chờ quá 24 /
   48 giờ, số tranh AI gắn cờ; tài khoản chờ xác nhận; hồ sơ chờ duyệt); quyết định trong kỳ theo loại (`decisions`) và
   số giờ từ lúc gửi tới quyết định (`review_hours`, từ `audit_log.waiting_since`); lượt xem theo ngày, kỳ trước, theo tranh, theo tranh từng ngày;
-  chi phí AI theo tháng; tài khoản theo trạng thái. Tranh không có `owner_id` (nhập từ Drive) không tính ở số theo
+  chi phí AI theo tháng (`ai_spend`); tài khoản theo trạng thái. Tranh không có `owner_id` (nhập từ Drive) không tính ở số theo
   trạng thái, theo tháng, theo kỳ (P1.21).
 
 ## Tài khoản (P3.5)

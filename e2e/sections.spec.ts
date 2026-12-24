@@ -55,6 +55,8 @@ test("an admin adds a section, gives it a picture, moves its works, makes it a p
   browser,
   baseURL,
 }) => {
+  // Some thirty steps, each a save or a page: over 30 seconds on a busy CI machine.
+  test.setTimeout(120_000);
   const db = secretClient();
   const label = `Khu thử ${random()}`;
   made = { label, works: [] };

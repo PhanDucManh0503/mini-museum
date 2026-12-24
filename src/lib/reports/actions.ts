@@ -2,7 +2,7 @@
 
 import { headers } from "next/headers";
 import { getArtworkByCode } from "@/lib/artworks/repository";
-import { checkReportLimit } from "@/lib/limits";
+import { checkReportLimit, senderAddress } from "@/lib/limits";
 import { adminSupabase } from "@/lib/supabase/admin";
 import { isReportReason } from "./reasons";
 
@@ -27,9 +27,8 @@ export async function reportArtwork(code: string, reason: string): Promise<Repor
   const found = await getArtworkByCode(code);
   if (found.kind !== "found") return { error: TRY_LATER };
 
-  // The first address in x-forwarded-for is the visitor's on Vercel. Held only as a hash in memory (limits.ts).
-  const address = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() || null;
-  if (!checkReportLimit(address)) return { error: TOO_MANY };
+  // The address is held only as a hash in memory (limits.ts).
+  if (!checkReportLimit(senderAddress(await headers()))) return { error: TOO_MANY };
 
   const secret = adminSupabase();
   if (!secret) return { error: TRY_LATER };

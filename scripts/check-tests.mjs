@@ -217,6 +217,8 @@ function report(file) {
   }
   const results = JSON.parse(readFileSync(full, "utf8"));
   const budget = registry.budget ?? {};
+  // The flows with a local Supabase run as a job of their own, with their own budget.
+  const maxSeconds = process.env.E2E_SUPABASE ? budget.supabaseSeconds : budget.e2eSeconds;
   const rows = new Map();
   let total = 0;
   for (const spec of specsOf(results.suites)) {
@@ -242,8 +244,8 @@ function report(file) {
     rows.set(flowId, row);
   }
   // Worker time, not wall time: what the tests cost whatever the parallelism.
-  if (budget.e2eSeconds && total > budget.e2eSeconds) {
-    warn("e2e/flows.json", `the e2e tests took ${total.toFixed(0)} s of browser time, over the budget of ${budget.e2eSeconds} s`);
+  if (maxSeconds && total > maxSeconds) {
+    warn("e2e/flows.json", `the e2e tests took ${total.toFixed(0)} s of browser time, over the budget of ${maxSeconds} s`);
   }
 
   const lines = [
@@ -256,7 +258,7 @@ function report(file) {
       return `| ${name} | ${r.tests} | ${r.passed} | ${r.skipped} | ${r.flaky ? `⚠️ ${r.flaky}` : 0} | ${r.failed ? `❌ ${r.failed}` : 0} | ${r.seconds.toFixed(0)} s |`;
     }),
     "",
-    `Browser time: ${total.toFixed(0)} s${budget.e2eSeconds ? ` of ${budget.e2eSeconds} s budget` : ""}.`,
+    `Browser time: ${total.toFixed(0)} s${maxSeconds ? ` of ${maxSeconds} s budget` : ""}.`,
   ];
   console.log(lines.join("\n"));
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${lines.join("\n")}\n`);

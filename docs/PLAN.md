@@ -342,6 +342,17 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     `apple-icon.png`), ảnh xem trước khi chia sẻ (`npm run images -- --force`, ảnh của tranh học sinh đăng:
     `src/lib/admin/pictures/images.ts`), sảnh và khung tranh phòng 3D, bản đồ nhỏ, chữ trên canvas. Màu đánh giá ở
     trang quản trị và màu riêng từng phòng 3D giữ nguyên.
+- [x] **P1.24** · _nhantrnh_ · **Test chập chờn, chi phí AI, lượt xem, hai admin cùng lưu** (đợt review 24/12/2026).
+  - Test chập chờn: `sections` có 120 giây như các test dài khác; `rules-update` chờ bước chuyển trang tới 20 giây (mở
+    lặp 100 lần, trang luôn chuyển đúng, chỉ chậm theo máy). CI giữ trace của mọi lần lỗi, cả khi chạy lại mới đạt, và
+    có bảng "E2E report" cho nhóm test Supabase.
+  - Chi phí AI: mọi lần gọi AI trên web cộng vào `ai_spend` (tháng, loại việc, số lần, số tiền; không có gì về tranh hay
+    học sinh). Xem lại hay xoá tranh không làm mất số. Phần mất trước đây không lấy lại được.
+  - Lượt xem: `/api/views` chỉ nhận từ trang của mình, tối đa 60 lượt/giờ mỗi tranh từ một địa chỉ mạng (băm, chỉ trong
+    bộ nhớ). Chặn được bấm lặp, không chặn được người cố tình phá.
+  - Hai admin cùng lưu lần đầu tour, thuyết minh hay bộ màu: người sau được báo tải lại, không ghi đè.
+  - Chuyển tranh sang khu khác giữ khu học sinh xin trong bản sửa đang chờ.
+  - Test: `spend`, `views/route`, `limits`, `rls.sql`, `rerun.sql`, hai phiên cùng lúc trong `scripts/test-db.mjs`.
 - [x] **P1.23** · _nhantrnh_ · **Trang người xem** (đợt review 24/12/2026, nhóm 4 phần B).
   - Số trên nhãn: tranh ngoài tour xếp cũ trước, tranh mới duyệt nhận số cuối nên nhãn đã in giữ nguyên
     (`order.ts`). **Nhãn đã in của tranh ngoài tour phải in lại một lần.** Ẩn, hiện, gỡ tranh thì trang quản trị nhắc
@@ -1040,8 +1051,8 @@ mỗi việc đều thử trên tranh thật trước khi chốt.
     (`src/lib/ai/stats-summary.ts`).
   - AI chỉ được chép số: đoạn có con số không nằm trong các ý thì bỏ, chỉ hiện các ý. Chỉ gửi số đếm, tỉ lệ, tên khu
     và tên tranh đã công khai, không gửi ảnh hay tên học sinh, nên dùng gói miễn phí của Gemini được.
-  - Cùng các ý thì dùng lại đoạn đã viết (cache vài giờ); tối đa 60 lần gọi/ngày mỗi máy chủ. Chi phí ghi vào log, chưa
-    cộng vào thẻ chi phí AI (thẻ đó đọc `artwork_checks`). Unit test cạnh từng file; chưa thử với khoá AI thật.
+  - Cùng các ý thì dùng lại đoạn đã viết (cache vài giờ); tối đa 60 lần gọi/ngày mỗi máy chủ. Chi phí ghi vào log và
+    cộng vào thẻ chi phí AI (`ai_spend`, P1.24). Unit test cạnh từng file; chưa thử với khoá AI thật.
 - [x] **P4.7** · _nhantrnh_ · **Trợ lý hỏi đáp cho admin.** Cần: P4.1.
   - Chỉ đọc dữ liệu qua vài truy vấn cố định (đếm tác phẩm chờ duyệt, thống kê theo chủ đề, báo cáo theo tháng). Không
     tự xóa, sửa hay đổi quyền; nếu được yêu cầu thì chỉ hướng dẫn admin tự làm.

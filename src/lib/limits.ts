@@ -54,3 +54,21 @@ export function checkReportLimit(address: string | null): boolean {
   if (address === null) return true;
   return reportLimiter.take(createHash("sha256").update(address).digest("hex"));
 }
+
+// ─── Views (P3.9) ────────────────────────────────────────────────────────────────────────────────────────────
+// The page asks for one view per tab, but anyone can call /api/views in a loop. Limited the same way: in memory, by
+// the same kind of hash, never stored. It stops a loop, not someone set on faking numbers.
+
+export const VIEWS_PER_HOUR = 60;
+const viewLimiter = new CallLimiter(VIEWS_PER_HOUR, 60 * 60 * 1000);
+
+/** Does this view of this work count? A class behind one address may all open the same work. */
+export function checkViewLimit(address: string | null, code: string): boolean {
+  if (address === null) return true;
+  return viewLimiter.take(createHash("sha256").update(`${address} ${code}`).digest("hex"));
+}
+
+/** The visitor's network address, or null when unknown: the first in x-forwarded-for on Vercel. Never store it. */
+export function senderAddress(headers: Pick<Headers, "get">): string | null {
+  return headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null;
+}

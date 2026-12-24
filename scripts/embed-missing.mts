@@ -30,6 +30,15 @@ const result = await syncEmbeddings({
   embed: (input) => embedWithGemini(gemini, input),
   limit: Number.POSITIVE_INFINITY,
 });
+if (result.embedded > 0) {
+  // The month's AI cost on /admin (ai_spend).
+  const { error } = await supabase.rpc("count_ai_calls", {
+    task: "embeddings",
+    cost_usd: result.costUsd,
+    calls: result.embedded,
+  });
+  if (error) console.error(`Cost not added to this month's: ${error.message}`);
+}
 const cost = result.costUsd.toFixed(4);
 console.log(`Embedded ${result.embedded} work(s), ${result.failed} failed; ${cost} USD at the paid price.`);
 if (result.withheld > 0) {

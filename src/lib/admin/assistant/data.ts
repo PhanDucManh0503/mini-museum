@@ -157,12 +157,12 @@ function monthSection(stats: DbStats, budgetUsd: number): DataSection {
     lines: [
       ...monthRows(stats).map(
         (m) =>
-          `Tháng ${m.month}: học sinh gửi ${int(m.sent)} tranh, duyệt ${int(m.approved)}; AI xem tranh ` +
+          `Tháng ${m.month}: học sinh gửi ${int(m.sent)} tranh, duyệt ${int(m.approved)}; gọi AI ` +
           `${int(m.aiChecks)} lần, chi phí ${usd(m.aiCostUsd)}.`,
       ),
       `Ngân sách AI (đặt ở trang Cài đặt): ${budgetUsd} USD mỗi tháng; tháng này đã dùng ${usd(spent)}, ` +
         `${budgetUse(spent, budgetUsd)}.`,
-      "Chi phí AI ở đây là các lần AI xem tranh chờ duyệt; tóm tắt thống kê và trợ lý chỉ ghi vào log máy chủ.",
+      "Chi phí AI ở đây là mọi lần gọi AI: xem tranh, gợi ý cho học sinh, giọng đọc, tranh tương tự, tóm tắt, trợ lý.",
     ],
   };
 }

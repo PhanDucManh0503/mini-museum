@@ -30,7 +30,7 @@ export function statsSheets(stats: DbStats | null, works: PublicArtwork[]): Shee
       {
         name: "Theo tháng",
         rows: [
-          ["Tháng", "Tranh học sinh gửi", "Tranh được duyệt", "Lần AI xem tranh", "Chi phí AI (USD)"],
+          ["Tháng", "Tranh học sinh gửi", "Tranh được duyệt", "Lần gọi AI", "Chi phí AI (USD)"],
           ...monthRows(stats).map((m) => [m.month, m.sent, m.approved, m.aiChecks, m.aiCostUsd]),
         ],
       },

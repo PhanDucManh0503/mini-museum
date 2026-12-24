@@ -31,3 +31,5 @@ select test.yes((select waiting_since = '2026-12-01 00:00:00+00' from public.aud
   where artwork_id = '10000000-0000-0000-0000-0000000000e1'), 'an old decision learns when its work was sent');
 select test.yes((select waiting_since is null from public.audit_log
   where artwork_id = '10000000-0000-0000-0000-0000000000e2'), 'a work sent again since leaves an old wait unknown');
+select test.yes((select calls = 1 and cost_usd = 0.5 from public.ai_spend
+  where month = '2026-12' and task = 'review-check'), 'the AI cost starts from the looks kept, by month in Vietnam');

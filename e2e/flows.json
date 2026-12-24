@@ -1,6 +1,6 @@
 {
   "$comment": "Registry of the visitor flows covered by end-to-end tests. One flow = one file e2e/<id>.spec.ts. scripts/check-tests.mjs checks this file against the tests, the routes and docs/PLAN.md; see docs/TESTING.md.",
-  "budget": { "e2eSeconds": 300, "slowTestSeconds": 90 },
+  "budget": { "e2eSeconds": 300, "supabaseSeconds": 480, "slowTestSeconds": 90 },
   "flows": [
     { "id": "browse", "name": "Trang chủ → triển lãm → lọc → mở tranh", "plan": ["P1.7", "DB.12", "P4.8"], "maxTests": 3 },
     { "id": "qr", "name": "Quét mã QR trên nhãn → đúng tranh", "plan": ["P1.7", "P1.12"], "maxTests": 3 },
@@ -17,11 +17,11 @@
     { "id": "reviewing", "name": "Khung quản trị riêng, học sinh vào /admin nhận 404; admin duyệt tranh → lên triển lãm; ẩn → link cũ hiện thông báo; hai việc đó hiện trong lịch sử thao tác; chọn số tranh mỗi trang, trang quá cuối; Enter không lưu tour; admin đăng xuất; xác nhận tài khoản, đóng báo cáo; giáo viên xin quyền quản trị → chờ → được cấp, vào /admin; tài khoản bị xoá khi đang đăng nhập → /welcome báo và đăng xuất; sửa tranh đang trưng bày chờ duyệt, huỷ bản sửa; khoá tài khoản, gỡ hẳn tranh → file bị xoá; xem quá trình vẽ khi duyệt", "plan": ["P1.17", "P1.18", "P1.20", "P1.21", "P3.10", "P3.11", "P3.12", "P3.14", "P3.5", "P3.8", "P2.11", "QV.5", "3D.7"], "maxTests": 4, "needsSupabase": true },
     { "id": "imported", "name": "Tranh nhập từ Drive đọc từ cơ sở dữ liệu: admin ẩn → link hiện thông báo; hiện lại", "plan": ["DB.5", "DB.6"], "maxTests": 1, "needsSupabase": true },
     { "id": "similar", "name": "Tranh có embedding hiện \"Tranh tương tự\", tranh gần nhất đứng trước", "plan": ["P4.8"], "maxTests": 1, "needsSupabase": true },
-    { "id": "sections", "name": "Admin thêm khu → học sinh chọn được khi đăng tranh; trang của khu: lời giới thiệu, ảnh khu, chuyển vài tranh sang khu khác; tạo bộ màu từ ba màu cho khu; chuyển hết tranh, xoá khu trống", "plan": ["P1.21", "DB.11", "DB.12"], "maxTests": 1, "needsSupabase": true },
+    { "id": "sections", "name": "Admin thêm khu → học sinh chọn được khi đăng tranh; trang của khu: lời giới thiệu, ảnh khu, chuyển vài tranh sang khu khác; tạo bộ màu từ ba màu cho khu; chuyển hết tranh, xoá khu trống", "plan": ["P1.24", "P1.21", "DB.11", "DB.12"], "maxTests": 1, "needsSupabase": true },
     { "id": "mediums", "name": "Admin thêm chất liệu → học sinh chọn được khi đăng tranh; tắt nhận tranh → không còn trong form; xoá chất liệu chưa có tranh", "plan": ["P3.14"], "maxTests": 1, "needsSupabase": true },
     { "id": "settings", "name": "Admin tạm ngưng nhận tranh kèm lời báo → học sinh thấy lời báo, không có form đăng tranh; mở lại", "plan": ["P3.14"], "maxTests": 1, "needsSupabase": true, "desktopOnly": true },
     { "id": "admin-session", "name": "Phiên admin hết hạn sau 2 giờ không dùng: mở trang hay bấm lưu thì bị đăng xuất, đăng nhập lại kèm thông báo", "plan": ["P3.15"], "maxTests": 1, "needsSupabase": true },
-    { "id": "rules-update", "name": "Quy định đổi: học sinh đã đồng ý bản cũ được hỏi đồng ý bản mới trước khi đăng tranh, đồng ý xong quay lại", "plan": ["P2.2"], "maxTests": 1, "needsSupabase": true },
+    { "id": "rules-update", "name": "Quy định đổi: học sinh đã đồng ý bản cũ được hỏi đồng ý bản mới trước khi đăng tranh, đồng ý xong quay lại", "plan": ["P1.24", "P2.2"], "maxTests": 1, "needsSupabase": true },
     { "id": "report", "name": "Báo cáo tranh: chọn lý do trong danh sách; phím mũi tên không chuyển tranh khi hộp thoại mở", "plan": ["P1.23", "P2.8"], "maxTests": 1 },
     { "id": "admin", "name": "Khu quản trị: cần đăng nhập bằng tài khoản admin", "plan": ["P3.1", "P3.4", "P3.5", "P3.6", "P3.7", "P3.9", "P4.3", "P4.7", "DB.11", "P3.14"], "maxTests": 2 },
     { "id": "room-3d", "name": "Phòng 3D: link tới tranh, sơ đồ triển lãm, phóng to, toàn màn hình, ảnh tải lỗi", "plan": ["P1.22", "3D.11", "3D.16", "3D.17", "3D.18", "3D.19"], "maxTests": 4, "desktopOnly": true },

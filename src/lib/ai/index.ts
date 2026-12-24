@@ -5,6 +5,7 @@ import type { ArtworkCheck, CheckInput } from "./artwork-check";
 import { checkWithClaude } from "./claude";
 import { checkWithGemini } from "./gemini";
 import { CallLimiter } from "./limits";
+import { countAiCalls } from "./spend";
 import type { AiProvider } from "./providers";
 import { answerWithClaude, answerWithGemini, type AssistantRequest, type AssistantResult } from "./admin-assistant";
 import { summarizeWithClaude, summarizeWithGemini, type SummaryRequest, type SummaryResult } from "./stats-summary";
@@ -166,6 +167,7 @@ export async function speakNarration(
     voiceClient ??= new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY, httpOptions: { apiVersion: "v1beta" } });
     const result = await speakWithGemini(voiceClient, text, voice);
     console.info(JSON.stringify({ ai: "narration-voice", provider: "gemini", ok: result.ok, costUsd: result.costUsd }));
+    await countAiCalls("narration-voice", result.costUsd);
     return result;
   } catch (error) {
     console.error(JSON.stringify({ ai: "narration-voice", provider: "gemini", error: String(error) }));
@@ -200,6 +202,7 @@ async function embedStale(limit: number): Promise<number> {
     gemini ??= new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
     const client = gemini;
     const result = await syncEmbeddings({ supabase, embed: (input) => embedWithGemini(client, input), limit });
+    if (result.embedded) await countAiCalls("embeddings", result.costUsd, result.embedded);
     if (result.refused) {
       // Not something a later run fixes by itself: someone has to look at the Google account.
       console.error(JSON.stringify({ ai: "embeddings", provider: "gemini", ...result }));
@@ -214,8 +217,8 @@ async function embedStale(limit: number): Promise<number> {
 }
 
 /**
- * One call to whichever service is on, logged with its cost (Vercel logs show what each call cost; review checks
- * also store it in artwork_checks). Null when AI is off or the call threw.
+ * One call to whichever service is on, logged with its cost and added to the month's (./spend.ts), whatever the answer.
+ * Null when AI is off or the call threw.
  */
 async function callAi<T extends { ok: boolean; costUsd: number }>(
   label: string,
@@ -230,6 +233,7 @@ async function callAi<T extends { ok: boolean; costUsd: number }>(
         ? await withGemini((gemini ??= new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })))
         : await withClaude((claude ??= new Anthropic({ timeout: 30_000, maxRetries: 1 })));
     console.info(JSON.stringify({ ai: label, provider, ok: result.ok, costUsd: result.costUsd }));
+    await countAiCalls(label, result.costUsd);
     return { provider, result };
   } catch (error) {
     const status = error instanceof Anthropic.APIError ? error.status : undefined;

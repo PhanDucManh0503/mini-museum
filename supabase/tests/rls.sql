@@ -162,6 +162,8 @@ select test.refused('select 1 from public.profiles', 'visitor reads the profiles
 select test.refused('select 1 from public.audit_log', 'visitor reads the audit log');
 select test.refused('select 1 from public.reports', 'visitor reads reports');
 select test.refused('select 1 from public.artwork_checks', 'visitor reads AI checks');
+select test.refused('select 1 from public.ai_spend', 'visitor reads what the AI cost');
+select test.refused($$select public.count_ai_calls('x', 1)$$, 'visitor adds an AI cost');
 select test.refused('select 1 from public.artwork_views', 'visitor reads view counts');
 select test.refused('select 1 from public.artwork_edits', 'visitor reads edits of works on show');
 select test.refused($$select public.review_artwork_edit('10000000-0000-0000-0000-000000000003',
@@ -668,6 +670,25 @@ select test.fails($$select public.admin_move_works(array[]::text[], 'anime')$$, 
 select test.fails($$select public.admin_move_works(array['two003'], 'khong-co')$$, 'P0002',
   'moving a work to a section that does not exist');
 select public.admin_move_works(array['two003'], 'manga');
+-- A waiting edit goes along when it left the section alone, and keeps the one the student asked for (P1.24).
+reset role;
+insert into public.artwork_edits (artwork_id, status, submitted_at, title, theme) values
+  ('10000000-0000-0000-0000-000000000003', 'pending', now(), 'Sửa tên', 'manga')
+  on conflict (artwork_id) do update set status = 'pending', theme = 'manga';
+set role authenticated;
+select public.admin_move_works(array['two003'], 'anime');
+select test.yes((select theme = 'anime' from public.artwork_edits
+  where artwork_id = '10000000-0000-0000-0000-000000000003'), 'a waiting edit follows its work');
+reset role;
+update public.artwork_edits set theme = 'game' where artwork_id = '10000000-0000-0000-0000-000000000003';
+set role authenticated;
+select public.admin_move_works(array['two003'], 'manga');
+select public.admin_move_works(array['two003'], 'manga');
+select test.yes((select theme = 'game' from public.artwork_edits
+  where artwork_id = '10000000-0000-0000-0000-000000000003'), 'a waiting edit keeps the section the student asked for');
+reset role;
+delete from public.artwork_edits where artwork_id = '10000000-0000-0000-0000-000000000003';
+set role authenticated;
 
 -- Deleting a section gives back its uploaded picture, for the server to delete.
 select public.admin_save_themes(test.section_rows() || jsonb_build_array(jsonb_build_object('id', 'tam', 'label', 'Tạm',
@@ -876,6 +897,20 @@ reset role;
 delete from public.artworks where code = 'emb002';
 select test.eq((select count(*) from public.artwork_embeddings where code = 'emb002'), 0,
   'a deleted work''s embedding goes with it');
+
+-- ─── what the AI costs (P1.24) ──────────────────────────────────────────────────────────────────────────
+set role service_role;
+select public.count_ai_calls('review-check', 0.25);
+select public.count_ai_calls('review-check', 0.5);
+select public.count_ai_calls('embeddings', 0.125, 3);
+reset role;
+set role authenticated;
+select set_config('test.uid', '00000000-0000-0000-0000-0000000000aa', false);
+select test.refused('select 1 from public.ai_spend', 'an admin reads the sums past the statistics');
+select test.refused($$select public.count_ai_calls('x', 1)$$, 'an admin adds an AI cost');
+select test.yes((select (m ->> 'checks')::int = 5 and (m ->> 'cost_usd')::numeric = 0.875
+  from jsonb_array_elements(public.admin_stats() -> 'ai_by_month') m), 'the statistics add up every AI call');
+reset role;
 
 -- ─── deciding on what was looked at ─────────────────────────────────────────────────────────────────────
 -- A work, a name change and an account that waits, each decided by a teacher whose page may be stale.
