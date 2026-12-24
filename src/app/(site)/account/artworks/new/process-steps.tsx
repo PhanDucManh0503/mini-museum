@@ -10,9 +10,10 @@ import { MAX_PROCESS_STEPS, PROCESS_FRAME_SIDE, PROCESS_TYPE } from "@/lib/artwo
 import { IMAGE_TYPES } from "@/lib/artworks/submission";
 import {
   autoAlign,
+  blankPaper,
   homography,
   matchColors,
-  paperColor,
+  matchPaper,
   rectQuad,
   scaleQuad,
   toGray,
@@ -29,20 +30,28 @@ import { context, detect, loadFile, makeCanvas, pixelsOf, shrunk } from "../stra
  * picture. What the form uploads are these aligned copies, all of the finished picture's shape (QV.4).
  */
 
-/** Clean paper: blank paper in every photo is shifted to this colour, as in the lab. */
+/** Clean paper: what blank paper in the photos becomes when the finished picture shows none to match. */
 const PAPER: [number, number, number] = [246, 244, 238];
 const VIEW_SIDE = 1200;
 const DETECT_SIDE = 320;
 
-type Target = { file: File; canvas: HTMLCanvasElement; pixels: ImageData; url: string };
+type Rgb = [number, number, number];
+type Target = {
+  file: File;
+  canvas: HTMLCanvasElement;
+  pixels: ImageData;
+  /** The colour of its own blank paper: the photos' paper is matched to it. */
+  paper: Rgb;
+  url: string;
+};
 type Step = {
   id: number;
   photo: HTMLCanvasElement;
   /** What the corner editor shows. */
   viewUrl: string;
   quad: Quad;
-  /** The aligned copy, once made. */
-  frame: { blob: Blob; url: string } | null;
+  /** The aligned copy, once made, and the finished picture it was laid onto; null when it could not be made. */
+  frame: { blob: Blob; url: string; onto: File } | null;
 };
 
 /** At most `side` px long, so phones do not run out of memory on 12-megapixel photos. */
@@ -70,12 +79,15 @@ async function align(photo: HTMLCanvasElement, quad: Quad, target: Target) {
   const dst = rectQuad(0, 0, w, h);
   const m = homography(dst, quad); // picture pixel -> photo pixel
   const pixels = pixelsOf(photo);
-  const paper = paperColor(pixels, w, h, m, dst) ?? PAPER;
-  const frame = matchColors(warp(pixels, w, h, m, paper), target.pixels, dst, paper, PAPER);
+  const paper = blankPaper(pixels, w, h, m);
+  // With no paper left the step is about as covered as the finished picture, so their averages can be matched.
+  const frame = paper
+    ? matchPaper(warp(pixels, w, h, m, paper), paper, target.paper)
+    : matchColors(warp(pixels, w, h, m, PAPER), target.pixels, dst, PAPER, PAPER);
   const out = makeCanvas(w, h);
   context(out).putImageData(frame, 0, 0);
   const blob = await encode(out, 0.88);
-  return { blob, url: URL.createObjectURL(blob) };
+  return { blob, url: URL.createObjectURL(blob), onto: target.file };
 }
 
 /** Moves the corners closer to where the photo matches the finished picture, and says how well it then does. */
@@ -93,11 +105,14 @@ function fit(photo: HTMLCanvasElement, quad: Quad, target: Target) {
  * it, which also finds a sheet half drawn in dark colours), each fitted to the finished picture; the better kept.
  * The match score only compares guesses on one photo: how high a right fit scores depends on how much is drawn (a
  * half-blank step scores lower than a wrong fit of a finished one), so it cannot tell the student a step is off.
+ * `before` is where the student or an earlier fit had put the corners: one more guess, right when only the picture's
+ * file changed and not its framing.
  */
-function place(photo: HTMLCanvasElement, target: Target): Quad {
+function place(photo: HTMLCanvasElement, target: Target, before?: Quad): Quad {
   const small = shrunk(photo, DETECT_SIDE);
   const bySheet = findSheet(pixelsOf(small.canvas));
-  const guesses = [detect(photo), ...(bySheet ? [scaleQuad(bySheet, 1 / small.scale)] : [])];
+  const sheet = bySheet ? [scaleQuad(bySheet, 1 / small.scale)] : [];
+  const guesses = [...(before ? [before] : []), detect(photo), ...sheet];
   let best: { quad: Quad; score: number | null } = { quad: guesses[0], score: null };
   for (const guess of guesses) {
     try {
@@ -110,6 +125,10 @@ function place(photo: HTMLCanvasElement, target: Target): Quad {
   return best.quad;
 }
 
+const CANNOT_ALIGN = [
+  "Có ảnh chưa nắn được. Em bấm nút cắt dưới ảnh đó, kéo 4 chấm ra xa nhau hơn, hoặc bỏ ảnh đó.",
+  "A photo could not be aligned. Press the crop button under it and spread the dots apart, or remove it.",
+] as const;
 const pause = () => new Promise((r) => setTimeout(r, 30));
 const CHIP =
   "inline-flex items-center gap-1 rounded-full border border-ink/15 px-3 py-1.5 text-sm font-semibold transition hover:bg-wall-deep disabled:opacity-50";
@@ -142,8 +161,10 @@ export function ProcessSteps({
 
   useEffect(() => {
     stepsRef.current = steps;
-    onChange(busy || steps.some((s) => !s.frame) ? null : steps.map((s) => s.frame!.blob));
-  }, [steps, busy, onChange]);
+    // A copy laid onto the picture before this one is not ready either.
+    const ready = !busy && steps.every((s) => s.frame && s.frame.onto === picture);
+    onChange(ready ? steps.map((s) => s.frame!.blob) : null);
+  }, [steps, busy, picture, onChange]);
 
   // The finished picture, at the size the aligned copies are made: the display picture's.
   useEffect(() => {
@@ -152,7 +173,11 @@ export function ProcessSteps({
     openPhoto(picture, PROCESS_FRAME_SIDE)
       .then((canvas) => {
         if (!live) return;
-        setTarget({ file: picture, canvas, pixels: pixelsOf(canvas), url: URL.createObjectURL(picture) });
+        const pixels = pixelsOf(canvas);
+        const { width: w, height: h } = canvas;
+        const all = rectQuad(0, 0, w, h);
+        const paper = blankPaper(pixels, w, h, homography(all, all)) ?? PAPER;
+        setTarget({ file: picture, canvas, pixels, paper, url: URL.createObjectURL(picture) });
       })
       .catch(() => live && setError(tRef.current("Không mở được ảnh bức tranh.", "Could not open the picture.")));
     return () => {
@@ -161,30 +186,34 @@ export function ProcessSteps({
   }, [picture]);
   useEffect(() => () => void (target && URL.revokeObjectURL(target.url)), [target]);
 
-  // A new finished picture (picked again, or straightened): every photo is laid onto it again.
+  // A new finished picture (picked again, or straightened): every photo is placed on it again, since its framing may
+  // differ. Photos still being added when it changed come here too, once they are in the list.
+  const stale = !!current && steps.some((s) => s.frame && s.frame.onto !== current.file);
   useEffect(() => {
-    if (!target) return;
+    if (!target || !stale) return;
     let live = true;
     (async () => {
       setBusy(tRef.current("Đang nắn ảnh quá trình…", "Aligning the process photos…"));
-      await pause();
-      const existing = stepsRef.current;
-      const next: Step[] = [];
-      for (const s of existing) {
+      setError(null);
+      const again = new Map<number, Step>();
+      for (const s of stepsRef.current) {
+        if (!s.frame || s.frame.onto === target.file) continue;
+        await pause();
         if (!live) return;
-        next.push({ ...s, frame: await align(s.photo, s.quad, target) });
+        const quad = place(s.photo, target, s.quad);
+        const frame = await align(s.photo, quad, target).catch(() => null);
+        again.set(s.id, { ...s, quad, frame });
       }
       if (!live) return;
-      existing.forEach((s) => s.frame && URL.revokeObjectURL(s.frame.url));
-      setSteps(next);
+      for (const s of stepsRef.current) if (again.has(s.id) && s.frame) URL.revokeObjectURL(s.frame.url);
+      if ([...again.values()].some((s) => !s.frame)) setError(tRef.current(...CANNOT_ALIGN));
+      setSteps((all) => all.map((s) => again.get(s.id) ?? s));
       setBusy(null);
-    })().catch(() => {
-      if (live) setBusy(null);
-    });
+    })();
     return () => {
       live = false;
     };
-  }, [target]);
+  }, [target, stale]);
 
   async function add(files: FileList | null) {
     if (!files || !current) return;
@@ -218,6 +247,7 @@ export function ProcessSteps({
     const step = steps.find((s) => s.id === id);
     if (!step || !current) return;
     const target = current;
+    setError(null);
     setBusy(t("Đang nắn lại…", "Aligning again…"));
     await pause();
     try {
@@ -226,7 +256,7 @@ export function ProcessSteps({
       if (step.frame) URL.revokeObjectURL(step.frame.url);
       setSteps((all) => all.map((s) => (s.id === id ? { ...s, quad: q, frame } : s)));
     } catch {
-      setError(t("Chưa nắn được. Em kéo 4 chấm ra xa nhau hơn rồi thử lại.", "Could not align; spread the dots apart."));
+      setError(t(...CANNOT_ALIGN));
     } finally {
       setBusy(null);
     }
@@ -251,7 +281,7 @@ export function ProcessSteps({
   }
 
   const editStep = steps.find((s) => s.id === editing);
-  const ready = current && steps.length > 0 && steps.every((s) => s.frame) && !busy;
+  const ready = current && steps.length > 0 && steps.every((s) => s.frame?.onto === current.file) && !busy;
 
   return (
     <section aria-labelledby="process-heading" className="rounded-2xl border border-ink/10 bg-white/50 p-4">

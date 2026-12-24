@@ -44,7 +44,7 @@ const text = (what: string) =>
 
 /**
  * The commentary as /admin/narration saves it: the texts ("" for none) and the audio file's path ("" for none), or
- * `reset` to go back to the work's own. `base` is when the commentary the admin started from was saved ("" for none).
+ * `reset` to go back to the work's own. `dropOwnAudio`: with no file, the work's own recording stops playing too. `base` is when the commentary the admin started from was saved ("" for none).
  */
 const NarrationFormSchema = z
   .object({
@@ -52,6 +52,7 @@ const NarrationFormSchema = z
     narration: text("Lời thuyết minh"),
     narrationEn: text("Lời thuyết minh tiếng Anh"),
     audioPath: z.string().trim(),
+    dropOwnAudio: z.boolean(),
     base: z.string().trim(),
     reset: z.boolean(),
   })
@@ -69,6 +70,7 @@ export function readNarrationForm(form: FormData): { error: string } | { narrati
     narration: field("narration"),
     narrationEn: field("narrationEn"),
     audioPath: field("audioPath"),
+    dropOwnAudio: field("dropOwnAudio") === "1",
     base: field("base"),
     reset: field("reset") === "1",
   });

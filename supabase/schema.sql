@@ -1364,7 +1364,8 @@ grant execute on function public.admin_save_tour(text, text, text, text, text, j
 -- What the guide says at a work, as admins set it on /admin/narration: the commentary in Vietnamese and English, and
 -- a recorded audio file, which plays instead of the browser reading the text aloud. One row per work, by its code: the
 -- 37 works of catalog.json are not in this database yet (DB.6), so it is not a foreign key. A row replaces the work's
--- own commentary whole (an empty field means none); with no row the site uses the work's own (catalog.json, or what
+-- own words whole (an empty field means none); the work's own recording (the student's voice, 3D.7) keeps playing until
+-- the row has a file, or drops it (drops_own_audio, P1.19); with no row the site uses the work's own (catalog.json, or what
 -- the student wrote). Everyone may read it, except who saved it.
 create table if not exists public.narrations (
   code text primary key check (code ~ '^[a-z0-9]{6}$'),
@@ -1375,9 +1376,10 @@ create table if not exists public.narrations (
   updated_at timestamptz not null default now(),
   updated_by uuid references public.profiles (id) on delete set null
 );
+alter table public.narrations add column if not exists drops_own_audio boolean not null default false;
 alter table public.narrations enable row level security;
 revoke all on public.narrations from anon, authenticated;
-grant select (code, narration, narration_en, audio_path, updated_at) on public.narrations to anon, authenticated;
+grant select (code, narration, narration_en, audio_path, drops_own_audio, updated_at) on public.narrations to anon, authenticated;
 drop policy if exists "narrations: everyone reads" on public.narrations;
 create policy "narrations: everyone reads" on public.narrations for select to anon, authenticated using (true);
 
@@ -1408,14 +1410,17 @@ create policy "narrations bucket: admins delete" on storage.objects
 -- instead, so the work's own commentary is used again. `base` is the updated_at the admin's page was opened with
 -- (null when the work had no row): if someone saved in between, nothing is written (40001). A new audio file must
 -- already be in the bucket (P0002 if not). Returns {saved_at, replaced_audio}: the next save's base (null after a
--- reset), and the audio file this save took off the work, which the server then deletes.
+-- reset), and the audio file this save took off the work, which the server then deletes. `drop_own_audio`: with no
+-- file, the work's own recording stops playing too (P1.19).
+drop function if exists public.admin_save_narration(text, text, text, text, timestamptz, boolean);
 create or replace function public.admin_save_narration(
   work_code text,
   narration text,
   narration_en text,
   audio_path text,
   base timestamptz default null,
-  reset boolean default false
+  reset boolean default false,
+  drop_own_audio boolean default false
 ) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -1446,16 +1451,17 @@ begin
     ) then
       raise exception 'the audio file is not uploaded' using errcode = 'P0002';
     end if;
-    insert into public.narrations as n (code, narration, narration_en, audio_path, updated_at, updated_by)
+    insert into public.narrations as n
+      (code, narration, narration_en, audio_path, drops_own_audio, updated_at, updated_by)
     values (
       work_code,
       nullif(btrim(admin_save_narration.narration), ''),
       nullif(btrim(admin_save_narration.narration_en), ''),
-      new_audio, now(), (select auth.uid())
+      new_audio, new_audio is null and coalesce(admin_save_narration.drop_own_audio, false), now(), (select auth.uid())
     )
     on conflict (code) do update set
       narration = excluded.narration, narration_en = excluded.narration_en, audio_path = excluded.audio_path,
-      updated_at = excluded.updated_at, updated_by = excluded.updated_by
+      drops_own_audio = excluded.drops_own_audio, updated_at = excluded.updated_at, updated_by = excluded.updated_by
     returning n.updated_at into saved_at;
   end if;
 
@@ -1467,8 +1473,9 @@ begin
   );
 end
 $$;
-revoke all on function public.admin_save_narration(text, text, text, text, timestamptz, boolean) from public;
-grant execute on function public.admin_save_narration(text, text, text, text, timestamptz, boolean) to authenticated;
+revoke all on function public.admin_save_narration(text, text, text, text, timestamptz, boolean, boolean) from public;
+grant execute on function public.admin_save_narration(text, text, text, text, timestamptz, boolean, boolean)
+  to authenticated;
 
 -- ─── removal requests (P2.7) ────────────────────────────────────────────────────────────────────────────
 -- A student asks for a work of theirs that is or was on show (approved, hidden) to be taken down; an admin does it

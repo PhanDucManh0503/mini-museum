@@ -16,7 +16,7 @@ import {
   storeThumbnail,
   type AdminClient,
 } from "./posting";
-import { allProcessPaths, processPath, processStepsSchema, sameShape } from "./process";
+import { MIN_PROCESS_SIDE, PROCESS_TYPE, allProcessPaths, processPath, processStepsSchema, sameShape } from "./process";
 import { thumbPath } from "./thumbnail";
 import { IMAGE_TYPES, originalPath, submissionSchema, type ImageType } from "./submission";
 import { allVoicePaths, checkVoice, voicePath, voiceTypeSchema, type VoiceType } from "./voice";
@@ -319,7 +319,7 @@ async function checkProcessPhotos(
       failed("finish: download a process photo", error);
       return { ok: false };
     }
-    const check = await checkImage(new Uint8Array(await file.arrayBuffer()), "image/jpeg");
+    const check = await checkImage(new Uint8Array(await file.arrayBuffer()), PROCESS_TYPE, MIN_PROCESS_SIDE);
     if (!check.ok || !sameShape(check, picture)) return { ok: false };
   }
   return { ok: true };

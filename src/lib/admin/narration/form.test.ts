@@ -42,11 +42,13 @@ describe("the commentary form", () => {
         narration: "Lời",
         narrationEn: "",
         audioPath: "abc123/f1.mp3",
+        dropOwnAudio: false,
         base: "2026-12-13T05:30:00.123456+00:00",
         reset: false,
       },
     });
     expect(readNarrationForm(form({ reset: "1" }))).toMatchObject({ narration: { reset: true } });
+    expect(readNarrationForm(form({ dropOwnAudio: "1" }))).toMatchObject({ narration: { dropOwnAudio: true } });
   });
 
   it.each([

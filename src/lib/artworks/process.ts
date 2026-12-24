@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_IMAGE_SIDE, MIN_IMAGE_SIDE } from "./submission";
 
 /**
  * Drawing-process photos posted with a work (docs/PLAN.md, QV.3, QV.4): photos taken while drawing, aligned by the
@@ -11,6 +12,11 @@ export const MAX_PROCESS_STEPS = 5;
 /** Longest side of an aligned photo: the size of the work's display picture, which plays as the last step. */
 export const PROCESS_FRAME_SIDE = 2000;
 export const PROCESS_TYPE = "image/jpeg";
+/**
+ * Shortest side of an aligned photo. It has the picture's shape at a smaller size, so the longest and narrowest picture
+ * accepted gives a copy thinner than MIN_IMAGE_SIDE, which must not be refused.
+ */
+export const MIN_PROCESS_SIDE = Math.floor((MIN_IMAGE_SIDE * PROCESS_FRAME_SIDE) / MAX_IMAGE_SIDE);
 
 export const processStepsSchema = z.coerce.number().int().min(0).max(MAX_PROCESS_STEPS);
 

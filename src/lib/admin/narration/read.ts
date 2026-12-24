@@ -19,24 +19,50 @@ export type NarrationWork = {
 };
 
 /** A commentary as the editor holds it: every text present, "" for none. */
-export type NarrationFields = { narration: string; narrationEn: string; audioPath: string; audioUrl: string };
+export type NarrationFields = {
+  narration: string;
+  narrationEn: string;
+  /** The file an admin set, "" for none, and its link. */
+  audioPath: string;
+  audioUrl: string;
+};
 
 export type NarrationEditor = {
   work: NarrationWork;
   /** What the work has now: the stored commentary, or its own. */
   current: NarrationFields;
+  /** The work's own recording (the student's voice, 3D.7), "" for none, and whether it plays when no file is set. */
+  ownAudioUrl: string;
+  keepsOwnAudio: boolean;
   /** When the stored commentary was saved (the next save's base); "" when the work has its own. */
   base: string;
   /** The work's own commentary, to go back to; null while it already has it. */
   own: NarrationFields | null;
 };
 
-const fields = (a: Pick<Artwork, "narration" | "narrationEn" | "audioUrl">, audioPath = ""): NarrationFields => ({
+const texts = (a: Pick<Artwork, "narration" | "narrationEn">) => ({
   narration: a.narration ?? "",
   narrationEn: a.narrationEn ?? "",
-  audioPath,
-  audioUrl: a.audioUrl ?? "",
 });
+
+/** The editor's start for `work`: `own` is the work as the database holds it, `saved` its stored commentary if any. */
+export function narrationEditor(
+  work: NarrationWork,
+  own: Pick<Artwork, "narration" | "narrationEn" | "audioUrl">,
+  saved: StoredNarration | undefined,
+): NarrationEditor {
+  const ownFields: NarrationFields = { ...texts(own), audioPath: "", audioUrl: "" };
+  const ownAudioUrl = own.audioUrl ?? "";
+  if (!saved) return { work, current: ownFields, ownAudioUrl, keepsOwnAudio: true, base: "", own: null };
+  return {
+    work,
+    current: { ...texts(saved), audioPath: saved.audioPath ?? "", audioUrl: saved.audioUrl ?? "" },
+    ownAudioUrl,
+    keepsOwnAudio: !saved.dropsOwnAudio,
+    base: saved.updatedAt,
+    own: ownFields,
+  };
+}
 
 /** Every work on show with its commentary, works with none first (the ones to do), then by title. */
 export function narrationRows(
@@ -80,14 +106,9 @@ export async function loadNarrationEditor(code: string): Promise<NarrationEditor
   if (!shown) return null;
   const [work] = narrationRows([shown], stored, new Set(imported));
   const saved = stored.get(code);
-  if (!saved) return { work, current: fields(shown), base: "", own: null };
+  if (!saved) return narrationEditor(work, shown, undefined);
 
   // The work's own commentary, as the database holds it.
   const own = (await fetchPublished()).works.find((w) => w.artwork.code === code)?.artwork;
-  return {
-    work,
-    current: fields(saved, saved.audioPath),
-    base: saved.updatedAt,
-    own: own ? fields(own) : fields({}),
-  };
+  return narrationEditor(work, own ?? {}, saved);
 }

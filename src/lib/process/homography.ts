@@ -151,6 +151,60 @@ export function paperColor(src: ImageData, outW: number, outH: number, outToSrc:
 }
 
 /**
+ * The colour of the blank paper inside a photo's part of the output frame, or null when hardly any is left. Blank paper
+ * is what is about as light as the lightest part and nearly without colour; it must cover a tenth of the frame, so
+ * white highlights in a finished drawing do not count.
+ */
+export function blankPaper(
+  src: ImageData,
+  outW: number,
+  outH: number,
+  outToSrc: Matrix,
+): [number, number, number] | null {
+  const [h0, h1, h2, h3, h4, h5, h6, h7] = outToSrc;
+  const samples: { rgb: [number, number, number]; light: number }[] = [];
+  const stride = Math.max(1, Math.round(Math.max(outW, outH) / 250));
+  for (let y = 0; y < outH; y += stride) {
+    for (let x = 0; x < outW; x += stride) {
+      const w = h6 * x + h7 * y + 1;
+      const u = Math.round((h0 * x + h1 * y + h2) / w);
+      const v = Math.round((h3 * x + h4 * y + h5) / w);
+      if (u < 0 || v < 0 || u >= src.width || v >= src.height) continue;
+      const i = (v * src.width + u) * 4;
+      const [r, g, b] = [src.data[i], src.data[i + 1], src.data[i + 2]];
+      samples.push({ rgb: [r, g, b], light: 0.299 * r + 0.587 * g + 0.114 * b });
+    }
+  }
+  if (samples.length < 100) return null;
+  const lights = samples.map((s) => s.light).sort((a, b) => a - b);
+  const lightest = lights[Math.floor(lights.length * 0.97)];
+  const paper = samples.filter(({ rgb, light }) => {
+    const max = Math.max(...rgb);
+    return light >= lightest * 0.8 && max - Math.min(...rgb) <= max * 0.3;
+  });
+  // Under 90 it is a black or a very dark picture, not paper.
+  if (lightest < 90 || paper.length < samples.length * 0.1) return null;
+  const middle = (c: number) => paper.map((p) => p.rgb[c]).sort((a, b) => a - b)[paper.length >> 1];
+  return [middle(0), middle(1), middle(2)];
+}
+
+/**
+ * Evens out the light of a photo by its blank paper alone: `from` becomes `to`, black stays black. For a step with
+ * paper still showing, where matchColors would be wrong: the average of a half-drawn picture is lighter than the
+ * finished one's, and pulling it there darkens the paper and the drawing. When `to` is darker (a finished picture with
+ * little paper left, or photographed in less light) only the tint follows it: a step is never made darker.
+ */
+export function matchPaper(frame: ImageData, from: [number, number, number], to: [number, number, number]): ImageData {
+  const light = ([r, g, b]: [number, number, number]) => 0.299 * r + 0.587 * g + 0.114 * b;
+  const lift = Math.max(1, light(from) / Math.max(1, light(to)));
+  // Capped like matchColors: a very dim photo would otherwise turn noisy.
+  const gain = [0, 1, 2].map((c) => Math.min(1.6, Math.max(0.7, (to[c] * lift) / Math.max(1, from[c]))));
+  const out = new Uint8ClampedArray(frame.data);
+  for (let i = 0; i < out.length; i += 4) for (let c = 0; c < 3; c++) out[i + c] = frame.data[i + c] * gain[c];
+  return new ImageData(out, frame.width, frame.height);
+}
+
+/**
  * Evens out lighting between photos, per colour channel, with a straight line through two anchors:
  * the photo's blank paper becomes `paperTo` (clean paper), and the average of its drawn region
  * (`quad`) moves towards the average of that region in the finished picture.
