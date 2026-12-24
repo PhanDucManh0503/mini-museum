@@ -36,6 +36,11 @@ export function parseDashboardQuery(
   return { view, period: parsePeriod(first(params.ky)), theme };
 }
 
+/** The Excel file of the same period. */
+export function statsFileHref(period: number): string {
+  return `/api/admin/stats-xlsx?ky=${period}`;
+}
+
 /** The link to a view of the admin home; defaults are left out, so the plain /admin stays the overview. */
 export function dashboardHref(q: { view: DashboardView; period: number; theme: string | null }): string {
   const params = new URLSearchParams();

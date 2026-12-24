@@ -88,7 +88,7 @@ export function ReviewForm({ artworkId, seen, title }: { artworkId: string; seen
   );
 }
 
-/** An approved work's page, linked from its confirmation. */
+/** An approved work's page, linked from its confirmation once visitors can open it. */
 function pageLink(done: NonNullable<ReviewState["done"]>): { href?: string; linkText?: string } {
-  return done.decision === "approve" ? { href: `/artworks/${done.code}`, linkText: "Xem trang tranh" } : {};
+  return done.onShow ? { href: `/artworks/${done.code}`, linkText: "Xem trang tranh" } : {};
 }

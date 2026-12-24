@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Download } from "lucide-react";
 import { LinkPending } from "@/components/link-pending";
 import type { DashboardQuery } from "@/lib/admin/stats/views";
-import { dashboardHref, DASHBOARD_VIEWS } from "@/lib/admin/stats/views";
+import { dashboardHref, DASHBOARD_VIEWS, statsFileHref } from "@/lib/admin/stats/views";
 
 /**
  * The bar at the top of the admin home, kept in view while scrolling: which part of the report (tabs), then the
@@ -50,7 +50,7 @@ export function DashboardToolbar({
           />
         )}
         <a
-          href="/api/admin/stats-xlsx"
+          href={statsFileHref(query.period)}
           download
           className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-ink/15 px-3 py-1 font-semibold transition hover:bg-wall-deep"
         >

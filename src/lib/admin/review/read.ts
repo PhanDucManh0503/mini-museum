@@ -1,4 +1,4 @@
-import { pageRange, type PageSize } from "@/lib/admin/paging";
+import { readPageOf, type PageSize } from "@/lib/admin/paging";
 import { serverSupabase } from "@/lib/supabase/server";
 import { loadNotes, type AiNote } from "./ai";
 import { processPaths } from "@/lib/artworks/process";
@@ -25,6 +25,8 @@ export type QueueItem = {
   /** The work's edited_at, as the database gave it: sent back with the decision (review_artwork()). */
   seen: string;
   artist: { displayName: string; publicCode: string } | null;
+  /** The student's account is locked: approved, the work still stays off show until the account is unlocked. */
+  ownerLocked: boolean;
   /** A link to the original that works for 10 minutes; null if it could not be made. */
   imageUrl: string | null;
   /**
@@ -58,34 +60,38 @@ type QueueRow = {
   image_height: number | null;
   submitted_at: string;
   edited_at: string;
-  owner: { display_name: string; public_code: string } | null;
+  owner: { display_name: string; public_code: string; status: string } | null;
 };
 
-/** One page of the works waiting for review, oldest first, each with a short-lived link to its original. */
+/**
+ * One page of the works waiting for review, oldest first, each with a short-lived link to its original; `page` is the
+ * page it holds, the last one when a later one was asked for.
+ */
 export async function loadQueue(
   page = 1,
   size: PageSize = QUEUE_PAGE_SIZE,
-): Promise<{ items: QueueItem[]; total: number }> {
+): Promise<{ items: QueueItem[]; total: number; page: number }> {
   const supabase = await serverSupabase();
-  if (!supabase) return { items: [], total: 0 };
-  const [from, to] = pageRange(page, size);
-  const { data, error, count } = await supabase
-    .from("artworks")
-    .select(
-      "id, code, title, theme, medium, fandom, description, original_path, process_steps, audio_path, image_width, " +
-        "image_height, submitted_at, edited_at, " +
-        "owner:profiles!owner_id(display_name, public_code)",
-      { count: "exact" },
-    )
-    .eq("status", "pending")
-    .not("original_path", "is", null)
-    .order("submitted_at", { ascending: true })
-    .range(from, to)
-    .overrideTypes<QueueRow[], { merge: false }>();
+  if (!supabase) return { items: [], total: 0, page: 1 };
+  const { data, error, count, page: shown } = await readPageOf<QueueRow>(page, size, (from, to) =>
+    supabase
+      .from("artworks")
+      .select(
+        "id, code, title, theme, medium, fandom, description, original_path, process_steps, audio_path, image_width, " +
+          "image_height, submitted_at, edited_at, " +
+          "owner:profiles!owner_id(display_name, public_code, status)",
+        { count: "exact" },
+      )
+      .eq("status", "pending")
+      .not("original_path", "is", null)
+      .order("submitted_at", { ascending: true })
+      .range(from, to)
+      .overrideTypes<QueueRow[], { merge: false }>(),
+  );
   if (error) throw new Error(`Could not read the review queue: ${error.message}`);
   const rows = data ?? [];
   const total = count ?? rows.length;
-  if (rows.length === 0) return { items: [], total };
+  if (rows.length === 0) return { items: [], total, page: shown };
 
   const steps = new Map(rows.map((r) => [r.id, processPaths(r.original_path, r.process_steps)]));
   const { data: links, error: linkError } = await supabase.storage
@@ -114,12 +120,13 @@ export async function loadQueue(
     submittedAt: r.submitted_at,
     seen: r.edited_at,
     artist: r.owner ? { displayName: r.owner.display_name, publicCode: r.owner.public_code } : null,
+    ownerLocked: r.owner?.status === "locked",
     imageUrl: linkOf.get(r.original_path) ?? null,
     processUrls: allOrNone(steps.get(r.id)!.map((path) => linkOf.get(path))),
     voiceUrl: r.audio_path ? (linkOf.get(r.audio_path) ?? null) : null,
     aiNote: notes.get(r.id) ?? null,
   }));
-  return { items, total };
+  return { items, total, page: shown };
 }
 
 /** Every step or none: a process with a step missing would mislead more than no process at all. */

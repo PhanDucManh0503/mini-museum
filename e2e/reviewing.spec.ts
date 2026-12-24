@@ -146,12 +146,15 @@ test("an admin approves a waiting work, which joins the exhibition; hidden, its 
   await expect(voice).toHaveCount(1);
   expect((await page.request.get((await voice.getAttribute("src"))!)).status()).toBe(200);
 
-  // The admin hides it from the works page.
+  // The admin hides it from the list of works on show, which it then leaves: the confirmation stays above the list.
   await context.addCookies(admin.cookies);
-  await page.goto(`/admin/artworks?q=${code}`);
+  await page.goto(`/admin/artworks?trang_thai=approved&q=${encodeURIComponent(title)}`);
   await page.getByText("Ẩn khỏi triển lãm").click();
   await page.getByRole("button", { name: "Ẩn", exact: true }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Đã ẩn" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("status").getByRole("listitem").filter({ hasText: title })).toContainText("Đã ẩn", {
+    timeout: 30_000,
+  });
+  await expect(page.getByText("Không tìm thấy tranh nào.")).toBeVisible();
 
   // Both decisions are in the history (P3.14), newest first, with who made them; the admin's name filters it.
   await adminMenu.getByRole("link", { name: "Lịch sử thao tác" }).click();
@@ -173,6 +176,29 @@ test("an admin approves a waiting work, which joins the exhibition; hidden, its 
   await page.getByRole("link", { name: "Trang 2" }).click();
   await expect(page).toHaveURL(/so=5&trang=2/);
   await expect(cards).toHaveCount(5);
+  // A page that no longer exists shows the last one, here and in the review queue (P1.20).
+  await page.goto("/admin/artworks?trang_thai=approved&so=20&trang=999");
+  await expect(cards.first()).toBeVisible();
+  const pager = page.getByRole("navigation", { name: "Trang", exact: true });
+  await expect(pager.locator("[aria-current=page]")).toHaveText(/^\d\d?$/);
+  await page.goto("/admin/review?trang=999");
+  await expect(page.getByRole("heading", { level: 1, name: "Duyệt tranh" })).toBeVisible();
+
+  // Enter while editing the tour saves nothing: only "Lưu tour" does (P1.20).
+  await page.goto("/admin/tour");
+  await page.getByLabel("Tên tour", { exact: true }).fill("Tour đang sửa dở");
+  await page.getByLabel("Tên tour", { exact: true }).press("Enter");
+  await page.getByLabel("Thêm điểm dừng").fill("a");
+  await page.getByLabel("Thêm điểm dừng").press("Enter");
+  await expect(page.getByText("Có thay đổi chưa lưu.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Bỏ thay đổi" }).click();
+  await expect(page.getByText("Không có thay đổi chưa lưu.")).toBeVisible();
+
+  // The admin signs out from the admin area, on a phone too: it is their only page with the button.
+  await page.getByRole("button", { name: "Đăng xuất" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto("/admin");
+  await expect(page).toHaveURL(/\/login\?next=%2Fadmin$/);
 
   // Its old link (and printed QR code) now shows the notice, and the exhibition no longer has it.
   await context.clearCookies();

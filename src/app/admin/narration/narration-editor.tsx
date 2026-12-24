@@ -116,6 +116,7 @@ function Fields({
       form.set("narration", reset ? "" : narration);
       form.set("narrationEn", reset ? "" : narrationEn);
       form.set("audioPath", reset ? "" : audioPath);
+      form.set("audioKind", audio?.kind ?? "");
       form.set("dropOwnAudio", !reset && !audio && editor.ownAudioUrl ? "1" : "");
       form.set("base", editor.base);
       form.set("reset", reset ? "1" : "");

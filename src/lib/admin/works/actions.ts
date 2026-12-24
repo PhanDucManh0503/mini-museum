@@ -9,7 +9,7 @@ import { adminSupabase } from "@/lib/supabase/admin";
 import { serverSupabase } from "@/lib/supabase/server";
 import { currentAdmin } from "@/lib/admin/access";
 import { manageWork, type WorkResult } from "./apply";
-import { readWorkOp, REMOVED_FILES_LEFT, WORK_DONE, WORK_STALE, type WorkOpName } from "./form";
+import { readWorkOp, REMOVED_FILES_LEFT, SHOWN_WHILE_LOCKED, WORK_DONE, WORK_STALE, type WorkOpName } from "./form";
 
 export type WorkState = { error?: string; done?: { op: WorkOpName; code: string; message: string } };
 
@@ -41,7 +41,8 @@ export async function changeWork(_: WorkState, form: FormData): Promise<WorkStat
   // Every change here shows on public pages (the exhibition, the work's page, the 3D room).
   publicPagesChanged();
   refresh();
-  return { done: { op: op.op, code: result.code, message: filesLeft ? REMOVED_FILES_LEFT : WORK_DONE[op.op] } };
+  const message = filesLeft ? REMOVED_FILES_LEFT : result.ownerLocked ? SHOWN_WHILE_LOCKED : WORK_DONE[op.op];
+  return { done: { op: op.op, code: result.code, message } };
 }
 
 /**

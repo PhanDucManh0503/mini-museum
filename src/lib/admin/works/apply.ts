@@ -14,7 +14,8 @@ import type { WorkOp } from "./form";
  * - edit: the details only, never the code, owner or pictures.
  */
 export type WorkResult =
-  | { ok: true; code: string }
+  /** `ownerLocked`: shown again, but the student's account is locked, so visitors do not see it yet. */
+  | { ok: true; code: string; ownerLocked?: true }
   | { ok: false; reason: "stale" }
   | { ok: false; reason: "not_allowed" }
   | { ok: false; reason: "failed"; step: string; error?: string };
@@ -71,8 +72,7 @@ export async function manageWork(supabase: Admin, op: WorkOp): Promise<WorkResul
         await dropUnrecorded(supabase, work.code, published.pictures.version);
         return refusal("show", showError);
       }
-      await withholdIfLocked(supabase, code);
-      return { ok: true, code };
+      return (await withholdIfLocked(supabase, code)) ? { ok: true, code, ownerLocked: true } : { ok: true, code };
     }
     case "edit": {
       const { data: code, error } = await supabase.rpc("admin_edit_artwork", {

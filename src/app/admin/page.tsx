@@ -3,7 +3,7 @@ import { requireAdmin } from "@/lib/admin/access";
 import { dayTime, int, pct, usd, waited } from "@/lib/admin/format";
 import { aiSpentThisMonth, everyDay, monthRows, PERIODS, periodViews, readDbStats } from "@/lib/admin/stats/read";
 import { parseDashboardQuery, type DashboardQuery } from "@/lib/admin/stats/views";
-import { alerts, type RemovalRequests, type WaitingEdits } from "@/lib/admin/stats/alerts";
+import { alerts, unreadLists, type RemovalRequests, type WaitingEdits } from "@/lib/admin/stats/alerts";
 import type { OpenReports } from "@/lib/admin/reports/group";
 import { countShown, DECISIONS, reviewBands, reviewTime, themeRows, worksWithViews } from "@/lib/admin/stats/report";
 import { summaryFacts, summaryInput } from "@/lib/admin/stats/summary";
@@ -130,7 +130,8 @@ function OverviewPart({
   const review = reviewTime(stats.review_hours);
   const spent = aiSpentThisMonth(stats);
   const kyText = `${stats.days} ngày`;
-  const facts = summaryFacts(stats, works, budget);
+  const other = { removals, reports, edits };
+  const facts = summaryFacts(stats, works, budget, other);
 
   return (
     <>
@@ -204,7 +205,7 @@ function OverviewPart({
 
       <div className="grid gap-x-8 lg:grid-cols-2">
         <Section id="todo" title="Việc cần làm" lead="Những gì đang chờ admin, việc trễ nhất trước">
-          <AlertList alerts={alerts(stats, budget, { removals, reports, edits })} />
+          <AlertList alerts={alerts(stats, budget, other)} unread={unreadLists(other)} />
         </Section>
 
         <Section

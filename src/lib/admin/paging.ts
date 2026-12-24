@@ -49,6 +49,33 @@ export function pageOf<T>(all: readonly T[], page: number, size: number): Page<T
   return { items: all.slice(from, from + size), page: shown, pages, total: all.length, size };
 }
 
+type Answer<T> = { data: T[] | null; count: number | null; error: { code?: string; message: string } | null };
+
+/** PostgREST's answer (416) to a range that starts past the last row. */
+const PAST_THE_END = "PGRST103";
+
+/**
+ * One page read from the database, with its exact count. A page past the end shows the last one, like pageOf(): an old
+ * link, or the last item of the last page has just been decided. `read` asks for the rows from..to, afresh each time;
+ * the answer carries the number of the page it holds.
+ */
+export async function readPageOf<T>(
+  page: number,
+  size: number,
+  read: (from: number, to: number) => PromiseLike<Answer<T>>,
+): Promise<Answer<T> & { page: number }> {
+  const asked = await read(...pageRange(page, size));
+  const past = asked.error ? asked.error.code === PAST_THE_END : asked.data?.length === 0;
+  if (page === 1 || !past) return { ...asked, page };
+  // A refused range comes without the count: the first page has it.
+  const first = { ...(await read(...pageRange(1, size))), page: 1 };
+  const last = pageCount(first.count ?? 0, size);
+  if (first.error || last === 1) return first;
+  const end = { ...(await read(...pageRange(last, size))), page: last };
+  // Emptied meanwhile: the first page is there in any case.
+  return end.error || end.data?.length === 0 ? first : end;
+}
+
 /** The page numbers to offer: the first, the last, and two either side of the current one, with null for a gap. */
 export function pageLinks(page: number, pages: number): (number | null)[] {
   const wanted = new Set([1, pages]);

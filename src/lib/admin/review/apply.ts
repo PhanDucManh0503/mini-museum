@@ -14,7 +14,8 @@ import type { Decision } from "./form";
  * an approval that was not recorded are deleted.
  */
 export type DecideResult =
-  | { ok: true; code: string }
+  /** `ownerLocked`: approved, but the student's account is locked, so visitors do not see it yet. */
+  | { ok: true; code: string; ownerLocked?: true }
   | { ok: false; reason: "not_waiting" }
   /** The student changed the work after the admin's page was made. */
   | { ok: false; reason: "changed" }
@@ -78,7 +79,7 @@ export async function decide(
   if (error?.code === "P0004") return { ok: false, reason: "changed" };
   if (error?.code === "42501") return { ok: false, reason: "not_admin" };
   if (error || typeof code !== "string") return failed("record decision", error);
-  if (pictures) await withholdIfLocked(supabase, code);
+  if (pictures && (await withholdIfLocked(supabase, code))) return { ok: true, code, ownerLocked: true };
   return { ok: true, code };
 }
 

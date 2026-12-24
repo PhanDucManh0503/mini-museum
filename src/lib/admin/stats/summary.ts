@@ -1,6 +1,7 @@
 import { int, pct, signedPct, usd, waited } from "@/lib/admin/format";
 import { onlyNumbersFrom } from "@/lib/admin/grounded";
 import type { PublicArtwork } from "@/lib/artworks/schema";
+import { unreadLists, type OtherWaiting } from "./alerts";
 import { aiSpentThisMonth, periodViews, type DbStats } from "./read";
 import { reviewTime, themeRows, worksWithViews } from "./report";
 import { budgetUse, MIN_BASE, WAIT_HOURS } from "./thresholds";
@@ -18,8 +19,16 @@ export type Fact = { id: string; text: string };
 /** What is sent to the AI: the period and the facts. No pictures, no student names; titles are public. */
 export type SummaryInput = { period: string; facts: string[] };
 
-/** `budgetUsd`: the monthly AI budget the admins set (/admin/settings). */
-export function summaryFacts(stats: DbStats, works: PublicArtwork[], budgetUsd: number): Fact[] {
+/**
+ * `budgetUsd`: the monthly AI budget the admins set (/admin/settings). `other`: what waits outside admin_stats(), the
+ * same lists as "Việc cần làm".
+ */
+export function summaryFacts(
+  stats: DbStats,
+  works: PublicArtwork[],
+  budgetUsd: number,
+  other: OtherWaiting = {},
+): Fact[] {
   const facts: Fact[] = [];
   const ky = `${stats.days} ngày`;
 
@@ -50,18 +59,26 @@ export function summaryFacts(stats: DbStats, works: PublicArtwork[], budgetUsd: 
     });
   }
 
-  const { works: waiting, accounts, profiles } = stats.waiting;
+  const { works: waiting, accounts, admin_requests: adminRequests, profiles } = stats.waiting;
+  const { reports, edits, removals } = other;
   const pending = [
     waiting.count > 0 &&
       `${int(waiting.count)} tranh chờ duyệt` +
         (waiting.over_48h > 0 ? ` (${int(waiting.over_48h)} tranh quá ${WAIT_HOURS.bad} giờ)` : ""),
     waiting.flagged > 0 && `${int(waiting.flagged)} tranh AI gắn cờ cần xem kỹ`,
+    reports && reports.works > 0 && `${int(reports.works)} tranh bị báo cáo`,
+    edits && edits.count > 0 && `${int(edits.count)} bản sửa chờ duyệt`,
+    removals && removals.count > 0 && `${int(removals.count)} tranh học sinh xin gỡ`,
     accounts.count > 0 && `${int(accounts.count)} tài khoản chờ xác nhận`,
+    adminRequests && adminRequests.count > 0 && `${int(adminRequests.count)} giáo viên xin quyền quản trị`,
     profiles > 0 && `${int(profiles)} hồ sơ chờ duyệt`,
   ].filter(Boolean);
+  const unread = unreadLists(other);
+  const known = pending.length > 0 ? `Đang chờ admin: ${pending.join(", ")}.` : "";
+  const unknown = unread.length > 0 ? `Chưa đọc được danh sách ${unread.join(", ")}.` : "";
   facts.push({
     id: "waiting",
-    text: pending.length ? `Đang chờ admin: ${pending.join(", ")}.` : "Không có việc nào đang chờ admin.",
+    text: [known, unknown].filter(Boolean).join(" ") || "Không có việc nào đang chờ admin.",
   });
 
   const sections = themeRows(works, stats).filter((r) => r.works > 0);

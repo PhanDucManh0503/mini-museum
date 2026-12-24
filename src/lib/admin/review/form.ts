@@ -36,3 +36,7 @@ export const DONE_MESSAGE: Record<Decision, string> = {
   request_changes: "Đã gửi lời nhắn: tranh chờ học sinh sửa.",
   reject: "Đã từ chối.",
 };
+
+/** After approving a work whose student's account is locked: it has no page to open yet. */
+export const APPROVED_WHILE_LOCKED =
+  "Đã duyệt, nhưng tài khoản của học sinh đang khoá: mở khoá thì tranh mới lên triển lãm.";

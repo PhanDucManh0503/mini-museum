@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dashboardHref, parseDashboardQuery } from "./views";
+import { dashboardHref, parseDashboardQuery, statsFileHref } from "./views";
 
 const IDS = ["anime", "manga", "game", "chan-dung"];
 
@@ -28,5 +28,11 @@ describe("dashboardHref", () => {
   it("keeps the choices that differ", () => {
     expect(dashboardHref({ view: "luot-xem", period: 90, theme: "game" })).toBe("/admin?xem=luot-xem&ky=90&khu=game");
     expect(dashboardHref({ view: "duyet", period: 30, theme: "game" })).toBe("/admin?xem=duyet");
+  });
+});
+
+describe("statsFileHref", () => {
+  it("asks for the period on the page", () => {
+    expect(statsFileHref(90)).toBe("/api/admin/stats-xlsx?ky=90");
   });
 });

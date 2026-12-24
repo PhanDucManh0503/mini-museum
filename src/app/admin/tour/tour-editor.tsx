@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useMemo, useRef, useState } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { ArrowDown, ArrowUp, GripVertical, Plus, X } from "lucide-react";
 import { saveTourAction, type TourState } from "@/lib/admin/tour/actions";
 import { TOUR_LIMITS, tourKey, type TourForm } from "@/lib/admin/tour/form";
@@ -15,6 +15,11 @@ const SMALL =
 const PICKS = 8;
 
 type Stop = TourForm["stops"][number];
+
+/** Enter in a one-line field would press "Lưu tour" and publish a tour still being edited: only the button saves. */
+function keepUnsaved(e: KeyboardEvent<HTMLFormElement>) {
+  if (e.key === "Enter" && e.target instanceof HTMLInputElement) e.preventDefault();
+}
 
 /**
  * Edits the whole tour, then saves it in one go (P3.6): names and introductions, and the stops in order with what
@@ -64,7 +69,7 @@ export function TourEditor({ saved, base, works }: { saved: TourForm; base: stri
   const add = (code: string) => setTour((t) => ({ ...t, stops: [...t.stops, { code, note: "", noteEn: "" }] }));
 
   return (
-    <form action={action} className="mt-6 space-y-8">
+    <form action={action} onKeyDown={keepUnsaved} className="mt-6 space-y-8">
       <input type="hidden" name="tour" value={JSON.stringify(tour)} />
       <input type="hidden" name="base" value={base ?? ""} />
 

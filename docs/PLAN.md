@@ -341,6 +341,19 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     `apple-icon.png`), ảnh xem trước khi chia sẻ (`npm run images -- --force`, ảnh của tranh học sinh đăng:
     `src/lib/admin/pictures/images.ts`), sảnh và khung tranh phòng 3D, bản đồ nhỏ, chữ trên canvas. Màu đánh giá ở
     trang quản trị và màu riêng từng phòng 3D giữ nguyên.
+- [x] **P1.20** · _nhantrnh_ · **Màn hình quản trị** (đợt review 24/12/2026, nhóm 3 phần A).
+  - Điện thoại và máy tính bảng có nút Đăng xuất ở thanh trên cùng (trước chỉ màn hình rộng có).
+  - Excel xuất đúng kỳ đang chọn (`/api/admin/stats-xlsx?ky=7|30|90`), tên file ghi số ngày.
+  - Sửa tour: Enter trong ô tên hay ô tìm không lưu nữa, chỉ nút "Lưu tour" lưu.
+  - `?trang=N` quá cuối danh sách thì hiện trang cuối (`readPageOf`), ở `/admin/review` và `/admin/artworks`.
+  - Ẩn, hiện, gỡ tranh: xác nhận còn ở đầu danh sách khi tranh đã rời danh sách.
+  - Tóm tắt và trợ lý AI tính cả báo cáo, bản sửa, yêu cầu gỡ, giáo viên xin quyền. Danh sách nào không đọc được thì
+    ghi "Chưa đọc được", không báo là hết việc.
+  - Tìm tranh: chữ đúng 6 ký tự (vd. "Furina") không trùng mã nào thì tìm theo tên.
+  - Duyệt hay hiện lại tranh của tài khoản đang khoá: báo rõ tranh chưa lên triển lãm.
+  - Thuyết minh: lưu lỗi thì giữ giọng AI vừa tạo để lưu lại. Bản thu của học sinh hết link (10 phút) thì có báo.
+  - Test: `paging`, `works/read`, `summary`, `data`, `narration/actions`, `stats-xlsx/route`, e2e `reviewing`.
+  - Phần B (số liệu, báo cáo, tranh bìa khu): chưa làm.
 - [x] **P1.19** · _nhantrnh_ · **Giữ giọng học sinh, ảnh quá trình vẽ đúng** (đợt review 24/12/2026, nhóm 2 phần B).
   - Admin chỉ sửa chữ ở `/admin/narration` thì người xem vẫn nghe giọng học sinh. Trang sửa cho nghe bản thu đó; muốn
     bỏ thì bấm "Bỏ bản thu của học sinh" (`narrations.drops_own_audio`), lấy lại được. Tranh đã bị mất tiếng trước
