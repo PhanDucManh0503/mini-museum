@@ -3,6 +3,7 @@ import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import { useTexture } from "@react-three/drei";
 import * as THREE from "three";
 import { useLang } from "@/components/i18n/use-lang";
+import { artistNameIn } from "@/lib/artworks/schema";
 import type { PlacedArtwork } from "@/lib/gallery-3d/layout";
 import { frameAt, totalMs } from "@/lib/process/timeline";
 import { listenTexture, textTexture } from "@/components/gallery-3d/canvas-textures";
@@ -72,7 +73,7 @@ function HungPainting({
     () =>
       textTexture(640, 300, COLORS.plaque, [
         { text: item.artwork.title, font: "700 44px system-ui, sans-serif", color: "#1c1f2a", gap: 22, wrap: 560 },
-        { text: item.artwork.artistName, font: "500 34px system-ui, sans-serif", color: "#555b6b", gap: 14 },
+        { text: artistNameIn(lang, item.artwork.artistName), font: "500 34px system-ui, sans-serif", color: "#555b6b", gap: 14 },
         {
           text: [item.artwork.section.name[lang], item.artwork.mediumName?.[lang]]
             .filter(Boolean)

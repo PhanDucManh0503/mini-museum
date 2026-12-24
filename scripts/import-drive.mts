@@ -178,9 +178,9 @@ for (const work of plan.add) {
 }
 
 // As visitors read it: every work imported now is on show with its pictures.
-const listed = await db.rpc("list_public_artworks");
-if (listed.error) fail(`could not check the result: ${listed.error.message}`);
-const rows = listed.data as { code: string; display_path: string | null }[];
+const rows = await readAll<{ code: string; display_path: string | null }>((a, b) =>
+  db.rpc("list_public_artworks").order("code").range(a, b),
+);
 const shown = new Set(rows.filter((r) => r.display_path).map((r) => r.code));
 const missing = plan.add.filter((w) => !shown.has(w.code)).map((w) => w.code);
 if (failed > 0 || missing.length > 0) {

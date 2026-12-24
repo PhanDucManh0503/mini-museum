@@ -48,10 +48,13 @@ export function readWorkOp(form: FormData): { op: WorkOp } | { error: string } {
   return { error: issue.message };
 }
 
+/** Numbers follow the hanging order (repository.getExhibitionOrder), so a work leaving or coming back moves the rest. */
+export const NUMBERS_MOVED = "Số của các tranh phía sau có thể đổi: in lại nhãn của chúng.";
+
 export const WORK_DONE: Record<WorkOpName, string> = {
-  hide: "Đã ẩn: link và mã QR của tranh hiện thông báo tranh không còn trưng bày.",
-  show: "Đã hiện lại trong triển lãm.",
-  remove: "Đã gỡ hẳn và xoá mọi file của tranh.",
+  hide: "Đã ẩn: link và mã QR của tranh hiện thông báo tranh không còn trưng bày. " + NUMBERS_MOVED,
+  show: "Đã hiện lại trong triển lãm. " + NUMBERS_MOVED,
+  remove: "Đã gỡ hẳn và xoá mọi file của tranh. " + NUMBERS_MOVED,
   edit: "Đã lưu thông tin mới.",
 };
 
@@ -60,7 +63,8 @@ export const SHOWN_WHILE_LOCKED =
   "Đã hiện lại, nhưng tài khoản của học sinh đang khoá: mở khoá thì tranh mới lên triển lãm.";
 
 /** After removing, when some files could not be deleted at once. */
-export const REMOVED_FILES_LEFT = "Đã gỡ hẳn. Vài file của tranh chưa xoá được, trang web sẽ tự xoá tiếp trong đêm nay.";
+export const REMOVED_FILES_LEFT =
+  "Đã gỡ hẳn. Vài file của tranh chưa xoá được, trang web sẽ tự xoá tiếp trong đêm nay. " + NUMBERS_MOVED;
 
 export const WORK_STALE: Record<WorkOpName, string> = {
   hide: "Chỉ tranh đang triển lãm mới ẩn được.",

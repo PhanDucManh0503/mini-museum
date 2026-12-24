@@ -583,6 +583,20 @@ $$;
 revoke all on function public.list_public_artworks() from public;
 grant execute on function public.list_public_artworks() to anon, authenticated;
 
+-- What each of these works' links opens (P1.23): the same works list_public_artworks() lists, found by code, for the
+-- check on every request (src/proxy.ts), which must not build the whole exhibition to answer about one.
+create or replace function public.public_artwork_statuses(codes text[])
+returns table (code text, status text)
+language sql stable security definer set search_path = '' as $$
+  select a.code, a.status
+  from public.artworks a
+  left join public.profiles p on p.id = a.owner_id
+  where a.code = any (codes)
+    and a.status in ('approved', 'hidden', 'removed') and (a.owner_id is null or p.status = 'active')
+$$;
+revoke all on function public.public_artwork_statuses(text[]) from public;
+grant execute on function public.public_artwork_statuses(text[]) to anon, authenticated;
+
 -- ─── storage: public pictures ────────────────────────────────────────────────────────────────────────────
 -- Public bucket for approved works only: artworks/{code}/v{n}/display.webp (2000 px), texture.webp (1024 px, 3D room)
 -- and share.jpg (link previews), with the drawing-process photos (QV.4) and the student's recording (3D.7) beside them.

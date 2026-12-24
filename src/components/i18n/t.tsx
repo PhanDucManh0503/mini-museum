@@ -8,11 +8,14 @@ import type { ReactNode } from "react";
 export function T({
   vi,
   en,
+  enLang = "en",
   as: Tag = "span",
   className,
 }: {
   vi: ReactNode;
   en: ReactNode;
+  /** "vi" when `en` is the Vietnamese original, for want of a translation: a screen reader then reads it as Vietnamese. */
+  enLang?: "en" | "vi";
   /** "div" around blocks such as paragraphs. */
   as?: "span" | "div";
   className?: string;
@@ -22,7 +25,7 @@ export function T({
       <Tag data-t="vi" className={className}>
         {vi}
       </Tag>
-      <Tag data-t="en" lang="en" className={className}>
+      <Tag data-t="en" lang={enLang} className={className}>
         {en}
       </Tag>
     </>

@@ -31,6 +31,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createClient } from "@supabase/supabase-js";
 import sharp from "sharp";
+import { readAll } from "../src/lib/supabase/read-all.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SAMPLE = path.join(ROOT, "src/lib/artworks/sample.json");
@@ -196,7 +197,7 @@ if (tourTodo) {
 }
 
 // As visitors read it: every sample work is there, approved ones with their pictures and process photos.
-const anon = await db.rpc("list_public_artworks");
+const anon = await readAll((from, to) => db.rpc("list_public_artworks").order("code").range(from, to));
 if (anon.error) fail(`could not check the result: ${anon.error.message}`);
 const listed = new Map(anon.data.map((r) => [r.code, r]));
 // A work imported on an earlier run may have been hidden by an admin since: only this run's need their pictures.

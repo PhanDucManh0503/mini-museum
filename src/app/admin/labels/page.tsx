@@ -33,6 +33,11 @@ export default async function LabelsPage() {
           1,35 m, mọi nhãn cùng một độ cao. Số trên nhãn là thứ tự treo: tranh số 1 ở đầu lối đi, khớp với nút
           &ldquo;Tranh tiếp&rdquo; trên điện thoại.
         </p>
+        <p className="max-w-2xl text-ink-soft">
+          Các tranh trong tour đứng trước, rồi tới các tranh còn lại, tranh lên trước đứng trước: tranh mới duyệt nhận số
+          cuối, nhãn đã in giữ nguyên. Khi đổi tour, ẩn, hiện lại hay gỡ tranh, khoá hay mở khoá tài khoản, số của các
+          tranh phía sau có thể đổi: in lại nhãn của chúng.
+        </p>
         <PrintedOriginNotice />
         <PrintButton />
       </div>

@@ -40,16 +40,17 @@ export async function checkSubmissionLimit(userId: string, now = new Date()): Pr
 // Visitors report without an account, and nothing about them is stored, so this limit cannot be counted in the
 // database. It lives in this server instance's memory, keyed by a hash of the sender's network address that is never
 // written anywhere, and forgets on restart; Vercel's copies each count on their own. It only slows one browser in a
-// loop. The real guard is in the table: a repeated report adds one to an existing row (supabase/schema.sql,
+// loop, and a whole class shares its school's one address, so it allows a class's worth. The real guard is in the table: a repeated report adds one to an existing row (supabase/schema.sql,
 // "reports"), so no amount of clicking makes it grow.
 
-export const REPORTS_PER_HOUR = 10;
+export const REPORTS_PER_HOUR = 60;
 const reportLimiter = new CallLimiter(REPORTS_PER_HOUR, 60 * 60 * 1000);
 
-/** May this sender report again? `address` is the request's network address, or null when unknown. */
-export function checkReportLimit(address: string | null): LimitResult {
-  const key = createHash("sha256").update(address ?? "unknown").digest("hex");
-  return reportLimiter.take(key)
-    ? { ok: true }
-    : { ok: false, message: "Bạn đã gửi nhiều báo cáo rồi. Bạn thử lại sau ít phút nhé." };
+/**
+ * May this sender report again? `address` is the request's network address, or null when unknown: not counted, since
+ * one count for everyone without an address would let a few reports silence all of them. (Vercel always sends it.)
+ */
+export function checkReportLimit(address: string | null): boolean {
+  if (address === null) return true;
+  return reportLimiter.take(createHash("sha256").update(address).digest("hex"));
 }

@@ -179,7 +179,8 @@ const GUIDE: DataSection = {
       "học sinh) hoặc Từ chối. Ô AI cho biết tranh nào cần xem kỹ và vì sao; AI không tự duyệt hay từ chối.",
     "Trang Tranh (/admin/artworks): tìm tranh theo tên hoặc mã; sửa tên, khu, chất liệu, mô tả; mục \"Ẩn khỏi " +
       "triển lãm\" (hiện lại được bất cứ lúc nào); mục \"Gỡ hẳn\" khi học sinh xin gỡ hoặc tranh vi phạm (không " +
-      "hiện lại được, ảnh công khai bị xoá). Mã tranh và mã QR không bao giờ đổi.",
+      "hiện lại được, ảnh công khai bị xoá). Mã tranh và mã QR không bao giờ đổi; số trên nhãn thì " +
+      "có: ẩn, hiện lại hay gỡ tranh thì in lại nhãn của các tranh phía sau. Tranh mới duyệt nhận số cuối.",
     "Tranh nhập từ Google Drive sửa ở trang Tranh như tranh khác.",
     "Trang Tài khoản (/admin/accounts): xác nhận tài khoản học sinh khi trường đã có phiếu đồng ý của phụ huynh; " +
       "khoá và mở khoá; đổi tên hiển thị; duyệt tên và lời giới thiệu học sinh sửa; xoá tài khoản. Chỉ " +

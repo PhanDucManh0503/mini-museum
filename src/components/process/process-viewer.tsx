@@ -21,16 +21,18 @@ export function ProcessViewer({
   height: number;
   title: string;
 }) {
-  const [index, setIndex] = useState(0);
+  const [at, setAt] = useState(0);
   const [playing, setPlaying] = useState(true);
   const n = frames.length;
   const last = n - 1;
+  // The posting form can take photos away while this plays: never point past the last one.
+  const index = Math.min(at, last);
   const t = useT();
 
   useEffect(() => {
     if (!playing || n < 2) return;
     const delay = FADE_MS + (index === last ? END_HOLD_MS : HOLD_MS);
-    const timer = setTimeout(() => setIndex((i) => (i + 1) % n), delay);
+    const timer = setTimeout(() => setAt((index + 1) % n), delay);
     return () => clearTimeout(timer);
   }, [playing, index, n, last]);
 
@@ -76,7 +78,7 @@ export function ProcessViewer({
           value={index}
           onChange={(e) => {
             setPlaying(false);
-            setIndex(Number(e.target.value));
+            setAt(Number(e.target.value));
           }}
           aria-label={t("Chọn bước", "Choose a step")}
           className="h-2 w-full cursor-pointer accent-accent"

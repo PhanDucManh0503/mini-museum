@@ -5,6 +5,7 @@
  * until an admin sets another or drops it (P1.19). Works with no stored commentary keep their own. Read as an anonymous visitor, like the tour.
  */
 import { z } from "zod";
+import { readAll } from "@/lib/supabase/read-all";
 import { anonSupabase, supabaseConfig } from "@/lib/supabase/server";
 import { NARRATION_BUCKET } from "./buckets";
 import { ArtworkCodeSchema, type Artwork } from "./schema";
@@ -76,10 +77,11 @@ export async function fetchNarrations(code?: string): Promise<Map<string, Stored
   const config = supabaseConfig();
   const supabase = anonSupabase();
   if (!config || !supabase) return new Map();
-  const read = async (columns: string) => {
-    const query = supabase.from("narrations").select(columns);
-    return code ? await query.eq("code", code) : await query;
-  };
+  const read = (columns: string) =>
+    readAll<unknown>((from, to) => {
+      const query = supabase.from("narrations").select(columns);
+      return (code ? query.eq("code", code) : query).order("code").range(from, to);
+    });
   let { data, error } = await read(`${COLUMNS}, drops_own_audio`);
   if (error?.code === MISSING_COLUMN) ({ data, error } = await read(COLUMNS));
   if (error && missingTable(error)) return new Map();

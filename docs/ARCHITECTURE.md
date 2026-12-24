@@ -74,6 +74,9 @@ Admin duyệt, ẩn, sửa tranh bằng phiên của mình; cơ sở dữ liệu
 - Mã tranh sai phải trả 404 thật: `src/proxy.ts` kiểm tra trước khi trang chạy (CLAUDE.md). Link của tranh đã ẩn
   hay gỡ cũng do proxy quyết, theo cơ sở dữ liệu ở mỗi request: chuyển sang trang thông báo `/khong-trung-bay`.
   Có cơ sở dữ liệu thì proxy cũng đóng file ảnh mẫu `/artworks/*.webp|jpg`.
+- Đọc cả bảng hay cả danh sách thì qua `readAll()` (`src/lib/supabase/read-all.ts`): Supabase chỉ trả 1000 dòng một
+  lần và không báo là còn.
+- Thứ tự treo (số trên nhãn, "Tranh tiếp", phòng 3D) chỉ tính ở `getExhibitionOrder()`: tour trước, rồi tranh cũ trước.
 
 ## Thống kê (P3.9)
 

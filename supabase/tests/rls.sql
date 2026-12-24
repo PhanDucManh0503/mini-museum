@@ -83,6 +83,11 @@ create function test.medium_rows() returns jsonb language sql as $$
   from public.mediums m
 $$;
 
+-- Every work's code, whatever its status: for asking a public function about works the asker cannot see.
+create function test.all_codes() returns text[] language sql security definer as $$
+  select array_agg(code) from public.artworks
+$$;
+
 -- The settings as /admin/settings sends them to admin_save_settings(): change them with ||.
 create function test.settings() returns jsonb language sql as $$
   select jsonb_build_object('accepting', s.accepting, 'notice', s.notice, 'notice_en', s.notice_en,
@@ -178,6 +183,16 @@ select test.yes((select title = 'Của Hai, đã duyệt' and process_steps = 3 
 select test.yes((select title is null and display_path is null and description_en is null and process_steps = 0
   and voice_ext is null from public.list_public_artworks() where code = 'two004'),
   'visitor sees nothing of a hidden work but its code and status');
+-- The one-code lookup (P1.23) answers exactly what the list does, for every work there is.
+select test.eq((select count(*) from (
+    (select code, status from public.list_public_artworks()
+      except select * from public.public_artwork_statuses(test.all_codes()))
+    union all
+    (select * from public.public_artwork_statuses(test.all_codes())
+      except select code, status from public.list_public_artworks())) d), 0,
+  'a link opens what the public list says');
+select test.yes((select array_agg(status) = array['hidden'] from public.public_artwork_statuses(array['two004', 'nope00'])),
+  'a link lookup answers only about the codes asked');
 select test.eq((select count(*) from public.get_public_profile('stud02')), 1, 'visitor sees a confirmed profile');
 select test.eq((select count(*) from public.get_public_profile('stud03')), 0, 'visitor sees no unconfirmed profile');
 select test.eq((select count(*) from public.get_public_profile('lock01')), 0, 'visitor sees no locked profile');

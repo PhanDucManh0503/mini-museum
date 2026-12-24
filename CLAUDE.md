@@ -7,7 +7,8 @@ Cho cả người và AI agent. Cách chạy, cấu trúc thư mục: [README.md
 
 - Chữ trên giao diện, tài liệu trong `docs/`: tiếng Việt. Comment, tên biến, commit message: tiếng Anh.
 - Giao diện có thêm tiếng Anh (nút EN/VI, P1.13): chữ mới viết cả hai thứ tiếng bằng `<T vi="…" en="…" />`;
-  `aria-label`, `placeholder`, chữ vẽ trên canvas dùng `useT()`.
+  `aria-label`, `placeholder`, chữ vẽ trên canvas dùng `useT()`. Chưa có bản dịch thì truyền chữ Việt vào `en` kèm
+  `enLang="vi"`. Tên người vẽ hiện qua `<ArtistName>`.
 
 ## Viết code
 

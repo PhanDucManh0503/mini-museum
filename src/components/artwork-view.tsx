@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { ArtistName } from "@/components/artist-name";
 import { ArtworkFigure } from "@/components/artwork-figure";
 import { NarrationPlayer } from "@/components/narration-player";
 import { lookingPrompts } from "@/lib/artworks/looking";
@@ -54,7 +55,9 @@ export function ArtworkView({
             <dt className="sr-only">
               <T vi="Người vẽ" en="Artist" />
             </dt>
-            <dd className="text-lg font-semibold text-ink">{artwork.artistName}</dd>
+            <dd className="text-lg font-semibold text-ink">
+              <ArtistName name={artwork.artistName} />
+            </dd>
           </div>
           {(artwork.mediumName || artwork.fandom) && (
             <div className="flex flex-wrap gap-x-2">
@@ -100,7 +103,11 @@ export function ArtworkView({
             <NarrationPlayer audioUrl={artwork.audioUrl} text={artwork.narration} textEn={artwork.narrationEn} />
             {artwork.narration && (
               <p className="text-sm leading-relaxed text-ink-soft">
-                <T vi={artwork.narration} en={artwork.narrationEn ?? artwork.narration} />
+                <T
+                  vi={artwork.narration}
+                  en={artwork.narrationEn ?? artwork.narration}
+                  enLang={artwork.narrationEn ? "en" : "vi"}
+                />
               </p>
             )}
           </section>
@@ -114,6 +121,7 @@ export function ArtworkView({
             <T
               as="div"
               className="space-y-3"
+              enLang={paragraphsEn === paragraphs ? "vi" : "en"}
               vi={paragraphs.map((p, i) => (
                 <p key={i} className="leading-relaxed">
                   {p}

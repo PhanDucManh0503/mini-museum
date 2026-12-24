@@ -4,6 +4,7 @@ import sharp from "sharp";
 import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL, type EmbedInput, type Embedding } from "../ai/embedding.ts";
 import { needsRulesConsent } from "../auth/rules-consent.ts";
 import type { Profile } from "../auth/session.ts";
+import { readAll } from "../supabase/read-all.ts";
 import type { PublishedRow } from "./published.ts";
 
 /**
@@ -138,24 +139,32 @@ export async function syncEmbeddings({
   limit: number;
 }): Promise<SyncResult> {
   const [works, owners, sections, mediums, made] = await Promise.all([
-    supabase.rpc("list_public_artworks"),
-    supabase
-      .from("artworks")
-      .select("code, owner_id, owner:profiles!owner_id(role, status, rules_version)")
-      .eq("status", "approved"),
+    readAll<PublishedRow>((from, to) =>
+      supabase.rpc("list_public_artworks").order("code").range(from, to),
+    ),
+    readAll<OwnedWork>((from, to) =>
+      supabase
+        .from("artworks")
+        .select("code, owner_id, owner:profiles!owner_id(role, status, rules_version)")
+        .eq("status", "approved")
+        .order("code")
+        .range(from, to),
+    ),
     supabase.from("themes").select("id, label"),
     supabase.from("mediums").select("id, label"),
-    supabase.from("artwork_embeddings").select("code, source_hash"),
+    readAll<{ code: string; source_hash: string }>((from, to) =>
+      supabase.from("artwork_embeddings").select("code, source_hash").order("code").range(from, to),
+    ),
   ]);
   for (const r of [works, owners, sections, mediums, made]) if (r.error) throw new Error(r.error.message);
 
   const names = (rows: { id: string; label: string }[] | null) => new Map((rows ?? []).map((r) => [r.id, r.label]));
   const stale = staleSources(
-    toSources((works.data ?? []) as PublishedRow[], names(sections.data), names(mediums.data)),
-    (made.data ?? []) as { code: string; source_hash: string }[],
+    toSources(works.data ?? [], names(sections.data), names(mediums.data)),
+    made.data ?? [],
   );
 
-  const consented = consentedCodes((owners.data ?? []) as unknown as OwnedWork[]);
+  const consented = consentedCodes(owners.data ?? []);
   const ready = stale.filter((w) => consented.has(w.code));
 
   const result: SyncResult = {

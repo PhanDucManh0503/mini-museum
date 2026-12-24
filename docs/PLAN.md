@@ -280,7 +280,8 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   người vẽ, chất liệu) đứng đầu, rồi nút "Xem trong phòng 3D" (`/gallery/3d?tranh=<mã>`) và "Chia sẻ", ảnh cao tối đa
   58% màn hình, thuyết minh, "Về bức tranh", "Nhìn kỹ hơn" (câu hỏi quan sát chậm theo chất liệu và nhân vật gốc, nên
   tranh chưa có mô tả vẫn không trống). Thanh "Tranh trước / Tranh tiếp" dính đáy theo số thứ tự treo. Bỏ khung mã QR.
-  - Thứ tự treo dùng chung cho nhãn, trang tác phẩm, phòng 3D (`getExhibitionOrder`: tour trước, rồi các tranh còn lại).
+  - Thứ tự treo dùng chung cho nhãn, trang tác phẩm, phòng 3D (`getExhibitionOrder`: tour trước, rồi các tranh còn lại,
+    cũ trước, P1.23).
   - Tham khảo: trang tác phẩm của Art Institute of Chicago (repo `art-institute-of-chicago/artic.edu`), web thuyết minh
     của ACMI (`ACMILabs/static-museum-audio-guide`), hướng dẫn nhãn của MGNSW.
   - Còn: nội dung. 36/37 tranh chưa có mô tả, chưa tranh nào có thuyết minh hay tên người vẽ. Cần Google Form cho học
@@ -341,6 +342,21 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     `apple-icon.png`), ảnh xem trước khi chia sẻ (`npm run images -- --force`, ảnh của tranh học sinh đăng:
     `src/lib/admin/pictures/images.ts`), sảnh và khung tranh phòng 3D, bản đồ nhỏ, chữ trên canvas. Màu đánh giá ở
     trang quản trị và màu riêng từng phòng 3D giữ nguyên.
+- [x] **P1.23** · _nhantrnh_ · **Trang người xem** (đợt review 24/12/2026, nhóm 4 phần B).
+  - Số trên nhãn: tranh ngoài tour xếp cũ trước, tranh mới duyệt nhận số cuối nên nhãn đã in giữ nguyên
+    (`order.ts`). **Nhãn đã in của tranh ngoài tour phải in lại một lần.** Ẩn, hiện, gỡ tranh thì trang quản trị nhắc
+    in lại.
+  - Giao diện tiếng Anh: tìm được bằng tên khu, chất liệu, mô tả tiếng Anh; "Ẩn danh" hiện "Anonymous"; chữ chưa có
+    bản dịch vẫn được đánh dấu là tiếng Việt (`<T enLang="vi">`).
+  - Trên 1000 tranh: đọc theo trang (`readAll`, `listFiles`), không mất tranh thứ 1001. Proxy tra trạng thái theo mã
+    (`public_artwork_statuses`), không dựng lại cả danh sách ở mỗi request.
+  - Link có dấu chấm (`/artworks/<mã>.`, `/tour/2.0`) trả 404 thật; `/admin/…png` cũng qua bước kiểm tra quyền.
+  - Thanh đầu trang vừa màn hình 320 px, cả khi đã đăng nhập (dưới 360 px chỉ hiện logo).
+  - Phím ← → không chuyển tranh khi đang ở trình phát, thanh trượt hay hộp thoại.
+  - Báo cáo tranh: 60 lần/giờ mỗi địa chỉ mạng (cả lớp dùng chung một địa chỉ), lời báo ghi đúng thời gian chờ.
+  - "Tranh tương tự" đọc lỗi thì thử lại sau một phút, không ẩn cả mấy giờ; project chưa có tranh vẫn build được; bỏ bớt
+    ảnh quá trình lúc đang phát không làm hỏng khung xem.
+  - Test: `order`, `search`, `read-all`, `storage`, `limits`, `proxy`, `rls.sql`, e2e `language`, `not-found`, `report`.
 - [x] **P1.22** · _nhantrnh_ · **Phòng 3D chịu được mạng yếu, tour nhóm theo đúng tranh** (đợt review 24/12/2026, nhóm 4
   phần A).
   - Ảnh hay mô hình tải lỗi: chỉ chỗ đó trống, tự thử lại hai lần (`load-boundary.tsx`). Trước đây cả phòng thành trang
@@ -355,7 +371,7 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Phím tắt của trình duyệt dùng được; chọn khu bằng phím mũi tên chỉ sang khu dừng lại; con trỏ và lệnh đi cũ không
     theo sang phòng mới.
   - Test: `group`, `layout`, `collections`, `narration-script`, e2e `room-3d` (ảnh tải lỗi), `group-tour` (quay lại nhóm).
-  - Phần B (trang người xem): chưa làm.
+  - Phần B: P1.23.
 - [x] **P1.21** · _nhantrnh_ · **Số liệu và báo cáo đúng** (đợt review 24/12/2026, nhóm 3 phần B).
   - Tranh nhập từ Drive (không có chủ) không còn tính là học sinh gửi, admin duyệt, ở số theo kỳ, theo tháng, theo
     trạng thái. Số "Tranh đang triển lãm" vẫn tính cả chúng.
@@ -668,7 +684,7 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   dùng chung cho P2.4 và P2.8.
   - Ghi chú (13/12/2026): phần đăng tranh đã có (`checkSubmissionLimit` trong `src/lib/limits.ts`); mở rộng file này
     cho báo cáo. Người báo cáo có thể chưa đăng nhập, nên cần giới hạn không dựa vào tài khoản.
-  - Đã làm: `checkReportLimit()` trong `src/lib/limits.ts`, 10 báo cáo/giờ cho mỗi địa chỉ mạng, đếm trong bộ nhớ máy
+  - Đã làm: `checkReportLimit()` trong `src/lib/limits.ts`, 60 báo cáo/giờ cho mỗi địa chỉ mạng (10 trước P1.23), đếm trong bộ nhớ máy
     chủ bằng mã băm của địa chỉ (không ghi ra đâu, quên khi khởi động lại; trên Vercel mỗi bản chạy đếm riêng). Chặn
     chính nằm ở bảng: báo lại chỉ tăng `count`. Trình duyệt nhớ tranh đã báo (localStorage) để không gửi lại. Đăng
     tranh: 10 tranh/24 giờ/tài khoản (P2.4).
