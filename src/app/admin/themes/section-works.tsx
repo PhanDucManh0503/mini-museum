@@ -69,7 +69,7 @@ export function SectionWorks({
       </h2>
       <p className="mt-1 text-sm text-ink-soft">
         Chỉ xoá được khu không còn tranh nào (kể cả tranh chờ duyệt, đã ẩn, và bản sửa của học sinh): chuyển tranh sang
-        khu khác trước. Muốn giữ tranh mà không nhận thêm thì bỏ chọn “Nhận tranh mới” ở trên.
+        khu khác trước. Muốn giữ tranh mà không nhận thêm thì bấm “Sửa” ở khu đó rồi bỏ chọn “Nhận tranh mới”.
       </p>
       {locked && (
         <p role="note" className="mt-2 text-sm font-semibold">

@@ -31,10 +31,11 @@ export async function POST(request: Request) {
   const id = body.data.artworkId;
   let run = running.get(id);
   if (!run) {
-    const [sections, mediums] = await Promise.all([listSections(), listMediums()]);
-    run = runReviewCheck(supabase, id, (key, input) => checkForReview(key, { ...input, sections, mediums })).finally(
-      () => running.delete(id),
-    );
+    // Put in the map before anything is awaited, or two requests at once would both ask the AI.
+    run = (async () => {
+      const [sections, mediums] = await Promise.all([listSections(), listMediums()]);
+      return runReviewCheck(supabase, id, (key, input) => checkForReview(key, { ...input, sections, mediums }));
+    })().finally(() => running.delete(id));
     running.set(id, run);
   }
   const result = await run;

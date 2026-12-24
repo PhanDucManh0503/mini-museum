@@ -5,7 +5,16 @@ import { publicPagesChanged } from "@/lib/artworks/public-pages";
 import { adminSupabase } from "@/lib/supabase/admin";
 import { serverSupabase } from "@/lib/supabase/server";
 import { currentAdmin } from "@/lib/admin/access";
-import { CHANGES_PUBLIC_PAGES, LOCKED_PICTURES_LEFT, OP_DONE, OP_STALE, readAccountOp, type AccountOpName } from "./form";
+import {
+  CHANGES_PUBLIC_PAGES,
+  DELETED_FILES_LEFT,
+  HALF_DELETED,
+  LOCKED_PICTURES_LEFT,
+  OP_DONE,
+  OP_STALE,
+  readAccountOp,
+  type AccountOpName,
+} from "./form";
 import { manageAccount, type ManageResult } from "./apply";
 
 export type AccountState = { error?: string; done?: { op: AccountOpName; message: string } };
@@ -35,6 +44,12 @@ export async function changeAccount(_: AccountState, form: FormData): Promise<Ac
         return { error: "Tên gõ vào chưa khớp tên hiển thị của tài khoản, nên chưa xoá gì." };
       case "no_secret_key":
         return { error: "Máy chủ chưa có SUPABASE_SECRET_KEY nên chưa xoá được tài khoản." };
+      case "half_deleted":
+        console.error(`[accounts] delete: ${result.step} failed half-way`, result.error ?? "");
+        // Locked: its works are off the site, and the page must show that.
+        publicPagesChanged();
+        refresh();
+        return { error: HALF_DELETED };
       case "failed":
         // The admin sees a short message; the reason goes to the server log, without ids or names.
         console.error(`[accounts] ${op.op}: ${result.step} failed`, result.error ?? "");
@@ -44,5 +59,6 @@ export async function changeAccount(_: AccountState, form: FormData): Promise<Ac
 
   if (CHANGES_PUBLIC_PAGES.has(op.op)) publicPagesChanged();
   refresh();
-  return { done: { op: op.op, message: result.picturesLeft ? LOCKED_PICTURES_LEFT : OP_DONE[op.op] } };
+  const left = op.op === "delete" ? DELETED_FILES_LEFT : LOCKED_PICTURES_LEFT;
+  return { done: { op: op.op, message: result.picturesLeft ? left : OP_DONE[op.op] } };
 }

@@ -342,6 +342,28 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     `apple-icon.png`), ảnh xem trước khi chia sẻ (`npm run images -- --force`, ảnh của tranh học sinh đăng:
     `src/lib/admin/pictures/images.ts`), sảnh và khung tranh phòng 3D, bản đồ nhỏ, chữ trên canvas. Màu đánh giá ở
     trang quản trị và màu riêng từng phòng 3D giữ nguyên.
+- [ ] **P1.26** · _nhantrnh_ · **AI, script, sao lưu, test còn thiếu** (đợt review 24/12/2026, các lỗi nhỏ phần B).
+  - AI: lần gọi lỗi không trừ lượt; lý do quá dài không làm mất cờ "cần xem kỹ"; chữ học sinh không lẫn vào lời lệnh.
+  - Nhập từ Drive: tranh mới lấy tên "Chưa đặt tên" (tên file có thể chứa tên thật); tham số sai thì dừng; lỗi giữa
+    chừng không để lại file thừa hay nhập trùng.
+  - Sao lưu: một file vừa bị xoá không làm hỏng cả bản; dọn file của bản sửa gửi dở; cập nhật `schema.sql` không chạy
+    được thì mở issue.
+  - Test: ảnh công khai không còn GPS, học sinh xoá và xin gỡ tranh, gửi báo cáo, lưu tour, test `reviewing` chập chờn.
+- [x] **P1.25** · _nhantrnh_ · **Form học sinh và trang quản trị** (đợt review 24/12/2026, các lỗi nhỏ phần A).
+  - Căn ảnh: "Lấy cả ảnh" không còn viền trắng 1 px; ảnh không mở được vẫn có nút Huỷ; phím mũi tên dời góc theo cỡ
+    ảnh (Shift đi xa gấp 5), không ra ngoài ảnh; nhãn góc có tiếng Anh.
+  - Ảnh quá trình: báo khi sai loại file, khi ảnh tranh đang mở; máy chủ nói rõ ảnh chưa tới hay không dùng được.
+  - Gợi ý AI cho ảnh mới bấm "Dùng" lại được. Xoá, xin gỡ tranh lúc mất mạng báo ngay tại chỗ.
+  - Tên hiển thị đếm ký tự như cơ sở dữ liệu (một emoji là một ký tự).
+  - Giới hạn đăng tranh: ghi giờ đăng tiếp được; tranh đã xoá vẫn tính (`audit_log.waiting_since`).
+  - Xoá tài khoản: khoá trước, rồi xoá file, xoá đăng nhập, dọn file tới muộn. Dừng giữa chừng thì báo đúng và xoá lại
+    được.
+  - Danh sách tài khoản đọc đủ khi trên 1000; trang khu báo khi chỉ hiện 500 tranh, tranh đang trưng bày trước; không
+    đếm được tranh của khu thì báo chưa đọc được, không hỏng trang.
+  - Lịch sử giữ bộ lọc theo học sinh; biểu đồ ngày là một hình có mô tả, không còn 90 điểm dừng Tab; thanh ngân sách
+    đúng khi ngân sách 0; icon riêng cho tranh chưa có thuyết minh; trợ lý dẫn đúng trang và biết trang Báo cáo, In
+    nhãn, Thuyết minh; hai yêu cầu cùng lúc chỉ gọi AI một lần.
+  - Test: `homography`, `limits`, `fields`, `accounts/apply`, `assistant/data`.
 - [x] **P1.24** · _nhantrnh_ · **Test chập chờn, chi phí AI, lượt xem, hai admin cùng lưu** (đợt review 24/12/2026).
   - Test chập chờn: `sections` có 120 giây như các test dài khác; `rules-update` chờ bước chuyển trang tới 20 giây (mở
     lặp 100 lần, trang luôn chuyển đúng, chỉ chậm theo máy). CI giữ trace của mọi lần lỗi, cả khi chạy lại mới đạt, và

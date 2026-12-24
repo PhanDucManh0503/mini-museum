@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { ImageOff, Star } from "lucide-react";
 import { moveWorksAction, sectionWorksAction, type SectionsState } from "@/lib/admin/themes/actions";
-import { MOVE_LIMIT, type SectionRow } from "@/lib/admin/themes/form";
+import { MOVE_LIMIT, SECTION_WORKS_LIMIT, type SectionRow } from "@/lib/admin/themes/form";
 import type { SectionCounts, SectionWork } from "@/lib/admin/themes/read";
 import { FIELD, Message, SECONDARY, SMALL } from "../parts";
 
@@ -32,12 +32,13 @@ export function WorksPanel({
     <div className="mt-10 space-y-8">
       <section aria-labelledby="section-works" className="rounded-2xl border border-ink/10 p-4">
         <h2 id="section-works" className="font-display text-xl font-semibold">
-          Tranh trong khu {works ? `(${works.length})` : ""}
+          Tranh trong khu {works ? `(${counts[section.id]?.works ?? works.length})` : ""}
         </h2>
         <p className="mt-1 text-sm text-ink-soft">
           Mọi tranh của khu, kể cả chờ duyệt và đã ẩn. Chọn vài tranh để chuyển sang khu khác; chuyển thì mã phòng 3D
           của tranh đổi theo. Tranh đang trưng bày dùng được làm ảnh khu.
         </p>
+        {works && <CutNote works={works} />}
         {works ? (
           <MoveForm
             works={works}
@@ -106,6 +107,7 @@ function AddFromOthers({ section, others }: { section: SectionRow; others: Secti
           {loaded.error}
         </p>
       )}
+      {loaded && "works" in loaded && loaded.from === from && <CutNote works={loaded.works} />}
       {loaded && "works" in loaded && loaded.from === from && (
         <MoveForm
           key={loaded.from}
@@ -120,6 +122,16 @@ function AddFromOthers({ section, others }: { section: SectionRow; others: Secti
         />
       )}
     </section>
+  );
+}
+
+/** Said when the list holds as many works as one read gives: the section has more. */
+function CutNote({ works }: { works: SectionWork[] }) {
+  if (works.length < SECTION_WORKS_LIMIT) return null;
+  return (
+    <p role="note" className="mt-2 rounded-lg bg-wall-deep px-3 py-2 text-sm">
+      Chỉ hiện {SECTION_WORKS_LIMIT} tranh, tranh đang trưng bày trước. Tranh khác tìm ở trang Tranh.
+    </p>
   );
 }
 

@@ -144,7 +144,7 @@ trong bảng (DB.6), nên không cần giữ riêng.
 
 1. Danh sách cột trên, gồm `artist_name` và trạng thái `changes_requested`.
 2. Xoá tài khoản thì xoá tranh (`on delete cascade`), không tự xoá file ảnh trong kho; xoá tài khoản ở `/admin/accounts`
-   (P3.5) xoá cả file.
+   (P3.5) khoá tài khoản, xoá file, xoá tài khoản, rồi dọn file tới muộn; dừng giữa chừng thì bấm xoá lại (P1.25).
 3. Học sinh không ghi thẳng vào bảng; mọi ghi qua máy chủ bằng khoá bí mật.
 
 ## Khu quản trị (P3.1–P3.3)
@@ -163,7 +163,9 @@ Action quên kiểm tra thì học sinh vẫn bị chặn.
   hiện lại, gỡ, sửa ở P3.4), `artwork_id`, `note`, `at`. Không ai sửa, xoá được từ web. Admin đọc ở `/admin/history`
   (P3.14), mới nhất trước, lọc theo loại việc, người làm, khoảng ngày (index `audit_log_at`, `audit_log_actor_at`).
   Thêm thao tác mới vào `audit_log_action_check` thì thêm tên của nó ở `src/lib/admin/history/labels.ts`.
-  `waiting_since` (P1.21): với một lần duyệt, lúc tranh được gửi; trống ở việc khác và ở lần duyệt cũ không còn biết.
+  `waiting_since` (P1.21): với một lần duyệt, lúc tranh được gửi; với tranh học sinh tự xoá
+  (`delete_own_work`, P1.25), cũng vậy, để xoá tranh không trả lại lượt đăng trong 24 giờ. Trống ở việc khác và ở dòng
+  cũ không còn biết.
 - `list_public_artworks()`: phần người xem thấy của `artworks` (DB.5, phần đầu), gọi bằng khoá công khai. Tranh
   `approved`: đủ cột trang cần, tên người vẽ = tên hiển thị hiện tại của chủ, mã hồ sơ công khai. Tranh `hidden`,
   `removed`: chỉ mã và trạng thái. Tranh của tài khoản không `active` không hiện, như trang hồ sơ. Mỗi lần gọi trả tối

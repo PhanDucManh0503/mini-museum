@@ -12,13 +12,17 @@ import { restorePictures, withdrawPictures } from "./pictures";
  * Locking also deletes the public pictures of the works on show, and unlocking makes them again (./pictures.ts).
  *
  * Deleting also needs `secret` (the secret key, src/lib/supabase/admin.ts): only it can remove a Google sign-in and
- * every file of the account. The admin's own client first checks they may (admin_account_for_deletion()); then the
- * files go (originals and public pictures), then the sign-in, which takes the profile and the works with it
- * (`on delete cascade`). As the rules page promises, nothing of the student is kept.
+ * every file of the account. The admin's own client first checks they may (admin_account_for_deletion()) and locks the
+ * account, so its works leave the site and nothing new is sent; then the files go (originals and public pictures), then
+ * the sign-in, which takes the profile and the works with it (`on delete cascade`), then any file that arrived
+ * meanwhile. Stopped half-way, the account stays locked and deleting it again goes on from there. As the rules page
+ * promises, nothing of the student is kept.
  */
 export type ManageResult =
-  /** `picturesLeft`: the account is locked, but some of its public pictures could not be deleted. */
+  /** `picturesLeft`: the account is locked (or deleted), but some of its pictures could not be deleted. */
   | { ok: true; picturesLeft?: true }
+  /** Deleting stopped half-way: the account is locked and some of its files may be gone. */
+  | { ok: false; reason: "half_deleted"; step: string; error?: string }
   | { ok: false; reason: "stale" }
   | { ok: false; reason: "changed" }
   | { ok: false; reason: "not_allowed" }
@@ -129,27 +133,53 @@ async function deleteAccount(
   if (op.confirmName.normalize("NFC") !== data.display_name.normalize("NFC")) return { ok: false, reason: "wrong_name" };
   if (!secret) return { ok: false, reason: "no_secret_key" };
 
+  const { error: lockError } = await asAdmin.rpc("admin_set_account_status", {
+    account_id: op.accountId,
+    new_status: "locked",
+    note: "Tài khoản đang được xoá.",
+  });
+  // P0002: locked already.
+  if (lockError && lockError.code !== "P0002") return refusal("lock before deleting", lockError);
+
   const folders = [
     ...data.codes.map((code) => ({ bucket: PUBLIC_BUCKET, prefix: code })),
     { bucket: "originals", prefix: op.accountId },
   ];
-  for (const { bucket, prefix } of folders) {
-    const listed = await listFiles(secret, bucket, prefix);
-    if ("error" in listed) return failed(`list ${bucket}`, listed.error);
-    if (listed.files.length === 0) continue;
-    const { error: removeError } = await secret.storage.from(bucket).remove(listed.files);
-    if (removeError) return failed(`remove ${bucket}`, removeError);
-    if (bucket === PUBLIC_BUCKET) await forgetResizedPictures(listed.files);
-  }
-
+  const problem = await emptyFolders(secret, folders);
+  if (problem) return halfDeleted(problem.step, problem.error);
   const { error: deleteError } = await secret.auth.admin.deleteUser(op.accountId);
-  if (deleteError) return failed("delete sign-in", deleteError);
+  if (deleteError) return halfDeleted("delete sign-in", deleteError);
+  // An upload under way while the files were being deleted: no row points at it any more, so it goes now or never.
+  const late = await emptyFolders(secret, folders);
+  if (late) console.error(`[accounts] delete: ${late.step} after the sign-in failed`, late.error.message);
   // The account is gone, so the line names it by its public code only, which never identified the child.
   const { error: logError } = await secret
     .from("audit_log")
     .insert({ actor_id: adminId, action: "delete_account", note: `hồ sơ ${data.public_code}` });
   if (logError) console.error("[accounts] audit line for a deletion failed", logError.message);
-  return { ok: true };
+  return late ? { ok: true, picturesLeft: true } : { ok: true };
+}
+
+type FolderProblem = { step: string; error: { message: string; code?: string } };
+
+/** Deletes every file in the folders; the first problem, or null when they are all empty. */
+async function emptyFolders(
+  secret: SecretClient,
+  folders: { bucket: string; prefix: string }[],
+): Promise<FolderProblem | null> {
+  for (const { bucket, prefix } of folders) {
+    const listed = await listFiles(secret, bucket, prefix);
+    if ("error" in listed) return { step: `list ${bucket}`, error: listed.error };
+    if (listed.files.length === 0) continue;
+    const { error } = await secret.storage.from(bucket).remove(listed.files);
+    if (error) return { step: `remove ${bucket}`, error };
+    if (bucket === PUBLIC_BUCKET) await forgetResizedPictures(listed.files);
+  }
+  return null;
+}
+
+function halfDeleted(step: string, error: { message: string; code?: string }): ManageResult {
+  return { ok: false, reason: "half_deleted", step, error: `${error.code ?? ""} ${error.message}`.trim() };
 }
 
 function refusal(fn: string, error: { code?: string; message: string }): ManageResult {

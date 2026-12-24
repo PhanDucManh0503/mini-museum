@@ -100,7 +100,8 @@ export const displayNameSchema = z
   .pipe(
     z
       .string()
-      .min(2, "Tên hiển thị cần ít nhất 2 ký tự.")
+      // Counted as the database does, so an emoji is one character, not two.
+      .refine((s) => [...s].length >= 2, "Tên hiển thị cần ít nhất 2 ký tự.")
       .max(DISPLAY_NAME_MAX, `Tên hiển thị tối đa ${DISPLAY_NAME_MAX} ký tự.`)
       .superRefine((s, ctx) => {
         const why = findContactInfo(s);

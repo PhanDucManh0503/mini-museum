@@ -138,16 +138,21 @@ export async function loadSectionsEditor(): Promise<SectionsEditor | null> {
     return count ?? 0;
   };
   const counts: Record<string, SectionCounts> = {};
-  await Promise.all(
-    read.rows.map(async ({ id }) => {
-      const [works, onShow, edits] = await Promise.all([
-        count("artworks", id),
-        count("artworks", id, true),
-        count("artwork_edits", id),
-      ]);
-      counts[id] = { works, onShow, edits };
-    }),
-  );
+  try {
+    await Promise.all(
+      read.rows.map(async ({ id }) => {
+        const [works, onShow, edits] = await Promise.all([
+          count("artworks", id),
+          count("artworks", id, true),
+          count("artwork_edits", id),
+        ]);
+        counts[id] = { works, onShow, edits };
+      }),
+    );
+  } catch (e) {
+    console.error("[themes] counts failed", e instanceof Error ? e.message : e);
+    return null;
+  }
   return { ...read, counts, extra: toSectionExtras(rows) };
 }
 
@@ -207,7 +212,8 @@ export type WorkRow = {
 };
 
 /**
- * The works filed in section `id`, on show first, then newest first; null when the read fails. Read as the signed-in
+ * The works filed in section `id`, at most SECTION_WORKS_LIMIT: on show first ("approved" also sorts first), then by
+ * status, newest first; null when the read fails. Read as the signed-in
  * admin. Call after checking they are an admin.
  */
 export async function loadSectionWorks(id: string): Promise<SectionWork[] | null> {
@@ -218,6 +224,7 @@ export async function loadSectionWorks(id: string): Promise<SectionWork[] | null
     .from("artworks")
     .select("code, title, status, original_path, texture_path, artist_name, owner:profiles!owner_id(display_name)")
     .eq("theme", id)
+    .order("status")
     .order("submitted_at", { ascending: false, nullsFirst: false })
     .limit(SECTION_WORKS_LIMIT)
     .overrideTypes<WorkRow[], { merge: false }>();

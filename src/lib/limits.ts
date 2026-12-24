@@ -12,28 +12,44 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type LimitResult = { ok: true } | { ok: false; message: string };
 
-/** How many works one student may send in a day: the admins' setting (/admin/settings, P3.14). */
-function submissionLimitMessage(perDay: number): string {
-  return `Mỗi ngày em đăng được tối đa ${perDay} tranh. Em quay lại vào ngày mai nhé.`;
+const VN = { timeZone: "Asia/Ho_Chi_Minh" } as const;
+const HOUR = new Intl.DateTimeFormat("en-GB", { ...VN, hour: "2-digit", minute: "2-digit" });
+const DAY = new Intl.DateTimeFormat("vi-VN", { ...VN, day: "numeric", month: "numeric" });
+
+/** `perDay` is the admins' setting (/admin/settings, P3.14); `again` is when the next work may be sent. */
+function submissionLimitMessage(perDay: number, again: Date): string {
+  return `Trong 24 giờ em đăng được tối đa ${perDay} tranh. Em đăng tiếp được từ ${HOUR.format(again)} ngày ${DAY.format(again)} nhé.`;
 }
 
 /**
  * May this account post another drawing? Counts works whose picture arrived in the last 24 hours (a rolling day,
- * not since midnight) against the admins' daily limit, read fresh. An abandoned draft, with no picture yet, does not
- * count.
+ * not since midnight) against the admins' daily limit, read fresh. A work the student deleted since still counts: its
+ * delete_own_work line keeps when it was sent (artworks/removal-actions.ts). An abandoned draft, with no picture yet,
+ * does not.
  */
 export async function checkSubmissionLimit(userId: string, now = new Date()): Promise<LimitResult> {
   const admin = adminSupabase();
   if (!admin) throw new Error("SUPABASE_SECRET_KEY is not set");
   const { submissionsPerDay } = await fetchSiteSettings();
-  const { count, error } = await admin
-    .from("artworks")
-    .select("id", { count: "exact", head: true })
-    .eq("owner_id", userId)
-    .gte("submitted_at", new Date(now.getTime() - DAY_MS).toISOString());
+  const since = new Date(now.getTime() - DAY_MS).toISOString();
+  const [kept, deleted] = await Promise.all([
+    admin.from("artworks").select("submitted_at").eq("owner_id", userId).gte("submitted_at", since),
+    admin
+      .from("audit_log")
+      .select("waiting_since")
+      .eq("actor_id", userId)
+      .eq("action", "delete_own_work")
+      .gte("waiting_since", since),
+  ]);
+  const error = kept.error ?? deleted.error;
   if (error) throw new Error(`Could not count submissions: ${error.message}`);
-  if ((count ?? 0) < submissionsPerDay) return { ok: true };
-  return { ok: false, message: submissionLimitMessage(submissionsPerDay) };
+  const sent = [...(kept.data ?? []).map((r) => r.submitted_at), ...(deleted.data ?? []).map((r) => r.waiting_since)]
+    .map((at) => new Date(at as string).getTime())
+    .sort((a, b) => a - b);
+  if (sent.length < submissionsPerDay) return { ok: true };
+  // Open again once enough of them are a day old; to the next whole minute, so the time told is never too early.
+  const again = Math.ceil((sent[sent.length - submissionsPerDay] + DAY_MS) / 60_000) * 60_000;
+  return { ok: false, message: submissionLimitMessage(submissionsPerDay, new Date(again)) };
 }
 
 // ─── Reports (P2.8) ──────────────────────────────────────────────────────────────────────────────────────────

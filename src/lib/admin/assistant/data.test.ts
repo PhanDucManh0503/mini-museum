@@ -22,8 +22,8 @@ describe("what the admin assistant reads", () => {
       ["period-30", "/admin?ky=30"],
       ["period-90", "/admin?ky=90"],
       ["shown", "/admin/artworks"],
-      ["statuses", "/admin"],
-      ["months", "/admin"],
+      ["statuses", "/admin?xem=trien-lam"],
+      ["months", "/admin?xem=duyet"],
       ["guide", "/admin"],
     ]);
   });
@@ -126,7 +126,7 @@ describe("what is sent and what is shown", () => {
   it("links the sections an answer used, in the data's order, and ignores ids it does not know", () => {
     expect(sourcesOf(["months", "nope", "waiting", "months"], data)).toEqual([
       { title: "Việc đang chờ admin", href: "/admin#todo" },
-      { title: "Theo tháng, 12 tháng gần nhất", href: "/admin" },
+      { title: "Theo tháng, 12 tháng gần nhất", href: "/admin?xem=duyet" },
     ]);
   });
 });

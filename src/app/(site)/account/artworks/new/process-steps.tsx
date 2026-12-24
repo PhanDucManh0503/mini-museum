@@ -135,10 +135,13 @@ const CHIP =
 
 export function ProcessSteps({
   picture,
+  opening = false,
   onChange,
 }: {
   /** The finished picture as the form will send it (straightened or not), or null before one is picked. */
   picture: File | null;
+  /** The picture is on its way (the edit form fetches the current one), so there is none to pick. */
+  opening?: boolean;
   /** The aligned copies in order, or null while some are still being made. */
   onChange: (frames: Blob[] | null) => void;
 }) {
@@ -177,6 +180,7 @@ export function ProcessSteps({
         const { width: w, height: h } = canvas;
         const all = rectQuad(0, 0, w, h);
         const paper = blankPaper(pixels, w, h, homography(all, all)) ?? PAPER;
+        setError(null);
         setTarget({ file: picture, canvas, pixels, paper, url: URL.createObjectURL(picture) });
       })
       .catch(() => live && setError(tRef.current("Không mở được ảnh bức tranh.", "Could not open the picture.")));
@@ -221,6 +225,9 @@ export function ProcessSteps({
     setError(null);
     const room = MAX_PROCESS_STEPS - steps.length;
     const picked = [...files].filter((f) => f.type in IMAGE_TYPES);
+    if (picked.length < files.length) {
+      setError(t("Chỉ nhận ảnh JPG, PNG hoặc WebP.", "Only JPG, PNG or WebP photos are accepted."));
+    }
     if (picked.length > room) {
       setError(t(`Tối đa ${MAX_PROCESS_STEPS} ảnh quá trình.`, `At most ${MAX_PROCESS_STEPS} process photos.`));
     }
@@ -318,9 +325,15 @@ export function ProcessSteps({
       </details>
 
       {!current ? (
-        <p className="mt-3 text-sm text-ink-soft">
-          <T vi="Chọn ảnh bức tranh ở trên trước." en="Pick the picture of your drawing above first." />
-        </p>
+        (!picture || !error) && (
+          <p role="status" className="mt-3 text-sm text-ink-soft">
+            {picture || opening ? (
+              <T vi="Đang mở ảnh bức tranh…" en="Opening the picture of your drawing…" />
+            ) : (
+              <T vi="Chọn ảnh bức tranh ở trên trước." en="Pick the picture of your drawing above first." />
+            )}
+          </p>
+        )
       ) : (
         <>
           {steps.length > 0 && (

@@ -104,7 +104,7 @@ export function ProcessChoice({
           />
         </p>
       ) : (
-        <ProcessSteps picture={newPicture ?? current} onChange={onFrames} />
+        <ProcessSteps picture={newPicture ?? current} opening={opening} onChange={onFrames} />
       )}
       {!newPicture && (
         <button

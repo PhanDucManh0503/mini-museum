@@ -52,22 +52,30 @@ export async function deleteOwnWork(code: string): Promise<RemovalResult> {
     .eq("owner_id", profile.id)
     .in("status", [...SELF_DELETABLE])
     .not("original_path", "is", null)
-    .select("id, code, owner_id, original_path")
-    .overrideTypes<RemovedWork[], { merge: false }>();
+    .select("id, code, owner_id, original_path, submitted_at")
+    .overrideTypes<(RemovedWork & { submitted_at: string | null })[], { merge: false }>();
   if (error) return failed("removal: mark removed", error);
   if (data.length === 0) return { error: NOTHING_TO_DO };
 
+  let rowGone = false;
   const problem = await deleteRemovedFiles(admin, data[0]);
   if (problem) failed("removal: delete files", { message: problem });
   else {
     const { error: rowError } = await admin.from("artworks").delete().eq("id", data[0].id).eq("status", "removed");
     // Left for the daily cron too: the files are gone already.
     if (rowError) failed("removal: delete row", rowError);
+    else rowGone = true;
   }
-  // The row goes, so the line names the work by its code.
+  // The row goes, so the line names the work by its code, and keeps when it was sent for the daily limit
+  // (src/lib/limits.ts). A row that stays is counted there itself.
   const { error: logError } = await admin
     .from("audit_log")
-    .insert({ actor_id: profile.id, action: "delete_own_work", note: code });
+    .insert({
+      actor_id: profile.id,
+      action: "delete_own_work",
+      note: code,
+      waiting_since: rowGone ? data[0].submitted_at : null,
+    });
   if (logError) failed("removal: audit_log", logError);
 
   refresh();

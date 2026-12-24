@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { blankPaper, homography, matchPaper, rectQuad } from "./homography";
+import { blankPaper, homography, matchPaper, rectQuad, warp } from "./homography";
 
 type Rgb = [number, number, number];
 const W = 300;
@@ -28,6 +28,40 @@ beforeAll(() => {
       ) {}
     },
   );
+});
+
+describe("warp", () => {
+  /** Every pixel has its own colour: red counts columns, green counts rows. */
+  function numbered(w: number, h: number): ImageData {
+    const data = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) data.set([x, y, 7, 255], (y * w + x) * 4);
+    return new ImageData(data, w, h);
+  }
+  const at = (img: ImageData, x: number, y: number) => [...img.data.slice((y * img.width + x) * 4, (y * img.width + x) * 4 + 3)];
+  const WHITE: Rgb = [255, 255, 255];
+
+  it("keeps the whole photo as it is, its outermost pixels included (P1.25)", () => {
+    const photo = numbered(60, 40);
+    const whole = rectQuad(0, 0, 60, 40);
+    expect([...warp(photo, 60, 40, homography(whole, whole), WHITE, 0).data]).toEqual([...photo.data]);
+  });
+
+  it("leaves no line of paper round a whole photo made bigger or smaller", () => {
+    const photo = numbered(60, 40);
+    for (const [w, h] of [[150, 100], [33, 22]]) {
+      const out = warp(photo, w, h, homography(rectQuad(0, 0, w, h), rectQuad(0, 0, 60, 40)), WHITE, 0);
+      for (let x = 0; x < w; x++) for (const y of [0, h - 1]) expect(at(out, x, y)[2]).toBe(7);
+      for (let y = 0; y < h; y++) for (const x of [0, w - 1]) expect(at(out, x, y)[2]).toBe(7);
+    }
+  });
+
+  it("brings the four corners picked to the frame's, and fills what the photo does not show with paper", () => {
+    const photo = numbered(60, 40);
+    const out = warp(photo, 20, 10, homography(rectQuad(0, 0, 20, 10), rectQuad(10, 5, 20, 10)), WHITE, 0);
+    expect([at(out, 0, 0), at(out, 19, 9)]).toEqual([[10, 5, 7], [29, 14, 7]]);
+    const past = warp(photo, 20, 10, homography(rectQuad(0, 0, 20, 10), rectQuad(50, 5, 20, 10)), WHITE, 0);
+    expect([at(past, 9, 0), at(past, 11, 0)]).toEqual([[59, 5, 7], WHITE]);
+  });
 });
 
 describe("blankPaper", () => {

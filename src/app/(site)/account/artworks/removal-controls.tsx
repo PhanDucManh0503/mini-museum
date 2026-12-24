@@ -25,8 +25,13 @@ export function RemovalControls({
   function run(action: () => Promise<{ error: string } | { ok: true }>) {
     setError(null);
     startTransition(async () => {
-      const result = await action();
-      if ("error" in result) setError(result.error);
+      try {
+        const result = await action();
+        if ("error" in result) setError(result.error);
+      } catch {
+        // No answer: it may have arrived, so the student looks before pressing again.
+        setError("Mất mạng nên chưa biết đã gửi được chưa. Em tải lại trang để xem rồi thử lại nhé.");
+      }
       setConfirming(false);
     });
   }
