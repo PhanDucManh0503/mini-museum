@@ -154,13 +154,19 @@ stateDiagram-v2
   hidden --> approved: admin hiện lại
   approved --> removed: admin gỡ
   hidden --> removed
-  rejected --> [*]: xoá ảnh gốc sau 30 ngày
-  removed --> [*]: xoá ảnh gốc sau 30 ngày
+  rejected --> [*]: học sinh tự xoá (P2.7)
+  removed --> [*]: xoá mọi file ngay (P1.17)
 ```
 
 - **Ảnh công khai chỉ tồn tại khi tranh `approved`.** Duyệt: tạo ảnh trong `artworks` (cả ảnh quá trình vẽ). Ẩn hoặc gỡ: xoá chúng
   (link ảnh cũ trả 404), trang tác phẩm và mã QR vẫn hiện thông báo như hiện tại. Hiện lại: tạo lại ảnh từ bản gốc.
-- Gỡ (`removed`) gồm cả khi admin xử lý yêu cầu xoá của học sinh (P2.7, P3.4).
+- Gỡ (`removed`) gồm cả khi admin xử lý yêu cầu xoá của học sinh (P2.7, P3.4). Máy chủ (khoá bí mật) xoá ngay cả thư
+  mục của tranh trong `originals` và `narrations`; `/api/clean-drafts` xoá lần nữa sau 3 giờ
+  (`src/lib/artworks/removed-files.ts`, cột `files_due_at`).
+- **Khoá tài khoản:** ảnh công khai của tranh đang trưng bày bị xoá, dòng `artworks` giữ nguyên; mở khoá tạo lại ảnh ở
+  đúng đường dẫn cũ (`src/lib/admin/accounts/pictures.ts`).
+- **Cache:** xoá ảnh công khai thì xoá cả bản thu nhỏ của `next/image` trên Vercel (`src/lib/artworks/image-cache.ts`).
+  Trình duyệt của người đã xem vẫn có thể giữ ảnh, máy chủ không xoá được.
 - **Học sinh sửa tranh (P2.6):** chỉ tranh `pending`, `changes_requested` (gửi lại thành `pending`). Ảnh mới tải lên tên
   mới `original-<ngẫu nhiên>.<đuôi>`; kiểm tra xong mới thay `original_path` và xoá ảnh cũ. AI (P4.3) và link xem tạm
   của admin gắn với đường dẫn nên nhận ra ảnh mới. Duyệt xong mới tạo `v{n+1}` như mọi lần duyệt. Ảnh quá trình vẽ và

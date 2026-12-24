@@ -311,15 +311,17 @@ test("an account deleted while still signed in: /welcome says so and signs out, 
   await signedOut();
 });
 
-test("a student edits a work on show: it stays as it was until an admin accepts the edit", async ({
+test("a student edits a work on show, which waits for an admin; locking the account and removing the work delete its files", async ({
   page,
   context,
   baseURL,
 }) => {
   // Approving and accepting make public pictures with sharp: more than the default 30 s on a CI machine.
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   const db = secretClient();
-  const student = await signedInAccount(db, baseURL!, { displayName: "Bạn Sửa" });
+  // Letters only: a long run of digits in a name is refused as a phone number.
+  const studentName = `Bạn Sửa ${Math.random().toString(36).replace(/[^a-z]/g, "").slice(0, 8)}`;
+  const student = await signedInAccount(db, baseURL!, { displayName: studentName });
   const admin = await signedInAccount(db, baseURL!, { role: "admin", displayName: "Cô Duyệt" });
   const { code, title } = await waitingWork(db, student.id);
   made = code;
@@ -383,4 +385,37 @@ test("a student edits a work on show: it stays as it was until an admin accepts 
   // Visitors see the edit.
   await context.clearCookies();
   await visitorSees(edited);
+
+  // Locking the account takes the public pictures away too; unlocking makes the same ones again.
+  const publicFiles = async () =>
+    ((await db.storage.from("artworks").list(`${code}/v1`)).data ?? []).map((f) => f.name).sort();
+  const original = async () =>
+    ((await db.storage.from("originals").list(`${student.id}/${work.data!.id}`)).data ?? []).map((f) => f.name);
+  const pictures = await publicFiles();
+  expect(pictures).toContain("display.webp");
+  await context.addCookies(admin.cookies);
+  await page.goto(`/admin/accounts?xem=tat-ca&so=50`);
+  const account = page.getByRole("listitem").filter({ hasText: studentName }).filter({ has: page.locator("form") });
+  await account.locator("summary", { hasText: "Khoá tài khoản" }).click();
+  await account.getByLabel(/Lý do/).fill("Thử khoá");
+  await account.getByRole("button", { name: "Khoá", exact: true }).click();
+  await expect.poll(publicFiles, { timeout: 30_000 }).toEqual([]);
+  expect(await original()).toContain("original.jpg");
+  await page.goto(`/admin/accounts?xem=dang-khoa&so=50`);
+  await account.getByRole("button", { name: "Mở khoá" }).click();
+  await expect
+    .poll(async () => (await db.from("profiles").select("status").eq("id", student.id).single()).data, { timeout: 30_000 })
+    .toEqual({ status: "active" });
+  expect(await publicFiles()).toEqual(pictures);
+
+  // Removed for good: no file of the work stays anywhere, the original included.
+  await page.goto(`/admin/artworks?q=${code}`);
+  await page.locator("summary", { hasText: "Gỡ hẳn" }).click();
+  await page.getByRole("checkbox", { name: /Gỡ rồi thì không hiện lại được/ }).check();
+  await page.getByRole("button", { name: "Gỡ", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Đã gỡ hẳn và xoá mọi file" })).toBeVisible({ timeout: 30_000 });
+  expect([await publicFiles(), await original()]).toEqual([[], []]);
+  await context.clearCookies();
+  await page.goto(`/artworks/${code}`);
+  await expect(page.getByRole("heading", { name: "Tác phẩm này" })).toBeVisible();
 });

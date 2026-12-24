@@ -371,6 +371,9 @@ alter table public.artworks add column if not exists process_steps smallint not 
 -- on every such save. The review queue shows it to the admin, and review_artwork() refuses a decision made on an
 -- older copy, so nothing a teacher has not seen is approved.
 alter table public.artworks add column if not exists edited_at timestamptz not null default now();
+-- Set when a work is removed: the server deletes its files at once, and the daily cron once more a few hours later, then
+-- clears this (src/lib/artworks/removed-files.ts). Null for works removed before this column: their files are kept.
+alter table public.artworks add column if not exists files_due_at timestamptz;
 -- 3D.7: `audio_path` (above) is the student's own recording about the work, made in the browser while posting: in the
 -- originals bucket at {owner}/{artwork}/voice.{webm|m4a|ogg}, private until the work is shown; then a copy sits next to
 -- the display picture, {code}/v{n}/voice.{ext}. Commentaries admins set on /admin/narration still replace it.
@@ -860,7 +863,10 @@ grant execute on function public.admin_account_for_deletion(uuid) to authenticat
 -- removing take the public pictures' paths away here, and the server then deletes the files, so their links stop
 -- working; the work's page and QR code show a notice. Showing again records the pictures the server has just made
 -- anew from the original. `note` is kept in audit_log and, as review_note, for the student (P2.5); showing again
--- clears it. Removing is final.
+-- clears it. Removing is final: the student's recording and drawing-process photos are forgotten; an edit still
+-- waiting, the AI's look at it, the commentary and the "Tranh tương tự" data go; and the tour loses that stop (a tour's
+-- only stop stays, without its note: a tour cannot be empty, and pages skip a work that is not on show). The server
+-- then deletes the files.
 create or replace function public.admin_set_artwork_status(
   artwork_id uuid,
   new_status text,
@@ -896,11 +902,30 @@ begin
     image_version = coalesce(version, a.image_version),
     display_path = case when new_status = 'approved' then admin_set_artwork_status.display_path end,
     texture_path = case when new_status = 'approved' then admin_set_artwork_status.texture_path end,
-    share_path = case when new_status = 'approved' then admin_set_artwork_status.share_path end
+    share_path = case when new_status = 'approved' then admin_set_artwork_status.share_path end,
+    process_steps = case when new_status = 'removed' then 0 else a.process_steps end,
+    audio_path = case when new_status = 'removed' then null else a.audio_path end,
+    files_due_at = case when new_status = 'removed' then now() end
   where a.id = admin_set_artwork_status.artwork_id and a.status = any (allowed)
   returning a.code into work_code;
   if work_code is null then
     raise exception 'this work cannot become %', new_status using errcode = 'P0002';
+  end if;
+
+  if new_status = 'removed' then
+    delete from public.artwork_edits e where e.artwork_id = admin_set_artwork_status.artwork_id;
+    delete from public.artwork_checks c where c.artwork_id = admin_set_artwork_status.artwork_id;
+    delete from public.artwork_embeddings e where e.code = work_code;
+    delete from public.narrations n where n.code = work_code;
+    -- A new updated_at: an admin with the tour's page open must reload before saving, or the stop would come back.
+    update public.tours t set
+      stops = coalesce(
+        (select jsonb_agg(s.v order by s.n) from jsonb_array_elements(t.stops) with ordinality s(v, n)
+          where s.v ->> 'code' <> work_code),
+        jsonb_build_array(jsonb_build_object('code', work_code))
+      ),
+      updated_at = now(), updated_by = (select auth.uid())
+    where t.stops @> jsonb_build_array(jsonb_build_object('code', work_code));
   end if;
 
   insert into public.audit_log (actor_id, action, artwork_id, note)

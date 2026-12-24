@@ -931,6 +931,45 @@ select test.yes(public.admin_set_account_status('00000000-0000-0000-0000-0000000
 reset role;
 rollback;
 
+-- ─── removing a work takes everything about it ──────────────────────────────────────────────────────────
+begin;
+insert into public.artworks (id, code, owner_id, title, theme, status, original_path, image_width, image_height,
+  image_version, display_path, texture_path, process_steps, audio_path) values
+  ('10000000-0000-0000-0000-0000000000d1', 'gone01', '00000000-0000-0000-0000-0000000000a2', 'Sẽ gỡ',
+    (select id from public.themes order by position limit 1), 'approved', 'a2/d1/original.jpg', 800, 600, 1,
+    'gone01/v1/display.webp', 'gone01/v1/texture.webp', 2,
+    '00000000-0000-0000-0000-0000000000a2/10000000-0000-0000-0000-0000000000d1/voice.webm');
+insert into public.narrations (code, narration) values ('gone01', 'Lời kể'), ('stay01', 'Lời kể khác');
+insert into public.artwork_edits (artwork_id, title, theme) values
+  ('10000000-0000-0000-0000-0000000000d1', 'Bản sửa', (select id from public.themes order by position limit 1));
+insert into public.tours (id, title, stops, updated_at) values
+  ('t-many', 'Nhiều điểm', '[{"code":"stay01","note":"a"},{"code":"gone01","note":"b"},{"code":"stay02"}]', '2026-12-01'),
+  ('t-only', 'Một điểm', '[{"code":"gone01","note":"b"}]', '2026-12-01'),
+  ('t-other', 'Tour khác', '[{"code":"stay01"}]', '2026-12-01');
+set role authenticated;
+select set_config('test.uid', '00000000-0000-0000-0000-0000000000aa', false);
+
+-- Hiding keeps it all: the work can be shown again.
+select public.admin_set_artwork_status('10000000-0000-0000-0000-0000000000d1', 'hidden');
+select test.yes((select process_steps = 2 and audio_path is not null and files_due_at is null from public.artworks
+  where code = 'gone01'), 'a hidden work keeps its recording and process photos');
+select test.eq((select count(*) from public.narrations where code = 'gone01'), 1, 'a hidden work keeps its commentary');
+
+select public.admin_set_artwork_status('10000000-0000-0000-0000-0000000000d1', 'removed');
+select test.yes((select process_steps = 0 and audio_path is null and files_due_at is not null from public.artworks
+  where code = 'gone01'), 'a removed work''s files are due for deletion');
+select test.yes((select string_agg(code, ' ') = 'stay01' from public.narrations where code in ('gone01', 'stay01')),
+  'removing a work deletes its commentary, no other');
+select test.eq((select count(*) from public.artwork_edits where artwork_id = '10000000-0000-0000-0000-0000000000d1'), 0,
+  'removing a work deletes the edit waiting for it');
+select test.yes((select stops = '[{"code":"stay01","note":"a"},{"code":"stay02"}]' and updated_at > '2026-12-02'
+  from public.tours where id = 't-many'), 'the tour loses the removed stop, the others keep their order');
+select test.yes((select stops = '[{"code":"gone01"}]' from public.tours where id = 't-only'),
+  'a tour''s only stop stays, without its note');
+select test.yes((select updated_at = '2026-12-01' from public.tours where id = 't-other'), 'another tour is not touched');
+reset role;
+rollback;
+
 -- ─── group tours in the 3D room (3D.13) ──────────────────────────────────────────────────────────────────
 select set_config('realtime.topic', 'museum:group:12345', false);
 set role anon;

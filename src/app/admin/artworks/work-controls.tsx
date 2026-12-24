@@ -125,7 +125,8 @@ export function WorkControls({
         <More summary="Gỡ hẳn" open={work.removalRequestedAt !== null}>
           <Op {...op("remove")}>
             <p className="text-ink-soft">
-              Dùng khi học sinh xin gỡ hoặc tranh vi phạm quy định. Ảnh công khai bị xoá; link và mã QR hiện “đã gỡ”.
+              Dùng khi học sinh xin gỡ hoặc tranh vi phạm quy định. Mọi file của tranh bị xoá (ảnh gốc, ảnh quá trình
+              vẽ, bản thu âm, thuyết minh) và tranh rời khỏi tour; link và mã QR hiện “đã gỡ”.
             </p>
             <label className="mt-2 block">
               Lý do <span className="text-ink-soft">(không bắt buộc, học sinh có thể thấy)</span>
@@ -139,7 +140,7 @@ export function WorkControls({
             </label>
             <label className="mt-2 flex items-center gap-2">
               <input type="checkbox" name="sure" required />
-              Gỡ rồi thì không hiện lại được.
+              Gỡ rồi thì không hiện lại được, ảnh gốc cũng mất.
             </label>
             <button
               type="submit"

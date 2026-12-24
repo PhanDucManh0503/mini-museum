@@ -19,7 +19,7 @@ import { getPublicProfile } from "@/lib/profile/public";
 import { supabaseConfig } from "@/lib/supabase/server";
 
 /**
- * Runs before every page, for two things:
+ * Runs before every page, for four things:
  *
  * 1. A wrong work code or tour step must answer a real 404, before the page starts streaming: with Cache Components
  *    the page's own notFound() comes after a 200 has been sent (node_modules/next/dist/docs/app/api-reference/
@@ -35,9 +35,14 @@ import { supabaseConfig } from "@/lib/supabase/server";
  *    check again (src/lib/admin/access.ts), and the database a third time through row level security. A section's
  *    page (/admin/themes/<id>) answers the same 404 for a section that does not exist. An admin's session ends after
  *    2 hours without use or 8 hours from signing in (src/lib/auth/admin-session.ts): signed out, back to sign in.
+ * 4. The sample exhibition's own files (public/artworks) answer only on a copy without a database. The live site shows
+ *    pictures from storage, and a work imported from the sample and since hidden or removed must not stay open here.
  */
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  if (SAMPLE_FILE.test(pathname)) {
+    return supabaseConfig() ? new NextResponse(null, { status: 404 }) : NextResponse.next();
+  }
   if (pathname === "/admin" || pathname.startsWith("/admin/")) return adminOnly(request);
   const page = await pageFor(pathname).catch((error: unknown): Page => {
     // The database did not answer. Left to the page: a cached one still opens, and any other shows the site's error
@@ -59,10 +64,13 @@ export const config = {
   matcher: [
     // Pages only: skip Next's own files, API routes and static assets (artwork images, 3D models, sounds).
     "/((?!_next/static|_next/image|api/|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|glb|gltf|bin|mp3|ogg|wav|json)$).*)",
+    // The sample's pictures (4 above).
+    "/artworks/(.*\\..*)",
   ],
 };
 
 const NOT_FOUND = "/khong-tim-thay";
+const SAMPLE_FILE = /^\/artworks\/.*\./;
 const ARTWORK_CODE = /^[a-z0-9]{6}$/;
 
 type Page = "ok" | "not_found" | { rewrite: string };

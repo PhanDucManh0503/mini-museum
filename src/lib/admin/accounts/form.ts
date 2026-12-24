@@ -74,6 +74,10 @@ export const OP_DONE: Record<AccountOpName, string> = {
   delete: "Đã xoá tài khoản, tranh và ảnh của em ấy.",
 };
 
+/** After locking, when some public pictures could not be deleted. */
+export const LOCKED_PICTURES_LEFT =
+  "Đã khoá tài khoản, nhưng vài ảnh công khai chưa xoá được. Mở khoá rồi khoá lại để thử lần nữa.";
+
 /** Why the database said no to an operation that the page offered (P0002: nothing to do any more). */
 export const OP_STALE: Record<AccountOpName, string> = {
   confirm: "Tài khoản này đã được xác nhận rồi.",

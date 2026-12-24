@@ -38,6 +38,11 @@ const nextConfig: NextConfig = {
   images: {
     deviceSizes: [640, 1080, 1600],
     imageSizes: [256],
+    // With a database, not the sample's pictures (public/artworks): src/proxy.ts closes them, and a resized copy must
+    // not open them again.
+    localPatterns: process.env.NEXT_PUBLIC_SUPABASE_URL
+      ? [{ pathname: "/_next/static/media/**" }, { pathname: "/demo/**" }]
+      : undefined,
     minimumCacheTTL: 60 * 60 * 24 * 31,
     remotePatterns: [
       {

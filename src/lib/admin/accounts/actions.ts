@@ -5,7 +5,7 @@ import { publicPagesChanged } from "@/lib/artworks/public-pages";
 import { adminSupabase } from "@/lib/supabase/admin";
 import { serverSupabase } from "@/lib/supabase/server";
 import { currentAdmin } from "@/lib/admin/access";
-import { CHANGES_PUBLIC_PAGES, OP_DONE, OP_STALE, readAccountOp, type AccountOpName } from "./form";
+import { CHANGES_PUBLIC_PAGES, LOCKED_PICTURES_LEFT, OP_DONE, OP_STALE, readAccountOp, type AccountOpName } from "./form";
 import { manageAccount, type ManageResult } from "./apply";
 
 export type AccountState = { error?: string; done?: { op: AccountOpName; message: string } };
@@ -44,5 +44,5 @@ export async function changeAccount(_: AccountState, form: FormData): Promise<Ac
 
   if (CHANGES_PUBLIC_PAGES.has(op.op)) publicPagesChanged();
   refresh();
-  return { done: { op: op.op, message: OP_DONE[op.op] } };
+  return { done: { op: op.op, message: result.picturesLeft ? LOCKED_PICTURES_LEFT : OP_DONE[op.op] } };
 }

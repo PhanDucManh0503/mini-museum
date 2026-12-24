@@ -1,14 +1,16 @@
+import sharp from "sharp";
 import { describe, expect, it, vi } from "vitest";
 import { manageAccount } from "./apply";
 
 const accountId = "10000000-0000-4000-8000-00000000000b";
 const adminId = "10000000-0000-4000-8000-00000000000a";
 
-/** The admin's own client: answers every function call with `answer`. */
+/** The admin's own client: answers every function call with `answer`; the account has no works. */
 function asAdmin(answer: { data?: unknown; error?: { code: string; message: string } | null } = {}) {
   const result = { data: answer.data ?? null, error: answer.error ?? null };
   const rpc = vi.fn(() => Object.assign(Promise.resolve(result), { maybeSingle: async () => result }));
-  return { client: { rpc } as unknown as Parameters<typeof manageAccount>[0], rpc };
+  const from = () => ({ select: () => ({ eq: () => ({ eq: () => ({ overrideTypes: async () => ({ data: [], error: null }) }) }) }) });
+  return { client: { rpc, from } as unknown as Parameters<typeof manageAccount>[0], rpc };
 }
 
 /** The secret-key client: a storage tree (bucket → folder → entries) and the sign-in to delete. */
@@ -38,12 +40,6 @@ describe("manageAccount", () => {
       { op: "confirm" as const, accountId },
       "admin_set_account_status",
       { account_id: accountId, new_status: "active", expected: "pending" },
-    ],
-    // Not the same as confirming: the database gives a locked account back the status it had before.
-    [
-      { op: "unlock" as const, accountId },
-      "admin_set_account_status",
-      { account_id: accountId, new_status: "active", expected: "locked" },
     ],
     [
       { op: "lock" as const, accountId, note: "Lý do" },
@@ -75,7 +71,94 @@ describe("manageAccount", () => {
     ["P0004", "changed"],
   ])("reads the database's refusal %s", async (code, reason) => {
     const { client } = asAdmin({ error: { code, message: "no" } });
-    expect(await manageAccount(client, null, { op: "unlock", accountId }, adminId)).toEqual({ ok: false, reason });
+    expect(await manageAccount(client, null, { op: "confirm", accountId }, adminId)).toEqual({ ok: false, reason });
+  });
+});
+
+/** An admin's client over one account with one work on show, and its files in the public bucket. */
+async function withWork({ status = "locked", may = true, download = true, unlockError = null as null | { code: string; message: string } } = {}) {
+  const picture = await sharp({ create: { width: 80, height: 60, channels: 3, background: "#cc3366" } }).png().toBuffer();
+  const files = new Set(status === "locked" ? [] : ["abc123/v2/display.webp", "abc123/v2/voice.webm"]);
+  const calls: string[] = [];
+  const work = {
+    code: "abc123",
+    original_path: "u/1/original.png",
+    image_version: 2,
+    display_path: "abc123/v2/display.webp",
+    process_steps: 1,
+    audio_path: "u/1/voice.webm",
+  };
+  const client = {
+    rpc: async (name: string, args: Record<string, unknown>) => {
+      if (name === "can_manage_account") return { data: may, error: null };
+      calls.push(`${args.new_status} (${files.size} files)`);
+      return { data: null, error: unlockError };
+    },
+    from: (table: string) => ({
+      select: () => ({
+        eq: () =>
+          table === "profiles"
+            ? { maybeSingle: async () => ({ data: { status }, error: null }) }
+            : { eq: () => ({ overrideTypes: async () => ({ data: [work], error: null }) }) },
+      }),
+    }),
+    storage: {
+      from: () => ({
+        download: async () =>
+          download ? { data: new Blob([new Uint8Array(picture)]), error: null } : { data: null, error: { message: "gone" } },
+        upload: async (path: string) => {
+          files.add(path);
+          return { data: { path }, error: null };
+        },
+        list: async (folder: string) =>
+          folder === "abc123"
+            ? { data: files.size ? [{ name: "v2", id: null }] : [], error: null }
+            : { data: [...files].map((f) => ({ name: f.split("/").pop(), id: f })), error: null },
+        remove: async (paths: string[]) => {
+          for (const p of paths) files.delete(p);
+          return { data: [], error: null };
+        },
+      }),
+    },
+  } as unknown as Parameters<typeof manageAccount>[0];
+  return { client, files, calls };
+}
+
+describe("locking and unlocking an account with works on show", () => {
+  const unlock = { op: "unlock" as const, accountId };
+
+  it("locks first, then deletes the public pictures", async () => {
+    const { client, files, calls } = await withWork({ status: "active" });
+    expect(await manageAccount(client, null, { op: "lock", accountId, note: "Lý do" }, adminId)).toEqual({ ok: true });
+    expect(calls).toEqual(["locked (2 files)"]);
+    expect([...files]).toEqual([]);
+  });
+
+  it("makes the same pictures again before unlocking", async () => {
+    const { client, files, calls } = await withWork();
+    expect(await manageAccount(client, null, unlock, adminId)).toEqual({ ok: true });
+    expect(calls).toEqual(["active (5 files)"]);
+    expect([...files].sort()).toEqual(
+      ["display.webp", "process-1.webp", "share.jpg", "texture.webp", "voice.webm"].map((f) => `abc123/v2/${f}`),
+    );
+  });
+
+  it("stays locked without public pictures when one cannot be made, or the unlock is not recorded", async () => {
+    const broken = await withWork({ download: false });
+    expect(await manageAccount(broken.client, null, unlock, adminId)).toMatchObject({ ok: false, reason: "failed" });
+    expect(broken.calls).toEqual([]);
+    expect([...broken.files]).toEqual([]);
+    const refused = await withWork({ unlockError: { code: "42501", message: "no" } });
+    expect(await manageAccount(refused.client, null, unlock, adminId)).toEqual({ ok: false, reason: "not_allowed" });
+    expect([...refused.files]).toEqual([]);
+  });
+
+  it("makes nothing for an account the admin may not change, or one already unlocked", async () => {
+    const other = await withWork({ may: false });
+    expect(await manageAccount(other.client, null, unlock, adminId)).toEqual({ ok: false, reason: "not_allowed" });
+    const active = await withWork({ status: "active" });
+    expect(await manageAccount(active.client, null, unlock, adminId)).toEqual({ ok: false, reason: "stale" });
+    expect([other.calls, active.calls, [...other.files]]).toEqual([[], [], []]);
   });
 });
 

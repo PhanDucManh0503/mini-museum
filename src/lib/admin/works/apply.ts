@@ -1,14 +1,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { PUBLIC_BUCKET } from "@/lib/artworks/published";
-import { listFiles } from "@/lib/supabase/storage";
 import { publishPictures } from "@/lib/admin/pictures/publish";
+import { deletePublicPictures, dropUnrecorded, withholdIfLocked } from "@/lib/admin/pictures/remove";
 import { processPaths } from "@/lib/artworks/process";
 import type { WorkOp } from "./form";
 
 /**
  * Carries out an admin's change to a posted work (P3.4), as that admin (docs/IMAGE-STORAGE.md, "Vòng đời"):
  * - hide or remove: the database takes the work off the exhibition first, then its public pictures are deleted, so
- *   their old links stop working. A picture that fails to go is logged: nothing links to it any more.
+ *   their old links stop working. A picture that fails to go is logged: nothing links to it any more. What a removed
+ *   work has in the private bucket only the server may delete: ./actions.ts, with the secret key.
  * - show again: new public pictures from the original (the next version), then the database records them; if making
  *   them fails, the work stays hidden and the admin can press again.
  * - edit: the details only, never the code, owner or pictures.
@@ -32,7 +32,8 @@ export async function manageWork(supabase: Admin, op: WorkOp): Promise<WorkResul
         note: op.note ?? null,
       });
       if (error || typeof code !== "string") return refusal("set status", error);
-      await deletePictures(supabase, code);
+      const { error: leftError } = await deletePublicPictures(supabase, code);
+      if (leftError) console.error("[works] public pictures left behind", leftError.message);
       return { ok: true, code };
     }
     case "show": {
@@ -57,13 +58,20 @@ export async function manageWork(supabase: Admin, op: WorkOp): Promise<WorkResul
         process,
         voice: work.audio_path,
       });
-      if (!published.ok) return failed(published.step, published.error);
+      if (!published.ok) {
+        await dropUnrecorded(supabase, work.code, work.image_version + 1);
+        return failed(published.step, published.error);
+      }
       const { data: code, error: showError } = await supabase.rpc("admin_set_artwork_status", {
         artwork_id: op.artworkId,
         new_status: "approved",
         ...published.pictures,
       });
-      if (showError || typeof code !== "string") return refusal("show", showError);
+      if (showError || typeof code !== "string") {
+        await dropUnrecorded(supabase, work.code, published.pictures.version);
+        return refusal("show", showError);
+      }
+      await withholdIfLocked(supabase, code);
       return { ok: true, code };
     }
     case "edit": {
@@ -79,18 +87,6 @@ export async function manageWork(supabase: Admin, op: WorkOp): Promise<WorkResul
       return { ok: true, code };
     }
   }
-}
-
-/** Every version of a work's public pictures. */
-async function deletePictures(supabase: Pick<SupabaseClient, "storage">, code: string) {
-  const listed = await listFiles(supabase, PUBLIC_BUCKET, code);
-  const error = "error" in listed ? listed.error : (await removeAll(supabase, listed.files)).error;
-  if (error) console.error("[works] public pictures left behind", error.message);
-}
-
-async function removeAll(supabase: Pick<SupabaseClient, "storage">, files: string[]) {
-  if (files.length === 0) return { error: null };
-  return supabase.storage.from(PUBLIC_BUCKET).remove(files);
 }
 
 function refusal(step: string, error: { code?: string; message: string } | null): WorkResult {

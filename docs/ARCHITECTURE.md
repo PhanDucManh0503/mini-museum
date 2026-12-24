@@ -73,6 +73,7 @@ Admin duyệt, ẩn, sửa tranh bằng phiên của mình; cơ sở dữ liệu
   `updateTag(ARTWORKS_CACHE_TAG)` để trang công khai đọc lại. Trang admin, học sinh đọc theo phiên, không cache.
 - Mã tranh sai phải trả 404 thật: `src/proxy.ts` kiểm tra trước khi trang chạy (CLAUDE.md). Link của tranh đã ẩn
   hay gỡ cũng do proxy quyết, theo cơ sở dữ liệu ở mỗi request: chuyển sang trang thông báo `/khong-trung-bay`.
+  Có cơ sở dữ liệu thì proxy cũng đóng file ảnh mẫu `/artworks/*.webp|jpg`.
 
 ## Thống kê (P3.9)
 

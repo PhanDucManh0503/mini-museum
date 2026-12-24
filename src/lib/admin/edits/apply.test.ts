@@ -60,6 +60,12 @@ async function fakeAdmin({
           uploads.push(`${bucket}/${path}`);
           return { data: uploadError ? null : { path }, error: uploadError };
         },
+        list: async (folder: string) => ({
+          data: uploads
+            .filter((p) => p.startsWith(`${bucket}/${folder}/`))
+            .map((p) => ({ name: p.split("/").pop(), id: p })),
+          error: null,
+        }),
         remove: async (paths: string[]) => {
           removed.push(...paths.map((p) => `${bucket}/${p}`));
           return { data: [], error: null };
@@ -150,19 +156,22 @@ describe("decideEdit", () => {
   });
 
   it("changes nothing when a public picture cannot be saved", async () => {
-    const { client, rpc, removed } = await fakeAdmin({ uploadError: { message: "quota" } });
+    const { client, rpc, removed, uploads } = await fakeAdmin({ uploadError: { message: "quota" } });
     const result = await decideEdit(client, { artworkId, submittedAt, decision: "accept" });
     expect(result).toMatchObject({ ok: false, reason: "failed", step: "upload public picture" });
     expect(rpc).not.toHaveBeenCalled();
-    expect(removed).toEqual([]);
+    // Whatever arrived of the new version goes; the version on show stays.
+    expect(removed).toEqual(uploads);
+    expect(uploads).toEqual(["artworks/abc123/v2/display.webp"]);
   });
 
   it.each([
     ["P0002", "not_waiting"],
     ["42501", "not_admin"],
-  ])("reads the database's refusal %s, keeping the old version's pictures", async (code, reason) => {
-    const { client, removed } = await fakeAdmin({ rpcError: { code, message: "no" } });
+  ])("reads the database's refusal %s, keeping only the old version's pictures", async (code, reason) => {
+    const { client, removed, uploads } = await fakeAdmin({ rpcError: { code, message: "no" } });
     expect(await decideEdit(client, { artworkId, submittedAt, decision: "accept" })).toEqual({ ok: false, reason });
-    expect(removed).toEqual([]);
+    expect(uploads).toHaveLength(3);
+    expect(removed).toEqual(uploads);
   });
 });

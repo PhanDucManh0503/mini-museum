@@ -4,9 +4,9 @@ import { refresh } from "next/cache";
 import { getCurrentProfile } from "@/lib/auth/session";
 import { adminSupabase } from "@/lib/supabase/admin";
 import { serverSupabase } from "@/lib/supabase/server";
-import { listFiles } from "@/lib/supabase/storage";
-import { ORIGINALS_BUCKET, failed } from "./posting";
+import { failed } from "./posting";
 import { SELF_DELETABLE } from "./removal";
+import { deleteRemovedFiles, type RemovedWork } from "./removed-files";
 import { ArtworkCodeSchema } from "./schema";
 
 /**
@@ -17,6 +17,8 @@ import { ArtworkCodeSchema } from "./schema";
 export type RemovalResult = { error: string } | { ok: true };
 
 const NOTHING_TO_DO = "Bức tranh này vừa đổi trạng thái. Em tải lại trang để xem nhé.";
+
+const FILES_LEFT = "Tranh đã gỡ, nhưng ảnh chưa xoá hết. Mini Museum sẽ tự xoá nốt trong đêm nay, em không cần làm gì thêm.";
 
 /** Asks a teacher to take down a work on show, or withdraws the request. Through the student's own session. */
 export async function requestRemoval(code: string, cancel = false): Promise<RemovalResult> {
@@ -31,9 +33,10 @@ export async function requestRemoval(code: string, cancel = false): Promise<Remo
 }
 
 /**
- * Deletes a work that was never shown: the row (its AI check goes with it), then its files, then a line in audit_log.
- * The row first, and only if it still has a status the student may delete, so a teacher approving it at the same
- * moment wins.
+ * Deletes a work that was never shown: marked removed, then its files, then the row (its AI check goes with it) and a
+ * line in audit_log. Marked first, and only if it still has a status the student may delete, so a teacher approving it
+ * at the same moment wins. When a file cannot be deleted the row stays, marked: the student is told, and the daily
+ * cron deletes the rest (./removed-files.ts).
  */
 export async function deleteOwnWork(code: string): Promise<RemovalResult> {
   if (!ArtworkCodeSchema.safeParse(code).success) return { error: NOTHING_TO_DO };
@@ -44,27 +47,29 @@ export async function deleteOwnWork(code: string): Promise<RemovalResult> {
 
   const { data, error } = await admin
     .from("artworks")
-    .delete()
+    .update({ status: "removed", files_due_at: new Date().toISOString() })
     .eq("code", code)
     .eq("owner_id", profile.id)
     .in("status", [...SELF_DELETABLE])
     .not("original_path", "is", null)
-    .select("id");
-  if (error) return failed("removal: delete row", error);
+    .select("id, code, owner_id, original_path")
+    .overrideTypes<RemovedWork[], { merge: false }>();
+  if (error) return failed("removal: mark removed", error);
   if (data.length === 0) return { error: NOTHING_TO_DO };
 
-  const listed = await listFiles(admin, ORIGINALS_BUCKET, `${profile.id}/${data[0].id}`);
-  if ("error" in listed) failed("removal: list files", listed.error);
-  else if (listed.files.length > 0) {
-    const { error: removeError } = await admin.storage.from(ORIGINALS_BUCKET).remove(listed.files);
-    if (removeError) failed("removal: remove files", removeError);
+  const problem = await deleteRemovedFiles(admin, data[0]);
+  if (problem) failed("removal: delete files", { message: problem });
+  else {
+    const { error: rowError } = await admin.from("artworks").delete().eq("id", data[0].id).eq("status", "removed");
+    // Left for the daily cron too: the files are gone already.
+    if (rowError) failed("removal: delete row", rowError);
   }
-  // The row is gone, so the line names the work by its code.
+  // The row goes, so the line names the work by its code.
   const { error: logError } = await admin
     .from("audit_log")
     .insert({ actor_id: profile.id, action: "delete_own_work", note: code });
   if (logError) failed("removal: audit_log", logError);
 
   refresh();
-  return { ok: true };
+  return problem ? { error: FILES_LEFT } : { ok: true };
 }

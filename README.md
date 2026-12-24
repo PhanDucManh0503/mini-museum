@@ -63,7 +63,7 @@ Xin khóa qua tin nhắn riêng, đừng dán vào repo hay nhóm chat. Khóa AI
 | `npm run embed:missing` | Tạo embedding cho tranh đang trưng bày chưa có hoặc đã cũ, cho mục "Tranh tương tự" (P4.8). Cần `SUPABASE_SECRET_KEY`, `GEMINI_API_KEY`; trang web tự làm việc này sau mỗi thay đổi và mỗi ngày. Bỏ qua tranh của học sinh chưa đồng ý quy định hiện tại; dừng khi Gemini từ chối tài khoản |
 | `npm run ai:eval` | AI đoán khu và chất liệu của tranh đã duyệt, in tỉ lệ đúng và chi phí (P4.4). Khóa trong `.env.local`; `-- claude` để dùng Claude |
 | `npm run backup:storage` | Tải mọi file trong 3 kho Storage về `storage-backup/` (hoặc `-- <thư mục>`), kèm `manifest.json`. Cần `SUPABASE_SECRET_KEY`; chỉ đọc kho. Thư mục có ảnh và giọng học sinh chưa duyệt: không commit, xoá khi xong ([chi tiết](docs/DATABASE.md#sao-lưu-db7)) |
-| `npm run restore:storage -- <thư mục>` | Chép bản sao lưu ở trên vào kho của project trong `.env.local`, bỏ qua file đã có. Không có `--yes` thì chỉ in sẽ chép gì |
+| `npm run restore:storage -- <thư mục>` | Chép bản sao lưu ở trên vào kho của project trong `.env.local`, bỏ qua file đã có và file của tranh đã gỡ, tài khoản đã xoá. Không có `--yes` thì chỉ in sẽ chép gì |
 
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) chạy khi push lên `main` hay mở PR: lint, typecheck, unit
 test, `test:check`, build, rồi Playwright trên bản build. Nên chạy lint, typecheck, `npm test` trên máy trước khi push.
@@ -90,7 +90,7 @@ src/app/                  Trang (App Router)
                           được, chú thích khi rê chuột)
   api/artworks/[code]/qr  Ảnh mã QR của một bức tranh
   api/keep-alive          Gọi hằng ngày (vercel.json) để Supabase không tự tạm dừng
-  api/clean-drafts        Gọi hằng ngày: xoá tranh bỏ dở (chưa tải xong ảnh sau 24 giờ)
+  api/clean-drafts        Gọi hằng ngày: xoá tranh bỏ dở (chưa tải xong ảnh sau 24 giờ), file sót của tranh đã gỡ
   api/admin/ai-check      AI xem một tranh trong hàng chờ duyệt (chỉ admin)
   api/admin/stats-xlsx    Thống kê dạng file Excel (chỉ admin)
   api/views               Đếm lượt mở trang một bức tranh (chỉ bản Production)

@@ -341,6 +341,18 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     `apple-icon.png`), ảnh xem trước khi chia sẻ (`npm run images -- --force`, ảnh của tranh học sinh đăng:
     `src/lib/admin/pictures/images.ts`), sảnh và khung tranh phòng 3D, bản đồ nhỏ, chữ trên canvas. Màu đánh giá ở
     trang quản trị và màu riêng từng phòng 3D giữ nguyên.
+- [x] **P1.17** · _nhantrnh_ · **Gỡ là gỡ thật** (đợt review 24/12/2026, nhóm 1 phần B).
+  - "Gỡ hẳn" xoá ngay mọi file của tranh: ảnh gốc, ảnh quá trình vẽ, bản thu âm, thuyết minh; tranh cũng rời tour, mất
+    dữ liệu "Tranh tương tự" và bản sửa đang chờ. Học sinh tự xoá tranh cũng vậy; file chưa xoá được thì báo thật.
+  - `artworks.files_due_at`: lịch `/api/clean-drafts` xoá thêm một lần sau 3 giờ, cho file lần đầu xoá hỏng hay tải
+    lên muộn. Tranh gỡ trước việc này không có dấu đó nên ảnh gốc còn nguyên: xoá hay giữ là việc của người quản lý.
+  - Khoá tài khoản xoá ảnh công khai của tranh đang trưng bày; mở khoá tạo lại đúng các ảnh đó trước rồi mới mở.
+    Tài khoản đã khoá từ trước: mở khoá rồi khoá lại thì ảnh mới bị xoá.
+  - Duyệt, hiện lại hay nhận bản sửa mà không ghi được thì xoá ảnh công khai vừa tạo.
+  - Xoá ảnh công khai thì xoá luôn bản thu nhỏ trong cache của Vercel (`@vercel/functions`), không chờ hết 31 ngày.
+  - Có cơ sở dữ liệu thì file ảnh mẫu `/artworks/<mã>.*` trả 404 (`src/proxy.ts`); chúng vẫn nằm trong repo công khai.
+  - `restore:storage` không chép lại file của tranh đã gỡ, tài khoản đã xoá, ảnh công khai của tranh không trưng bày.
+  - Test: `rls.sql`, unit test, e2e `reviewing` (khoá, mở khoá, gỡ hẳn rồi đếm file trong kho).
 - [x] **P1.16** · _nhantrnh_ · **Giáo viên duyệt đúng cái đã xem** (đợt review 24/12/2026, nhóm 1 phần A).
   - Link tải ảnh, ảnh quá trình vẽ và bản thu âm khi đăng tranh không còn ghi đè được (`startSubmission` bỏ
     `upsert`): file đã qua kiểm tra thì học sinh không tráo được trong 2 giờ link còn hạn. Gửi lại thì xin link mới.
@@ -350,8 +362,7 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Khoá rồi mở khoá tài khoản đang chờ không còn thành xác nhận: `profiles.locked_from` giữ trạng thái trước khi
     khoá, "Xác nhận" và "Mở khoá" gửi kèm trạng thái trang đã hiện.
   - Test: `rls.sql` (ba hàm trên), unit test của `review` và `accounts`, e2e `posting` thử ghi lại bằng link cũ.
-  - Còn (phần B): gỡ tranh thì xoá cả file trong kho riêng, khoá tài khoản thì gỡ ảnh công khai, dọn file khi duyệt
-    hỏng, thuyết minh của tranh đã gỡ, cache ảnh.
+  - Phần B: P1.17.
 - [x] **P1.15** · _nhantrnh_ · **Trang báo lỗi và header bảo mật.**
   - Đã làm (22/12/2026): trang hỏng thì báo lỗi song ngữ, có "Thử lại", trong khung của khu đang xem
     (`(site)/error.tsx`, `admin/error.tsx`; cả khung cũng hỏng thì `global-error.tsx`). Cơ sở dữ liệu không trả lời thì
