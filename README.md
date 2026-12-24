@@ -135,4 +135,5 @@ Mỗi tranh có **mã 6 ký tự** (vd. `n6c2go`) trong link và mã QR đã in.
 - [docs/IMAGE-STORAGE.md](docs/IMAGE-STORAGE.md): ảnh tranh lưu ở đâu, nhập từ Google Drive thế nào.
 - [docs/DEPLOY-VERCEL.md](docs/DEPLOY-VERCEL.md): deploy lên Vercel, đặt biến môi trường.
 - [docs/TESTING.md](docs/TESTING.md): viết test gì, để ở đâu, quy tắc CI tự kiểm tra.
+- [docs/PILOT.md](docs/PILOT.md): kịch bản buổi thử với một lớp và câu hỏi phiếu góp ý (P5).
 - [CLAUDE.md](CLAUDE.md): quy ước viết code.
