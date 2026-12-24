@@ -140,4 +140,13 @@ test("a student posts a straightened drawing with a process photo and a recordin
   expect((await request.get(`/artworks/${code}`)).status()).toBe(404);
   const gallery = await request.get("/gallery");
   expect(await gallery.text()).not.toContain(title);
+
+  // Never shown, so the student deletes it without asking anyone (P2.7): the work and every file of it are gone.
+  await page.goto("/account/artworks");
+  await item.getByRole("button", { name: "Xoá tranh" }).click();
+  await expect(item.getByText("Xoá hẳn bức tranh này?")).toBeVisible();
+  await item.getByRole("button", { name: "Xoá tranh" }).click();
+  await expect(item).toHaveCount(0, { timeout: 30_000 });
+  expect((await admin.from("artworks").select("code").eq("code", code)).data).toEqual([]);
+  expect((await admin.storage.from("originals").list(folder)).data).toEqual([]);
 });

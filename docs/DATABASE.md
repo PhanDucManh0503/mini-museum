@@ -16,6 +16,10 @@ transaction: lỗi ở đâu thì database giữ nguyên như trước. Project 
 vì kết nối thẳng của gói miễn phí chỉ có IPv6 mà máy của GitHub không vào được. Chạy tay: Actions → Database schema →
 Run workflow.
 
+Vercel deploy không chờ CI, nên khi CI của commit mới nhất trên `main` đỏ, hay bước chạy `schema.sql` lỗi, trang có thể
+chạy code mới trên cơ sở dữ liệu cũ: workflow mở issue "schema.sql chưa lên cơ sở dữ liệu thật" (hoặc thêm vào issue
+đang mở).
+
 Vì cả file chạy lại mỗi lần, mọi thay đổi phải chạy lại được (`if not exists`, `create or replace`, `drop … if
 exists`). Vercel deploy code cùng lúc, nên đổi tên hay xoá cột thì làm hai bước: thêm cái mới và deploy, rồi mới bỏ cái
 cũ. `npm run test:db` (CI chạy trước) bắt lỗi quyền trước khi lên project thật.
@@ -60,8 +64,9 @@ sinh nên cũng phải mã hoá.
 
 - Cần thêm 2 secret của repo: `SUPABASE_URL` (vd. `https://<mã>.supabase.co`) và `SUPABASE_SECRET_KEY`. Khoá này ghi
   được, nhưng job chỉ liệt kê và tải xuống. Thiếu secret thì job bỏ qua.
-- Job báo lỗi khi thiếu kho `artworks` hay `originals`, một trong hai rỗng, hoặc có file tải không được: bản sao lưu
-  thiếu thì phải thấy ngay.
+- Job báo lỗi khi thiếu kho `artworks` hay `originals`, một trong hai rỗng, hoặc có file tải không được (đã thử hai
+  lần): bản sao lưu thiếu thì phải thấy ngay. File vừa bị xoá trong lúc sao lưu thì bỏ qua; `manifest.json` chỉ ghi
+  file có trong bản sao lưu.
 - Chạy trên máy: `npm run backup:storage` (ghi vào `storage-backup/`, đã có trong `.gitignore`).
 
 Khôi phục, **sau khi** đã khôi phục dữ liệu ở trên (đường dẫn file có id của tranh và tài khoản): tải artifact, giải
@@ -186,7 +191,8 @@ Action quên kiểm tra thì học sinh vẫn bị chặn.
 - Gỡ (P1.17) còn xoá thuyết minh, bản sửa đang chờ, embedding, điểm dừng trong tour, và đặt `files_due_at` để
   `/api/clean-drafts` xoá file thêm lần nữa ([IMAGE-STORAGE.md](IMAGE-STORAGE.md#vòng-đời-của-một-bức-tranh)).
 - Tranh bỏ dở (DB.9): `/api/clean-drafts` dùng khoá bí mật xoá tranh chưa có ảnh gốc sau 24 giờ
-  (`src/lib/artworks/drafts.ts`).
+  (`src/lib/artworks/drafts.ts`), và file của bản sửa tranh gửi dở
+  ([IMAGE-STORAGE.md](IMAGE-STORAGE.md#vòng-đời-của-một-bức-tranh)).
 
 ## Báo cáo (P2.8, P3.8)
 

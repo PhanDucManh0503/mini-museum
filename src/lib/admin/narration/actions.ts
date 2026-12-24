@@ -62,12 +62,7 @@ export async function makeAiVoiceAction(
   if (spoken === "over-limit") return { error: "Hôm nay đã tạo nhiều giọng đọc rồi, mai thử tiếp nhé." };
   if (!spoken) return { error: "Chưa tạo được giọng đọc (AI chưa bật hoặc đang bận), thử lại sau ít phút." };
   if (!spoken.ok) {
-    return {
-      error:
-        spoken.error === "refused"
-          ? "AI không đọc lời này. Xem lại lời thuyết minh."
-          : "AI trả về file không dùng được, thử lại.",
-    };
+    return { error: "AI chưa đọc được lời này, thử lại nhé. Vẫn không được thì xem lại lời thuyết minh." };
   }
   const problem = audioFileProblem({ type: spoken.type, size: spoken.audio.length });
   if (problem) return { error: "Lời dài quá nên file giọng đọc vượt 10 MB: chia ngắn lời thuyết minh." };

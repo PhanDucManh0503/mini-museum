@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { makePublicImages, publicImagePaths, SHARE_HEIGHT, SHARE_WIDTH } from "./images";
+import { makeProcessImage, makePublicImages, publicImagePaths, SHARE_HEIGHT, SHARE_WIDTH } from "./images";
 
 function photo(width: number, height: number, orientation?: number) {
   const image = sharp({ create: { width, height, channels: 3, background: "#3366cc" } });
@@ -29,6 +29,29 @@ describe("makePublicImages", () => {
     // Stored 1200×800 with EXIF orientation 6: shown 800 wide, 1200 tall.
     const images = await makePublicImages(await photo(1200, 800, 6));
     expect([images.width, images.height]).toEqual([800, 1200]);
+  });
+});
+
+describe("what a phone adds to a photo", () => {
+  /** A photo with where it was taken and on what phone, as phones save them. */
+  const located = () =>
+    sharp({ create: { width: 1200, height: 800, channels: 3, background: "#3366cc" } })
+      .jpeg()
+      .withExif({
+        IFD0: { Make: "Phone", ImageDescription: "secret" },
+        IFD3: { GPSLatitudeRef: "N", GPSLatitude: "10/1 46/1 0/1" },
+      })
+      .toBuffer();
+
+  it("never reaches the public pictures or process photos", async () => {
+    const original = await located();
+    expect((await sharp(original).metadata()).exif).toBeDefined();
+    const { display, texture, share } = await makePublicImages(original);
+    for (const [name, picture] of Object.entries({ display, texture, share, process: await makeProcessImage(original) })) {
+      const { exif, xmp, iptc } = await sharp(picture).metadata();
+      expect({ name, exif, xmp, iptc }).toEqual({ name });
+      expect(picture.includes("secret"), name).toBe(false);
+    }
   });
 });
 

@@ -36,7 +36,9 @@ import { readAll } from "../src/lib/supabase/read-all.ts";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SAMPLE = path.join(ROOT, "src/lib/artworks/sample.json");
 const PUBLIC = path.join(ROOT, "public");
-const dryRun = process.argv.includes("--dry-run");
+const args = process.argv.slice(2);
+// `npm run import:supabase --dry-run`, without the `--` before it: npm keeps the option for itself.
+const dryRun = args.includes("--dry-run") || process.env.npm_config_dry_run === "true";
 
 const CONTENT_TYPES = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".png": "image/png" };
 /** A version's files never change: browsers and CDNs may keep them a year, as for approved works. */
@@ -48,6 +50,10 @@ function fail(message) {
   console.error(`import:supabase: ${message}`);
   process.exit(1);
 }
+
+// Without arguments it writes, so one it does not know (a mistyped --dry-run) must not be passed over.
+const unknown = args.find((arg) => arg !== "--dry-run");
+if (unknown) fail(`unknown argument "${unknown}": the only one is --dry-run.`);
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const secret = process.env.SUPABASE_SECRET_KEY;

@@ -103,6 +103,7 @@ export async function helpWithIntroduction(fields: Record<string, string>): Prom
     description,
   });
   if (answer === "over-limit") return { error: "Hôm nay em đã nhờ AI nhiều lần rồi, mai em thử lại nhé." };
+  if (answer === "busy") return { error: "Hôm nay nhiều bạn nhờ AI quá nên AI hết lượt rồi, mai em thử lại nhé." };
   if (!answer) return { error: "AI đang bận, em thử lại sau ít phút nhé." };
   if (!answer.ok) return { error: "AI chưa giúp được với đoạn này. Em tự viết nhé." };
   if (answer.kind === "ideas") return { ideas: answer.ideas };

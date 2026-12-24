@@ -69,22 +69,30 @@ export function plainText(s: string): string {
     .normalize("NFC");
 }
 
-const optionalText = (max: number) =>
-  z
-    .string()
-    .nullable()
-    .transform((s) => (s ? plainText(s).trim() : "") || undefined)
-    .pipe(z.string().max(max).optional());
+/** `s` in at most `max` characters, cut at the end with "…". */
+function shorten(s: string, max: number): string {
+  if (s.length <= max) return s;
+  // Never half of a character outside the basic plane, such as an emoji: the database refuses it.
+  return `${s.slice(0, max - 1).replace(/[\uD800-\uDBFF]$/, "").trimEnd()}…`;
+}
 
-/** Same limits as `ArtworkSchema`, so a suggestion can go straight into the upload form. */
+const optionalText = z
+  .string()
+  .nullable()
+  .transform((s) => (s ? plainText(s).trim() : "") || undefined);
+
+/**
+ * Same limits as `ArtworkSchema`, so a suggestion can go straight into the upload form. A text that is too long is cut
+ * (a game's name dropped) rather than refused: refusing would throw away `needsReview` with it.
+ */
 function checkAnswerSchema(shape: ReturnType<typeof modelAnswerSchema>) {
   return z.object({
     theme: shape.shape.theme,
     medium: shape.shape.medium.transform((m) => (m === NO_MEDIUM ? undefined : m)),
-    title: z.string().transform((s) => plainText(s).trim()).pipe(z.string().min(1).max(120)),
-    fandom: optionalText(80),
+    title: z.string().transform((s) => plainText(s).trim()).pipe(z.string().min(1)).transform((s) => shorten(s, 120)),
+    fandom: optionalText.transform((s) => (s && s.length <= 80 ? s : undefined)),
     needsReview: z.boolean(),
-    reason: optionalText(300),
+    reason: optionalText.transform((s) => s && shorten(s, 300)),
   });
 }
 type CheckAnswer = z.output<ReturnType<typeof checkAnswerSchema>>;
@@ -123,10 +131,11 @@ export type CheckInput = {
   description?: string;
 };
 
-/** The student's own words, fenced off as data (see the end of the prompt). */
+/** The student's own words, fenced off as data (see the end of the prompt): they cannot write the fence themselves. */
 export function studentText(input: CheckInput): string {
   const lines = [input.title && `Title: ${input.title}`, input.description && `Description: ${input.description}`];
-  return `<student_text>\n${lines.filter(Boolean).join("\n") || "(none)"}\n</student_text>`;
+  const words = lines.filter(Boolean).join("\n").replace(/<(?=[\s/]*student_text)/gi, "‹");
+  return `<student_text>\n${words || "(none)"}\n</student_text>`;
 }
 
 /** The suggestion and the flag from a checked answer; the reason is kept only for a work that needs review. */

@@ -106,9 +106,11 @@ for (const [i, a] of artworks.entries()) {
 }
 
 const pct = (n: number, of: number) => `${n}/${of} (${of ? Math.round((100 * n) / of) : 0}%)`;
+// A drawing without an answer says nothing about how good the answers are: it has its own line.
+const answered = artworks.length - failed;
 console.log(`
-Section right:        ${pct(themeRight, artworks.length)}
+Section right:        ${pct(themeRight, answered)} of drawings answered
 Medium right:         ${pct(mediumRight, mediumKnown)} of drawings with a known medium
-Flagged by mistake:   ${pct(flagged, artworks.length)}
-No answer:            ${failed}
+Flagged by mistake:   ${pct(flagged, answered)} of drawings answered
+No answer:            ${pct(failed, artworks.length)}
 Cost:                 ${cost.toFixed(4)} USD${provider === "gemini" ? " at paid rates (0 on the free tier)" : ""}`);

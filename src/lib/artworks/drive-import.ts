@@ -68,6 +68,8 @@ const MEDIUM_BY_FOLDER: Record<string, string> = {
   "mau nuoc": "mau-nuoc",
 };
 const FANDOM_BY_FOLDER: Record<string, string> = { "honkai star rail": "Honkai: Star Rail" };
+/** As `artworks.fandom` in supabase/schema.sql. */
+const FANDOM_MAX = 80;
 const titleCase = (s: string) => s.replace(/(^|\s)(\p{L})/gu, (_, sp: string, c: string) => sp + c.toUpperCase());
 
 export type Kind = { theme: string; medium?: string; fandom?: string };
@@ -85,21 +87,24 @@ export function classify(folderPath: string): Kind | null {
   if (top === "2d" && group === "anime") return kind("anime", MEDIUM_BY_FOLDER[sub]);
   if (top === "2d" && group === "manga") return kind("manga", MEDIUM_BY_FOLDER[sub]);
   if (top === "2d" && group === "game") {
-    return kind("game", undefined, FANDOM_BY_FOLDER[sub] ?? (original[2] ? titleCase(original[2]) : undefined));
+    const game = FANDOM_BY_FOLDER[sub] ?? (original[2] ? titleCase(original[2]) : undefined);
+    // Longer than the column takes: left out, for an admin to fill in.
+    return kind("game", undefined, game && game.length <= FANDOM_MAX ? game : undefined);
   }
   return null;
 }
 
-/** A first title from the file name; admins edit it at /admin/artworks. Phone exports get a placeholder. */
-export function titleFromFile(name: string): string {
-  const base = name.replace(IMAGE_EXT, "").trim();
-  if (/^\d{10,}_/.test(base)) return "Chưa đặt tên";
-  if (base === base.toUpperCase()) return base.charAt(0) + base.slice(1).toLowerCase();
-  return /[^\x00-\x7F]/.test(base) ? base.charAt(0).toUpperCase() + base.slice(1) : titleCase(base);
-}
+/**
+ * The title of every imported work, until an admin gives it one at /admin/artworks. Never the file name: the work is
+ * public at once, and people name files after the student who drew them.
+ */
+export const IMPORTED_TITLE = "Chưa đặt tên";
 
-/** 6-character code from the Drive file id, the same on every machine; salted until it is not in `taken`. */
-export function codeFor(driveId: string, taken: ReadonlySet<string>): string {
+/**
+ * 6-character code from the Drive file id, the same on every machine; salted until it is not in `taken`, or until it
+ * is one of `own`.
+ */
+export function codeFor(driveId: string, taken: ReadonlySet<string>, own?: { has(code: string): boolean }): string {
   for (let salt = 0; ; salt++) {
     const hash = createHash("sha256")
       .update(salt ? `${driveId}:${salt}` : driveId)
@@ -108,7 +113,7 @@ export function codeFor(driveId: string, taken: ReadonlySet<string>): string {
       .toString(36)
       .padStart(6, "0")
       .slice(-6);
-    if (!taken.has(code)) return code;
+    if (!taken.has(code) || own?.has(code)) return code;
   }
 }
 
@@ -120,26 +125,37 @@ export const driveIdOfNote = (note: string | null) =>
 
 export type NewWork = Kind & { code: string; title: string; createdAt: string; file: DriveFile };
 export type Skipped = { file: DriveFile; reason: string };
+/** A work in the database whose `import` line was never written: the run that added it stopped in between. */
+export type Unlogged = { id: string; code: string; file: DriveFile };
 
 /**
  * The files of the folder to import, in folder order. Skipped without a word: files imported before (`done`, by Drive
  * id) and files listed as ignored. Skipped with a reason: files outside the folder layout, or whose section or medium
- * the project does not have. Codes avoid every code in `taken`, and each other.
+ * the project does not have. Codes avoid every code in `taken`, and each other. `unlogged`: imported works without an
+ * `import` line, code → row id; a file whose code is one of them is that work, and only needs its line.
  */
 export function planImport(input: {
   files: DriveFile[];
   done: ReadonlySet<string>;
   ignored: ReadonlySet<string>;
   taken: ReadonlySet<string>;
+  unlogged: ReadonlyMap<string, string>;
   themes: ReadonlySet<string>;
   mediums: ReadonlySet<string>;
   now: Date;
-}): { add: NewWork[]; skipped: Skipped[] } {
+}): { add: NewWork[]; unlogged: Unlogged[]; skipped: Skipped[] } {
   const taken = new Set(input.taken);
   const add: NewWork[] = [];
+  const unlogged: Unlogged[] = [];
   const skipped: Skipped[] = [];
   for (const [i, file] of input.files.entries()) {
     if (input.done.has(file.id) || input.ignored.has(file.id)) continue;
+    const code = codeFor(file.id, taken, input.unlogged);
+    const id = input.unlogged.get(code);
+    if (id !== undefined) {
+      unlogged.push({ id, code, file });
+      continue;
+    }
     const kind = classify(file.path);
     if (!kind) {
       skipped.push({ file, reason: "thư mục không khớp cách chia 2D/… hoặc Chân dung/…" });
@@ -148,14 +164,44 @@ export function planImport(input: {
     } else if (kind.medium && !input.mediums.has(kind.medium)) {
       skipped.push({ file, reason: `project không có chất liệu "${kind.medium}"` });
     } else {
-      const code = codeFor(file.id, taken);
       taken.add(code);
       // One second apart in folder order, so "newest first" keeps the folder's order.
       const createdAt = new Date(input.now.getTime() - i * 1000).toISOString();
-      add.push({ ...kind, code, title: titleFromFile(file.name), createdAt, file });
+      add.push({ ...kind, code, title: IMPORTED_TITLE, createdAt, file });
     }
   }
-  return { add, skipped };
+  return { add, unlogged, skipped };
+}
+
+// ---------- What the command was asked ----------
+
+export type ImportArgs = { dryRun: boolean; folder?: string; rotate?: { code: string; degrees: 90 | 180 | 270 } };
+
+/**
+ * The arguments of `npm run import:drive`. Anything not understood is an error, never ignored: without arguments the
+ * command imports, and an imported work is public at once. That includes options given without npm's `--`, which npm
+ * keeps for itself and only tells of in `env` (npm_config_…).
+ */
+export function parseImportArgs(args: readonly string[], env: Record<string, string | undefined>): ImportArgs | { error: string } {
+  if (env.npm_config_rotate !== undefined || env.npm_config_folder !== undefined) {
+    return { error: "put -- before the options: npm run import:drive -- --rotate abc123=90" };
+  }
+  const asked: ImportArgs = { dryRun: env.npm_config_dry_run === "true" };
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === "--dry-run") asked.dryRun = true;
+    else if (args[i] === "--folder") {
+      const folder = args[++i];
+      if (!folder || !/^[\w-]+$/.test(folder) || folder.startsWith("--")) {
+        return { error: "--folder takes a Drive folder id" };
+      }
+      asked.folder = folder;
+    } else if (args[i] === "--rotate") {
+      const m = /^([a-z0-9]{6})=(90|180|270)$/.exec(args[++i] ?? "");
+      if (!m) return { error: "--rotate takes <code>=90|180|270, e.g. --rotate abc123=90" };
+      asked.rotate = { code: m[1], degrees: Number(m[2]) as 90 | 180 | 270 };
+    } else return { error: `unknown argument "${args[i]}": use --dry-run, --folder <id> or --rotate <code>=90|180|270` };
+  }
+  return asked;
 }
 
 // ---------- Writing ----------
@@ -187,9 +233,9 @@ async function uploadPublic(db: Db, code: string, version: number, original: Buf
 }
 
 /**
- * One new work on show: its original and public pictures first, then its row and its audit_log line. A failure
- * half-way leaves no row (a row without its `import` line is deleted again, or the next run would import the file a
- * second time under another code); the next run uploads the same paths again.
+ * One new work on show: its original and public pictures first, then its row and its audit_log line. When the row
+ * cannot be written its files are deleted again, unless the row is there after all (the answer was lost). A row whose
+ * line could not be written stays: the next run finds it by its code and writes the line (planImport's `unlogged`).
  */
 export async function saveImportedWork(db: Db, work: NewWork, source: Uint8Array): Promise<void> {
   const original = await uprightOriginal(source);
@@ -222,13 +268,26 @@ export async function saveImportedWork(db: Db, work: NewWork, source: Uint8Array
     })
     .select("id")
     .single();
-  if (error || !row) throw new Error(`insert ${work.code}: ${error?.message ?? "no row"}`);
+  if (error || !row) {
+    const there = await db.from("artworks").select("id").eq("code", work.code).maybeSingle();
+    if (!there.error && !there.data) await removeUnused(db, [originalPath], Object.values(shown.paths));
+    throw new Error(`insert ${work.code}: ${error?.message ?? "no row"}`);
+  }
+  await logImport(db, { id: row.id, code: work.code, file: work.file });
+}
 
-  const note = importNote(work.file.id);
-  const log = await db.from("audit_log").insert({ action: "import", artwork_id: row.id, note });
-  if (log.error) {
-    await db.from("artworks").delete().eq("id", row.id);
-    throw new Error(`audit_log ${work.code}: ${log.error.message}`);
+/** Writes a work's `import` line, which says its Drive file is in. */
+export async function logImport(db: Pick<Db, "from">, { id, code, file }: Unlogged): Promise<void> {
+  const { error } = await db.from("audit_log").insert({ action: "import", artwork_id: id, note: importNote(file.id) });
+  if (error) throw new Error(`audit_log ${code}: ${error.message} (the work is in; run again to write its line)`);
+}
+
+/** Deletes files no row points to. A failure is only told: they are not in use, and the original is private. */
+async function removeUnused(db: Db, originals: string[], pictures: string[]) {
+  for (const [bucket, paths] of [[ORIGINALS, originals], [PUBLIC, pictures]] as const) {
+    if (paths.length === 0) continue;
+    const { error } = await db.storage.from(bucket).remove(paths);
+    if (error) console.warn(`  unused files not removed from ${bucket}: ${paths.join(", ")} (${error.message})`);
   }
 }
 
@@ -236,7 +295,8 @@ export async function saveImportedWork(db: Db, work: NewWork, source: Uint8Array
  * Turns a work imported from Drive by `degrees` (a photo taken sideways): the turned original is a new file, and if the
  * work is on show its public pictures are made again as the next version. The row is pointed at all of them in one
  * update at the end, and only then is the old original removed: a failure before that changes nothing, so running it
- * again never turns the picture twice. Not for students' works, nor for works with
+ * again never turns the picture twice. A work an admin changed meanwhile (hidden, removed, a new picture) is left as it
+ * is now, and the files made for it are deleted. Not for students' works, nor for works with
  * drawing-process photos, which are aligned onto the picture as it is.
  */
 export async function rotateImportedWork(db: Db, code: string, degrees: 90 | 180 | 270): Promise<{ version: number }> {
@@ -262,11 +322,29 @@ export async function rotateImportedWork(db: Db, code: string, degrees: 90 | 180
   // A hidden work gets new public pictures from this original when it is shown again (src/lib/admin/pictures).
   const update: Record<string, unknown> =
     work.status === "approved" ? await newVersion(db, code, work.image_version + 1, original) : {};
-  const { error: saveError } = await db
+  const { data: saved, error: saveError } = await db
     .from("artworks")
     .update({ original_path: originalPath, image_width: width, image_height: height, ...update })
-    .eq("id", work.id);
+    .eq("id", work.id)
+    .eq("status", work.status)
+    .eq("image_version", work.image_version)
+    .eq("original_path", work.original_path)
+    .select("id");
   if (saveError) throw new Error(`update ${code}: ${saveError.message}`);
+  if (saved.length === 0) {
+    const now = await db.from("artworks").select("original_path, image_version").eq("id", work.id).maybeSingle();
+    if (!now.error) {
+      // Pictures made meanwhile for the same version have the same names: those are in use.
+      const mine = (path: unknown): path is string => typeof path === "string";
+      const unused = (now.data?.image_version ?? 0) <= work.image_version;
+      await removeUnused(
+        db,
+        now.data?.original_path === originalPath ? [] : [originalPath],
+        unused ? [update.display_path, update.texture_path, update.share_path].filter(mine) : [],
+      );
+    }
+    throw new Error(`${code} vừa được thay đổi ở nơi khác, chưa xoay: xem lại tranh rồi chạy lại`);
+  }
   const { error: removeError } = await db.storage.from(ORIGINALS).remove([work.original_path]);
   if (removeError) console.warn(`  ${code}: old original not removed (${removeError.message})`);
   return { version: (update.image_version as number | undefined) ?? work.image_version };

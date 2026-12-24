@@ -173,6 +173,8 @@ stateDiagram-v2
   của admin gắn với đường dẫn nên nhận ra ảnh mới. Duyệt xong mới tạo `v{n+1}` như mọi lần duyệt. Ảnh quá trình vẽ và
   bản thu âm làm lại khi sửa tải lên tên tạm (`process-k-<ngẫu nhiên>.jpg`, `voice-<ngẫu nhiên>.<đuôi>`); lưu được thì
   máy chủ xoá bản cũ rồi đổi sang tên thật. Đổi ảnh tranh mà không làm lại ảnh quá trình thì ảnh quá trình cũ bị xoá.
+  Sửa dở rồi thoát thì file tên tạm nằm lại: `/api/clean-drafts` xoá sau một ngày, trừ ảnh tranh hay bản sửa đang dùng
+  (`src/lib/artworks/unfinished-edits.ts`).
 - **Sửa tranh đã duyệt (P2.11):** bản sửa chờ trong bảng `artwork_edits`
   ([DATABASE.md](DATABASE.md#sửa-tranh-đang-trưng-bày-p211)), tranh vẫn `approved`, bản đang hiện và QR đã in giữ
   nguyên. Ảnh mới tải lên tên mới `original-<ngẫu nhiên>` cạnh ảnh gốc; ảnh nhỏ `thumb.webp` và ảnh gốc chưa đổi. Admin
@@ -239,8 +241,8 @@ sequenceDiagram
   APP-->>B: tranh hiện ngay ở /gallery, phòng 3D, tour
 ```
 
-- `updateTag` chỉ dùng được trong Server Action (Next.js 16); Route Handler thì dùng
-  `revalidateTag("artworks", { expire: 0 })`.
+- Server Action làm đổi trang công khai thì gọi `publicPagesChanged()` (`src/lib/artworks/public-pages.ts`), không gọi
+  `updateTag` thẳng: hàm này xoá cache thêm một lần sau vài giây.
 - Tạo ảnh lỗi giữa chừng thì không đổi trạng thái: tranh vẫn `pending`, admin bấm lại được.
 - Từ chối / yêu cầu sửa: chỉ đổi trạng thái, ghi lý do và `audit_log`; không đụng ảnh.
 
@@ -294,22 +296,24 @@ Supabase, không sửa `sample.json` hay `public/artworks/`:
   thư mục ghi trong `sample.json` (`source.folderId`), `-- --folder <id>` để đổi.
 - **Phân loại theo đường dẫn thư mục:** `2D/anime|manga|game/…` và `Chân dung/…` thành khu trưng bày; thư mục con là
   chất liệu (bút bi xanh, chì màu…) hoặc tên game. Khu hay chất liệu không còn trong bảng `themes`, `mediums` thì
-  bỏ qua file đó và báo lý do. Tên tranh tạm lấy từ tên file; file kiểu Zalo (`1796890791427_….jpg`) thành "Chưa đặt
-  tên".
+  bỏ qua file đó và báo lý do. Tranh mới nào cũng tên "Chưa đặt tên": tên file có thể là tên thật của học sinh, mà
+  tranh nhập xong là công khai ngay.
 - **Mã 6 ký tự tính từ id file Drive** (như 36/37 tranh đầu), tránh mọi mã đã có trong bảng `artworks`.
 - **Ảnh như một lần duyệt:** bản gốc xoay theo EXIF, bỏ toàn bộ EXIF (kể cả GPS), lưu ở
   `originals/catalog/<mã>/original.jpg`; từ đó `makePublicImages` (cùng hàm của luồng duyệt) tạo
   `artworks/<mã>/v1/display.webp`, `texture.webp`, `share.jpg`. Tải ảnh lên trước, ghi dòng sau.
 - **Dòng** `artworks`: đã duyệt, không chủ, người vẽ "Ẩn danh"; một dòng `audit_log` `import` ghi `drive:<id file>`.
-  Ghi được dòng tranh mà không ghi được dòng log thì xoá lại dòng tranh, để lần sau không nhập trùng dưới mã khác.
+  Không ghi được dòng tranh thì xoá các file vừa tải lên. Ghi được dòng tranh mà thiếu dòng log thì lần chạy sau nhận
+  ra tranh nhờ mã, chỉ ghi thêm dòng log, không nhập trùng.
 - **Chạy lại** bỏ qua file đã có dòng `import` (cả tranh admin đã gỡ), file của 37 tranh trong `sample.json` (việc của
   `import:supabase`) và file trong `ignored` của `sample.json` (vd. ảnh chụp trùng). File bị xoá khỏi Drive: script
   chỉ cảnh báo. Cuối script kiểm tranh vừa nhập có trong `list_public_artworks()` với ảnh.
-- **Sau khi nhập:** sửa tên, người vẽ, ẩn tranh trùng ở `/admin/artworks`. Trang hiện tranh mới khi cache hết hạn
+- **Sau khi nhập:** đặt tên, người vẽ, ẩn tranh trùng ở `/admin/artworks`. Trang hiện tranh mới khi cache hết hạn
   (trong vòng 1 giờ) hoặc sau lần sửa tiếp theo của admin. Ảnh chụp ngang: `npm run import:drive -- --rotate <mã>=90`
   (hoặc 180, 270, theo chiều kim đồng hồ) xoay bản gốc và tạo ảnh công khai phiên bản mới; không dùng cho tranh học
-  sinh hay tranh có ảnh quá trình vẽ.
-- `-- --dry-run` liệt kê tranh sẽ nhập, không ghi gì. Cần `NEXT_PUBLIC_SUPABASE_URL` và `SUPABASE_SECRET_KEY`.
+  sinh hay tranh có ảnh quá trình vẽ. Tranh vừa bị admin ẩn, gỡ hay đổi ảnh trong lúc xoay thì giữ nguyên, báo lỗi.
+- `-- --dry-run` liệt kê tranh sẽ nhập, không ghi gì. Tham số lạ, thiếu giá trị, hay quên `--` ở giữa thì dừng, không
+  nhập. Cần `NEXT_PUBLIC_SUPABASE_URL` và `SUPABASE_SECRET_KEY`.
 
 Trước DB.6 bước 2 (12/2026), 37 tranh đầu được nhập vào `sample.json` và `public/artworks/` rồi chép lên bằng
 `import:supabase` (dưới đây); `sample.json` giữ làm bản mẫu cho máy không có Supabase và e2e.
@@ -360,5 +364,5 @@ Số liệu gói miễn phí hay đổi: kiểm tra lại trang giá Supabase, V
 - DB.3: RLS cho `storage.objects` theo bảng [Ai được làm gì](#ai-được-làm-gì).
 - DB.4: tạo 3 bucket, hàm `publicImageUrl()`, cấu hình `images.remotePatterns`.
 - P2.4, QV.3: luồng đăng tranh (link tải lên, báo đã xong, dọn tranh bỏ dở).
-- P3.3, P3.4: luồng duyệt (tạo WebP bằng `sharp`, `updateTag`), ẩn/gỡ xoá ảnh công khai.
+- P3.3, P3.4: luồng duyệt (tạo WebP bằng `sharp`, `publicPagesChanged()`), ẩn/gỡ xoá ảnh công khai.
 - 3D.3: phòng 3D đã dùng ảnh 1024 px (`textureUrl`); có Storage thì trỏ sang `texture.webp`.

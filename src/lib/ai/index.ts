@@ -4,7 +4,8 @@ import { GoogleGenAI } from "@google/genai";
 import type { ArtworkCheck, CheckInput } from "./artwork-check";
 import { checkWithClaude } from "./claude";
 import { checkWithGemini } from "./gemini";
-import { CallLimiter } from "./limits";
+import { CallLimiter, takeBoth } from "./limits";
+import { oneAtATime } from "./one-at-a-time";
 import { countAiCalls } from "./spend";
 import type { AiProvider } from "./providers";
 import { answerWithClaude, answerWithGemini, type AssistantRequest, type AssistantResult } from "./admin-assistant";
@@ -57,26 +58,29 @@ const helpsPerUser = new CallLimiter(30, 24 * 60 * 60 * 1000);
 const helpsPerDay = new CallLimiter(1000, 24 * 60 * 60 * 1000);
 
 /**
- * Help with a drawing's introduction (P4.5): "over-limit" when this student or the server has asked enough for
- * today, null when AI is off or the call failed.
+ * Help with a drawing's introduction (P4.5): "over-limit" when this student has asked enough for today, "busy" when
+ * everybody together has, null when AI is off or the call failed. A failed call is not counted against the student,
+ * whom the form asks to try again; it still counts for the day, which is what stops a runaway.
  */
 export async function helpWithDescription(
   userId: string,
   request: DescriptionHelpRequest,
-): Promise<DescriptionHelpResult | "over-limit" | null> {
+): Promise<DescriptionHelpResult | "over-limit" | "busy" | null> {
   if (!aiProvider()) return null;
-  if (!helpsPerUser.take(userId) || !helpsPerDay.take("all")) return "over-limit";
+  const allowed = takeBoth(helpsPerUser, userId, helpsPerDay);
+  if (allowed !== "ok") return allowed === "own" ? "over-limit" : "busy";
   const answer = await callAi(
     `description-${request.kind}`,
     (client) => helpWithGemini(client, request),
     (client) => helpWithClaude(client, request),
   );
+  if (!answer) helpsPerUser.release(userId);
   return answer?.result ?? null;
 }
 
 /**
- * A work is looked at once per picture; a second try covers a failed call, and the cap a page stuck reloading. A
- * waiting edit of a work on show has its own key (src/lib/admin/review/ai.ts): new pictures sent again and again get
+ * A work is looked at once per picture, and a second time if its answer could not be kept. A call that failed gives
+ * its try back (the queue tells the admin to reload), so the day's cap is what stops a page stuck reloading. A waiting edit of a work on show has its own key (src/lib/admin/review/ai.ts): new pictures sent again and again get
  * no more looks a day.
  */
 const reviewChecksPerWork = new CallLimiter(2, 24 * 60 * 60 * 1000);
@@ -90,8 +94,10 @@ export async function checkForReview(
   artworkId: string,
   input: CheckInput,
 ): Promise<{ provider: AiProvider; result: ArtworkCheck } | null> {
-  if (!aiProvider() || !reviewChecksPerWork.take(artworkId) || !reviewChecksPerDay.take("all")) return null;
-  return runCheck("review-check", input);
+  if (!aiProvider() || takeBoth(reviewChecksPerWork, artworkId, reviewChecksPerDay) !== "ok") return null;
+  const looked = await runCheck("review-check", input);
+  if (!looked) reviewChecksPerWork.release(artworkId);
+  return looked;
 }
 
 function runCheck(label: string, input: CheckInput) {
@@ -133,12 +139,14 @@ export async function askAssistant(
   request: AssistantRequest,
 ): Promise<{ provider: AiProvider; result: AssistantResult } | "over-limit" | null> {
   if (!aiProvider()) return null;
-  if (!questionsPerAdmin.take(adminId) || !questionsPerDay.take("all")) return "over-limit";
-  return callAi(
+  if (takeBoth(questionsPerAdmin, adminId, questionsPerDay) !== "ok") return "over-limit";
+  const answer = await callAi(
     "admin-assistant",
     (client) => answerWithGemini(client, request),
     (client) => answerWithClaude(client, request),
   );
+  if (!answer) questionsPerAdmin.release(adminId);
+  return answer;
 }
 
 /** The AI voice (3D.8) needs Gemini: Claude has no text-to-speech. */
@@ -161,7 +169,7 @@ export async function speakNarration(
   voice: VoiceId,
 ): Promise<VoiceResult | "over-limit" | null> {
   if (!voiceAvailable()) return null;
-  if (!voicesPerAdmin.take(adminId) || !voicesPerDay.take("all")) return "over-limit";
+  if (takeBoth(voicesPerAdmin, adminId, voicesPerDay) !== "ok") return "over-limit";
   try {
     // The speech models answer on the v1beta Interactions API (the SDK's default is v1).
     voiceClient ??= new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY, httpOptions: { apiVersion: "v1beta" } });
@@ -171,6 +179,7 @@ export async function speakNarration(
     return result;
   } catch (error) {
     console.error(JSON.stringify({ ai: "narration-voice", provider: "gemini", error: String(error) }));
+    voicesPerAdmin.release(adminId);
     return null;
   }
 }
@@ -180,19 +189,16 @@ export function similarWorksAvailable(): boolean {
   return Boolean(process.env.GEMINI_API_KEY && process.env.SUPABASE_SECRET_KEY);
 }
 
-let embedding: Promise<number> | undefined;
+const embedOneRunAtATime = oneAtATime(embedStale);
 
 /**
  * Gives works on show whose embedding is missing or stale a new one (src/lib/artworks/embeddings.ts), at most `limit`
  * in one run, and returns how many it made: 0 when AI is off or the run failed. One run at a time per server
- * instance; a call while one is under way waits for it instead of starting another.
+ * instance; a call while one is under way (which read the works before this change) gets one more run after it.
  */
 export function refreshSimilarWorks(limit = 20): Promise<number> {
   if (!similarWorksAvailable()) return Promise.resolve(0);
-  embedding ??= embedStale(limit).finally(() => {
-    embedding = undefined;
-  });
-  return embedding;
+  return embedOneRunAtATime(limit);
 }
 
 async function embedStale(limit: number): Promise<number> {

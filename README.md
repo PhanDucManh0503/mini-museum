@@ -56,7 +56,7 @@ Xin khóa qua tin nhắn riêng, đừng dán vào repo hay nhóm chat. Khóa AI
 | `npm run test:e2e` | Playwright trong `e2e/`, dùng lại bản dev ở cổng 3000 nếu có. Lần đầu: `npx playwright install chromium` |
 | `npm run test:check` | Bắt test lỗi thời, skip quá hạn, test mở trang đã xóa ([quy tắc](docs/TESTING.md)) |
 | `npm run test:db` | Test quyền truy cập của cơ sở dữ liệu (`supabase/tests/`) trên một Postgres tạm. Cần `initdb`, `pg_ctl`, `psql` và pgvector (vd. `brew install postgresql@18 pgvector`) |
-| `npm run import:drive` | Nhập tranh mới của thư mục Google Drive thẳng vào Supabase: dòng `artworks` đã duyệt và ảnh trong kho, giữ mã QR ([chi tiết](docs/IMAGE-STORAGE.md#nhập-tranh-mới-từ-drive-db6-bước-2-npm-run-importdrive)). Cần `SUPABASE_SECRET_KEY`; chạy lại thì bỏ qua file đã nhập. `-- --dry-run` chỉ liệt kê; `-- --rotate <mã>=90` xoay ảnh tranh đã nhập |
+| `npm run import:drive` | Nhập tranh mới của thư mục Google Drive thẳng vào Supabase: dòng `artworks` đã duyệt và ảnh trong kho, giữ mã QR ([chi tiết](docs/IMAGE-STORAGE.md#nhập-tranh-mới-từ-drive-db6-bước-2-npm-run-importdrive)). Tranh mới tên "Chưa đặt tên". Cần `SUPABASE_SECRET_KEY`; chạy lại thì bỏ qua file đã nhập. `-- --dry-run` chỉ liệt kê; `-- --rotate <mã>=90` xoay ảnh tranh đã nhập |
 | `npm run import:supabase` | Project mới: chép tranh của `sample.json` chưa có trong Supabase vào bảng `artworks` và kho ảnh, giữ mã QR (DB.6). Cần `SUPABASE_SECRET_KEY`; chạy lại thì bỏ qua tranh đã có. `-- --dry-run` chỉ liệt kê |
 | `npm run images` | Tạo ảnh xem trước khi chia sẻ link và favicon từ ảnh đã có |
 | `npm run translate` | Dịch sang tiếng Anh mô tả và thuyết minh của tranh đã duyệt chưa có bản dịch, ghi vào `sample.json` (Gemini, khóa trong `.env.local`); tranh đã chép vào Supabase thì không ăn theo. `-- --dry-run` chỉ liệt kê; `-- <mã>` chỉ dịch tranh đó |
@@ -90,7 +90,7 @@ src/app/                  Trang (App Router)
                           được, chú thích khi rê chuột)
   api/artworks/[code]/qr  Ảnh mã QR của một bức tranh
   api/keep-alive          Gọi hằng ngày (vercel.json) để Supabase không tự tạm dừng
-  api/clean-drafts        Gọi hằng ngày: xoá tranh bỏ dở (chưa tải xong ảnh sau 24 giờ), file sót của tranh đã gỡ
+  api/clean-drafts        Gọi hằng ngày: xoá tranh bỏ dở (chưa tải xong ảnh sau 24 giờ), file sót của tranh đã gỡ và của bản sửa gửi dở
   api/admin/ai-check      AI xem một tranh trong hàng chờ duyệt (chỉ admin)
   api/admin/stats-xlsx    Thống kê dạng file Excel (chỉ admin)
   api/views               Đếm lượt mở trang một bức tranh (chỉ bản Production)

@@ -87,6 +87,12 @@ export function stagedProcessPath(ownerId: string, artworkId: string, token: str
   return `${ownerId}/${artworkId}/process-${step}-${token}.jpg`;
 }
 
+/** Whether a file next to a work's picture has a name only an edit's upload gets (`token`, startEdit). */
+export function isEditUpload(name: string): boolean {
+  const token = /^(?:original|process-\d+|voice)-([^.]+)\.\w+$/.exec(name)?.[1];
+  return token !== undefined && UPLOAD_TOKEN.test(token);
+}
+
 export function stagedVoicePath(ownerId: string, artworkId: string, token: string, type: VoiceType): string {
   return `${ownerId}/${artworkId}/voice-${token}.${VOICE_TYPES[type]}`;
 }

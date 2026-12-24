@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { shown } from "./support";
 
-// Sending a report writes to Supabase, which CI does not have: saving is checked by hand (docs/PLAN.md P2.8). Here:
-// the button, the fixed list of reasons (no text box), and that a reason is required.
+// Sending a report writes to Supabase: that is in the reviewing flow, which has one (docs/PLAN.md P2.8). Here: the
+// button, the fixed list of reasons (no text box), and that a reason is required.
 test("a visitor opens the report dialog, must pick a reason, and can cancel", async ({ page }) => {
   await page.goto(`/artworks/${shown[0].code}`);
   await expect(async () => {

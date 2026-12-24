@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CallLimiter } from "./limits";
+import { CallLimiter, takeBoth } from "./limits";
 import { costUsd } from "./pricing";
 
 describe("CallLimiter", () => {
@@ -28,6 +28,27 @@ describe("CallLimiter", () => {
     limiter.take("new");
     expect([...(limiter as unknown as { calls: Map<string, unknown> }).calls.keys()]).toEqual(["recent", "new"]);
     expect(limiter.take("recent")).toBe(false);
+  });
+});
+
+describe("giving a call back", () => {
+  it("frees one call of that person, and does nothing for someone who took none", () => {
+    const limiter = new CallLimiter(1, 1000, () => 0);
+    limiter.take("a");
+    limiter.release("a");
+    limiter.release("b");
+    expect([limiter.take("a"), limiter.take("a"), limiter.take("b"), limiter.take("b")]).toEqual([true, false, true, false]);
+  });
+});
+
+describe("takeBoth", () => {
+  it("says whose allowance is used up, and charges neither then", () => {
+    const own = new CallLimiter(2, 1000, () => 0);
+    const everybody = new CallLimiter(3, 1000, () => 0);
+    const take = (key: string) => takeBoth(own, key, everybody);
+    expect([take("a"), take("a"), take("a"), take("b"), take("b")]).toEqual(["ok", "ok", "own", "ok", "everybody"]);
+    // b has one left of their own: the full day did not use it up, nor did a's refusal use up the day.
+    expect([own.take("b"), own.take("b")]).toEqual([true, false]);
   });
 });
 

@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { backupProblem, listFiles, localPath, PAGE_SIZE, restorable, summarize, type ListEntry, type StoredFile } from "./storage";
+import {
+  backupProblem,
+  cacheSeconds,
+  listFiles,
+  localPath,
+  PAGE_SIZE,
+  restorable,
+  stillStored,
+  summarize,
+  type ListEntry,
+  type StoredFile,
+} from "./storage";
 
 const file = (name: string, size = 10, mimetype = "image/webp"): ListEntry => ({
   name,
@@ -53,6 +64,36 @@ describe("listFiles", () => {
     const { listPage } = fakeList({ "": [{ name: ".emptyFolderPlaceholder", id: "x" }, { name: "a.bin", id: "a" }] });
     expect(await listFiles("narrations", listPage)).toEqual([
       { bucket: "narrations", path: "a.bin", size: 0, contentType: "application/octet-stream" },
+    ]);
+  });
+});
+
+describe("how long browsers may keep a file", () => {
+  it("is kept in the backup and given back to a restore", async () => {
+    const entry = { name: "a.webp", id: "a", metadata: { size: 1, mimetype: "image/webp", cacheControl: "max-age=60" } };
+    const [stored] = await listFiles("artworks", fakeList({ "": [entry] }).listPage);
+    expect(stored.cacheControl).toBe("60");
+    expect(cacheSeconds(stored)).toBe("60");
+  });
+
+  it("is a year for public pictures of an older backup, Storage's own hour for the rest", () => {
+    const old = { path: "a", size: 1, contentType: "image/webp" };
+    expect(cacheSeconds({ ...old, bucket: "artworks" })).toBe("31536000");
+    expect(cacheSeconds({ ...old, bucket: "originals" })).toBe("3600");
+  });
+});
+
+describe("stillStored", () => {
+  it("tells a file deleted since the listing from one still there", async () => {
+    const many = Array.from({ length: PAGE_SIZE }, (_, i) => file(`f${i}`));
+    const { listPage } = fakeList({ "": [file("top.jpg"), folder("u1")], "u1/w1": [...many, file("last.jpg")] });
+    const there = (path: string) => stillStored({ bucket: "originals", path }, listPage);
+    expect(await Promise.all(["top.jpg", "u1/w1/last.jpg"].map(there))).toEqual([true, true]);
+    expect(await Promise.all(["gone.jpg", "u1", "u1/w1/gone.jpg", "u2/w9/a.jpg"].map(there))).toEqual([
+      false,
+      false,
+      false,
+      false,
     ]);
   });
 });

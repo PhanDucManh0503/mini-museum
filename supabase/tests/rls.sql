@@ -1141,4 +1141,119 @@ select test.yes((select intro = 'Lời mới' and cover_code is null from public
 rollback;
 reset role;
 
+-- ─── what a student, a visitor and an admin do every day, run for real (P1.26) ──────────────────────────
+-- The checks above are mostly refusals, which a function that never works would pass too. Rolled back afterwards.
+begin;
+insert into public.artworks (id, code, owner_id, title, theme, status, original_path, image_width, image_height,
+  image_version, display_path, texture_path, submitted_at) values
+  ('10000000-0000-0000-0000-0000000000e1', 'own001', '00000000-0000-0000-0000-0000000000a2', 'Đang treo', 'anime',
+    'approved', 'a2/e1/original.jpg', 800, 600, 1, 'own001/v1/display.webp', 'own001/v1/texture.webp', now()),
+  ('10000000-0000-0000-0000-0000000000e2', 'own002', '00000000-0000-0000-0000-0000000000a2', 'Đang chờ', 'anime',
+    'pending', 'a2/e2/original.jpg', 800, 600, 0, null, null, now()),
+  ('10000000-0000-0000-0000-0000000000e3', 'own003', '00000000-0000-0000-0000-0000000000a2', 'Đã gỡ', 'anime',
+    'removed', 'a2/e3/original.jpg', 800, 600, 1, null, null, now());
+
+-- Asking to take down a work on show, then changing one's mind.
+set role authenticated;
+select set_config('test.uid', '00000000-0000-0000-0000-0000000000a1', false);
+select test.fails($$select public.request_artwork_removal('own001')$$, 'P0002', 'asking for another''s work');
+select set_config('test.uid', '00000000-0000-0000-0000-0000000000a2', false);
+select test.fails($$select public.request_artwork_removal('own001', true)$$, 'P0002', 'taking back no request');
+select public.request_artwork_removal('own001');
+select test.yes((select removal_requested_at is not null and status = 'approved' from public.artworks
+  where code = 'own001'), 'the owner asks for removal; the work stays on show until an admin decides');
+select test.fails($$select public.request_artwork_removal('own001')$$, 'P0002', 'asking twice');
+select public.request_artwork_removal('own001', true);
+select test.yes((select removal_requested_at is null from public.artworks where code = 'own001'),
+  'the owner takes the request back');
+select test.fails($$select public.request_artwork_removal('own002')$$, 'P0002',
+  'asking for a work never shown, which its owner deletes instead');
+reset role;
+select test.yes((select string_agg(action, ' ' order by id) = 'request_removal cancel_removal' from public.audit_log
+  where artwork_id = '10000000-0000-0000-0000-0000000000e1'
+  and actor_id = '00000000-0000-0000-0000-0000000000a2'), 'both are in the audit log');
+
+-- A visitor's report, sent by the server: the same one again adds to the open row, and opens a new one once closed.
+set role service_role;
+select public.report_artwork('own001', 'other');
+select public.report_artwork('own001', 'other');
+select public.report_artwork('own001', 'bullying');
+select test.fails($$select public.report_artwork('own001', 'vì ghét')$$, '23514', 'a reason not in the list');
+reset role;
+select test.yes((select string_agg(reason || ':' || count, ' ' order by reason) = 'bullying:1 other:2'
+  from public.reports where code = 'own001' and status = 'open'), 'a report sent again is counted, not repeated');
+set role authenticated;
+select set_config('test.uid', '00000000-0000-0000-0000-0000000000aa', false);
+select test.eq(public.admin_resolve_reports('own001'), 2, 'an admin closes both');
+set role service_role;
+select public.report_artwork('own001', 'other');
+reset role;
+select test.yes((select count(*) = 2 and count(*) filter (where status = 'open' and count = 1) = 1
+  from public.reports where code = 'own001' and reason = 'other'), 'a report after closing opens a new row');
+
+-- The tour.
+set role authenticated;
+select test.yes(public.admin_save_tour('t-test', ' Tour thử ', ' ', 'Test tour', null,
+  '[{"code":"own001","note":"Nhìn mắt"}]') is not null, 'an admin saves a new tour');
+select test.yes((select title = 'Tour thử' and intro is null and title_en = 'Test tour'
+  and stops = '[{"code":"own001","note":"Nhìn mắt"}]' from public.tours where id = 't-test'),
+  'the tour is saved, its texts trimmed, an empty one as none');
+select test.fails($$select public.admin_save_tour('t-test', 'x', null, null, null, '[{"code":"own001"}]')$$, '40001',
+  'saving over a tour someone made meanwhile');
+select test.fails($$select public.admin_save_tour('t-test', 'x', null, null, null, '[{"code":"own001"}]',
+  '2026-01-01 00:00:00+00')$$, '40001', 'saving on top of an old tour');
+select public.admin_save_tour('t-test', 'Tour hai', null, null, null, '[{"code":"own002"},{"code":"own001"}]',
+  (select updated_at from public.tours where id = 't-test'));
+select test.yes((select title = 'Tour hai' and jsonb_array_length(stops) = 2 from public.tours where id = 't-test'),
+  'an admin saves the tour they opened');
+select test.fails(format('select public.admin_save_tour(%L, %L, null, null, null, %L, %L)', 't-test', 'x', stops,
+  (select updated_at from public.tours where id = 't-test')), '22023', 'a tour with ' || what)
+from (values ('[{"code":"own001"},{"code":"own001"}]', 'a stop twice'), ('[]', 'no stop'),
+  ('[{"code":"OWN001"}]', 'a code that is none'), ('[{"code":"own001","ten":"x"}]', 'a field it does not know'))
+  v(stops, what);
+
+-- A work's commentary, with an audio file.
+select test.fails($$select public.admin_save_narration('own001', 'Lời kể', null, 'own001/a.mp3')$$, 'P0002',
+  'an audio file that was not uploaded');
+reset role;
+insert into storage.objects (bucket_id, name) values ('narrations', 'own001/a.mp3');
+set role authenticated;
+select test.yes(public.admin_save_narration('own001', ' Lời kể ', '', 'own001/a.mp3') -> 'replaced_audio' = 'null',
+  'an admin saves a commentary');
+select test.yes((select narration = 'Lời kể' and narration_en is null and audio_path = 'own001/a.mp3'
+  from public.narrations where code = 'own001'), 'the commentary is saved with its audio');
+select test.fails($$select public.admin_save_narration('own001', 'x', null, null)$$, '40001',
+  'saving over a commentary someone wrote meanwhile');
+select test.yes(public.admin_save_narration('own001', 'Lời mới', null, null,
+  (select updated_at from public.narrations where code = 'own001')) ->> 'replaced_audio' = 'own001/a.mp3',
+  'the audio file no longer used is given back to delete');
+select public.admin_save_narration('own001', null, null, null,
+  (select updated_at from public.narrations where code = 'own001'), true);
+select test.eq((select count(*) from public.narrations where code = 'own001'), 0,
+  'a reset commentary is the work''s own again');
+
+-- A work's details and an account's name.
+select test.yes(public.admin_edit_artwork('10000000-0000-0000-0000-0000000000e1', ' Tên mới ', 'game', '', ' ',
+  ' Giới thiệu ') = 'own001', 'an admin edits a work');
+select test.yes((select title = 'Tên mới' and theme = 'game' and medium is null and fandom is null
+  and description = 'Giới thiệu' and status = 'approved' from public.artworks where code = 'own001'),
+  'the details are saved, trimmed, the empty ones as none');
+select test.fails($$select public.admin_edit_artwork('10000000-0000-0000-0000-0000000000e3', 'x', 'game', null, null,
+  null)$$, 'P0002', 'editing a removed work');
+reset role;
+update public.profiles set pending_display_name = 'Tên xin đổi' where id = '00000000-0000-0000-0000-0000000000a2';
+set role authenticated;
+select public.admin_rename_account('00000000-0000-0000-0000-0000000000a2', ' Bạn Mới ');
+select test.fails($$select public.admin_rename_account('00000000-0000-0000-0000-0000000000a5', 'x')$$, '42501',
+  'an admin renames the super admin');
+reset role;
+select test.yes((select display_name = 'Bạn Mới' and pending_display_name is null from public.profiles
+  where id = '00000000-0000-0000-0000-0000000000a2'), 'an admin renames an account; the name asked for is dropped');
+select test.eq((select count(*) from public.audit_log where actor_id = '00000000-0000-0000-0000-0000000000aa'
+  and ((action = 'edit_artwork' and artwork_id = '10000000-0000-0000-0000-0000000000e1')
+    or (action = 'save_tour' and note = 't-test') or (action = 'save_narration' and note = 'own001')
+    or (action = 'rename_account' and account_id = '00000000-0000-0000-0000-0000000000a2'))), 7, 'each save is in the audit log once');
+rollback;
+reset role;
+
 \echo 'Access tests passed.'
