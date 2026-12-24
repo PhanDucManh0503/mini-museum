@@ -1122,6 +1122,11 @@ mỗi việc đều thử trên tranh thật trước khi chốt.
 - [ ] **P5.5.** Tổng kết: số người tham gia, tỷ lệ hoàn thành từng bước, các góp ý chính, việc làm tiếp.
 - [ ] **P5.6. Chuẩn bị triển lãm thực tế:** in mã QR (P1.5) và thử quét tại chỗ trước ngày khai mạc; nâng gói Supabase
   nếu cần (DB.8); theo dõi hệ thống trong ngày triển lãm.
+- [ ] **P5.7** · _PhanDucManh0503_ · **Bàn giao cho nhà trường:** bản nháp [TEACHER-GUIDE.md](TEACHER-GUIDE.md)
+  (giáo viên quản trị: việc hằng tuần, ẩn hay gỡ tranh, an toàn thông tin học sinh, báo lỗi) và
+  [STUDENT-CARD.md](STUDENT-CARD.md) (thẻ A5 cho học sinh) đã soạn 24/12/2026. Còn: mang đi gặp trường (M10), sửa
+  theo buổi thử (P5.5), điền người liên hệ, chuyển `super_admin` sang Gmail nhà trường. Nhóm vẫn giữ GitHub, Vercel,
+  Supabase, khoá và sao lưu.
 
 ---
 
