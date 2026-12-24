@@ -14,7 +14,7 @@ số bước và điều thấy được vào bảng ghi lỗi (cuối trang), r
 | C2 | In một trang nhãn từ `/admin/labels` (**In nhãn**) với 3–5 tranh đã duyệt; dán lên tường hoặc bàn. | Quét một nhãn bằng camera điện thoại mở đúng trang tranh. |
 | C3 | Mỗi học sinh có một Gmail dùng được trên điện thoại (của em hoặc do trường cấp) và một bức tranh vẽ tay để chụp. | Danh sách đủ máy; không cần ghi tên thật của học sinh. |
 | C4 | Wi-Fi của lớp vào được trang web; có 4G dự phòng. | Mở trang chủ trên 2 máy trong lớp. |
-| C5 | Tạo phiếu góp ý (Google Form) theo câu hỏi ở dưới, rút gọn link hoặc in mã QR của phiếu. | Mở được phiếu trên điện thoại, chưa đăng nhập Google. |
+| C5 | Mở phiếu góp ý (link ở mục Phiếu góp ý), rút gọn link hoặc in mã QR của phiếu. | Mở được phiếu trên điện thoại, chưa đăng nhập Google. |
 | C6 | Nhắc học sinh: tên hiển thị là biệt danh, **không ghi họ tên đầy đủ, lớp hay trường**. | Giáo viên đã đọc lại câu nhắc này trước lớp. |
 
 Thời lượng gợi ý: 45 phút (10 phút đăng nhập, 15 phút đăng tranh, 10 phút xem triển lãm và tour, 10 phút phiếu góp ý).
@@ -73,6 +73,8 @@ Sau buổi: mỗi lỗi thành một GitHub Issue (P5.4), ảnh chụp màn hìn
 | H14 phiếu góp ý | | | |
 
 ## Phiếu góp ý (Google Form)
+
+Phiếu đã tạo (24/12/2026): <https://docs.google.com/forms/d/e/1FAIpQLSfSHqHMQpbFjZsDT2Fcbj-Y8pdxtYL5TNbeP72h56h9sINkLg/viewform>. Mạnh giữ quyền sửa; ai có link đều trả lời được, không cần đăng nhập.
 
 Phiếu không đăng nhập, không thu email (Google Form → Cài đặt → Câu trả lời: tắt "Thu thập địa chỉ email" và "Giới hạn
 1 câu trả lời"). **Không hỏi** họ tên, lớp, trường, số điện thoại hay Gmail. Giới thiệu đầu phiếu: "Phiếu này không hỏi
