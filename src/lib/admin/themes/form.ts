@@ -144,6 +144,9 @@ export function pictureFileProblem(file: { type: string; size: number }): string
 const intro = (what: string) =>
   z.string().trim().max(SECTION_LIMITS.intro, `${what} dài quá ${SECTION_LIMITS.intro} ký tự.`);
 
+/** Works per section a page lists; a section rarely has more. */
+export const SECTION_WORKS_LIMIT = 500;
+
 /** One section as its page saves it (admin_save_theme()). Empty texts are "" and saved as none. */
 export const SectionFormSchema = SectionRowSchema.omit({ isNew: true })
   .extend({

@@ -4,7 +4,7 @@ import { BUILTIN_PALETTES, type Palette } from "@/lib/artworks/palettes";
 import { publicImageUrl } from "@/lib/artworks/published";
 import { beforeDb12, readPaletteRows } from "@/lib/artworks/themes";
 import { serverSupabase, supabaseConfig } from "@/lib/supabase/server";
-import type { SectionRow } from "./form";
+import { SECTION_WORKS_LIMIT, type SectionRow } from "./form";
 
 /**
  * How many works a section holds: all of them (any status), those on show, and students' edits of works (waiting for
@@ -205,9 +205,6 @@ export type WorkRow = {
   artist_name: string | null;
   owner: { display_name: string } | null;
 };
-
-/** Works per section a page lists; a section rarely has more. */
-export const SECTION_WORKS_LIMIT = 500;
 
 /**
  * The works filed in section `id`, on show first, then newest first; null when the read fails. Read as the signed-in

@@ -10,20 +10,24 @@ const FIELD = "mt-1 w-full rounded-lg border border-ink/20 bg-white px-3 py-2 te
 /**
  * Closes one work's reports (P3.8). For a posted work on show, the admin may hide it in the same step; the reason is
  * optional and the student may see it, as on /admin/artworks. Closed reports leave the list, and this card with it, so
- * the confirmation also goes to ActionNotices above the list (../action-notices.tsx).
+ * the confirmation also goes to ActionNotices above the list (../action-notices.tsx). When newer reports keep the work on
+ * the list, its card starts over with them (`key`, in page.tsx).
  */
 export function ResolveForm({
   code,
+  seen,
   title,
   artworkId,
   canHide,
 }: {
   code: string;
+  /** The newest report shown on the card: the server closes none sent later. */
+  seen: string;
   title: string;
   artworkId: string | null;
   canHide: boolean;
 }) {
-  const notify = useActionNotice(code);
+  const notify = useActionNotice(`${code} ${seen}`);
   const [state, action, pending] = useActionState<ResolveState, FormData>(async (previous, form) => {
     const next = await resolveReports(previous, form);
     if (next.done) notify({ title, message: next.done });
@@ -41,6 +45,7 @@ export function ResolveForm({
   return (
     <form action={action} className="mt-3 space-y-2 text-sm">
       <input type="hidden" name="code" value={code} />
+      <input type="hidden" name="seen" value={seen} />
       {artworkId && <input type="hidden" name="artworkId" value={artworkId} />}
       {canHide && (
         <details className="group rounded-lg border border-ink/10 bg-white/50 px-3 py-2">

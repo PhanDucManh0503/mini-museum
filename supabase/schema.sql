@@ -477,6 +477,13 @@ grant select on public.audit_log to authenticated;
 drop policy if exists "audit_log: admins read" on public.audit_log;
 create policy "audit_log: admins read" on public.audit_log
   for select to authenticated using ((select public.is_admin()));
+-- P1.21: for a decision on a work, when the student had sent it, so the wait stays known after the work is sent again or
+-- deleted. Decisions made before this column take it from their work, unless it was sent again since (then unknown).
+alter table public.audit_log add column if not exists waiting_since timestamptz;
+update public.audit_log l set waiting_since = a.submitted_at
+from public.artworks a
+where a.id = l.artwork_id and l.waiting_since is null and l.action in ('approve', 'request_changes', 'reject')
+  and a.submitted_at <= l.at;
 -- /admin/history lists it newest first, by one admin or not (P3.14).
 create index if not exists audit_log_at on public.audit_log (at desc);
 create index if not exists audit_log_actor_at on public.audit_log (actor_id, at desc);
@@ -500,6 +507,7 @@ create or replace function public.review_artwork(
 language plpgsql security definer set search_path = '' as $$
 declare
   work_code text;
+  sent_at timestamptz;
 begin
   if not public.is_admin() then
     raise exception 'only an admin can review works' using errcode = '42501';
@@ -525,7 +533,7 @@ begin
     approved_by = case when decision = 'approve' then (select auth.uid()) else a.approved_by end
   where a.id = review_artwork.artwork_id and a.status = 'pending' and a.original_path is not null
     and (seen_edited_at is null or a.edited_at = seen_edited_at)
-  returning a.code into work_code;
+  returning a.code, a.submitted_at into work_code, sent_at;
   if work_code is null then
     if exists (select 1 from public.artworks a
       where a.id = review_artwork.artwork_id and a.status = 'pending' and a.original_path is not null) then
@@ -534,8 +542,8 @@ begin
     raise exception 'this work is not waiting for review' using errcode = 'P0002';
   end if;
 
-  insert into public.audit_log (actor_id, action, artwork_id, note)
-  values ((select auth.uid()), decision, review_artwork.artwork_id, nullif(btrim(note), ''));
+  insert into public.audit_log (actor_id, action, artwork_id, note, waiting_since)
+  values ((select auth.uid()), decision, review_artwork.artwork_id, nullif(btrim(note), ''), sent_at);
   return work_code;
 end
 $$;
@@ -1150,11 +1158,13 @@ begin
     'today', today,
     'since', since,
     'days', span,
-    -- Works sent (drafts without a picture are not counted, DB.9), by where they are now.
+    -- Works students sent, by where they are now. Neither drafts without a picture (DB.9) nor the works imported from
+    -- Drive, which have no owner: nobody sent or reviewed those (P1.21).
     'works_by_status', (
       select coalesce(jsonb_object_agg(s.status, s.n), '{}'::jsonb)
       from (
-        select a.status, count(*) as n from public.artworks a where a.original_path is not null group by a.status
+        select a.status, count(*) as n from public.artworks a
+        where a.original_path is not null and a.owner_id is not null group by a.status
       ) s
     ),
     -- Sent and approved in the period and the one before it.
@@ -1165,7 +1175,7 @@ begin
         'approved', count(*) filter (where a.approved_at >= since_at),
         'approved_prev', count(*) filter (where a.approved_at >= prev_at and a.approved_at < since_at)
       )
-      from public.artworks a where a.original_path is not null
+      from public.artworks a where a.original_path is not null and a.owner_id is not null
     ),
     -- What is waiting for an admin now: works to review (how long, how many the AI flagged), accounts to confirm,
     -- new names and bios to check.
@@ -1207,11 +1217,10 @@ begin
       ) d
     ),
     'review_hours', (
-      select coalesce(jsonb_agg(round((extract(epoch from l.at - a.submitted_at) / 3600)::numeric, 1)
+      select coalesce(jsonb_agg(round((extract(epoch from l.at - l.waiting_since) / 3600)::numeric, 1)
         order by l.at), '[]'::jsonb)
-      from public.audit_log l join public.artworks a on a.id = l.artwork_id
-      where l.action in ('approve', 'request_changes', 'reject') and l.at >= since_at
-        and a.submitted_at is not null and l.at >= a.submitted_at
+      from public.audit_log l
+      where l.action in ('approve', 'request_changes', 'reject') and l.at >= since_at and l.at >= l.waiting_since
     ),
     -- Sent and approved per month, the last 12 months.
     'works_by_month', (
@@ -1221,10 +1230,11 @@ begin
         select e.m, sum(e.sent)::int as sent, sum(e.approved)::int as approved
         from (
           select to_char(a.submitted_at at time zone 'Asia/Ho_Chi_Minh', 'YYYY-MM') as m, 1 as sent, 0 as approved
-          from public.artworks a where a.submitted_at is not null and a.original_path is not null
+          from public.artworks a
+          where a.submitted_at is not null and a.original_path is not null and a.owner_id is not null
           union all
           select to_char(a.approved_at at time zone 'Asia/Ho_Chi_Minh', 'YYYY-MM'), 0, 1
-          from public.artworks a where a.approved_at is not null
+          from public.artworks a where a.approved_at is not null and a.owner_id is not null
         ) e
         where e.m >= first_month
         group by e.m
@@ -1581,8 +1591,11 @@ grant execute on function public.report_artwork(text, text) to service_role;
 
 -- An admin closes the open reports of one work (P3.8), after hiding it or after deciding it is fine
 -- (src/lib/admin/reports/). Returns how many rows it closed; none open (another admin was first) is P0002. One line in
--- audit_log, with the code in note: the 37 imported works have no row in artworks to point to.
-create or replace function public.admin_resolve_reports(work_code text) returns int
+-- audit_log, with the code in note: the 37 imported works have no row in artworks to point to. `seen_until` is the
+-- newest last_at the admin's page showed: a reason reported since stays open, for the admin to look at (P1.21); when
+-- that is all there is, nothing is closed (P0004). Dropped first: `create or replace` cannot add an argument.
+drop function if exists public.admin_resolve_reports(text);
+create or replace function public.admin_resolve_reports(work_code text, seen_until timestamptz default null) returns int
 language plpgsql security definer set search_path = '' as $$
 declare
   closed int;
@@ -1591,9 +1604,12 @@ begin
     raise exception 'only an admin can resolve reports' using errcode = '42501';
   end if;
   update public.reports set status = 'resolved', resolved_at = now(), resolved_by = (select auth.uid())
-  where code = work_code and status = 'open';
+  where code = work_code and status = 'open' and (seen_until is null or last_at <= seen_until);
   get diagnostics closed = row_count;
   if closed = 0 then
+    if exists (select 1 from public.reports r where r.code = work_code and r.status = 'open') then
+      raise exception 'every open report came after the page was opened' using errcode = 'P0004';
+    end if;
     raise exception 'no open reports for this work' using errcode = 'P0002';
   end if;
   insert into public.audit_log (actor_id, action, artwork_id, note)
@@ -1606,8 +1622,8 @@ begin
   return closed;
 end
 $$;
-revoke all on function public.admin_resolve_reports(text) from public;
-grant execute on function public.admin_resolve_reports(text) to authenticated;
+revoke all on function public.admin_resolve_reports(text, timestamptz) from public;
+grant execute on function public.admin_resolve_reports(text, timestamptz) to authenticated;
 
 -- ─── edits of works on show (P2.11) ──────────────────────────────────────────────────────────────────────
 -- A student's change to a work that is already approved waits here, so the version on show (and its printed QR code)
@@ -1971,8 +1987,8 @@ create policy "sections bucket: admins delete" on storage.objects
 -- Saves one section from its own page, by an admin: names, descriptions, introduction, letter, palette, whether it
 -- takes new works, and its picture (a work of it on show, or an uploaded file already in the bucket, P0002 if not).
 -- `base` is its updated_at when the page was opened (40001 if anyone saved since; P0002 if it is gone). The last
--- section taking new works cannot close (22023), nor can its picture be a work of another section or not on show
--- (22023). Returns {saved_at, replaced_picture}: the next save's base, and the uploaded file it no longer uses, which
+-- section taking new works cannot close (22023), nor can its picture become a work of another section or not on show
+-- (22023); a picture it already had that was hidden or moved since is let go instead (P1.21). Returns {saved_at, replaced_picture}: the next save's base, and the uploaded file it no longer uses, which
 -- the server deletes.
 create or replace function public.admin_save_theme(
   theme_id text,
@@ -1992,6 +2008,8 @@ language plpgsql security definer set search_path = '' as $$
 declare
   current_at timestamptz;
   old_picture text;
+  old_code text;
+  cover_work text := admin_save_theme.cover_code;
   saved_at timestamptz;
 begin
   if not public.is_admin() then
@@ -1999,7 +2017,7 @@ begin
   end if;
 
   lock table public.themes in share row exclusive mode;
-  select t.updated_at, t.cover_path into current_at, old_picture from public.themes t where t.id = theme_id;
+  select t.updated_at, t.cover_path, t.cover_code into current_at, old_picture, old_code from public.themes t where t.id = theme_id;
   if not found then
     raise exception 'no such section' using errcode = 'P0002';
   end if;
@@ -2011,11 +2029,13 @@ begin
   then
     raise exception 'the last section taking new works cannot close' using errcode = '22023';
   end if;
-  if admin_save_theme.cover_code is not null and not exists (
-    select 1 from public.artworks a
-    where a.code = admin_save_theme.cover_code and a.theme = theme_id and a.status = 'approved'
+  if cover_work is not null and not exists (
+    select 1 from public.artworks a where a.code = cover_work and a.theme = theme_id and a.status = 'approved'
   ) then
-    raise exception 'the picture must be a work of this section on show' using errcode = '22023';
+    if cover_work is distinct from old_code then
+      raise exception 'the picture must be a work of this section on show' using errcode = '22023';
+    end if;
+    cover_work := null;
   end if;
   if admin_save_theme.cover_path is not null and admin_save_theme.cover_path is distinct from old_picture
     and not exists (
@@ -2034,7 +2054,7 @@ begin
     letter = admin_save_theme.letter,
     palette = admin_save_theme.palette,
     accepting = admin_save_theme.accepting,
-    cover_code = admin_save_theme.cover_code,
+    cover_code = cover_work,
     cover_path = admin_save_theme.cover_path,
     updated_at = now(),
     updated_by = (select auth.uid())

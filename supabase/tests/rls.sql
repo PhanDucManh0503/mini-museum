@@ -1018,4 +1018,77 @@ select test.eq((select count(*) from realtime.messages), 0, 'another private cha
 reset role;
 select set_config('realtime.topic', '', false);
 
+-- ─── numbers and reports that say what happened (P1.21) ─────────────────────────────────────────────────
+-- Rolled back afterwards. now() stands still in one transaction, so every wait below is exact.
+begin;
+set role authenticated;
+select set_config('test.uid', '00000000-0000-0000-0000-0000000000aa', false);
+create temporary table before on commit drop as select public.admin_stats() as s;
+
+-- A work imported from Drive: nobody sent it, nobody approved it.
+reset role;
+insert into public.artworks (code, owner_id, artist_name, title, theme, status, original_path, image_width,
+  image_height, image_version, display_path, texture_path, submitted_at, approved_at)
+  select 'drive1', null, 'Ẩn danh', 'Tranh nhập', id, 'approved', 'catalog/drive1.jpg', 800, 600, 1,
+    'drive1/v1/display.webp', 'drive1/v1/texture.webp', now(), now() from public.themes order by position limit 1;
+set role authenticated;
+select test.yes((select s -> 'period' = public.admin_stats() -> 'period'
+    and s -> 'works_by_status' = public.admin_stats() -> 'works_by_status'
+    and s -> 'works_by_month' = public.admin_stats() -> 'works_by_month' from before),
+  'a work imported from Drive is not counted as sent or approved');
+
+-- A student's work, sent 5 hours ago, sent back; sent again 2 hours ago, approved; then deleted.
+reset role;
+insert into public.artworks (id, code, owner_id, title, theme, status, original_path, image_width, image_height,
+  submitted_at) select '10000000-0000-0000-0000-0000000000d1', 'wait01', '00000000-0000-0000-0000-0000000000a2', 'Chờ',
+    id, 'pending', 'a2/d1/original.jpg', 800, 600, now() - interval '5 hours' from public.themes order by position limit 1;
+set role authenticated;
+select public.review_artwork('10000000-0000-0000-0000-0000000000d1', 'request_changes', 'Chụp lại nhé');
+reset role;
+update public.artworks set status = 'pending', submitted_at = now() - interval '2 hours' where code = 'wait01';
+set role authenticated;
+select public.review_artwork('10000000-0000-0000-0000-0000000000d1', 'approve', null, 1, 'wait01/v1/display.webp',
+  'wait01/v1/texture.webp', 'wait01/v1/share.jpg');
+select test.eq((select count(*) from jsonb_array_elements(public.admin_stats() -> 'review_hours') h
+  where h in ('5.0', '2.0')), 2, 'both waits of a work sent twice are counted');
+select test.eq((public.admin_stats() -> 'period' ->> 'approved')::int,
+  (select (s -> 'period' ->> 'approved')::int + 1 from before), 'a student''s work is counted as approved');
+reset role;
+delete from public.artworks where code = 'wait01';
+set role authenticated;
+select test.eq((select count(*) from jsonb_array_elements(public.admin_stats() -> 'review_hours') h
+  where h in ('5.0', '2.0')), 2, 'the waits stay when the work is deleted');
+
+-- Reports: the ones sent after the page was opened stay open.
+reset role;
+insert into public.reports (code, reason, first_at, last_at) values
+  ('two003', 'bullying', now() - interval '3 hours', now() - interval '3 hours'),
+  ('two003', 'personal_info', now() - interval '1 hour', now() - interval '1 hour');
+delete from public.reports where code = 'two003' and reason = 'other';
+set role authenticated;
+select test.eq(public.admin_resolve_reports('two003', now() - interval '3 hours'), 1, 'only the report seen is closed');
+select test.yes((select status = 'open' from public.reports where code = 'two003' and reason = 'personal_info'),
+  'a report sent since stays open');
+do $$
+begin
+  perform public.admin_resolve_reports('two003', now() - interval '2 hours');
+  raise exception 'FAIL: an admin closed reports they had not seen';
+exception when sqlstate 'P0004' then null;
+end $$;
+select test.eq(public.admin_resolve_reports('two003', now()), 1, 'once seen, it is closed');
+select test.fails(format('select public.admin_resolve_reports(%L, %L)', 'two003', now()), 'P0002',
+  'closing reports already closed');
+
+-- A section whose picture was hidden since: saving lets the picture go instead of refusing everything.
+reset role;
+update public.artworks set theme = 'game' where code = 'two004';
+update public.themes set cover_code = 'two004' where id = 'game';
+set role authenticated;
+select public.admin_save_theme('game', 'Game', 'Games', null, 'Lời mới', null, 'G', 'game-toi', true, 'two004', null,
+  (select updated_at from public.themes where id = 'game'));
+select test.yes((select intro = 'Lời mới' and cover_code is null from public.themes where id = 'game'),
+  'a section whose picture is no longer on show can be saved');
+rollback;
+reset role;
+
 \echo 'Access tests passed.'

@@ -163,6 +163,7 @@ Action quên kiểm tra thì học sinh vẫn bị chặn.
   hiện lại, gỡ, sửa ở P3.4), `artwork_id`, `note`, `at`. Không ai sửa, xoá được từ web. Admin đọc ở `/admin/history`
   (P3.14), mới nhất trước, lọc theo loại việc, người làm, khoảng ngày (index `audit_log_at`, `audit_log_actor_at`).
   Thêm thao tác mới vào `audit_log_action_check` thì thêm tên của nó ở `src/lib/admin/history/labels.ts`.
+  `waiting_since` (P1.21): với một lần duyệt, lúc tranh được gửi; trống ở việc khác và ở lần duyệt cũ không còn biết.
 - `list_public_artworks()`: phần người xem thấy của `artworks` (DB.5, phần đầu), gọi bằng khoá công khai. Tranh
   `approved`: đủ cột trang cần, tên người vẽ = tên hiển thị hiện tại của chủ, mã hồ sơ công khai. Tranh `hidden`,
   `removed`: chỉ mã và trạng thái. Tranh của tài khoản không `active` không hiện, như trang hồ sơ.
@@ -186,8 +187,9 @@ Action quên kiểm tra thì học sinh vẫn bị chặn.
 
 - `reports`: một dòng cho mỗi cặp (mã tranh, lý do) đang mở, có `count`; không lưu gì về người gửi. Cột và lý do: chú
   thích trong `schema.sql`. Ghi bằng `report_artwork()` (chỉ khoá bí mật, P2.8); admin đọc thẳng.
-- `admin_resolve_reports(work_code)`: admin đóng mọi báo cáo đang mở của một tranh (`resolved`, `resolved_at`,
-  `resolved_by`), trả số dòng đã đóng; không còn dòng mở thì lỗi P0002. Ghi một dòng `audit_log` `resolve_reports`,
+- `admin_resolve_reports(work_code, seen_until)`: admin đóng các báo cáo đang mở của một tranh (`resolved`,
+  `resolved_at`, `resolved_by`) có `last_at` không sau `seen_until` (bỏ trống: đóng hết), trả số dòng đã đóng; không
+  còn dòng mở thì lỗi P0002, chỉ còn dòng mới hơn `seen_until` thì lỗi P0004. Ghi một dòng `audit_log` `resolve_reports`,
   mã tranh ở `note` (37 tranh nhập từ Drive chưa có dòng trong `artworks`). Báo lại sau đó thì mở dòng mới.
 - Trang `/admin/reports` (`src/lib/admin/reports/`): ẩn tranh (nếu chọn) bằng `admin_set_artwork_status` như P3.4,
   rồi mới đóng báo cáo.
@@ -244,8 +246,9 @@ Học sinh sửa tranh `approved` thì bản sửa chờ admin, tranh đang hi�
   Việt Nam; "kỳ trước" là `days` ngày ngay trước đó. Trả về: tranh theo trạng thái, theo tháng; tranh gửi và được
   duyệt trong kỳ và kỳ trước (`period`); việc đang chờ (`waiting`: tranh chờ duyệt, cái cũ nhất, số tranh chờ quá 24 /
   48 giờ, số tranh AI gắn cờ; tài khoản chờ xác nhận; hồ sơ chờ duyệt); quyết định trong kỳ theo loại (`decisions`) và
-  số giờ từ lúc gửi tới quyết định (`review_hours`); lượt xem theo ngày, kỳ trước, theo tranh, theo tranh từng ngày;
-  chi phí AI theo tháng; tài khoản theo trạng thái.
+  số giờ từ lúc gửi tới quyết định (`review_hours`, từ `audit_log.waiting_since`); lượt xem theo ngày, kỳ trước, theo tranh, theo tranh từng ngày;
+  chi phí AI theo tháng; tài khoản theo trạng thái. Tranh không có `owner_id` (nhập từ Drive) không tính ở số theo
+  trạng thái, theo tháng, theo kỳ (P1.21).
 
 ## Tài khoản (P3.5)
 
@@ -310,7 +313,8 @@ Học sinh sửa tranh `approved` thì bản sửa chờ admin, tranh đang hi�
 - Hàm (mỗi hàm một dòng `audit_log`):
   - `admin_save_theme(theme_id, label, label_en, description, intro, intro_en, letter, palette, accepting, cover_code,
     cover_path, base)`: lưu một khu từ trang riêng của nó (`save_theme`). `base` là `updated_at` của khu đó (40001).
-    Ảnh phải là tranh đang trưng bày của khu (22023) hoặc file đã có trong kho (P0002). Trả `{saved_at,
+    Ảnh phải là tranh đang trưng bày của khu (22023) hoặc file đã có trong kho (P0002); tranh bìa đã lưu mà không còn
+    trưng bày ở khu thì được bỏ, không báo lỗi (P1.21). Trả `{saved_at,
     replaced_picture}`: ảnh tải lên không còn dùng để máy chủ xoá.
   - `admin_move_works(codes, to_id)`: chuyển 1–200 tranh (và bản sửa của chúng) sang khu khác, trả số tranh đã chuyển;
     mỗi tranh một dòng `move_work` (`note` "from -> to"). Tranh đang là ảnh đại diện của khu cũ thì khu đó bỏ ảnh.

@@ -27,3 +27,7 @@ select test.eq((select count(*) from pg_constraint where conrelid = 'public.artw
 select test.yes((select not accepting and notice = 'Nghỉ Tết' and submissions_per_day = 3 and ai_budget_usd = 2
   from public.site_settings), 'running schema.sql again reset the settings');
 select test.eq((select count(*) from public.site_settings), 1, 'the settings are one row');
+select test.yes((select waiting_since = '2026-12-01 00:00:00+00' from public.audit_log
+  where artwork_id = '10000000-0000-0000-0000-0000000000e1'), 'an old decision learns when its work was sent');
+select test.yes((select waiting_since is null from public.audit_log
+  where artwork_id = '10000000-0000-0000-0000-0000000000e2'), 'a work sent again since leaves an old wait unknown');

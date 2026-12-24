@@ -341,6 +341,14 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     `apple-icon.png`), ảnh xem trước khi chia sẻ (`npm run images -- --force`, ảnh của tranh học sinh đăng:
     `src/lib/admin/pictures/images.ts`), sảnh và khung tranh phòng 3D, bản đồ nhỏ, chữ trên canvas. Màu đánh giá ở
     trang quản trị và màu riêng từng phòng 3D giữ nguyên.
+- [x] **P1.21** · _nhantrnh_ · **Số liệu và báo cáo đúng** (đợt review 24/12/2026, nhóm 3 phần B).
+  - Tranh nhập từ Drive (không có chủ) không còn tính là học sinh gửi, admin duyệt, ở số theo kỳ, theo tháng, theo
+    trạng thái. Số "Tranh đang triển lãm" vẫn tính cả chúng.
+  - Thời gian chờ duyệt ghi ngay trong nhật ký (`audit_log.waiting_since`): tranh gửi lại hay bị xoá không làm mất lần
+    chờ trước. Lần duyệt cũ của tranh đã gửi lại hoặc đã xoá trước đó thì không khôi phục được.
+  - Đóng báo cáo chỉ đóng những báo cáo có lúc mở trang (`admin_resolve_reports(…, seen_until)`); báo cáo mới còn mở.
+  - Lưu được khu có tranh bìa đã bị ẩn, gỡ hay chuyển khu: khu bỏ tranh bìa đó.
+  - Test: `rls.sql`, `rerun.sql`, `reports/actions.test.ts`, e2e `reviewing`, `sections`.
 - [x] **P1.20** · _nhantrnh_ · **Màn hình quản trị** (đợt review 24/12/2026, nhóm 3 phần A).
   - Điện thoại và máy tính bảng có nút Đăng xuất ở thanh trên cùng (trước chỉ màn hình rộng có).
   - Excel xuất đúng kỳ đang chọn (`/api/admin/stats-xlsx?ky=7|30|90`), tên file ghi số ngày.
@@ -353,7 +361,7 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Duyệt hay hiện lại tranh của tài khoản đang khoá: báo rõ tranh chưa lên triển lãm.
   - Thuyết minh: lưu lỗi thì giữ giọng AI vừa tạo để lưu lại. Bản thu của học sinh hết link (10 phút) thì có báo.
   - Test: `paging`, `works/read`, `summary`, `data`, `narration/actions`, `stats-xlsx/route`, e2e `reviewing`.
-  - Phần B (số liệu, báo cáo, tranh bìa khu): chưa làm.
+  - Phần B: P1.21.
 - [x] **P1.19** · _nhantrnh_ · **Giữ giọng học sinh, ảnh quá trình vẽ đúng** (đợt review 24/12/2026, nhóm 2 phần B).
   - Admin chỉ sửa chữ ở `/admin/narration` thì người xem vẫn nghe giọng học sinh. Trang sửa cho nghe bản thu đó; muốn
     bỏ thì bấm "Bỏ bản thu của học sinh" (`narrations.drops_own_audio`), lấy lại được. Tranh đã bị mất tiếng trước

@@ -356,8 +356,9 @@ function ReviewPart({ stats }: { stats: Stats }) {
         lead={`Từ lúc học sinh gửi đến quyết định của admin · ${kyText} qua`}
         how={
           <p>
-            Mỗi quyết định trong kỳ (bảng <code>audit_log</code>) tính một lần; tranh học sinh gửi lại sau khi sửa tính
-            từ lần gửi mới. Tháng: theo ngày gửi và ngày duyệt, giờ Việt Nam; 37 tranh nhập từ Drive không có ngày gửi.
+            Mỗi quyết định trong kỳ (bảng <code>audit_log</code>) tính một lần; tranh gửi lại sau khi sửa thì lần
+            duyệt sau tính từ lần gửi mới. Tháng: theo ngày gửi và ngày duyệt, giờ Việt Nam. Không tính tranh nhập từ
+            Drive.
           </p>
         }
       >
@@ -451,7 +452,7 @@ function ShownPart({
       <Section
         id="shown"
         title="Tranh đang triển lãm"
-        lead={`${int(works.length)} tranh · theo khu và chất liệu · tính cả 37 tranh nhập từ Google Drive`}
+        lead={`${int(works.length)} tranh · theo khu và chất liệu · tính cả tranh nhập từ Google Drive`}
       >
         <div className="grid gap-8 sm:grid-cols-2">
           {(

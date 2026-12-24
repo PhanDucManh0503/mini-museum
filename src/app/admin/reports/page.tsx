@@ -137,7 +137,9 @@ function ReportCard({ entry: w }: { entry: ReportedWorkEntry }) {
           )}
         </p>
         <ResolveForm
+          key={w.lastAt}
           code={w.code}
+          seen={w.lastAt}
           title={w.work.title ?? w.code}
           artworkId={w.work.artworkId}
           canHide={!noRow && w.work.status === "approved"}
