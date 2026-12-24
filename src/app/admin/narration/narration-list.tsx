@@ -2,15 +2,26 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { FileAudio, MessageSquareText } from "lucide-react";
+import { FileAudio, MessageSquareOff, MessageSquareText } from "lucide-react";
 import type { NarrationWork } from "@/lib/admin/narration/read";
 import { normalizeForSearch } from "@/lib/artworks/search";
 
 const HAS = {
-  audio: { label: "Có file ghi âm", className: "bg-emerald-50 text-emerald-900 border-emerald-200" },
-  text: { label: "Chỉ có lời (máy tự đọc)", className: "bg-wall-deep text-ink border-ink/10" },
-  none: { label: "Chưa có thuyết minh", className: "bg-amber-50 text-amber-950 border-amber-300" },
+  audio: { label: "Có file ghi âm", Icon: FileAudio, className: "bg-emerald-50 text-emerald-900 border-emerald-200" },
+  text: { label: "Chỉ có lời (máy tự đọc)", Icon: MessageSquareText, className: "bg-wall-deep text-ink border-ink/10" },
+  none: { label: "Chưa có thuyết minh", Icon: MessageSquareOff, className: "bg-amber-50 text-amber-950 border-amber-300" },
 } as const;
+
+/** On a phone only the icon shows, so each kind has its own. */
+function HasBadge({ has }: { has: NarrationWork["has"] }) {
+  const { label, Icon, className } = HAS[has];
+  return (
+    <span className={`flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-xs ${className}`}>
+      <Icon aria-hidden className="size-3.5" />
+      <span className="max-sm:sr-only">{label}</span>
+    </span>
+  );
+}
 
 /** Every work on show with what commentary it has; a search by title, code, artist or section. */
 export function NarrationList({ works }: { works: NarrationWork[] }) {
@@ -55,14 +66,7 @@ export function NarrationList({ works }: { works: NarrationWork[] }) {
                   {w.source === "catalog" ? " · nhập từ Drive" : ""}
                 </span>
               </span>
-              <span className={`flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-xs ${HAS[w.has].className}`}>
-                {w.has === "audio" ? (
-                  <FileAudio aria-hidden className="size-3.5" />
-                ) : (
-                  <MessageSquareText aria-hidden className="size-3.5" />
-                )}
-                <span className="max-sm:sr-only">{HAS[w.has].label}</span>
-              </span>
+              <HasBadge has={w.has} />
             </Link>
           </li>
         ))}

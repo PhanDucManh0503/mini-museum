@@ -1,6 +1,7 @@
 import { dayTime, int, pct, signedPct, usd, waited } from "@/lib/admin/format";
 import { aiSpentThisMonth, monthRows, periodViews, PERIODS, type DbStats, type Period } from "@/lib/admin/stats/read";
 import { countShown, DECISIONS, reviewTime, themeRows, worksWithViews } from "@/lib/admin/stats/report";
+import { dashboardHref } from "@/lib/admin/stats/views";
 import { onlyNumbersFrom } from "@/lib/admin/grounded";
 import { unreadLists, type OtherWaiting } from "@/lib/admin/stats/alerts";
 import { budgetUse, MIN_BASE, WAIT_HOURS } from "@/lib/admin/stats/thresholds";
@@ -139,7 +140,7 @@ function statusSection(stats: DbStats): DataSection {
   return {
     id: "statuses",
     title: "Tranh và tài khoản theo trạng thái",
-    href: "/admin",
+    href: dashboardHref({ view: "trien-lam", period: 30, theme: null }),
     lines: [
       `Tranh học sinh gửi qua web (không tính tranh nhập từ Google Drive): ` +
         `${list(WORK_STATUSES, stats.works_by_status)}.`,
@@ -153,7 +154,7 @@ function monthSection(stats: DbStats, budgetUsd: number): DataSection {
   return {
     id: "months",
     title: "Theo tháng, 12 tháng gần nhất",
-    href: "/admin",
+    href: dashboardHref({ view: "duyet", period: 30, theme: null }),
     lines: [
       ...monthRows(stats).map(
         (m) =>
@@ -181,6 +182,11 @@ const GUIDE: DataSection = {
       "triển lãm\" (hiện lại được bất cứ lúc nào); mục \"Gỡ hẳn\" khi học sinh xin gỡ hoặc tranh vi phạm (không " +
       "hiện lại được, ảnh công khai bị xoá). Mã tranh và mã QR không bao giờ đổi; số trên nhãn thì " +
       "có: ẩn, hiện lại hay gỡ tranh thì in lại nhãn của các tranh phía sau. Tranh mới duyệt nhận số cuối.",
+    "Trang Báo cáo (/admin/reports): tranh bị người xem báo cáo, kèm lý do và số lần; đánh dấu đã xử lý, " +
+      "ẩn tranh luôn nếu cần.",
+    "Trang In nhãn (/admin/labels): in nhãn có số, tên tranh, người vẽ và mã QR để dán cạnh tranh.",
+    "Trang Thuyết minh (/admin/narration): viết lời thuyết minh cho từng tranh, tải lên file ghi âm hoặc tạo giọng " +
+      "đọc AI, giữ hay bỏ bản thu của học sinh, rồi bấm Lưu.",
     "Tranh nhập từ Google Drive sửa ở trang Tranh như tranh khác.",
     "Trang Tài khoản (/admin/accounts): xác nhận tài khoản học sinh khi trường đã có phiếu đồng ý của phụ huynh; " +
       "khoá và mở khoá; đổi tên hiển thị; duyệt tên và lời giới thiệu học sinh sửa; xoá tài khoản. Chỉ " +

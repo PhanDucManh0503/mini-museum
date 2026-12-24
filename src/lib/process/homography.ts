@@ -78,7 +78,8 @@ export function warp(
       const o = (y * outW + x) * 4;
       out[o + 3] = 255;
       const edge = Math.min(u, v, sw - 1 - u, sh - 1 - v);
-      if (edge <= 0) {
+      // The outermost pixels are still the photo: a frame laid on its very edge samples up to one pixel past them.
+      if (edge <= -1) {
         out[o] = paper[0];
         out[o + 1] = paper[1];
         out[o + 2] = paper[2];
@@ -86,11 +87,13 @@ export function warp(
       }
       // Feather only where the photo ends inside the frame, not along the frame's own border.
       const atBorder = x < feather || y < feather || x >= outW - feather || y >= outH - feather;
-      const a = atBorder ? 1 : Math.min(1, edge / feather);
-      const x0 = u | 0;
-      const y0 = v | 0;
-      const fx = u - x0;
-      const fy = v - y0;
+      const a = atBorder || feather === 0 ? 1 : Math.min(1, Math.max(0, edge / feather));
+      const cu = Math.min(sw - 1, Math.max(0, u));
+      const cv = Math.min(sh - 1, Math.max(0, v));
+      const x0 = Math.min(cu | 0, Math.max(0, sw - 2));
+      const y0 = Math.min(cv | 0, Math.max(0, sh - 2));
+      const fx = cu - x0;
+      const fy = cv - y0;
       const i00 = (y0 * sw + x0) * 4;
       const i10 = i00 + 4;
       const i01 = i00 + sw * 4;

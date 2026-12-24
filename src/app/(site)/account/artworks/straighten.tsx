@@ -200,6 +200,11 @@ export function Straightener({
   }
 
   const ready = work && quad;
+  const cancel = (
+    <button type="button" onClick={onCancel} disabled={busy} className={CHIP}>
+      <T vi="Huỷ" en="Cancel" />
+    </button>
+  );
 
   return (
     <section
@@ -334,9 +339,7 @@ export function Straightener({
             >
               {busy ? <T vi="Đang căn…" en="Straightening…" /> : <T vi="Dùng ảnh đã căn" en="Use this" />}
             </button>
-            <button type="button" onClick={onCancel} disabled={busy} className={CHIP}>
-              <T vi="Huỷ" en="Cancel" />
-            </button>
+            {cancel}
           </div>
         </>
       )}
@@ -353,6 +356,8 @@ export function Straightener({
           )}
         </p>
       )}
+      {/* Still opening, or it cannot be opened: the way back to the picture as it was picked. */}
+      {!ready && <div className="mt-3">{cancel}</div>}
     </section>
   );
 }

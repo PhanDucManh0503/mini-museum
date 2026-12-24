@@ -16,7 +16,16 @@ import {
   storeThumbnail,
   type AdminClient,
 } from "./posting";
-import { MIN_PROCESS_SIDE, PROCESS_TYPE, allProcessPaths, processPath, processStepsSchema, sameShape } from "./process";
+import {
+  MIN_PROCESS_SIDE,
+  PROCESS_PROBLEM,
+  PROCESS_TYPE,
+  allProcessPaths,
+  processPath,
+  processStepsSchema,
+  sameShape,
+  type ProcessProblem,
+} from "./process";
 import { thumbPath } from "./thumbnail";
 import { IMAGE_TYPES, originalPath, submissionSchema, type ImageType } from "./submission";
 import { allVoicePaths, checkVoice, voicePath, voiceTypeSchema, type VoiceType } from "./voice";
@@ -263,9 +272,9 @@ export async function finishSubmission(
   }
 
   const steps = await checkProcessPhotos(admin, profile.id, work.id, parsed.data.processSteps, check);
-  if (!steps.ok) {
+  if (steps) {
     await drop(allProcessPaths(profile.id, work.id));
-    return { error: "Ảnh quá trình vẽ chưa tải lên được, em gửi lại nhé." };
+    return { error: PROCESS_PROBLEM[steps] };
   }
 
   const voice = parsed.data.voiceType ? await checkRecording(admin, profile.id, work.id, parsed.data.voiceType) : null;
@@ -304,7 +313,7 @@ export async function finishSubmission(
 
 /**
  * Each drawing-process photo the browser said it sent (QV.4): there, a picture checkImage accepts, and of the
- * finished picture's shape, since its steps play on top of it.
+ * finished picture's shape, since its steps play on top of it. Null when all are.
  */
 async function checkProcessPhotos(
   admin: AdminClient,
@@ -312,17 +321,17 @@ async function checkProcessPhotos(
   artworkId: string,
   steps: number,
   picture: { width: number; height: number },
-): Promise<{ ok: boolean }> {
+): Promise<ProcessProblem | null> {
   for (let step = 1; step <= steps; step++) {
     const { data: file, error } = await admin.storage.from(BUCKET).download(processPath(ownerId, artworkId, step));
     if (error || !file) {
       failed("finish: download a process photo", error);
-      return { ok: false };
+      return "missing";
     }
     const check = await checkImage(new Uint8Array(await file.arrayBuffer()), PROCESS_TYPE, MIN_PROCESS_SIDE);
-    if (!check.ok || !sameShape(check, picture)) return { ok: false };
+    if (!check.ok || !sameShape(check, picture)) return "refused";
   }
-  return { ok: true };
+  return null;
 }
 
 /** The recording the browser said it sent (3D.7): there, and a recording of that type by its first bytes and size. */

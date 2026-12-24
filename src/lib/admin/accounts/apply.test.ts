@@ -14,15 +14,28 @@ function asAdmin(answer: { data?: unknown; error?: { code: string; message: stri
 }
 
 /** The secret-key client: a storage tree (bucket → folder → entries) and the sign-in to delete. */
-function secretKey(tree: Record<string, Record<string, { name: string; id: string | null }[]>>) {
+function secretKey(
+  tree: Record<string, Record<string, { name: string; id: string | null }[]>>,
+  { userError = null as { message: string } | null, removeError = null as { message: string } | null, late = "" } = {},
+) {
   const removed: string[] = [];
-  const deleteUser = vi.fn(async () => ({ data: {}, error: null }));
+  const gone = new Set<string>();
+  const deleteUser = vi.fn(async () => {
+    // An upload that lands while the account is being deleted.
+    if (late) tree.originals[`${accountId}/w1`].push({ name: late, id: "late" });
+    return { data: {}, error: userError };
+  });
   const insert = vi.fn(async () => ({ error: null }));
   const client = {
     storage: {
       from: (bucket: string) => ({
-        list: async (folder: string) => ({ data: tree[bucket]?.[folder] ?? [], error: null }),
+        list: async (folder: string) => ({
+          data: (tree[bucket]?.[folder] ?? []).filter((e) => !gone.has(`${bucket}/${folder}/${e.name}`)),
+          error: null,
+        }),
         remove: async (paths: string[]) => {
+          if (removeError) return { data: null, error: removeError };
+          for (const p of paths) gone.add(`${bucket}/${p}`);
           removed.push(...paths.map((p) => `${bucket}/${p}`));
           return { data: [], error: null };
         },
@@ -164,16 +177,18 @@ describe("locking and unlocking an account with works on show", () => {
 
 describe("deleting an account", () => {
   const info = { public_code: "k3j9x2", display_name: "Minh Anh", codes: ["abc123"] };
-  const tree = {
+  const tree = () => ({
     artworks: { abc123: [{ name: "v1", id: null }], "abc123/v1": [{ name: "display.webp", id: "1" }, { name: "share.jpg", id: "2" }] },
     originals: { [accountId]: [{ name: "w1", id: null }], [`${accountId}/w1`]: [{ name: "original.jpg", id: "3" }] },
-  };
+  });
+  const byName = { op: "delete" as const, accountId, confirmName: "Minh Anh" };
 
-  it("removes the files, then the sign-in (which takes the profile and works), and logs it by public code", async () => {
-    const { client } = asAdmin({ data: info });
-    const secret = secretKey(tree);
+  it("locks the account, removes the files, then the sign-in (with the profile and works), and logs it by public code", async () => {
+    const { client, rpc } = asAdmin({ data: info });
+    const secret = secretKey(tree());
     const result = await manageAccount(client, secret.client, { op: "delete", accountId, confirmName: "Minh Anh" }, adminId);
     expect(result).toEqual({ ok: true });
+    expect(rpc.mock.calls.map((c) => (c as unknown[])[0])).toEqual(["admin_account_for_deletion", "admin_set_account_status"]);
     expect(secret.removed).toEqual([
       "artworks/abc123/v1/display.webp",
       "artworks/abc123/v1/share.jpg",
@@ -183,8 +198,47 @@ describe("deleting an account", () => {
     expect(secret.insert).toHaveBeenCalledWith({ actor_id: adminId, action: "delete_account", note: "hồ sơ k3j9x2" });
   });
 
+  it("also removes a file that arrived while the account was being deleted", async () => {
+    const secret = secretKey(tree(), { late: "voice.webm" });
+    expect(await manageAccount(asAdmin({ data: info }).client, secret.client, byName, adminId)).toEqual({ ok: true });
+    expect(secret.removed.at(-1)).toBe(`originals/${accountId}/w1/voice.webm`);
+  });
+
+  it("says when it stopped half-way, so the admin deletes again", async () => {
+    const files = secretKey(tree(), { removeError: { message: "storage" } });
+    expect(await manageAccount(asAdmin({ data: info }).client, files.client, byName, adminId)).toMatchObject({
+      ok: false,
+      reason: "half_deleted",
+      step: "remove artworks",
+    });
+    expect(files.deleteUser).not.toHaveBeenCalled();
+    const signIn = secretKey(tree(), { userError: { message: "auth" } });
+    expect(await manageAccount(asAdmin({ data: info }).client, signIn.client, byName, adminId)).toMatchObject({
+      reason: "half_deleted",
+      step: "delete sign-in",
+    });
+    expect(signIn.insert).not.toHaveBeenCalled();
+  });
+
+  it("goes on with an account locked already, and touches nothing when it cannot be locked", async () => {
+    const locking = (error: { code: string; message: string }) => {
+      const first = { data: info, error: null };
+      return {
+        rpc: (name: string) =>
+          name === "admin_account_for_deletion" ? { maybeSingle: async () => first } : Promise.resolve({ data: null, error }),
+      } as unknown as Parameters<typeof manageAccount>[0];
+    };
+    const again = secretKey(tree());
+    expect(await manageAccount(locking({ code: "P0002", message: "locked" }), again.client, byName, adminId)).toEqual({ ok: true });
+    const stuck = secretKey(tree());
+    expect(await manageAccount(locking({ code: "XX000", message: "down" }), stuck.client, byName, adminId)).toMatchObject({
+      reason: "failed",
+    });
+    expect(stuck.removed).toEqual([]);
+  });
+
   it("deletes nothing unless the admin typed the account's name, and may", async () => {
-    const secret = secretKey(tree);
+    const secret = secretKey(tree());
     const wrong = await manageAccount(
       asAdmin({ data: info }).client,
       secret.client,

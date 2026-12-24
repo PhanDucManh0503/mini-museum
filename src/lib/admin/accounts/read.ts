@@ -1,3 +1,4 @@
+import { readAll } from "@/lib/supabase/read-all";
 import { serverSupabase } from "@/lib/supabase/server";
 
 /** One row of admin_list_accounts() (supabase/schema.sql), for /admin/accounts (P3.5). */
@@ -101,9 +102,11 @@ type Row = {
 export async function loadAccounts(): Promise<Account[]> {
   const supabase = await serverSupabase();
   if (!supabase) return [];
-  const { data, error } = await supabase.rpc("admin_list_accounts");
+  const { data, error } = await readAll<Row>((from, to) =>
+    supabase.rpc("admin_list_accounts").order("created_at", { ascending: false }).order("id").range(from, to),
+  );
   if (error) throw new Error(`Could not list accounts: ${error.message}`);
-  return ((data ?? []) as Row[]).map((r) => ({
+  return data.map((r) => ({
     id: r.id,
     publicCode: r.public_code,
     displayName: r.display_name,

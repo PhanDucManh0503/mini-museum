@@ -50,6 +50,14 @@ export function publicProcessPaths(displayPath: string, steps: number): string[]
   return Array.from({ length: steps }, (_, i) => `${dir}/process-${i + 1}.webp`);
 }
 
+/** Why a work's process photos were not taken: one did not arrive (send again), or one cannot be used (change it). */
+export const PROCESS_PROBLEM = {
+  missing: "Ảnh quá trình vẽ chưa tải lên được, em gửi lại nhé.",
+  refused:
+    "Có ảnh quá trình vẽ không dùng được (file hỏng, hoặc khác khung với bức tranh). Em bỏ ảnh đó hoặc thêm lại rồi gửi nhé.",
+} as const;
+export type ProcessProblem = keyof typeof PROCESS_PROBLEM;
+
 /** An aligned photo must have the finished picture's shape (within 2%), or its steps would not line up. */
 export function sameShape(a: { width: number; height: number }, b: { width: number; height: number }): boolean {
   const ratio = b.width / b.height;

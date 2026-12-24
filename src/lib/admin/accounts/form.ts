@@ -78,6 +78,12 @@ export const OP_DONE: Record<AccountOpName, string> = {
 export const LOCKED_PICTURES_LEFT =
   "Đã khoá tài khoản, nhưng vài ảnh công khai chưa xoá được. Mở khoá rồi khoá lại để thử lần nữa.";
 
+/** After deleting, when a file that arrived at the last moment could not be deleted. */
+export const DELETED_FILES_LEFT =
+  "Đã xoá tài khoản và tranh, nhưng có thể còn sót file trong kho ảnh. Báo người giữ Supabase xem log để xoá nốt.";
+export const HALF_DELETED =
+  "Chưa xoá xong: tài khoản đã bị khoá và tranh đã rời triển lãm, nhưng ảnh hoặc tài khoản chưa xoá hết. Bấm xoá lại sau ít phút.";
+
 /** Why the database said no to an operation that the page offered (P0002: nothing to do any more). */
 export const OP_STALE: Record<AccountOpName, string> = {
   confirm: "Tài khoản này đã được xác nhận rồi.",

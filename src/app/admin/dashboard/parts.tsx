@@ -202,12 +202,19 @@ export function DailyColumns({
             </span>
           </div>
         )}
-        <div className={`absolute inset-0 flex items-end justify-center gap-0.5 ${MARKS_FADE}`}>
+        {/* One picture to a screen reader and no stop for the keyboard: up to 90 days, all in the table view. */}
+        <div
+          role="img"
+          aria-label={
+            `Biểu đồ từng ngày, ${days[0].day} đến ${days[days.length - 1].day}: tổng ${int(total)} ${unit}, ` +
+            `cao nhất ${int(peak.views)} ${unit} (${peak.day}). Số từng ngày ở chế độ Bảng.`
+          }
+          className={`absolute inset-0 flex items-end justify-center gap-0.5 ${MARKS_FADE}`}
+        >
           {days.map((d) => (
             <div
               key={d.day}
               data-mark
-              tabIndex={0}
               data-tip={tipAttr({
                 title: d.day,
                 rows: [
@@ -272,7 +279,8 @@ export function HBars({ rows, valueText }: { rows: BarRow[]; valueText?: (v: num
 
 /** Spend against a budget: the bar is what was spent, the tick is the budget. */
 export function Bullet({ value, target, tone }: { value: number; target: number; tone: Tone }) {
-  const scale = Math.max(value, target) * 1.1;
+  // Nothing spent of a budget of 0: an empty bar, not a division by zero.
+  const scale = Math.max(value, target) * 1.1 || 1;
   return (
     <div aria-hidden className="relative mt-2 h-2.5 max-w-40 rounded-full bg-ink/5">
       <div className="h-2.5 rounded-full" style={{ width: `${(value / scale) * 100}%`, background: TONE_COLOR[tone], minWidth: value > 0 ? 4 : 0 }} />

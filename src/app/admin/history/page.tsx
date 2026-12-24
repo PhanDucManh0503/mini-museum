@@ -31,6 +31,12 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
   const kept = { nhom: query.group ?? undefined, nguoi: query.actor ?? undefined, tu: query.from ?? undefined,
     den: query.to ?? undefined };
 
+  // Lines link to whoever did them, students too, who are not in the list of admins: keep that choice in the field.
+  const picked = query.actor;
+  const others = picked && history && !history.actors.some((a) => a.id === picked)
+    ? [{ id: picked, name: history.entries.find((e) => e.actor?.id === picked)?.actor?.name ?? "Tài khoản đang lọc" }]
+    : [];
+
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-8 sm:py-10">
       <h1 className="font-display text-3xl font-bold">Lịch sử thao tác</h1>
@@ -62,7 +68,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
           Người làm
           <select name="nguoi" defaultValue={query.actor ?? ""} className={FIELD}>
             <option value="">Tất cả</option>
-            {history?.actors.map((a) => (
+            {[...others, ...(history?.actors ?? [])].map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name}
               </option>

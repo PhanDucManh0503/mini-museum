@@ -38,6 +38,10 @@ describe("displayNameSchema and bioSchema", () => {
     expect(displayNameSchema.parse("  Mèo   Vẽ ")).toBe("Mèo Vẽ");
     expect(displayNameSchema.parse("Mèo")).toBe("Mèo");
     expect(displayNameSchema.safeParse("A").success).toBe(false);
+    // One character to the database, though two to JavaScript.
+    const emoji = displayNameSchema.safeParse("😀");
+    expect(emoji.success || emoji.error.issues[0].message).toBe("Tên hiển thị cần ít nhất 2 ký tự.");
+    expect(displayNameSchema.parse("😀😀")).toBe("😀😀");
     expect(displayNameSchema.safeParse("x".repeat(41)).success).toBe(false);
     expect(bioSchema.parse("   ")).toBe("");
     expect(bioSchema.safeParse("x".repeat(161)).success).toBe(false);

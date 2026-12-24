@@ -479,6 +479,7 @@ create policy "audit_log: admins read" on public.audit_log
   for select to authenticated using ((select public.is_admin()));
 -- P1.21: for a decision on a work, when the student had sent it, so the wait stays known after the work is sent again or
 -- deleted. Decisions made before this column take it from their work, unless it was sent again since (then unknown).
+-- A student deleting their own work keeps it too: the work still counts toward the daily limit (src/lib/limits.ts).
 alter table public.audit_log add column if not exists waiting_since timestamptz;
 update public.audit_log l set waiting_since = a.submitted_at
 from public.artworks a

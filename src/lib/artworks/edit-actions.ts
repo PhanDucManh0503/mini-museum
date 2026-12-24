@@ -18,7 +18,15 @@ import {
   type ExtrasChange,
 } from "./editing";
 import { isArtworkRowStatus } from "./owner-status";
-import { MIN_PROCESS_SIDE, PROCESS_TYPE, allProcessPaths, processPath, sameShape } from "./process";
+import {
+  MIN_PROCESS_SIDE,
+  PROCESS_PROBLEM,
+  PROCESS_TYPE,
+  allProcessPaths,
+  processPath,
+  sameShape,
+  type ProcessProblem,
+} from "./process";
 import {
   ORIGINALS_BUCKET,
   postingRefusal,
@@ -351,25 +359,25 @@ export async function startEdit(code: string, fields: Record<string, string>): P
   return { token, picture, process: process as Upload[], voice };
 }
 
-/** Each new process photo the browser said it sent: a picture checkImage accepts, of the finished picture's shape. */
+/** The same for each new process photo of an edit: arrived, and of the finished picture's shape. Null when all are. */
 async function checkStagedProcess(
   admin: AdminClient,
   work: Work,
   token: string,
   steps: number,
   picture: { width: number; height: number },
-): Promise<boolean> {
+): Promise<ProcessProblem | null> {
   for (let step = 1; step <= steps; step++) {
     const path = stagedProcessPath(work.owner_id, work.id, token, step);
     const { data: file, error } = await admin.storage.from(ORIGINALS_BUCKET).download(path);
     if (error || !file) {
       failed("edit: download a process photo", error);
-      return false;
+      return "missing";
     }
     const check = await checkImage(new Uint8Array(await file.arrayBuffer()), PROCESS_TYPE, MIN_PROCESS_SIDE);
-    if (!check.ok || !sameShape(check, picture)) return false;
+    if (!check.ok || !sameShape(check, picture)) return "refused";
   }
-  return true;
+  return null;
 }
 
 /**
@@ -455,9 +463,8 @@ export async function finishEdit(
     picture = { path, width: check.width, height: check.height, bytes };
   }
   const shape = picture ?? { width: work.image_width, height: work.image_height };
-  if (extras.processSteps && !(await checkStagedProcess(admin, work, token, extras.processSteps, shape))) {
-    return refuse("Ảnh quá trình vẽ chưa tải lên được, em gửi lại nhé.");
-  }
+  const steps = extras.processSteps ? await checkStagedProcess(admin, work, token, extras.processSteps, shape) : null;
+  if (steps) return refuse(PROCESS_PROBLEM[steps]);
   if (newVoice) {
     const { data: file, error } = await bucket.download(stagedVoicePath(work.owner_id, work.id, token, newVoice));
     if (error || !file) {

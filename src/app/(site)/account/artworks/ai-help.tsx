@@ -89,7 +89,9 @@ export function PictureSuggestionBox({
   mediums: Medium[];
 }) {
   const box = useRef<HTMLDivElement>(null);
-  const [used, setUsed] = useState<Set<string>>(new Set());
+  // What was used of this answer: another picture's suggestions start unused.
+  const [usedOf, setUsedOf] = useState<{ state: PictureState; keys: Set<string> }>({ state, keys: new Set() });
+  const used = usedOf.state === state ? usedOf.keys : new Set<string>();
 
   if (state.status === "idle") return null;
   if (state.status === "ready") {
@@ -139,7 +141,7 @@ export function PictureSuggestionBox({
         if (el) el.value = r.value;
       }
     }
-    setUsed((prev) => new Set([...prev, ...keys]));
+    setUsedOf({ state, keys: new Set([...used, ...keys]) });
   }
 
   return (
