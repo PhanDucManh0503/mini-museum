@@ -1149,6 +1149,35 @@ $$;
 revoke all on function public.count_artwork_view(text) from public, anon, authenticated;
 grant execute on function public.count_artwork_view(text) to service_role;
 
+-- What the AI costs (P1.24): one sum per month (Vietnam time) and kind of call (the label src/lib/ai/index.ts logs it
+-- under), added to by the server after every call, whatever its answer. Sums only, about no work and nobody, so a work
+-- looked at again or deleted takes nothing away. Admins read it through admin_stats().
+create table if not exists public.ai_spend (
+  month text not null check (month ~ '^\d{4}-\d{2}$'),
+  task text not null check (task ~ '^[a-z-]{1,40}$'),
+  calls int not null default 0 check (calls >= 0),
+  cost_usd numeric(12, 6) not null default 0 check (cost_usd >= 0),
+  primary key (month, task)
+);
+alter table public.ai_spend enable row level security;
+revoke all on public.ai_spend from anon, authenticated;
+-- Until then only the last look at each work was kept: what is left of it is the start of these sums, once.
+insert into public.ai_spend (month, task, calls, cost_usd)
+select to_char(k.checked_at at time zone 'Asia/Ho_Chi_Minh', 'YYYY-MM'), 'review-check', count(*), sum(k.cost_usd)
+from public.artwork_checks k
+where not exists (select 1 from public.ai_spend)
+group by 1;
+
+create or replace function public.count_ai_calls(task text, cost_usd numeric, calls int default 1) returns void
+language sql security definer set search_path = '' as $$
+  insert into public.ai_spend as s (month, task, calls, cost_usd)
+  values (to_char(now() at time zone 'Asia/Ho_Chi_Minh', 'YYYY-MM'), count_ai_calls.task, count_ai_calls.calls,
+    count_ai_calls.cost_usd)
+  on conflict (month, task) do update set calls = s.calls + excluded.calls, cost_usd = s.cost_usd + excluded.cost_usd
+$$;
+revoke all on function public.count_ai_calls(text, numeric, int) from public, anon, authenticated;
+grant execute on function public.count_ai_calls(text, numeric, int) to service_role;
+
 -- Everything the admin dashboards count (P3.9), in one call, for admins only. `days` is the period (7 to 366 days,
 -- ending today, Vietnam time); "prev" numbers are for the same length just before it, to compare. Works the catalog
 -- holds (until DB.6) are counted by the page itself.
@@ -1279,14 +1308,13 @@ begin
       select coalesce(jsonb_agg(jsonb_build_object('code', w.code, 'day', w.day, 'views', w.views)), '[]'::jsonb)
       from public.artwork_views w where w.day >= since and w.views > 0
     ),
-    -- What the AI's looks at the review queue cost (P4.3), per month.
+    -- What the AI cost (ai_spend), per month; "checks" is every call, a look at a work or not.
     'ai_by_month', (
       select coalesce(jsonb_agg(jsonb_build_object('month', c.m, 'checks', c.n, 'cost_usd', c.cost)
         order by c.m), '[]'::jsonb)
       from (
-        select to_char(k.checked_at at time zone 'Asia/Ho_Chi_Minh', 'YYYY-MM') as m, count(*)::int as n,
-          sum(k.cost_usd)::float8 as cost
-        from public.artwork_checks k group by 1
+        select s.month as m, sum(s.calls)::int as n, sum(s.cost_usd)::float8 as cost
+        from public.ai_spend s group by 1
       ) c
       where c.m >= first_month
     ),
@@ -1360,6 +1388,8 @@ begin
     raise exception 'the stops are not valid' using errcode = '22023';
   end if;
 
+  -- One save at a time: `for update` holds nobody back while there is no row yet, and two first saves would both pass.
+  perform pg_advisory_xact_lock(hashtextextended('tours:' || admin_save_tour.tour_id, 0));
   select t.updated_at into current_at from public.tours t where t.id = admin_save_tour.tour_id for update;
   if current_at is distinct from admin_save_tour.base then
     raise exception 'the tour was changed since it was opened' using errcode = '40001';
@@ -1460,6 +1490,8 @@ begin
     raise exception 'not a work code' using errcode = '22023';
   end if;
 
+  -- One save at a time, also when there is no row yet to lock (as admin_save_tour).
+  perform pg_advisory_xact_lock(hashtextextended('narrations:' || work_code, 0));
   select n.updated_at, n.audio_path into current_at, old_audio
   from public.narrations n where n.code = work_code for update;
   if current_at is distinct from admin_save_narration.base then
@@ -2120,11 +2152,13 @@ begin
     insert into public.audit_log (actor_id, action, artwork_id, note)
     select (select auth.uid()), 'move_work', d.id, format('%s -> %s', d.from_id, to_id) from done d
     returning 1
+  ),
+  -- A waiting edit follows its work, unless the student asked for another section: that stays for whoever reviews it.
+  edited as (
+    update public.artwork_edits e set theme = to_id from done d where e.artwork_id = d.id and e.theme = d.from_id
   )
   select count(*) into moved from logged;
 
-  update public.artwork_edits e set theme = to_id
-  from public.artworks a where e.artwork_id = a.id and a.code = any (codes);
   update public.themes t set cover_code = null where t.cover_code = any (codes) and t.id <> to_id;
   return moved;
 end
@@ -2162,6 +2196,8 @@ begin
     raise exception 'the colours are not valid' using errcode = '22023';
   end if;
 
+  -- One save at a time, also when there is no row yet to lock (as admin_save_tour).
+  perform pg_advisory_xact_lock(hashtextextended('palettes:' || palette_id, 0));
   select p.builtin, p.updated_at into is_builtin, current_at
   from public.palettes p where p.id = palette_id for update;
   if is_builtin then

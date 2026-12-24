@@ -11,6 +11,7 @@ test("a student who accepted older rules accepts the new ones before posting, th
   context,
   baseURL,
 }) => {
+  test.setTimeout(60_000);
   const db = secretClient();
   const student = await signedInAccount(db, baseURL!);
   const old = await db.from("profiles").update({ rules_version: "2026-01-01-old" }).eq("id", student.id);
@@ -22,7 +23,9 @@ test("a student who accepted older rules accepts the new ones before posting, th
   const notice = page.getByRole("status").filter({ hasText: "Quy định của Mini Museum vừa thay đổi" });
   await expect(notice).toBeVisible();
   await page.goto("/account/artworks/new");
-  await expect(page).toHaveURL(/\/rules\/accept\?next=%2Faccount%2Fartworks%2Fnew$/);
+  // The answer has started by the time the page knows, so the browser itself goes on: two pages to load, which took
+  // over 5 seconds on a busy CI machine.
+  await expect(page).toHaveURL(/\/rules\/accept\?next=%2Faccount%2Fartworks%2Fnew$/, { timeout: 20_000 });
   await expect(page.getByRole("heading", { level: 1, name: "Quy định đã thay đổi" })).toBeVisible();
 
   // Accepted: back to the form, the new version recorded and logged.

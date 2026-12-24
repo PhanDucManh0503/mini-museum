@@ -23,6 +23,12 @@ delete from public.mediums where id = 'mau-nuoc';
 update public.mediums set label = 'Chì đen', accepting = false where id = 'chi-than';
 update public.site_settings set accepting = false, notice = 'Nghỉ Tết', submissions_per_day = 3, ai_budget_usd = 2;
 
+-- What the AI cost before ai_spend (P1.24): only the looks at works, kept one per work.
+delete from public.ai_spend;
+delete from public.artwork_checks;
+insert into public.artwork_checks (artwork_id, original_path, outcome, provider, cost_usd, checked_at)
+  select id, 'x', 'ok', 'gemini', 0.5, '2026-11-30 20:00:00+00' from public.artworks order by code limit 1;
+
 -- Decisions logged before audit_log.waiting_since (P1.21): one on a work not sent again since, one on a work that was.
 insert into public.artworks (id, code, owner_id, title, theme, status, original_path, image_width, image_height,
   submitted_at) values

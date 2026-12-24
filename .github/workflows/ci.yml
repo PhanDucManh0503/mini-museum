@@ -112,6 +112,16 @@ jobs:
           path: playwright-report/
           retention-days: 7
 
+      # Of each failed try, also when the retry passed: the only way to tell a flaky test from a real failure.
+      - name: Upload traces of failed tries
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: traces
+          path: test-results/**/trace.zip
+          if-no-files-found: ignore
+          retention-days: 7
+
   # P2.10: a student signs in, posts a drawing and sees it waiting; P3.10: an admin approves a work, then hides it;
   # DB.6: the sample's works imported into the database, read from there (with Supabase the site reads nothing else).
   # Against a throwaway local Supabase (auth, database, storage) started here, so the hosted project is never touched.
@@ -189,6 +199,23 @@ jobs:
         env:
           E2E_SUPABASE: 1
           NEXT_TELEMETRY_DISABLED: 1
+
+      # Before the next run writes over the report: flaky and slow tests, and the trace of each failed try, also when
+      # the retry passed.
+      - name: E2E report
+        if: ${{ !cancelled() }}
+        run: npm run test:check -- --report test-results/e2e.json
+        env:
+          E2E_SUPABASE: 1
+
+      - name: Upload traces of failed tries
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: traces-posting
+          path: test-results/**/trace.zip
+          if-no-files-found: ignore
+          retention-days: 7
 
       # Alone, after the others: it stops students posting for a moment, which would fail the posting flows beside it.
       - name: Site settings test

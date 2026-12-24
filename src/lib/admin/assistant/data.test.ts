@@ -81,8 +81,8 @@ describe("what the admin assistant reads", () => {
     expect(section("statuses").lines[1]).toBe("Tài khoản: Đang hoạt động 3, Chờ xác nhận 0, Đang khoá 0.");
     const months = section("months").lines;
     expect(months).toHaveLength(14);
-    expect(months[0]).toBe("Tháng 2026-12: học sinh gửi 0 tranh, duyệt 0; AI xem tranh 4 lần, chi phí 0.0012 USD.");
-    expect(months[1]).toBe("Tháng 2026-11: học sinh gửi 3 tranh, duyệt 1; AI xem tranh 0 lần, chi phí 0.00 USD.");
+    expect(months[0]).toBe("Tháng 2026-12: học sinh gửi 0 tranh, duyệt 0; gọi AI 4 lần, chi phí 0.0012 USD.");
+    expect(months[1]).toBe("Tháng 2026-11: học sinh gửi 3 tranh, duyệt 1; gọi AI 0 lần, chi phí 0.00 USD.");
     expect(months[12]).toBe(
       "Ngân sách AI (đặt ở trang Cài đặt): 5 USD mỗi tháng; tháng này đã dùng 0.0012 USD, 0% ngân sách 5 USD.",
     );

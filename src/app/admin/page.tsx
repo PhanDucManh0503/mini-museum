@@ -150,8 +150,8 @@ function OverviewPart({
               Trung vị: một nửa số tranh được trả lời nhanh hơn. P90: 9/10 tranh nhanh hơn. Bảng <code>audit_log</code>.
             </p>
             <p>
-              Chi phí AI: tổng chi phí các lần AI xem tranh trong hàng chờ duyệt tháng này (bảng{" "}
-              <code>artwork_checks</code>); ngân sách {budget} USD/tháng đặt ở trang Cài đặt.
+              Chi phí AI: tổng chi phí mọi lần gọi AI tháng này (xem tranh, gợi ý cho học sinh, giọng đọc, tranh
+              tương tự, tóm tắt, trợ lý; bảng <code>ai_spend</code>); ngân sách {budget} USD/tháng đặt ở trang Cài đặt.
             </p>
           </>
         }
@@ -419,7 +419,7 @@ function ReviewPart({ stats }: { stats: Stats }) {
             { key: "month", label: "Tháng" },
             { key: "sent", label: "Học sinh gửi", kind: "number", bar: true },
             { key: "approved", label: "Được duyệt", kind: "number" },
-            { key: "checks", label: "Lần AI xem", kind: "number" },
+            { key: "checks", label: "Lần gọi AI", kind: "number" },
             { key: "cost", label: "Chi phí AI", kind: "usd" },
           ]}
           rows={monthRows(stats).map((m) => ({

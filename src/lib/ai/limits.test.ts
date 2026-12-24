@@ -17,6 +17,18 @@ describe("CallLimiter", () => {
     now = 1000;
     expect(limiter.take("a")).toBe(true);
   });
+
+  it("forgets keys whose calls are all past the window, and only those", () => {
+    let now = 5000;
+    const limiter = new CallLimiter(1, 1000, () => now);
+    limiter.take("old");
+    now = 5900;
+    limiter.take("recent");
+    now = 6000;
+    limiter.take("new");
+    expect([...(limiter as unknown as { calls: Map<string, unknown> }).calls.keys()]).toEqual(["recent", "new"]);
+    expect(limiter.take("recent")).toBe(false);
+  });
 });
 
 describe("costUsd", () => {

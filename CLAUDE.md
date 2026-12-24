@@ -47,7 +47,8 @@ Cho cả người và AI agent. Cách chạy, cấu trúc thư mục: [README.md
   phiên bản.
 - Người xem phòng 3D ẩn danh: không thu thập gì; tên và nhân vật tạo từ id ngẫu nhiên; biểu cảm là danh sách cố định.
   Không thêm chỗ cho người xem tự gõ chữ mà người khác thấy.
-- Lượt xem (P3.9): một con số mỗi tranh mỗi ngày; không thêm cookie, địa chỉ IP hay mã người xem vào thống kê.
+- Lượt xem (P3.9): một con số mỗi tranh mỗi ngày; không thêm cookie, địa chỉ IP hay mã người xem vào thống kê. Địa chỉ
+  mạng chỉ dùng để giới hạn số lần (`src/lib/limits.ts`): băm, giữ trong bộ nhớ, không lưu hay ghi log.
 - Không commit khóa (`.env.local` đã trong `.gitignore`). `SUPABASE_SECRET_KEY` chỉ dùng qua
   `src/lib/supabase/admin.ts` (có `server-only`), trong Server Action đã kiểm tra người gọi và quyền của họ.
 

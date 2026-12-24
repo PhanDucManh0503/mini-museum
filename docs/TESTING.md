@@ -67,17 +67,18 @@ việc hiếm khi sửa chung file test.
 
 ## Sau mỗi lần chạy e2e trong CI
 
-Chỉ cho e2e thường: luồng cần Supabase chạy ở job khác, chập chờn hay chậm thì xem log của job đó.
+Mỗi job (e2e thường, và luồng cần Supabase) có bảng riêng.
 
 Bước "E2E report" ghi vào trang tóm tắt của lần chạy bảng theo luồng (lượt chạy, đạt, bỏ qua, chập chờn, lỗi, thời
 gian) và cảnh báo, không chặn, khi:
 
 - **Test chập chờn** (lỗi, chạy lại mới đạt): tìm nguyên nhân; không tăng số lần chạy lại hay thêm `waitForTimeout`,
   mà đợi bằng `expect(...)` tới khi trang đúng trạng thái.
-- **Test chậm** quá `slowTestSeconds`, hoặc **cả bộ** quá `e2eSeconds` (thời gian trình duyệt, đặt trong
-  `flows.json`): xem phần nào chuyển xuống unit được.
+- **Test chậm** quá `slowTestSeconds`, hoặc **cả bộ** quá `e2eSeconds` (luồng cần Supabase: `supabaseSeconds`; thời gian
+  trình duyệt, đặt trong `flows.json`): xem phần nào chuyển xuống unit được.
 
-Test lỗi: báo cáo Playwright kèm trace ở mục Artifacts của lần chạy.
+Test lỗi: báo cáo Playwright kèm trace ở mục Artifacts của lần chạy. Lần chạy lỗi rồi chạy lại mới đạt cũng để lại
+trace ở đó (`traces`, `traces-posting`, 7 ngày): xem bằng `npx playwright show-trace trace.zip`.
 
 ## Lệnh
 
@@ -85,6 +86,6 @@ Test lỗi: báo cáo Playwright kèm trace ở mục Artifacts của lần ch�
 npm test                     # unit
 npm run test:e2e             # e2e; chạy một luồng: npx playwright test tour
 npm run test:check           # quy tắc ở trên
-npm run test:db              # quyền truy cập của cơ sở dữ liệu (supabase/tests/rls.sql)
+npm run test:db              # quyền truy cập của cơ sở dữ liệu (supabase/tests/rls.sql), hai admin cùng lưu
 npm run test:check -- --report test-results/e2e.json   # bảng theo luồng của lần e2e vừa chạy
 ```
