@@ -159,6 +159,8 @@ Soạn 15/12/2026, theo thứ tự nên làm. Mạnh giữ tài khoản Supabase
     xem triển lãm, quét QR, đi tour nhóm), mỗi bước ghi "xong khi".
   - Phiếu góp ý Google Form ngắn (dưới 10 câu): dễ dùng không, bước nào khó, lỗi gặp phải. Không hỏi tên thật, lớp,
     trường của học sinh.
+  - Đã soạn (24/12/2026): [PILOT.md](PILOT.md) có chuẩn bị, kịch bản học sinh (H1–H14) và giáo viên (G1–G7), bảng
+    ghi lỗi, bảng tổng kết, 8 câu cho phiếu góp ý. Còn: tạo Google Form từ 8 câu đó, gắn link vào PILOT.md.
 - [ ] ~~**M16. Tài khoản Gemini (P4.8)**~~: bỏ qua (Nhân, 22/12/2026), Mạnh không cần làm. Google từ chối phần lớn lời gọi
   `gemini-embedding-2` (403) khi tài khoản chưa bật thanh toán. Tranh chưa có embedding giữ "Cùng khu". Muốn làm lại:
   bật thanh toán, đặt hạn mức chi tiêu, chạy `npm run embed:missing`, rồi xem lại dòng "Google có thể dùng ảnh và chữ
@@ -1113,13 +1115,18 @@ mỗi việc đều thử trên tranh thật trước khi chốt.
 ## Giai đoạn 5: Thử nghiệm với học sinh
 
 - [ ] **P5.1.** Chọn nhóm thử nghiệm (vd. 1 lớp, 10–20 học sinh) và 1–2 giáo viên làm admin.
-- [ ] **P5.2** · _PhanDucManh0503_ (M15) · Viết kịch bản thử: đăng nhập, đăng tranh, xem trạng thái, xem triển lãm,
-  quét QR, đi tour.
+- [x] **P5.2** · _PhanDucManh0503_ (M15) · Viết kịch bản thử: đăng nhập, đăng tranh, xem trạng thái, xem triển lãm,
+  quét QR, đi tour. Đã soạn ở [PILOT.md](PILOT.md) (24/12/2026), mỗi bước có "Xong khi".
 - [ ] **P5.3** · _PhanDucManh0503_ (M15) · Phiếu góp ý (Google Form): dễ dùng không, chỗ nào khó, lỗi gặp phải.
 - [ ] **P5.4.** Ghi lỗi vào GitHub Issues và sửa; ai làm việc nào thì ưu tiên sửa lỗi của việc đó.
 - [ ] **P5.5.** Tổng kết: số người tham gia, tỷ lệ hoàn thành từng bước, các góp ý chính, việc làm tiếp.
 - [ ] **P5.6. Chuẩn bị triển lãm thực tế:** in mã QR (P1.5) và thử quét tại chỗ trước ngày khai mạc; nâng gói Supabase
   nếu cần (DB.8); theo dõi hệ thống trong ngày triển lãm.
+- [ ] **P5.7** · _PhanDucManh0503_ · **Bàn giao cho nhà trường:** bản nháp [TEACHER-GUIDE.md](TEACHER-GUIDE.md)
+  (giáo viên quản trị: việc hằng tuần, ẩn hay gỡ tranh, an toàn thông tin học sinh, báo lỗi) và
+  [STUDENT-CARD.md](STUDENT-CARD.md) (thẻ A5 cho học sinh) đã soạn 24/12/2026. Còn: mang đi gặp trường (M10), sửa
+  theo buổi thử (P5.5), điền người liên hệ, chuyển `super_admin` sang Gmail nhà trường. Nhóm vẫn giữ GitHub, Vercel,
+  Supabase, khoá và sao lưu.
 
 ---
 
