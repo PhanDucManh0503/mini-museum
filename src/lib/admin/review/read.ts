@@ -22,6 +22,8 @@ export type QueueItem = {
   width: number | null;
   height: number | null;
   submittedAt: string;
+  /** The work's edited_at, as the database gave it: sent back with the decision (review_artwork()). */
+  seen: string;
   artist: { displayName: string; publicCode: string } | null;
   /** A link to the original that works for 10 minutes; null if it could not be made. */
   imageUrl: string | null;
@@ -55,6 +57,7 @@ type QueueRow = {
   image_width: number | null;
   image_height: number | null;
   submitted_at: string;
+  edited_at: string;
   owner: { display_name: string; public_code: string } | null;
 };
 
@@ -70,7 +73,7 @@ export async function loadQueue(
     .from("artworks")
     .select(
       "id, code, title, theme, medium, fandom, description, original_path, process_steps, audio_path, image_width, " +
-        "image_height, submitted_at, " +
+        "image_height, submitted_at, edited_at, " +
         "owner:profiles!owner_id(display_name, public_code)",
       { count: "exact" },
     )
@@ -109,6 +112,7 @@ export async function loadQueue(
     width: r.image_width,
     height: r.image_height,
     submittedAt: r.submitted_at,
+    seen: r.edited_at,
     artist: r.owner ? { displayName: r.owner.display_name, publicCode: r.owner.public_code } : null,
     imageUrl: linkOf.get(r.original_path) ?? null,
     processUrls: allOrNone(steps.get(r.id)!.map((path) => linkOf.get(path))),

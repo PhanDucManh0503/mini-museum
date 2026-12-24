@@ -163,7 +163,7 @@ function AccountCard({ account: a, isMe }: { account: Account; isMe: boolean }) 
               displayName={a.displayName}
               status={a.status}
               role={a.role}
-              hasChanges={hasProfileChanges(a)}
+              waiting={hasProfileChanges(a) ? { name: a.pendingDisplayName, bio: a.pendingBio } : null}
               canSetRole={a.canSetRole}
               wantsAdmin={a.wantsAdmin}
             />

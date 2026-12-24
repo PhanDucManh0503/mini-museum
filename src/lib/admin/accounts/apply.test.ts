@@ -34,14 +34,34 @@ function secretKey(tree: Record<string, Record<string, { name: string; id: strin
 
 describe("manageAccount", () => {
   it.each([
-    [{ op: "confirm" as const, accountId }, "admin_set_account_status", { account_id: accountId, new_status: "active" }],
+    [
+      { op: "confirm" as const, accountId },
+      "admin_set_account_status",
+      { account_id: accountId, new_status: "active", expected: "pending" },
+    ],
+    // Not the same as confirming: the database gives a locked account back the status it had before.
+    [
+      { op: "unlock" as const, accountId },
+      "admin_set_account_status",
+      { account_id: accountId, new_status: "active", expected: "locked" },
+    ],
     [
       { op: "lock" as const, accountId, note: "Lý do" },
       "admin_set_account_status",
       { account_id: accountId, new_status: "locked", note: "Lý do" },
     ],
     [{ op: "rename" as const, accountId, name: "Minh Anh" }, "admin_rename_account", { account_id: accountId, new_name: "Minh Anh" }],
-    [{ op: "reject_profile" as const, accountId }, "admin_review_profile", { account_id: accountId, accept: false }],
+    // With the name and bio the admin's page showed: a request changed since is not decided.
+    [
+      { op: "accept_profile" as const, accountId, seen: { name: "Minh Anh", bio: null } },
+      "admin_review_profile",
+      { account_id: accountId, accept: true, seen: { name: "Minh Anh", bio: null } },
+    ],
+    [
+      { op: "reject_profile" as const, accountId, seen: { name: null, bio: "" } },
+      "admin_review_profile",
+      { account_id: accountId, accept: false, seen: { name: null, bio: "" } },
+    ],
     [{ op: "make_admin" as const, accountId }, "set_role", { account_id: accountId, new_role: "admin" }],
   ])("calls the checked database function for %o", async (op, fn, args) => {
     const { client, rpc } = asAdmin();
@@ -52,6 +72,7 @@ describe("manageAccount", () => {
   it.each([
     ["42501", "not_allowed"],
     ["P0002", "stale"],
+    ["P0004", "changed"],
   ])("reads the database's refusal %s", async (code, reason) => {
     const { client } = asAdmin({ error: { code, message: "no" } });
     expect(await manageAccount(client, null, { op: "unlock", accountId }, adminId)).toEqual({ ok: false, reason });

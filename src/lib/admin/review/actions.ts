@@ -19,6 +19,7 @@ export async function reviewArtwork(_: ReviewState, form: FormData): Promise<Rev
   if (!(await currentAdmin())) return { error: NOT_ADMIN };
   const parsed = reviewSchema.safeParse({
     artworkId: form.get("artworkId"),
+    seen: form.get("seen"),
     decision: form.get("decision"),
     note: form.get("note") ?? undefined,
   });
@@ -32,6 +33,9 @@ export async function reviewArtwork(_: ReviewState, form: FormData): Promise<Rev
     if (result.reason === "not_admin") return { error: NOT_ADMIN };
     if (result.reason === "not_waiting") {
       return { error: "Tranh này không còn chờ duyệt (có thể admin khác vừa xử lý). Tải lại trang để xem." };
+    }
+    if (result.reason === "changed") {
+      return { error: "Học sinh vừa sửa tranh này sau khi trang được mở. Tải lại trang, xem bản mới rồi quyết định." };
     }
     // The admin sees a short message; the reason goes to the server log, without ids or texts.
     console.error(`[review] ${result.step} failed`, result.error ?? "");

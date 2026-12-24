@@ -29,6 +29,8 @@ export async function changeAccount(_: AccountState, form: FormData): Promise<Ac
         return { error: "Bạn không đổi được tài khoản này (tài khoản admin chỉ người giữ quyền cao nhất đổi được)." };
       case "stale":
         return { error: `${OP_STALE[op.op]} Tải lại trang để xem.` };
+      case "changed":
+        return { error: "Em ấy vừa đổi tên hoặc lời giới thiệu xin duyệt. Tải lại trang, đọc bản mới rồi quyết định." };
       case "wrong_name":
         return { error: "Tên gõ vào chưa khớp tên hiển thị của tài khoản, nên chưa xoá gì." };
       case "no_secret_key":

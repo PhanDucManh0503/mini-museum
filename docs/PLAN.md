@@ -341,6 +341,17 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     `apple-icon.png`), ảnh xem trước khi chia sẻ (`npm run images -- --force`, ảnh của tranh học sinh đăng:
     `src/lib/admin/pictures/images.ts`), sảnh và khung tranh phòng 3D, bản đồ nhỏ, chữ trên canvas. Màu đánh giá ở
     trang quản trị và màu riêng từng phòng 3D giữ nguyên.
+- [x] **P1.16** · _nhantrnh_ · **Giáo viên duyệt đúng cái đã xem** (đợt review 24/12/2026, nhóm 1 phần A).
+  - Link tải ảnh, ảnh quá trình vẽ và bản thu âm khi đăng tranh không còn ghi đè được (`startSubmission` bỏ
+    `upsert`): file đã qua kiểm tra thì học sinh không tráo được trong 2 giờ link còn hạn. Gửi lại thì xin link mới.
+  - `artworks.edited_at` đổi mỗi lần học sinh gửi hay sửa; form duyệt gửi kèm giá trị trang đã hiện, `review_artwork()`
+    từ chối (P0004) khi tranh đã đổi sau đó. Duyệt tên và lời giới thiệu (`admin_review_profile()`) cũng gửi kèm bản
+    giáo viên đã đọc.
+  - Khoá rồi mở khoá tài khoản đang chờ không còn thành xác nhận: `profiles.locked_from` giữ trạng thái trước khi
+    khoá, "Xác nhận" và "Mở khoá" gửi kèm trạng thái trang đã hiện.
+  - Test: `rls.sql` (ba hàm trên), unit test của `review` và `accounts`, e2e `posting` thử ghi lại bằng link cũ.
+  - Còn (phần B): gỡ tranh thì xoá cả file trong kho riêng, khoá tài khoản thì gỡ ảnh công khai, dọn file khi duyệt
+    hỏng, thuyết minh của tranh đã gỡ, cache ảnh.
 - [x] **P1.15** · _nhantrnh_ · **Trang báo lỗi và header bảo mật.**
   - Đã làm (22/12/2026): trang hỏng thì báo lỗi song ngữ, có "Thử lại", trong khung của khu đang xem
     (`(site)/error.tsx`, `admin/error.tsx`; cả khung cũng hỏng thì `global-error.tsx`). Cơ sở dữ liệu không trả lời thì

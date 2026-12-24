@@ -14,6 +14,8 @@ import type { Decision } from "./form";
 export type DecideResult =
   | { ok: true; code: string }
   | { ok: false; reason: "not_waiting" }
+  /** The student changed the work after the admin's page was made. */
+  | { ok: false; reason: "changed" }
   | { ok: false; reason: "not_admin" }
   | { ok: false; reason: "failed"; step: string; error?: string };
 
@@ -21,18 +23,19 @@ type Admin = Pick<SupabaseClient, "from" | "storage" | "rpc">;
 
 export async function decide(
   supabase: Admin,
-  { artworkId, decision, note }: { artworkId: string; decision: Decision; note?: string },
+  { artworkId, seen, decision, note }: { artworkId: string; seen: string; decision: Decision; note?: string },
 ): Promise<DecideResult> {
   let pictures: Pictures | null = null;
 
   if (decision === "approve") {
     const { data: work, error } = await supabase
       .from("artworks")
-      .select("code, status, original_path, image_version, process_steps, audio_path")
+      .select("code, status, edited_at, original_path, image_version, process_steps, audio_path")
       .eq("id", artworkId)
       .maybeSingle<{
         code: string;
         status: string;
+        edited_at: string;
         original_path: string | null;
         image_version: number;
         process_steps: number;
@@ -40,6 +43,9 @@ export async function decide(
       }>();
     if (error) return failed("find work", error);
     if (!work || work.status !== "pending" || !work.original_path) return { ok: false, reason: "not_waiting" };
+    // Changed since the admin's page was made: nothing is published. The database checks again when it records the
+    // decision, for a change made while the pictures below are being made.
+    if (Date.parse(work.edited_at) !== Date.parse(seen)) return { ok: false, reason: "changed" };
 
     const process = processPaths(work.original_path, work.process_steps);
     const published = await publishPictures(supabase, {
@@ -57,8 +63,10 @@ export async function decide(
     decision,
     note: note ?? null,
     ...pictures,
+    seen_edited_at: seen,
   });
   if (error?.code === "P0002") return { ok: false, reason: "not_waiting" };
+  if (error?.code === "P0004") return { ok: false, reason: "changed" };
   if (error?.code === "42501") return { ok: false, reason: "not_admin" };
   if (error || typeof code !== "string") return failed("record decision", error);
   return { ok: true, code };
