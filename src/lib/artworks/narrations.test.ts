@@ -20,6 +20,7 @@ describe("stored commentaries", () => {
       narrationEn: undefined,
       audioPath: "abc123/1f2e.mp3",
       audioUrl: "https://example.supabase.co/storage/v1/object/public/narrations/abc123/1f2e.mp3",
+      dropsOwnAudio: false,
       updatedAt: "2026-12-13T05:30:00.123456+00:00",
     });
   });
@@ -38,6 +39,15 @@ describe("stored commentaries", () => {
     });
     const silent = readNarrationRows([row({ narration: null, audio_path: null })], URL).get("abc123");
     expect(withNarration(work, silent)).toMatchObject({ narration: undefined, audioUrl: undefined });
+  });
+
+  it("keeps the student's voice when an admin changed only the words, until they set another or drop it (P1.19)", () => {
+    const spoken = { ...work, audioUrl: "https://x/voice.webm" } as Artwork;
+    const heard = (extra: object) => withNarration(spoken, readNarrationRows([row(extra)], URL).get("abc123")).audioUrl;
+    expect(heard({ audio_path: null })).toBe("https://x/voice.webm");
+    expect(heard({ audio_path: null, drops_own_audio: false })).toBe("https://x/voice.webm");
+    expect(heard({ audio_path: null, drops_own_audio: true })).toBeUndefined();
+    expect(heard({})).toContain("/abc123/1f2e.mp3");
   });
 
   it("keeps the work's own when nothing is stored", () => {

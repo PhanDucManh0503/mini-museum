@@ -18,7 +18,7 @@ import {
   type ExtrasChange,
 } from "./editing";
 import { isArtworkRowStatus } from "./owner-status";
-import { allProcessPaths, processPath, sameShape } from "./process";
+import { MIN_PROCESS_SIDE, PROCESS_TYPE, allProcessPaths, processPath, sameShape } from "./process";
 import {
   ORIGINALS_BUCKET,
   postingRefusal,
@@ -366,7 +366,7 @@ async function checkStagedProcess(
       failed("edit: download a process photo", error);
       return false;
     }
-    const check = await checkImage(new Uint8Array(await file.arrayBuffer()), "image/jpeg");
+    const check = await checkImage(new Uint8Array(await file.arrayBuffer()), PROCESS_TYPE, MIN_PROCESS_SIDE);
     if (!check.ok || !sameShape(check, picture)) return false;
   }
   return true;

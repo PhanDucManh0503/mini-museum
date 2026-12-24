@@ -341,6 +341,14 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     `apple-icon.png`), ảnh xem trước khi chia sẻ (`npm run images -- --force`, ảnh của tranh học sinh đăng:
     `src/lib/admin/pictures/images.ts`), sảnh và khung tranh phòng 3D, bản đồ nhỏ, chữ trên canvas. Màu đánh giá ở
     trang quản trị và màu riêng từng phòng 3D giữ nguyên.
+- [x] **P1.19** · _nhantrnh_ · **Giữ giọng học sinh, ảnh quá trình vẽ đúng** (đợt review 24/12/2026, nhóm 2 phần B).
+  - Admin chỉ sửa chữ ở `/admin/narration` thì người xem vẫn nghe giọng học sinh. Trang sửa cho nghe bản thu đó; muốn
+    bỏ thì bấm "Bỏ bản thu của học sinh" (`narrations.drops_own_audio`), lấy lại được. Tranh đã bị mất tiếng trước
+    đây tự có lại.
+  - Đổi hay căn lại ảnh tranh: ảnh quá trình được dò góc lại theo ảnh mới, cả ảnh đang thêm dở.
+  - Màu ảnh quá trình chỉnh theo giấy trắng trong ảnh, không kéo bước vẽ dở tối đi theo tranh đã tô xong.
+  - Ảnh quá trình của tranh rất dài không còn bị từ chối vì cạnh ngắn dưới 400 px.
+  - Test: `narrations.test.ts`, `read.test.ts`, `homography.test.ts`, `check-image.test.ts`, `rls.sql`.
 - [x] **P1.18** · _nhantrnh_ · **Không làm mất tranh và giọng của học sinh** (đợt review 24/12/2026, nhóm 2 phần A).
   - Đăng tranh từ hai tab: mỗi tab một tranh. Chỉ dùng lại bản bỏ dở của chính form đó, bản cũ hơn 3 giờ (link tải lên
     sống 2 giờ), hoặc bản cũ nhất khi đã có 10 bản.
@@ -349,7 +357,7 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - "Thu lại" mà micro không mở được: bản thu trước còn nguyên, có báo. Rời đi lúc đang thu: bỏ bản thu dở.
   - `/welcome` báo lỗi thì giữ lựa chọn "Giáo viên". AI sửa lời giới thiệu kiểm tra đồng ý quy định như khi đăng tranh.
   - Test: `actions.test.ts` (hai tab, gửi hai lần), `resend.test.ts`, e2e `posting`, `reviewing`.
-  - Phần B (chưa làm): sửa chữ thuyết minh không làm mất giọng học sinh; ảnh quá trình vẽ căn và chỉnh màu đúng.
+  - Phần B: P1.19.
 - [x] **P1.17** · _nhantrnh_ · **Gỡ là gỡ thật** (đợt review 24/12/2026, nhóm 1 phần B).
   - "Gỡ hẳn" xoá ngay mọi file của tranh: ảnh gốc, ảnh quá trình vẽ, bản thu âm, thuyết minh; tranh cũng rời tour, mất
     dữ liệu "Tranh tương tự" và bản sửa đang chờ. Học sinh tự xoá tranh cũng vậy; file chưa xoá được thì báo thật.

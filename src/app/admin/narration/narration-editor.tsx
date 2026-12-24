@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Pause, Sparkles, Trash2, Upload, Volume2 } from "lucide-react";
+import { Mic, Pause, Sparkles, Trash2, Upload, Volume2 } from "lucide-react";
 import { useSpeechSupported, utteranceIn } from "@/components/speech";
 import {
   makeAiVoiceAction,
@@ -10,7 +10,7 @@ import {
   type NarrationState,
 } from "@/lib/admin/narration/actions";
 import { audioFileProblem, NARRATION_MAX } from "@/lib/admin/narration/form";
-import type { NarrationEditor as Editor, NarrationFields } from "@/lib/admin/narration/read";
+import type { NarrationEditor as Editor } from "@/lib/admin/narration/read";
 import { VOICES, type VoiceId } from "@/lib/ai/providers";
 import { NARRATION_BUCKET } from "@/lib/artworks/buckets";
 import { browserSupabase } from "@/lib/supabase/browser";
@@ -31,9 +31,10 @@ export function NarrationEditor({ editor, voiceOn }: { editor: Editor; voiceOn: 
 
 /**
  * The recording the commentary will have: the one saved, a file picked and not uploaded yet, the AI voice made for
- * these words (already in storage, 3D.8), or none.
+ * these words (already in storage, 3D.8), the work's own (the student's voice, 3D.7), or none.
  */
 type Audio =
+  | { kind: "own"; url: string }
   | { kind: "saved"; path: string; url: string }
   | { kind: "new"; file: File; url: string }
   | { kind: "ai"; path: string; url: string; text: string; voice: VoiceId }
@@ -54,7 +55,7 @@ function Fields({
   const { current } = editor;
   const [narration, setNarration] = useState(current.narration);
   const [narrationEn, setNarrationEn] = useState(current.narrationEn);
-  const [audio, setAudio] = useState<Audio>(savedAudio(current));
+  const [audio, setAudio] = useState<Audio>(() => savedAudio(editor));
   const [fileProblem, setFileProblem] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [voicing, startVoicing] = useTransition();
@@ -66,7 +67,7 @@ function Fields({
   const dirty =
     narration.trim() !== current.narration.trim() ||
     narrationEn.trim() !== current.narrationEn.trim() ||
-    (audio?.kind === "saved" ? audio.path : audio ? "new" : "") !== current.audioPath;
+    audioKey(audio) !== audioKey(savedAudio(editor));
 
   const makeVoice = () =>
     startVoicing(async () => {
@@ -115,10 +116,22 @@ function Fields({
       form.set("narration", reset ? "" : narration);
       form.set("narrationEn", reset ? "" : narrationEn);
       form.set("audioPath", reset ? "" : audioPath);
+      form.set("dropOwnAudio", !reset && !audio && editor.ownAudioUrl ? "1" : "");
       form.set("base", editor.base);
       form.set("reset", reset ? "1" : "");
       onMessage(await saveNarrationAction(form).catch(() => ({ error: "Mất kết nối với máy chủ, thử lại sau." })));
     });
+
+  const ownButton = editor.ownAudioUrl && (
+    <button
+      type="button"
+      className={SMALL}
+      onClick={() => setAudio({ kind: "own", url: editor.ownAudioUrl })}
+      disabled={busy}
+    >
+      <Mic aria-hidden className="size-3.5" /> Dùng bản thu của học sinh
+    </button>
+  );
 
   return (
     <form
@@ -131,7 +144,7 @@ function Fields({
       <p className="text-sm text-ink-soft">
         {editor.own
           ? "Thuyết minh này do admin sửa ở đây, thay cho thuyết minh gốc của tranh."
-          : "Tranh đang dùng thuyết minh gốc của nó (học sinh viết, hoặc nhập từ Drive). Lưu ở đây thì thay bản gốc."}
+          : "Tranh đang dùng thuyết minh gốc của nó (học sinh viết, hoặc nhập từ Drive). Lưu ở đây thì thay lời gốc."}
       </p>
 
       <section aria-labelledby="narration-audio">
@@ -150,7 +163,10 @@ function Fields({
                 : audio.kind === "ai"
                   ? `Giọng đọc AI (${voiceLabel(audio.voice)}). Nghe thử; bấm "Lưu thuyết minh" thì người xem nghe ` +
                     "giọng này."
-                  : "File đang dùng."}
+                  : audio.kind === "own"
+                    ? "Bản thu gốc của tranh, giọng học sinh tự giới thiệu. Người xem nghe bản này kể cả khi sửa lời " +
+                      "bên dưới: nghe lại xem còn khớp với lời không."
+                    : "File đang dùng."}
             </p>
             {audio.kind === "ai" && audio.text !== narration.trim() && (
               <p className="mb-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
@@ -163,13 +179,15 @@ function Fields({
                 <Upload aria-hidden className="size-3.5" /> Chọn file khác
               </button>
               <button type="button" className={SMALL} onClick={() => setAudio(null)} disabled={busy}>
-                <Trash2 aria-hidden className="size-3.5" /> Bỏ file ghi âm
+                <Trash2 aria-hidden className="size-3.5" />{" "}
+                {audio.kind === "own" ? "Bỏ bản thu của học sinh" : "Bỏ file ghi âm"}
               </button>
               {audio.kind !== "saved" && current.audioPath && (
-                <button type="button" className={SMALL} onClick={() => setAudio(savedAudio(current))} disabled={busy}>
+                <button type="button" className={SMALL} onClick={() => setAudio(savedAudio(editor))} disabled={busy}>
                   Giữ file cũ
                 </button>
               )}
+              {audio.kind !== "own" && ownButton}
             </div>
           </div>
         ) : (
@@ -178,10 +196,11 @@ function Fields({
               <Upload aria-hidden className="size-3.5" /> Chọn file ghi âm
             </button>
             {current.audioPath && (
-              <button type="button" className={SMALL} onClick={() => setAudio(savedAudio(current))} disabled={busy}>
+              <button type="button" className={SMALL} onClick={() => setAudio(savedAudio(editor))} disabled={busy}>
                 Giữ file cũ
               </button>
             )}
+            {ownButton}
           </div>
         )}
         <input
@@ -348,9 +367,13 @@ function AiVoice({
   );
 }
 
-function savedAudio(fields: NarrationFields): Audio {
-  return fields.audioPath ? { kind: "saved", path: fields.audioPath, url: fields.audioUrl } : null;
+function savedAudio({ current, ownAudioUrl, keepsOwnAudio }: Editor): Audio {
+  if (current.audioPath) return { kind: "saved", path: current.audioPath, url: current.audioUrl };
+  return ownAudioUrl && keepsOwnAudio ? { kind: "own", url: ownAudioUrl } : null;
 }
+
+/** Tells two choices apart: a picked file or a made voice always differs from what is saved. */
+const audioKey = (audio: Audio) => (audio?.kind === "saved" ? audio.path : (audio?.kind ?? ""));
 
 /** Uploads a picked file straight to storage, through a signed link the server makes for one new path. */
 async function upload(code: string, file: File): Promise<{ path: string } | { error: string }> {

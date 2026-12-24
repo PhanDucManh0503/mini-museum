@@ -366,13 +366,14 @@ Học sinh sửa tranh `approved` thì bản sửa chờ admin, tranh đang hi�
 ## Thuyết minh (P3.7)
 
 - `narrations`: thuyết minh admin đặt ở `/admin/narration`, mỗi tranh một dòng theo `code`: lời Việt, Anh, đường dẫn
-  file âm thanh trong kho `narrations`. Một dòng thay nguyên thuyết minh gốc (của tranh đã chép hoặc học sinh viết); ô
-  trống là không có; không có dòng thì dùng thuyết minh gốc. Mã không nối `artworks` (lý do như `tours`). Ai cũng đọc,
+  file âm thanh trong kho `narrations`. Một dòng thay nguyên lời gốc (của tranh đã chép hoặc học sinh viết); ô trống là
+  không có; không có dòng thì dùng thuyết minh gốc. Giọng học sinh tự thu (3D.7) vẫn phát khi dòng không có file, trừ
+  khi admin bỏ nó (`drops_own_audio`, P1.19). Mã không nối `artworks` (lý do như `tours`). Ai cũng đọc,
   trừ `updated_by`.
 - Kho `narrations`: công khai, ≤ 10 MB mỗi file, chỉ file âm thanh. Tên `{code}/{ngẫu nhiên}.{đuôi}`: mỗi lần tải lên
   một tên mới, file đã lưu không bị ghi đè. Chỉ admin thêm, đọc danh sách, xoá; admin tải lên qua link ký sẵn do máy
   chủ tạo bằng phiên của chính admin đó.
-- `admin_save_narration(work_code, narration, narration_en, audio_path, base, reset)`: chỉ admin. File mới phải đã có
+- `admin_save_narration(work_code, narration, narration_en, audio_path, base, reset, drop_own_audio)`: chỉ admin. File mới phải đã có
   trong kho (chưa có: lỗi P0002); ghi một dòng `audit_log` (`save_narration`). `base` chống ghi đè như tour; `reset`
   xoá dòng để về thuyết minh gốc. Trả `{saved_at, replaced_audio}`: file lần lưu này bỏ đi, để máy chủ xoá khỏi kho.
 - Giọng đọc AI (3D.8) cũng là file trong kho này: máy chủ nhận MP3 từ Gemini, tự tải lên (phiên admin) vào một tên mới

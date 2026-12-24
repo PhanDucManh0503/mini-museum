@@ -61,6 +61,8 @@ export async function saveNarration(
     audio_path: form.audioPath,
     base: form.base || null,
     reset: form.reset,
+    // Left out when not asked for, so other saves work before schema.sql has run again (P1.19).
+    ...(form.dropOwnAudio && { drop_own_audio: true }),
   });
   if (error) {
     if (error.code === "42501") return { ok: false, reason: "not_allowed" };

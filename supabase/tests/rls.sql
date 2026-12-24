@@ -931,6 +931,25 @@ select test.yes(public.admin_set_account_status('00000000-0000-0000-0000-0000000
 reset role;
 rollback;
 
+-- ─── a commentary keeps the student's voice unless an admin drops it (P1.19) ────────────────────────────
+begin;
+set role authenticated;
+select set_config('test.uid', '00000000-0000-0000-0000-0000000000aa', false);
+select public.admin_save_narration('voice1', 'Lời sửa', null, '');
+select test.yes((select narration = 'Lời sửa' and audio_path is null and not drops_own_audio from public.narrations
+  where code = 'voice1'), 'editing the words keeps the work''s own recording');
+select public.admin_save_narration('voice1', 'Lời sửa', null, '',
+  (select updated_at from public.narrations where code = 'voice1'), false, true);
+select test.yes((select drops_own_audio from public.narrations where code = 'voice1'), 'an admin drops the recording');
+select public.admin_save_narration('voice1', 'Lời sửa', null, '',
+  (select updated_at from public.narrations where code = 'voice1'));
+select test.yes((select not drops_own_audio from public.narrations where code = 'voice1'), 'and takes it back');
+set role anon;
+select test.eq((select count(drops_own_audio) from public.narrations where code = 'voice1'), 1,
+  'a visitor''s page reads whether the recording plays');
+reset role;
+rollback;
+
 -- ─── removing a work takes everything about it ──────────────────────────────────────────────────────────
 begin;
 insert into public.artworks (id, code, owner_id, title, theme, status, original_path, image_width, image_height,

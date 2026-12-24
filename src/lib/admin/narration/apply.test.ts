@@ -7,6 +7,7 @@ const narration: NarrationForm = {
   narration: "Lời dẫn",
   narrationEn: "",
   audioPath: "abc123/f1.mp3",
+  dropOwnAudio: false,
   base: "",
   reset: false,
 };
@@ -44,6 +45,14 @@ const storageClient = (answer: { data: unknown; error: { message: string } | nul
 };
 
 describe("saving a commentary", () => {
+  it("asks to drop the work's own recording only when the admin did (P1.19)", async () => {
+    const { client, rpc } = rpcClient({ data: { saved_at: null, replaced_audio: null }, error: null });
+    await saveNarration(client, { ...narration, audioPath: "" });
+    expect(rpc.mock.calls[0][1]).not.toHaveProperty("drop_own_audio");
+    await saveNarration(client, { ...narration, audioPath: "", dropOwnAudio: true });
+    expect(rpc.mock.calls[1][1]).toMatchObject({ audio_path: "", drop_own_audio: true });
+  });
+
   it("sends it in one call, with no base for a work that had none, and says which file it replaced", async () => {
     const data = { saved_at: "2026-12-13T05:30:00.1+00:00", replaced_audio: "abc123/old.mp3" };
     const supabase = rpcClient({ data, error: null });
