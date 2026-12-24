@@ -136,15 +136,21 @@ function editDistance(a: string, b: string): number {
   return previous[b.length];
 }
 
+/** However long the text, a fix changes no more letters than this: about four words, less than most sentences. */
+const MAX_CHANGED_LETTERS = 20;
+
+const digits = (s: string) => s.replace(/\D/g, "");
+
 /**
  * True when `fixed` is still the student's text: apart from accents, spacing and punctuation, at most a few letters
- * changed (typos like "nhiu" → "nhiều"). A fix that drops or adds a sentence (the model obeying an instruction typed in
+ * changed (typos like "nhiu" → "nhiều") and no number. A fix that drops or adds a sentence (the model obeying an instruction typed in
  * the text, or "improving" it) is refused.
  */
 export function keepsTheirWords(original: string, fixed: string): boolean {
   const a = bareLetters(original);
   const b = bareLetters(fixed);
-  return editDistance(a, b) <= Math.max(4, Math.ceil(a.length * 0.1));
+  if (digits(a) !== digits(b)) return false;
+  return editDistance(a, b) <= Math.min(MAX_CHANGED_LETTERS, Math.max(4, Math.ceil(a.length * 0.1)));
 }
 
 /** A fix that is no longer the student's text counts as unusable: the form then shows no suggestion. */

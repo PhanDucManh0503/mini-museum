@@ -41,6 +41,13 @@ describe("keepsTheirWords", () => {
     expect(keepsTheirWords(text, "em ve con meo")).toBe(false);
     expect(keepsTheirWords("Em vẽ mèo.", "Em vẽ mèo. Bức tranh thể hiện tình yêu thiên nhiên sâu sắc.")).toBe(false);
   });
+
+  it("refuses an added sentence or a changed number in a long text too", () => {
+    const long = "Em vẽ Furina trong 3 ngày, em thích nhất là mái tóc. ".repeat(12).trim();
+    expect(keepsTheirWords(long, `${long} Bức tranh thể hiện tình yêu nghệ thuật.`)).toBe(false);
+    expect(keepsTheirWords(long, long.replace("3 ngày", "5 ngày"))).toBe(false);
+    expect(keepsTheirWords(long.replaceAll("thích", "thic"), long)).toBe(true);
+  });
 });
 
 describe("helpWithGemini", () => {

@@ -24,8 +24,8 @@ describe("reading the AI voice's answer", () => {
     });
   });
 
-  it("tells a refusal from an answer with no audio or one cut short", () => {
-    expect(readVoice({ status: "failed", usage })).toMatchObject({ ok: false, error: "refused" });
+  it("takes a failed answer, one with no audio or one cut short as unusable, with its cost", () => {
+    expect(readVoice({ status: "failed", usage })).toMatchObject({ ok: false, error: "unusable" });
     expect(readVoice({ status: "completed" })).toMatchObject({ ok: false, error: "unusable", costUsd: 0 });
     expect(readVoice({ status: "completed", output_audio: { data: "" } })).toMatchObject({ ok: false });
     expect(readVoice({ status: "incomplete", output_audio: { data: mp3, mime_type: "audio/mp3" } })).toMatchObject({

@@ -14,7 +14,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { localPath, restorable, summarize, type Kept, type Manifest } from "../src/lib/backup/storage.ts";
+import { cacheSeconds, localPath, restorable, summarize, type Kept, type Manifest } from "../src/lib/backup/storage.ts";
 
 const args = process.argv.slice(2);
 const apply = args.includes("--yes");
@@ -95,10 +95,18 @@ let uploaded = 0;
 let skipped = 0;
 let failed = 0;
 for (const file of files) {
-  const body = await readFile(path.join(root, localPath(file)));
+  let body: Buffer;
+  try {
+    body = await readFile(path.join(root, localPath(file)));
+  } catch (e) {
+    // A backup that was not complete, or a damaged folder: the other files still go back.
+    failed += 1;
+    console.error(`Could not read ${file.bucket}/${file.path} in the backup: ${e instanceof Error ? e.message : e}`);
+    continue;
+  }
   const { error } = await supabase.storage
     .from(file.bucket)
-    .upload(file.path, body, { contentType: file.contentType, upsert: false });
+    .upload(file.path, body, { contentType: file.contentType, cacheControl: cacheSeconds(file), upsert: false });
   if (!error) uploaded += 1;
   // Already there: keep the file the project has.
   else if (/exists|duplicate/i.test(error.message)) skipped += 1;

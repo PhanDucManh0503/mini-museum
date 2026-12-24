@@ -13,11 +13,14 @@ test("an imported work comes from the database: an admin hides it, then shows it
 }, testInfo) => {
   // Showing again makes new public pictures with sharp: more than the default 30 s on a CI machine.
   test.setTimeout(120_000);
-  // One work per project, and not one the reviewing flow reports on (it uses the first two).
-  const work = shown[shown.length - (testInfo.project.name === "phone" ? 2 : 1)];
+  // One work per project, and not one the reviewing flow reports on (it uses the first two). A retry takes another:
+  // the try before may have stopped while its work was hidden.
+  const work = shown[shown.length - (testInfo.project.name === "phone" ? 2 : 1) - 2 * testInfo.retry];
   const db = secretClient();
-  const imported = await db.from("artworks").select("status, owner_id, artist_name").eq("code", work.code).single();
+  const imported = await db.from("artworks").select("status, owner_id, artist_name, image_version").eq("code", work.code).single();
   expect(imported.data).toMatchObject({ status: "approved", owner_id: null });
+  // 1 as imported, more when this test has run on this database before.
+  const version: number = imported.data!.image_version;
   const admin = await signedInAccount(db, baseURL!, { role: "admin", displayName: "Cô Duyệt" });
   // Opens the work's page as a visitor until it shows `heading`: a render that started before an admin's change may
   // be served for a few seconds after it (src/lib/artworks/public-pages.ts).
@@ -32,7 +35,7 @@ test("an imported work comes from the database: an admin hides it, then shows it
   await visitorSees(work.title);
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
     "content",
-    new RegExp(`/storage/v1/object/public/artworks/${work.code}/v1/share\\.`),
+    new RegExp(`/storage/v1/object/public/artworks/${work.code}/v${version}/share\\.`),
   );
 
   // Hidden by an admin: sample.json still says approved, but the database wins.
@@ -50,6 +53,6 @@ test("an imported work comes from the database: an admin hides it, then shows it
   await page.getByRole("button", { name: "Hiện lại" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Đã hiện lại" })).toBeVisible({ timeout: 60_000 });
   const shownAgain = await db.from("artworks").select("status, image_version").eq("code", work.code).single();
-  expect(shownAgain.data).toEqual({ status: "approved", image_version: 2 });
+  expect(shownAgain.data).toEqual({ status: "approved", image_version: version + 1 });
   await visitorSees(work.title);
 });

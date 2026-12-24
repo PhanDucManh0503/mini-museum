@@ -21,8 +21,11 @@ export const VOICE_TIMEOUT_MS = 120_000;
 
 export type VoiceResult =
   | { ok: true; audio: Buffer; type: "audio/mpeg" | "audio/wav"; costUsd: number }
-  /** refused: Gemini would not read it; unusable: no audio, or audio of a kind the bucket does not take. */
-  | { ok: false; error: "refused" | "unusable"; costUsd: number };
+  /**
+   * unusable: no audio, or audio of a kind the bucket does not take. The answer does not say why: "failed" is an error
+   * on Google's side as well as a text it would not read.
+   */
+  | { ok: false; error: "unusable"; costUsd: number };
 
 export type VoiceClient = Pick<GoogleGenAI, "interactions">;
 
@@ -60,9 +63,7 @@ export function readVoice(answer: VoiceAnswer): VoiceResult {
     output_tokens: answer.usage?.total_output_tokens ?? 0,
   });
   const audio = answer.output_audio;
-  if (!audio?.data) {
-    return { ok: false, error: answer.status === "failed" ? "refused" : "unusable", costUsd: cost };
-  }
+  if (!audio?.data) return { ok: false, error: "unusable", costUsd: cost };
   if (answer.status && answer.status !== "completed") return { ok: false, error: "unusable", costUsd: cost };
   const mime = audio.mime_type ?? "audio/mp3";
   const type = mime === "audio/mp3" || mime === "audio/mpeg" ? "audio/mpeg" : mime === "audio/wav" ? "audio/wav" : null;

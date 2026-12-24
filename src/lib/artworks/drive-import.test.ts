@@ -2,15 +2,16 @@ import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import {
   IMPORTED_ARTIST,
+  IMPORTED_TITLE,
   classify,
   codeFor,
   driveIdOfNote,
   importNote,
+  parseImportArgs,
   parseFolderView,
   planImport,
   rotateImportedWork,
   saveImportedWork,
-  titleFromFile,
   type DriveFile,
   type NewWork,
 } from "./drive-import";
@@ -43,11 +44,9 @@ describe("reading the Drive folder", () => {
     expect(classify("Phong cảnh")).toBeNull();
   });
 
-  it("takes a first title from the file name", () => {
-    expect(titleFromFile("chizuru.jpg")).toBe("Chizuru");
-    expect(titleFromFile("GO BEYOND.png")).toBe("Go beyond");
-    expect(titleFromFile("cô gái.webp")).toBe("Cô gái");
-    expect(titleFromFile("1796890791427_abc.jpg")).toBe("Chưa đặt tên");
+  it("leaves out a game's name longer than the column takes", () => {
+    expect(classify(`2D/game/${"a".repeat(80)}`)?.fandom).toHaveLength(80);
+    expect(classify(`2D/game/${"a".repeat(81)}`)).toEqual({ theme: "game" });
   });
 
   it("gives a file the code it got before, so printed QR codes keep working", () => {
@@ -71,6 +70,7 @@ describe("reading the Drive folder", () => {
 
 const file = (id: string, path = "2D/anime/chì màu", name = `${id}.jpg`): DriveFile => ({ id, name, path });
 const project = {
+  unlogged: new Map<string, string>(),
   themes: new Set(["anime", "game"]),
   mediums: new Set(["chi-mau"]),
   now: new Date("2026-12-21T10:00:00Z"),
@@ -81,7 +81,7 @@ describe("choosing what to import", () => {
     const files = [
       file("done"),
       file("ignored"),
-      file("new"),
+      file("new", "2D/anime/chì màu", "Nguyễn Văn A 8A3.jpg"),
       file("loose", "Phong cảnh"),
       file("portrait", "Chân dung/chì màu"),
       file("crayon", "2D/anime/chì than"),
@@ -89,7 +89,7 @@ describe("choosing what to import", () => {
     const done = new Set(["done"]);
     const plan = planImport({ files, done, ignored: new Set(["ignored"]), taken: new Set(), ...project });
     expect(plan.add.map((w) => w.file.id)).toEqual(["new"]);
-    expect(plan.add[0]).toMatchObject({ theme: "anime", medium: "chi-mau", title: "New" });
+    expect(plan.add[0]).toMatchObject({ theme: "anime", medium: "chi-mau", title: IMPORTED_TITLE });
     expect(plan.skipped.map((s) => [s.file.id, s.reason])).toEqual([
       ["loose", "thư mục không khớp cách chia 2D/… hoặc Chân dung/…"],
       ["portrait", 'project không có khu "chan-dung"'],
@@ -112,12 +112,68 @@ describe("choosing what to import", () => {
     expect(b).toMatchObject({ theme: "game", fandom: "Genshin Impact" });
     expect(Date.parse(a.createdAt) - Date.parse(b.createdAt)).toBe(1000);
   });
+
+  it("recognises a work whose import line was never written, also under a salted code, and does not import it again", () => {
+    const first = codeFor("a", new Set());
+    const salted = codeFor("a", new Set([first]));
+    for (const [taken, code] of [
+      [[first], first],
+      [[first, salted], salted],
+    ] as const) {
+      const plan = planImport({
+        files: [file("a"), file("b")],
+        done: new Set(),
+        ignored: new Set(),
+        taken: new Set(taken),
+        ...project,
+        unlogged: new Map([[code, "work-1"]]),
+      });
+      expect(plan.unlogged).toEqual([{ id: "work-1", code, file: file("a") }]);
+      expect(plan.add.map((w) => w.file.id)).toEqual(["b"]);
+    }
+  });
 });
 
-type Call = { op: string; table?: string; bucket?: string; path?: string; row?: Record<string, unknown> };
+describe("the command's arguments", () => {
+  it("reads the three options", () => {
+    expect(parseImportArgs([], {})).toEqual({ dryRun: false });
+    expect(parseImportArgs(["--dry-run", "--folder", "1Ab_-x"], {})).toEqual({ dryRun: true, folder: "1Ab_-x" });
+    expect(parseImportArgs(["--rotate", "abc123=90"], {})).toEqual({
+      dryRun: false,
+      rotate: { code: "abc123", degrees: 90 },
+    });
+  });
+
+  it("takes a --dry-run npm kept for itself as one", () => {
+    expect(parseImportArgs([], { npm_config_dry_run: "true" })).toEqual({ dryRun: true });
+  });
+
+  it.each([
+    [["--dryrun"], {}],
+    [["--rotate"], {}],
+    [["--rotate", "abc123=45"], {}],
+    [["--rotate=abc123=90"], {}],
+    [["abc123=90"], {}],
+    [["--folder"], {}],
+    [["--folder", "--dry-run"], {}],
+    [[], { npm_config_rotate: "abc123=90" }],
+  ])("refuses %j %j instead of importing", (args, env) => {
+    expect(parseImportArgs(args, env)).toHaveProperty("error");
+  });
+});
+
+type Call = { op: string; table?: string; bucket?: string; path?: string; row?: Record<string, unknown>; where?: Record<string, unknown> };
 
 /** A fake Supabase recording what is written; `fail` makes one step return an error. */
-function fakeDb(options: { fail?: "insert" | "audit" | "display"; work?: Record<string, unknown>; original?: Buffer } = {}) {
+function fakeDb(
+  options: {
+    fail?: "insert" | "audit" | "display";
+    work?: Record<string, unknown>;
+    original?: Buffer;
+    /** The row as an admin left it while the picture was being turned: the guarded update then matches nothing. */
+    changed?: Record<string, unknown>;
+  } = {},
+) {
   const calls: Call[] = [];
   const uploads = new Map<string, Buffer>();
   const error = (message: string) => ({ message });
@@ -144,19 +200,25 @@ function fakeDb(options: { fail?: "insert" | "audit" | "display"; work?: Record<
         const result = { data: failed ? null : { id: "work-1" }, error: failed ? error("nope") : null };
         return Object.assign(Promise.resolve(result), { select: () => ({ single: async () => result }) });
       },
-      delete: () => ({
-        eq: async (_: string, id: string) => {
-          calls.push({ op: "delete", table, row: { id } });
-          return { error: null };
-        },
+      select: () => ({
+        eq: () => ({
+          maybeSingle: async () => {
+            const updated = calls.some((c) => c.op === "update");
+            return { data: (updated ? options.changed : options.work) ?? null, error: null };
+          },
+        }),
       }),
-      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: options.work ?? null, error: null }) }) }),
-      update: (row: Record<string, unknown>) => ({
-        eq: async () => {
-          calls.push({ op: "update", table, row });
-          return { error: null };
-        },
-      }),
+      update: (row: Record<string, unknown>) => {
+        const where: Record<string, unknown> = {};
+        const query = {
+          eq: (column: string, value: unknown) => ((where[column] = value), query),
+          select: async () => {
+            calls.push({ op: "update", table, row, where });
+            return { data: options.changed ? [] : [{ id: "work-1" }], error: null };
+          },
+        };
+        return query;
+      },
     }),
   };
   return { db: db as unknown as Parameters<typeof saveImportedWork>[0], calls, uploads };
@@ -212,16 +274,26 @@ describe("saving an imported work", () => {
     expect(calls[5].row).toEqual({ action: "import", artwork_id: "work-1", note: "drive:drive-1" });
   });
 
-  it("writes no log when the row fails", async () => {
+  it("writes no log when the row fails, and deletes the files again", async () => {
     const { db, calls } = fakeDb({ fail: "insert" });
     await expect(saveImportedWork(db, work, await sideways())).rejects.toThrow("insert abc123: nope");
     expect(calls.filter((c) => c.table === "audit_log")).toEqual([]);
+    expect(calls.slice(-2)).toEqual([
+      { op: "remove", bucket: "originals", path: "catalog/abc123/original.jpg" },
+      { op: "remove", bucket: "artworks", path: "abc123/v1/display.webp,abc123/v1/texture.webp,abc123/v1/share.jpg" },
+    ]);
   });
 
-  it("deletes the row again when its log fails, so the next run imports the file under the same code", async () => {
+  it("keeps the files when the row is there after all", async () => {
+    const { db, calls } = fakeDb({ fail: "insert", work: { id: "work-1" } });
+    await expect(saveImportedWork(db, work, await sideways())).rejects.toThrow("insert abc123: nope");
+    expect(calls.filter((c) => c.op === "remove")).toEqual([]);
+  });
+
+  it("keeps the work when its log fails: the next run writes the line", async () => {
     const { db, calls } = fakeDb({ fail: "audit" });
-    await expect(saveImportedWork(db, work, await sideways())).rejects.toThrow("audit_log abc123: nope");
-    expect(calls.at(-1)).toEqual({ op: "delete", table: "artworks", row: { id: "work-1" } });
+    await expect(saveImportedWork(db, work, await sideways())).rejects.toThrow("run again to write its line");
+    expect(calls.at(-1)).toMatchObject({ op: "insert", table: "audit_log" });
   });
 });
 
@@ -259,6 +331,25 @@ describe("turning an imported work", () => {
     });
     // Only once the row points at the turned one.
     expect(calls.at(-1)).toEqual({ op: "remove", bucket: "originals", path: "catalog/abc123/original.jpg" });
+  });
+
+  it("leaves a work an admin changed meanwhile as it is, and deletes only files nobody uses", async () => {
+    const run = async (changed: Record<string, unknown>) => {
+      const { db, calls } = fakeDb({ work: imported, original: await upright(), changed });
+      await expect(rotateImportedWork(db, "abc123", 90)).rejects.toThrow("vừa được thay đổi");
+      expect(calls.find((c) => c.op === "update")?.where).toEqual({
+        id: "work-1",
+        status: "approved",
+        image_version: 1,
+        original_path: "catalog/abc123/original.jpg",
+      });
+      return calls.filter((c) => c.op === "remove").map((c) => `${c.bucket}/${c.path}`);
+    };
+    const turned = "originals/catalog/abc123/original-r1.jpg";
+    const hidden = { original_path: imported.original_path, image_version: 1 };
+    expect(await run(hidden)).toEqual([turned, "artworks/abc123/v2/display.webp,abc123/v2/texture.webp,abc123/v2/share.jpg"]);
+    // Hidden and shown again: version 2 is on show, under the same names.
+    expect(await run({ ...hidden, image_version: 2 })).toEqual([turned]);
   });
 
   it("leaves the work and its original alone when it fails half-way, so a retry turns it once", async () => {

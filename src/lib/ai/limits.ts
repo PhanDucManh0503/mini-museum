@@ -32,4 +32,22 @@ export class CallLimiter {
     this.calls.set(key, recent);
     return true;
   }
+
+  /** Gives back the last call taken for `key`: one that got no answer, so it does not count against the person. */
+  release(key: string): void {
+    const times = this.calls.get(key);
+    times?.pop();
+    if (times?.length === 0) this.calls.delete(key);
+  }
+}
+
+/**
+ * Takes one call from `key`'s own allowance and one from the day's for everybody. Says which of the two is used up;
+ * then neither is charged, so a full day does not also use up what one person has.
+ */
+export function takeBoth(own: CallLimiter, key: string, everybody: CallLimiter): "ok" | "own" | "everybody" {
+  if (!own.take(key)) return "own";
+  if (everybody.take("all")) return "ok";
+  own.release(key);
+  return "everybody";
 }

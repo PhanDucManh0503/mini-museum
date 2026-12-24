@@ -5,6 +5,8 @@
 # - Skips when the project already has this exact file: its sha256 is kept as the comment on table public.profiles
 #   (a table the file itself creates, so the project's owner role may comment on it).
 # - Only the newest commit on main is applied, so a slow run of an older commit never undoes a newer schema.
+# - Job "alert": when CI failed on main's newest commit, or applying failed, opens an issue (or adds to the open one):
+#   Vercel deploys without waiting for CI, so the site may be running new code on the old schema.
 # - Needs the repository secret SUPABASE_DB_URL: the project's Session pooler connection string (Connect → Session
 #   pooler; the direct connection is IPv6 only and GitHub runners cannot reach it). Without it the job does nothing.
 name: Database schema
@@ -78,3 +80,44 @@ jobs:
             -f supabase/schema.sql \
             -c "comment on table public.profiles is '$hash'"
           echo "::notice::Applied schema.sql to Supabase ($hash)."
+
+  alert:
+    name: Report a schema that was not applied
+    needs: apply
+    # Cancelled too: that is how a job that ran out of time ends.
+    if: >-
+      ${{ always() && github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push'
+      && (github.event.workflow_run.conclusion != 'success'
+      || needs.apply.result == 'failure' || needs.apply.result == 'cancelled') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITLE: schema.sql chưa lên cơ sở dữ liệu thật
+      SHA: ${{ github.event.workflow_run.head_sha }}
+      CI: ${{ github.event.workflow_run.conclusion }}
+      CI_URL: ${{ github.event.workflow_run.html_url }}
+      APPLY: ${{ needs.apply.result }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      # The repository is public: only the results and the links, never anything from the log.
+      - name: Open an issue, or add to the open one
+        run: |
+          if [ "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" != "$SHA" ]; then
+            echo "::notice::main has moved on since this CI run; the newer run applies its schema, or reports."
+            exit 0
+          fi
+          body="Commit $SHA trên main. CI: $CI ($CI_URL). Chạy schema.sql: $APPLY ($RUN_URL).
+          Trang web có thể đã chạy code mới trên cơ sở dữ liệu cũ. CI đỏ thì chạy lại hoặc sửa: xanh là schema.sql tự chạy.
+          Chỉ bước chạy schema.sql lỗi thì xem log, sửa, rồi chạy tay workflow \"Database schema\". Xong thì đóng issue này."
+          open=$(gh issue list --state open --limit 200 --json number,title \
+            --jq "map(select(.title == env.TITLE)) | first | .number // empty")
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body "$body"
+          else
+            gh issue create --title "$TITLE" --body "$body"
+          fi

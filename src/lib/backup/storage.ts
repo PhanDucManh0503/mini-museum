@@ -11,14 +11,17 @@
 export type ListEntry = {
   name: string;
   id: string | null;
-  metadata?: { size?: number; mimetype?: string } | null;
+  metadata?: { size?: number; mimetype?: string; cacheControl?: string } | null;
 };
 
 /** One page of one folder level, as storage.from(bucket).list(prefix, { limit, offset }) gives it. */
 export type ListPage = (prefix: string, offset: number) => Promise<ListEntry[]>;
 
-/** A file in the backup: where it lives, how big it is and what it is, so a restore can upload it as it was. */
-export type StoredFile = { bucket: string; path: string; size: number; contentType: string };
+/**
+ * A file in the backup: where it lives, how big it is and what it is, so a restore can upload it as it was.
+ * cacheControl: how many seconds browsers may keep it; missing from backups made before 24/12/2026.
+ */
+export type StoredFile = { bucket: string; path: string; size: number; contentType: string; cacheControl?: string };
 
 /** What the backup writes next to the files: every file, by bucket, for the restore and for checking the backup. */
 export type Manifest = { createdAt: string; project: string; buckets: string[]; files: StoredFile[] };
@@ -42,17 +45,36 @@ export async function listFiles(bucket: string, listPage: ListPage, prefix = "")
       if (entry.name === ".emptyFolderPlaceholder") continue;
       const path = prefix ? `${prefix}/${entry.name}` : entry.name;
       if (entry.id === null) files.push(...(await listFiles(bucket, listPage, path)));
-      else
+      else {
+        const cacheControl = /max-age=(\d+)/.exec(entry.metadata?.cacheControl ?? "")?.[1];
         files.push({
           bucket,
           path,
           size: entry.metadata?.size ?? 0,
           contentType: entry.metadata?.mimetype ?? "application/octet-stream",
+          ...(cacheControl && { cacheControl }),
         });
+      }
     }
     if (page.length < PAGE_SIZE) break;
   }
   return files.sort((a, b) => a.path.localeCompare(b.path));
+}
+
+/** Whether a listed file is still in its bucket: one deleted since (a draft cleaned, a work removed) is no loss. */
+export async function stillStored(file: Pick<StoredFile, "bucket" | "path">, listPage: ListPage): Promise<boolean> {
+  const slash = file.path.lastIndexOf("/");
+  const name = file.path.slice(slash + 1);
+  for (let offset = 0; ; offset += PAGE_SIZE) {
+    const page = await listPage(slash < 0 ? "" : file.path.slice(0, slash), offset);
+    if (page.some((entry) => entry.name === name && entry.id !== null)) return true;
+    if (page.length < PAGE_SIZE) return false;
+  }
+}
+
+/** The seconds to upload a file with. The public pictures' names never come back, so they are kept a year. */
+export function cacheSeconds(file: StoredFile): string {
+  return file.cacheControl ?? (file.bucket === "artworks" ? "31536000" : "3600");
 }
 
 /**
@@ -80,15 +102,15 @@ export function summarize(files: readonly StoredFile[]): { bucket: string; files
 }
 
 /**
- * Why a backup cannot be trusted, or null when it looks whole: a required bucket missing from the project or empty
+ * Why a backup cannot be trusted, or null when it looks whole; `files` are those downloaded. A required bucket missing from the project or empty
  * (the wrong project, or a key that cannot read it), or files that could not be downloaded.
  */
 export function backupProblem(buckets: readonly string[], files: readonly StoredFile[], failed: number): string | null {
   const missing = REQUIRED_BUCKETS.filter((bucket) => !buckets.includes(bucket));
   if (missing.length) return `bucket ${missing.join(", ")} not found: wrong project, or schema.sql has not run`;
+  if (failed > 0) return `${failed} file(s) could not be downloaded`;
   const empty = REQUIRED_BUCKETS.filter((bucket) => !files.some((file) => file.bucket === bucket));
   if (empty.length) return `bucket ${empty.join(", ")} is empty: wrong project, or the key cannot read it`;
-  if (failed > 0) return `${failed} file(s) could not be downloaded`;
   return null;
 }
 

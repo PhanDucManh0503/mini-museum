@@ -94,10 +94,16 @@ test("an admin approves a waiting work, which joins the exhibition; hidden, its 
   await page.goto("/admin/review");
   await expect(page.getByRole("heading", { level: 1, name: "Không tìm thấy trang này" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Khu quản trị" })).toHaveCount(0);
+  // Nor are its API routes, which check by themselves (the proxy does not run for them): the admin gets the file.
+  const excel = async () => (await page.request.get("/api/admin/stats-xlsx?ky=7")).status();
+  expect(await excel()).toBe(404);
+  const aiCheck = { data: { artworkId: crypto.randomUUID() } };
+  expect((await page.request.post("/api/admin/ai-check", aiCheck)).status()).toBe(404);
   await context.clearCookies();
 
   // An admin lands on the admin home, in the admin's own frame (no exhibition header), and goes to the review desk.
   await context.addCookies(admin.cookies);
+  expect(await excel()).toBe(200);
   await page.goto("/admin");
   await expect(page.getByRole("heading", { level: 1, name: "Tổng quan" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Điều hướng chính" })).toHaveCount(0);
@@ -216,6 +222,8 @@ test("confirming an account, closing a work's reports, granting a teacher admin 
   browser,
   baseURL,
 }, testInfo) => {
+  // Three accounts and two browsers, page after page: over 30 seconds on a busy CI machine.
+  test.setTimeout(120_000);
   const db = secretClient();
   const admin = await signedInAccount(db, baseURL!, { role: "admin", displayName: "Cô Duyệt" });
   // Letters only: a long run of digits in a name is refused as a phone number.
@@ -225,8 +233,19 @@ test("confirming an account, closing a work's reports, granting a teacher admin 
   const reported = shown[testInfo.project.name === "phone" ? 1 : 0];
   const closed = await db.from("reports").update({ status: "resolved" }).eq("code", reported.code).eq("status", "open");
   if (closed.error) throw closed.error;
-  const report = await db.from("reports").insert({ code: reported.code, reason: "other" });
-  if (report.error) throw report.error;
+
+  // A visitor reports the work from its page (P2.8): saved with the reason, nothing about who sent it.
+  await page.goto(`/artworks/${reported.code}`);
+  const dialog = page.getByRole("dialog", { name: "Báo cáo tranh này" });
+  await expect(async () => {
+    await page.getByRole("button", { name: "Báo cáo" }).click();
+    await expect(dialog).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await dialog.locator('input[value="other"]').check();
+  await dialog.getByRole("button", { name: "Gửi báo cáo" }).click();
+  await expect(dialog.getByRole("status")).toContainText("Cảm ơn bạn đã báo", { timeout: 30_000 });
+  const report = await db.from("reports").select("reason, count").eq("code", reported.code).eq("status", "open");
+  expect(report.data).toEqual([{ reason: "other", count: 1 }]);
   await context.addCookies(admin.cookies);
 
   // "Chờ xác nhận", the tab /admin/accounts opens on: confirming takes the account out of it.
@@ -315,6 +334,8 @@ test("an account deleted while still signed in: /welcome says so and signs out, 
   context,
   baseURL,
 }) => {
+  // Two accounts, each signed out in turn: close to the default 30 s on a busy CI machine.
+  test.setTimeout(90_000);
   // An admin deletes an account whose owner is still on /welcome: the session token stays valid for up to an hour,
   // so before #19 saving failed with "Chưa lưu được…" forever and the page had no way to sign out.
   const db = secretClient();
@@ -426,6 +447,21 @@ test("a student edits a work on show, which waits for an admin; locking the acco
   // Visitors see the edit.
   await context.clearCookies();
   await visitorSees(edited);
+
+  // The student asks for it to be taken down, then takes the request back (P2.7): it stays on show.
+  const asked = async () =>
+    (await db.from("artworks").select("status, removal_requested_at").eq("code", code).single()).data;
+  await context.addCookies(student.cookies);
+  await page.goto("/account/artworks");
+  const mine = page.getByRole("listitem").filter({ hasText: code });
+  await mine.getByRole("button", { name: "Xin gỡ tranh" }).click();
+  await mine.getByRole("button", { name: "Gửi yêu cầu" }).click();
+  await expect(mine.getByText("Em đã xin gỡ tranh này.")).toBeVisible({ timeout: 30_000 });
+  expect(await asked()).toEqual({ status: "approved", removal_requested_at: expect.any(String) });
+  await mine.getByRole("button", { name: "Huỷ yêu cầu gỡ" }).click();
+  await expect(mine.getByRole("button", { name: "Xin gỡ tranh" })).toBeVisible({ timeout: 30_000 });
+  expect(await asked()).toEqual({ status: "approved", removal_requested_at: null });
+  await context.clearCookies();
 
   // Locking the account takes the public pictures away too; unlocking makes the same ones again.
   const publicFiles = async () =>

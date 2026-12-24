@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { blankPaper, homography, matchPaper, rectQuad, warp } from "./homography";
+import { autoAlign, blankPaper, homography, matchPaper, matchScore, rectQuad, toGray, warp, type Quad } from "./homography";
 
 type Rgb = [number, number, number];
 const W = 300;
@@ -61,6 +61,29 @@ describe("warp", () => {
     expect([at(out, 0, 0), at(out, 19, 9)]).toEqual([[10, 5, 7], [29, 14, 7]]);
     const past = warp(photo, 20, 10, homography(rectQuad(0, 0, 20, 10), rectQuad(50, 5, 20, 10)), WHITE, 0);
     expect([at(past, 9, 0), at(past, 11, 0)]).toEqual([[59, 5, 7], WHITE]);
+  });
+});
+
+describe("autoAlign", () => {
+  it("finds where the finished picture lies in a tilted photo, from a guess a few pixels off", () => {
+    // Soft blobs, nowhere the same: a drawing in small. The photo shows it through four corners that make no rectangle.
+    const drawing = new ImageData(new Uint8ClampedArray(W * H * 4), W, H);
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const v = 128 + 60 * Math.sin(x / 23 + y / 41) + 50 * Math.cos(y / 17 - x / 60);
+        drawing.data.set([v, v, v, 255], (y * W + x) * 4);
+      }
+    }
+    const corners: Quad = [{ x: 30, y: 24 }, { x: 262, y: 34 }, { x: 270, y: 176 }, { x: 22, y: 168 }];
+    const photo = toGray(warp(drawing, W, H, homography(corners, all), [255, 255, 255], 0));
+    const target = toGray(drawing);
+    const guess = corners.map((p, i) => ({ x: p.x + [4, -5, 3, -4][i], y: p.y + [-3, 4, 5, -4][i] })) as Quad;
+
+    const before = matchScore(photo, target, guess, all, 1);
+    const { quad, score } = autoAlign([{ scale: 1, src: photo, target, steps: [4, 2, 1, 0.5], stride: 3 }], guess, all);
+    expect(score).toBeGreaterThan(before);
+    expect(score).toBeGreaterThan(0.999);
+    for (const [i, p] of quad.entries()) expect(Math.hypot(p.x - corners[i].x, p.y - corners[i].y)).toBeLessThan(1.5);
   });
 });
 

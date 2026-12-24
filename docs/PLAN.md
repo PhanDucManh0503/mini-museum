@@ -342,13 +342,17 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     `apple-icon.png`), ảnh xem trước khi chia sẻ (`npm run images -- --force`, ảnh của tranh học sinh đăng:
     `src/lib/admin/pictures/images.ts`), sảnh và khung tranh phòng 3D, bản đồ nhỏ, chữ trên canvas. Màu đánh giá ở
     trang quản trị và màu riêng từng phòng 3D giữ nguyên.
-- [ ] **P1.26** · _nhantrnh_ · **AI, script, sao lưu, test còn thiếu** (đợt review 24/12/2026, các lỗi nhỏ phần B).
-  - AI: lần gọi lỗi không trừ lượt; lý do quá dài không làm mất cờ "cần xem kỹ"; chữ học sinh không lẫn vào lời lệnh.
-  - Nhập từ Drive: tranh mới lấy tên "Chưa đặt tên" (tên file có thể chứa tên thật); tham số sai thì dừng; lỗi giữa
-    chừng không để lại file thừa hay nhập trùng.
-  - Sao lưu: một file vừa bị xoá không làm hỏng cả bản; dọn file của bản sửa gửi dở; cập nhật `schema.sql` không chạy
-    được thì mở issue.
-  - Test: ảnh công khai không còn GPS, học sinh xoá và xin gỡ tranh, gửi báo cáo, lưu tour, test `reviewing` chập chờn.
+- [x] **P1.26** · _nhantrnh_ · **AI, script, sao lưu, test còn thiếu** (đợt review 24/12/2026, các lỗi nhỏ phần B).
+  - AI: lần gọi lỗi không trừ lượt của người hỏi; hết lượt chung thì báo đúng như vậy; lý do hay tên quá dài thì cắt, giữ
+    cờ "cần xem kỹ"; học sinh không đóng được khung `<student_text>`; "sửa chính tả" không thêm được câu, không đổi số,
+    kể cả với đoạn dài; tranh duyệt lúc đang tạo "Tranh tương tự" được tạo ngay lượt sau.
+  - Nhập từ Drive: tranh mới tên "Chưa đặt tên" (tên file có thể chứa tên thật); tham số sai thì dừng; lỗi giữa chừng
+    không để lại file thừa hay nhập trùng; tranh admin vừa đổi thì không xoay.
+  - Sao lưu: một file vừa bị xoá không làm hỏng cả bản; khôi phục giữ thời hạn cache, thiếu một file vẫn chép tiếp.
+  - `/api/clean-drafts` xoá file của bản sửa gửi dở sau một ngày. `schema.sql` không chạy được thì tự mở issue.
+  - Test: ảnh công khai không còn GPS; học sinh xoá tranh, xin gỡ rồi huỷ; người xem gửi báo cáo; API admin từ chối học
+    sinh; lưu tour, thuyết minh, sửa tranh, đổi tên tài khoản chạy thật trên cơ sở dữ liệu; hai test `reviewing` còn
+    giới hạn 30 giây được thêm thời gian.
 - [x] **P1.25** · _nhantrnh_ · **Form học sinh và trang quản trị** (đợt review 24/12/2026, các lỗi nhỏ phần A).
   - Căn ảnh: "Lấy cả ảnh" không còn viền trắng 1 px; ảnh không mở được vẫn có nút Huỷ; phím mũi tên dời góc theo cỡ
     ảnh (Shift đi xa gấp 5), không ra ngoài ảnh; nhãn góc có tiếng Anh.
