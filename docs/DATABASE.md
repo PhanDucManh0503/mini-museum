@@ -228,6 +228,8 @@ Học sinh sửa tranh `approved` thì bản sửa chờ admin, tranh đang hi�
 
 ## AI hỗ trợ duyệt (P4.3)
 
+AI đang tắt (P4.9): bảng còn, không có dòng mới.
+
 - `artwork_checks`: mỗi tranh chờ duyệt (hoặc ảnh mới của bản sửa chờ duyệt, P2.11) AI đã xem một dòng:
   `original_path` (ảnh đã xem; ảnh mới thì xem lại),
   `outcome` (`ok`; `refused`: bộ lọc an toàn không chịu xem; `unusable`: không đọc được câu trả lời), `needs_review`,
@@ -237,6 +239,8 @@ Học sinh sửa tranh `approved` thì bản sửa chờ admin, tranh đang hi�
   sửa còn chờ của tranh đang trưng bày; ghi đè lần trước.
 
 ## Tranh tương tự (P4.8)
+
+AI đang tắt (P4.9): các vector cũ còn trong bảng nhưng trang web không đọc, không tạo thêm.
 
 - `artwork_embeddings (code, model, source_hash, embedding, embedded_at)`: mỗi tranh đang trưng bày một vector 768
   chiều (`extensions.vector`, pgvector), làm từ ảnh và chữ của tranh (`src/lib/artworks/embeddings.ts`).

@@ -23,7 +23,7 @@ export async function askAssistantAction(question: unknown): Promise<AssistantRe
   if (!admin) return fail("Chỉ tài khoản admin mới dùng được trợ lý.");
   const read = readQuestion(question);
   if ("error" in read) return fail(read.error);
-  if (!aiProvider()) return fail("Trợ lý chưa bật: máy chủ chưa có khoá AI.");
+  if (!aiProvider()) return fail("Trợ lý AI đang tắt.");
 
   const data = await readAssistantData(await serverSupabase());
   if (!data) return fail("Chưa đọc được số liệu. Thử lại sau ít phút, hoặc xem trang Tổng quan.");

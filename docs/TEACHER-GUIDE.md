@@ -18,11 +18,15 @@ Khu quản trị tự đăng xuất khi để yên lâu. Dùng máy của trư�
 | Việc | Ở đâu | Làm thế nào |
 |------|-------|-------------|
 | Xác nhận học sinh mới | **Tài khoản** → tab **Chờ xác nhận** | Chỉ bấm **Xác nhận** khi đã nhận [giấy đồng ý của phụ huynh](PARENT-CONSENT.md) và tên, email Google khớp danh sách lớp. Chưa xác nhận thì em chưa đăng tranh được. Không nhận ra là ai thì để chờ, đừng xác nhận. |
-| Duyệt tranh mới | **Duyệt tranh** | Xem ảnh, ảnh quá trình, nghe **Lời giới thiệu em tự thu âm**, đọc ô AI dưới tranh. Rồi chọn **Duyệt**, **Yêu cầu sửa** hoặc **Từ chối** (hai nút sau cần lời nhắn; em thấy lời nhắn ở trang của em). |
+| Duyệt tranh mới | **Duyệt tranh** | Xem ảnh, ảnh quá trình, nghe **Lời giới thiệu em tự thu âm**, đọc tên tranh và lời giới thiệu. Rồi chọn **Duyệt**, **Yêu cầu sửa** hoặc **Từ chối** (hai nút sau cần lời nhắn; em thấy lời nhắn ở trang của em). |
 | Duyệt bản sửa | **Duyệt tranh**, phần bản sửa | Xem bảng Trước/Sau, rồi duyệt hoặc không nhận. Tranh cũ vẫn trưng bày tới khi bản sửa được duyệt. |
 | Xử lý báo cáo | **Báo cáo** | Người xem báo một tranh: xem tranh, ẩn nếu cần, rồi **Đánh dấu đã xử lý**. |
 
-Ô AI chỉ để gợi ý: nó có thể sai. Quyết định là của thầy cô.
+Không có AI xem trước giúp (đã tắt), nên thầy cô tự nhìn kỹ trước khi duyệt:
+
+- Trong ảnh có họ tên thật, lớp, trường, số điện thoại, chữ ký hay khuôn mặt chụp thật không.
+- Có hình ảnh hay lời lẽ bạo lực, nhạy cảm, xúc phạm ai không.
+- Khu và chất liệu em chọn có đúng với tranh không.
 
 ## 3. Ẩn hay gỡ một tranh
 

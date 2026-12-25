@@ -28,7 +28,7 @@ export default async function MediumsAdminPage() {
         <Link href="/gallery" target="_blank" className="underline underline-offset-2">
           Triển lãm
         </Link>
-        , và AI gợi ý chất liệu khi xem tranh chờ duyệt.
+        , và AI (khi bật) gợi ý chất liệu khi xem tranh chờ duyệt.
       </p>
       <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-ink-soft">
         <li>

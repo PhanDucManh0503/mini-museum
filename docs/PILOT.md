@@ -45,7 +45,7 @@ Thời lượng gợi ý: 45 phút (10 phút đăng nhập, 15 phút đăng tran
 |----|-------------|----------|
 | G1 | Mở `/admin` trên máy tính hoặc điện thoại. | Thấy **Tổng quan** và số tài khoản đang chờ. |
 | G2 | Vào **Tài khoản**, tab chờ xác nhận: với mỗi học sinh trong lớp **đã có giấy đồng ý** (C7), bấm **Xác nhận**. Tên nào lộ họ tên thật thì **Đổi tên hiển thị** trước. | Danh sách chờ chỉ còn em chưa có giấy; học sinh bấm **Kiểm tra lại** thì thấy **Đang hoạt động**. |
-| G3 | Vào **Duyệt tranh**. Với mỗi tranh: xem ảnh, ảnh quá trình, nghe **Lời giới thiệu em tự thu âm**, đọc ô AI dưới tranh (nếu có). | Mở được đủ ảnh và bản thu của tranh. |
+| G3 | Vào **Duyệt tranh**. Với mỗi tranh: xem ảnh, ảnh quá trình, nghe **Lời giới thiệu em tự thu âm** và xem trong ảnh có họ tên thật, lớp, trường không. | Mở được đủ ảnh và bản thu của tranh. |
 | G4 | Bấm **Duyệt**. Tranh cần sửa: ghi lời nhắn rồi **Yêu cầu sửa**. Tranh không trưng bày được: ghi lời nhắn rồi **Từ chối**. | Tranh rời danh sách chờ; tranh đã duyệt có trong `/gallery` và phòng 3D sau vài giây. |
 | G5 | Mở **Báo cáo** (nếu có người xem báo tranh): đọc lý do, xử lý rồi đóng báo cáo. | Danh sách báo cáo trống. |
 | G6 | Mở phòng 3D bằng tài khoản giáo viên, ở **Tham quan theo nhóm** bấm **Dẫn nhóm**, đọc mã cho cả lớp, đi qua 3–4 bức tranh, xong bấm **Kết thúc nhóm**. | Học sinh đã vào nhóm thấy màn hình đi theo; sau khi kết thúc thì thấy **Nhóm đã kết thúc**. |

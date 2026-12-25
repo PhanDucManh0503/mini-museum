@@ -362,7 +362,7 @@ function AiVoice({
           )}
         </>
       ) : (
-        <p className="mt-1 text-xs text-ink-soft">Chưa bật trên trang này: cần khóa Gemini (GEMINI_API_KEY).</p>
+        <p className="mt-1 text-xs text-ink-soft">AI đang tắt. Vẫn tự thu hoặc tải file âm thanh lên được.</p>
       )}
     </div>
   );

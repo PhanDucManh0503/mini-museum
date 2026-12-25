@@ -2,7 +2,8 @@ import { expect, test } from "@playwright/test";
 import { shown } from "./support";
 import { secretClient, signedInAccount } from "./supabase";
 
-// "Tranh tương tự" from embeddings (P4.8), with made-up ones: CI has no Gemini key. Who may be suggested (hidden works,
+// "Tranh tương tự" from embeddings (P4.8), with made-up ones. AI is off on the real site (P4.9); CI's
+// Supabase job sets AI_ENABLED=1 and has no AI key, so nothing is sent. Who may be suggested (hidden works,
 // locked accounts, another model) is checked in supabase/tests/rls.sql; without embeddings, in browse.spec.ts.
 
 test("a work with an embedding shows the works nearest to it, nearest first", async ({

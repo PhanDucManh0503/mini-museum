@@ -160,6 +160,9 @@ jobs:
             echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
             echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$ANON_KEY"
             echo "SUPABASE_SECRET_KEY=$SERVICE_ROLE_KEY"
+            # Off on the real site (P4.9). On here for the "similar" flow, with made-up embeddings: this job has no AI
+            # key, so nothing can be sent.
+            echo "AI_ENABLED=1"
           } >> "$GITHUB_ENV"
 
       - run: npm ci

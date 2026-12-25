@@ -45,6 +45,8 @@ Cho cả người và AI agent. Cách chạy, cấu trúc thư mục: [README.md
   cho AI. Thêm chỗ lưu hay hiện thông tin mới của học sinh thì sửa `src/lib/auth/rules.ts`, đổi `RULES_VERSION` và
   viết lại `RULES_CHANGES`: học sinh đã đồng ý bản cũ sẽ được hỏi đồng ý lại (P2.2). Sửa chữ không đổi ý thì giữ
   phiên bản.
+- AI đang tắt (P4.9): không gửi tranh hay chữ của học sinh cho dịch vụ AI nào. Code gọi AI lấy khoá qua
+  `src/lib/ai/switch.ts`; không đặt `AI_ENABLED=1` khi chưa có dịch vụ cho phép dùng với người dưới 18 tuổi.
 - Người xem phòng 3D ẩn danh: không thu thập gì; tên và nhân vật tạo từ id ngẫu nhiên; biểu cảm là danh sách cố định.
   Không thêm chỗ cho người xem tự gõ chữ mà người khác thấy.
 - Lượt xem (P3.9): một con số mỗi tranh mỗi ngày; không thêm cookie, địa chỉ IP hay mã người xem vào thống kê. Địa chỉ

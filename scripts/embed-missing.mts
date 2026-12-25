@@ -5,7 +5,7 @@
  *
  *   npm run embed:missing
  *
- * Needs NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SECRET_KEY and GEMINI_API_KEY (from .env.local, or the environment), and
+ * Needs AI_ENABLED=1 (off since P4.9), NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SECRET_KEY and GEMINI_API_KEY (from .env.local, or the environment), and
  * schema.sql run on the project. Sends each work's 1024 px picture and its words (no artist) to Gemini, except works
  * whose owner has not accepted the current rules. Stops when Gemini refuses the account (key, billing, quota). Pages
  * show the new neighbours once their cache expires (within hours) or after the next change an admin makes.
@@ -13,7 +13,13 @@
 import { GoogleGenAI } from "@google/genai";
 import { createClient } from "@supabase/supabase-js";
 import { embedWithGemini } from "../src/lib/ai/embedding.ts";
+import { aiEnabled, SCRIPT_OFF } from "../src/lib/ai/switch.ts";
 import { syncEmbeddings } from "../src/lib/artworks/embeddings.ts";
+
+if (!aiEnabled()) {
+  console.error(SCRIPT_OFF);
+  process.exit(1);
+}
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.SUPABASE_SECRET_KEY;

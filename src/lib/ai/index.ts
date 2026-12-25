@@ -7,6 +7,7 @@ import { checkWithGemini } from "./gemini";
 import { CallLimiter, takeBoth } from "./limits";
 import { oneAtATime } from "./one-at-a-time";
 import { countAiCalls } from "./spend";
+import { geminiKey, providerFor } from "./switch";
 import type { AiProvider } from "./providers";
 import { answerWithClaude, answerWithGemini, type AssistantRequest, type AssistantResult } from "./admin-assistant";
 import { summarizeWithClaude, summarizeWithGemini, type SummaryRequest, type SummaryResult } from "./stats-summary";
@@ -31,14 +32,9 @@ export type { DescriptionHelpKind, DescriptionHelpRequest } from "./description-
 /** Uploads are a few a day per student; 20 leaves room for retries and still stops a runaway loop. */
 const checksPerUser = new CallLimiter(20, 24 * 60 * 60 * 1000);
 
-/**
- * Which service the server calls, from the key it has (never sent to the browser): GEMINI_API_KEY first, for trying
- * things on Gemini's free tier, then ANTHROPIC_API_KEY. Null when neither is set: AI features are off.
- */
+/** Which service the server calls (./switch.ts); null while AI is off, and then no function here calls anyone. */
 export function aiProvider(): AiProvider | null {
-  if (process.env.GEMINI_API_KEY) return "gemini";
-  if (process.env.ANTHROPIC_API_KEY) return "claude";
-  return null;
+  return providerFor();
 }
 
 let claude: Anthropic | undefined;
@@ -151,7 +147,7 @@ export async function askAssistant(
 
 /** The AI voice (3D.8) needs Gemini: Claude has no text-to-speech. */
 export function voiceAvailable(): boolean {
-  return Boolean(process.env.GEMINI_API_KEY);
+  return Boolean(geminiKey());
 }
 
 /** An admin voices a few works at a sitting and may try a voice or two; the caps stop a runaway. */
@@ -161,7 +157,7 @@ let voiceClient: GoogleGenAI | undefined;
 
 /**
  * A work's commentary read aloud (3D.8): "over-limit" when this admin or the server has made enough today, null when
- * there is no Gemini key or the call failed.
+ * AI is off, there is no Gemini key or the call failed.
  */
 export async function speakNarration(
   adminId: string,
@@ -172,7 +168,7 @@ export async function speakNarration(
   if (takeBoth(voicesPerAdmin, adminId, voicesPerDay) !== "ok") return "over-limit";
   try {
     // The speech models answer on the v1beta Interactions API (the SDK's default is v1).
-    voiceClient ??= new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY, httpOptions: { apiVersion: "v1beta" } });
+    voiceClient ??= new GoogleGenAI({ apiKey: geminiKey(), httpOptions: { apiVersion: "v1beta" } });
     const result = await speakWithGemini(voiceClient, text, voice);
     console.info(JSON.stringify({ ai: "narration-voice", provider: "gemini", ok: result.ok, costUsd: result.costUsd }));
     await countAiCalls("narration-voice", result.costUsd);
@@ -186,7 +182,7 @@ export async function speakNarration(
 
 /** Similar works (P4.8) need Gemini, Claude having no embedding model, and the secret key to keep them. */
 export function similarWorksAvailable(): boolean {
-  return Boolean(process.env.GEMINI_API_KEY && process.env.SUPABASE_SECRET_KEY);
+  return Boolean(geminiKey() && process.env.SUPABASE_SECRET_KEY);
 }
 
 const embedOneRunAtATime = oneAtATime(embedStale);
@@ -205,7 +201,7 @@ async function embedStale(limit: number): Promise<number> {
   const supabase = adminSupabase();
   if (!supabase) return 0;
   try {
-    gemini ??= new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+    gemini ??= new GoogleGenAI({ apiKey: geminiKey() });
     const client = gemini;
     const result = await syncEmbeddings({ supabase, embed: (input) => embedWithGemini(client, input), limit });
     if (result.embedded) await countAiCalls("embeddings", result.costUsd, result.embedded);
@@ -236,7 +232,7 @@ async function callAi<T extends { ok: boolean; costUsd: number }>(
   try {
     const result =
       provider === "gemini"
-        ? await withGemini((gemini ??= new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })))
+        ? await withGemini((gemini ??= new GoogleGenAI({ apiKey: geminiKey() })))
         : await withClaude((claude ??= new Anthropic({ timeout: 30_000, maxRetries: 1 })));
     console.info(JSON.stringify({ ai: label, provider, ok: result.ok, costUsd: result.costUsd }));
     await countAiCalls(label, result.costUsd);

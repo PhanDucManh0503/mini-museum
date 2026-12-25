@@ -88,12 +88,16 @@ Excel, tóm tắt luôn khớp. `written.ts`: AI viết ý chính thành một �
 
 ## Gọi AI
 
+**Đang tắt (P4.9).** `switch.ts` là công tắc chung: `AI_ENABLED` khác `1` thì `aiProvider()` trả `null`, không khoá nào
+được dùng, "Tranh tương tự" nhường chỗ cho "Cùng khu", `ai:eval`, `translate`, `embed:missing` dừng ngay. Code mới gọi AI
+phải lấy khoá qua `switch.ts`, không đọc `process.env` thẳng.
+
 `src/lib/ai/`, chỉ chạy ở máy chủ, trả JSON:
 
 - `task.ts` (`jsonTask`): mỗi tính năng một task gồm prompt, hình dạng câu trả lời, giới hạn token và thời gian.
 - `gemini.ts` (`geminiJson`), `claude.ts` (`claudeJson`): chạy task, đọc câu trả lời cùng một cách; bị từ chối, bị cắt
   hay sai hình dạng thì không dùng, chi phí vẫn ghi.
-- `index.ts` (`server-only`): chọn dịch vụ theo khoá có trên máy chủ, giới hạn số lần gọi, ghi log chi phí.
+- `index.ts` (`server-only`): chọn dịch vụ theo công tắc và khoá có trên máy chủ (`switch.ts`), giới hạn số lần gọi, ghi log chi phí.
 - Tính năng mới: viết prompt và task, gọi qua `geminiJson`/`claudeJson`, thêm một hàm trong `index.ts`.
 - Chữ AI viết cho admin có con số: lọc bằng `onlyNumbersFrom` (`src/lib/admin/grounded.ts`), số không có trong dữ liệu
   đã gửi thì không hiện.
@@ -102,7 +106,7 @@ Excel, tóm tắt luôn khớp. `written.ts`: AI viết ý chính thành một �
   Form (`src/app/(site)/account/artworks/ai-help.tsx`) chỉ điền khi học
   sinh bấm "Dùng". Bản sửa chính tả khác chữ gốc quá nhiều (không tính dấu) thì bỏ (`keepsTheirWords`).
 - `voice.ts` (giọng đọc, 3D.8) không trả JSON: model đọc thành tiếng của Gemini qua Interactions API trả MP3; chỉ chạy
-  khi có `GEMINI_API_KEY`.
+  khi AI bật và có `GEMINI_API_KEY`.
 
 ## Trợ lý của admin (P4.7)
 

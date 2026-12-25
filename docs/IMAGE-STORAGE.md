@@ -53,7 +53,7 @@ flowchart TB
 
 - Người xem không bao giờ chạm `originals`; học sinh chỉ ghi vào đó bằng link máy chủ cấp, không đọc trực tiếp.
 - Mọi thay đổi (duyệt, ẩn, gỡ) qua Next.js trên máy chủ: kiểm tra vai trò admin, ghi `audit_log`.
-- Giai đoạn 4: AI kiểm duyệt (Gemini) đọc ảnh chờ duyệt bằng link xem tạm máy chủ cấp, không có quyền vào kho.
+- Giai đoạn 4 (đang tắt, P4.9): AI kiểm duyệt (Gemini) đọc ảnh chờ duyệt bằng link xem tạm máy chủ cấp, không có quyền vào kho.
 
 ## Sắp xếp file trong Storage
 

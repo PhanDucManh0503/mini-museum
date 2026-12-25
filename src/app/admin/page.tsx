@@ -215,7 +215,7 @@ function OverviewPart({
           how={
             <>
               <p>
-                Các ý chính do máy chủ tính từ đúng số liệu của báo cáo. Khi có khoá AI, AI viết lại chúng thành một đoạn
+                Các ý chính do máy chủ tính từ đúng số liệu của báo cáo. Khi AI bật, AI viết lại chúng thành một đoạn
                 ngắn; đoạn nào có con số không nằm trong các ý thì bị bỏ, chỉ hiện các ý.
               </p>
               <p>
