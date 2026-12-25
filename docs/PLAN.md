@@ -194,6 +194,8 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     sách "đã có giấy"; giấy không lên web. Nên hỏi nhà trường đã có mẫu đồng ý chung đầu năm gồm việc đăng tranh lên
     web chưa. Giấy này là phần "xác nhận đồng ý đăng" còn thiếu của D3. Trang quy định báo học sinh: phải có giấy bố mẹ
     ký thì giáo viên mới xác nhận; tài khoản đang "chờ xác nhận" thì hỏi giáo viên mỹ thuật.
+  - Mẫu giấy (bản nháp 25/12/2026): [PARENT-CONSENT.md](PARENT-CONSENT.md), gồm cả tranh đã có trên web (D3). Còn: chốt
+    việc dùng AI, điền người liên hệ, nhà trường rà phần pháp lý.
   - Luồng: nhà trường xin giấy đồng ý của phụ huynh (Luật 91/2025/QH15) → học sinh đăng nhập, qua `/welcome` →
     `pending` → giáo viên đối chiếu họ tên/email Google (chỉ admin thấy) với danh sách lớp và giấy đồng ý → `active`,
     hoặc đổi tên hiển thị rồi xác nhận, hoặc `locked` kèm lý do. Chỉ `active` mới đăng tranh, chặn bằng RLS (DB.3).

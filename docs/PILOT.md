@@ -16,6 +16,7 @@ số bước và điều thấy được vào bảng ghi lỗi (cuối trang), r
 | C4 | Wi-Fi của lớp vào được trang web; có 4G dự phòng. | Mở trang chủ trên 2 máy trong lớp. |
 | C5 | Mở phiếu góp ý (link ở mục Phiếu góp ý), rút gọn link hoặc in mã QR của phiếu. | Mở được phiếu trên điện thoại, chưa đăng nhập Google. |
 | C6 | Nhắc học sinh: tên hiển thị là biệt danh, **không ghi họ tên đầy đủ, lớp hay trường**. | Giáo viên đã đọc lại câu nhắc này trước lớp. |
+| C7 | Phát [giấy đồng ý của phụ huynh](PARENT-CONSENT.md) trước buổi thử ít nhất một tuần, thu lại và đánh dấu vào danh sách lớp. | Mỗi em tham gia có giấy đã ký, chọn **Đồng ý** ở phần A. Em chưa có giấy thì chỉ xem triển lãm, không đăng tranh. |
 
 Thời lượng gợi ý: 45 phút (10 phút đăng nhập, 15 phút đăng tranh, 10 phút xem triển lãm và tour, 10 phút phiếu góp ý).
 
@@ -43,7 +44,7 @@ Thời lượng gợi ý: 45 phút (10 phút đăng nhập, 15 phút đăng tran
 | #  | Thầy cô làm | Xong khi |
 |----|-------------|----------|
 | G1 | Mở `/admin` trên máy tính hoặc điện thoại. | Thấy **Tổng quan** và số tài khoản đang chờ. |
-| G2 | Vào **Tài khoản**, tab chờ xác nhận: với mỗi học sinh trong lớp, bấm **Xác nhận**. Tên nào lộ họ tên thật thì **Đổi tên hiển thị** trước. | Danh sách chờ trống; học sinh bấm **Kiểm tra lại** thì thấy **Đang hoạt động**. |
+| G2 | Vào **Tài khoản**, tab chờ xác nhận: với mỗi học sinh trong lớp **đã có giấy đồng ý** (C7), bấm **Xác nhận**. Tên nào lộ họ tên thật thì **Đổi tên hiển thị** trước. | Danh sách chờ chỉ còn em chưa có giấy; học sinh bấm **Kiểm tra lại** thì thấy **Đang hoạt động**. |
 | G3 | Vào **Duyệt tranh**. Với mỗi tranh: xem ảnh, ảnh quá trình, nghe **Lời giới thiệu em tự thu âm**, đọc ô AI dưới tranh (nếu có). | Mở được đủ ảnh và bản thu của tranh. |
 | G4 | Bấm **Duyệt**. Tranh cần sửa: ghi lời nhắn rồi **Yêu cầu sửa**. Tranh không trưng bày được: ghi lời nhắn rồi **Từ chối**. | Tranh rời danh sách chờ; tranh đã duyệt có trong `/gallery` và phòng 3D sau vài giây. |
 | G5 | Mở **Báo cáo** (nếu có người xem báo tranh): đọc lý do, xử lý rồi đóng báo cáo. | Danh sách báo cáo trống. |
