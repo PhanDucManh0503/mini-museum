@@ -135,6 +135,7 @@ Mỗi tranh có **mã 6 ký tự** (vd. `n6c2go`) trong link và mã QR đã in.
 - [docs/IMAGE-STORAGE.md](docs/IMAGE-STORAGE.md): ảnh tranh lưu ở đâu, nhập từ Google Drive thế nào.
 - [docs/DEPLOY-VERCEL.md](docs/DEPLOY-VERCEL.md): deploy lên Vercel, đặt biến môi trường.
 - [docs/TESTING.md](docs/TESTING.md): viết test gì, để ở đâu, quy tắc CI tự kiểm tra.
+- [docs/PARENT-CONSENT.md](docs/PARENT-CONSENT.md): mẫu giấy đồng ý của phụ huynh (bản nháp, D5).
 - [docs/PILOT.md](docs/PILOT.md): kịch bản buổi thử với một lớp và câu hỏi phiếu góp ý (P5).
 - [docs/TEACHER-GUIDE.md](docs/TEACHER-GUIDE.md), [docs/STUDENT-CARD.md](docs/STUDENT-CARD.md): hướng dẫn bàn giao cho
   giáo viên quản trị và thẻ A5 cho học sinh (P5.7, bản nháp).
