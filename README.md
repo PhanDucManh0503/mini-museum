@@ -7,14 +7,15 @@ Bản đang chạy: https://trien-lam-tranh-thcs.vercel.app · Kế hoạch và 
 
 ## Kiến trúc
 
-![Kiến trúc Mini Museum: trình duyệt, Next.js trên Vercel, Supabase và dịch vụ AI](docs/figures/architecture.png)
+![Kiến trúc Mini Museum: trình duyệt, Next.js trên Vercel, Supabase và dịch vụ AI (đang tắt)](docs/figures/architecture.png)
 
 - Mọi trang gọi `src/lib` trên máy chủ để kiểm quyền; Postgres kiểm lại lần nữa (RLS).
 - Trình duyệt chỉ nối thẳng Supabase bằng khoá công khai: đăng nhập, tải ảnh, Realtime. Khoá bí mật và khoá AI chỉ ở
   máy chủ.
 - Máy chủ Vercel chạy ở Singapore (`sin1` trong `vercel.json`), cùng vùng với Supabase, để mỗi lần đọc dữ liệu không
   phải đi vòng qua Mỹ (P3.13).
-- AI dùng Gemini; Claude chỉ là dự phòng khi máy chủ không có `GEMINI_API_KEY`.
+- **AI đang tắt** (P4.9): điều khoản Gemini API không cho dùng ở trang có người dưới 18 tuổi. Code còn, chỉ chạy khi
+  `AI_ENABLED=1` và có khoá (Gemini trước, rồi Claude).
 - Có Supabase thì trang chỉ đọc cơ sở dữ liệu: tranh học sinh gửi, 37 tranh đầu đã chép bằng
   `npm run import:supabase` và tranh mới trong thư mục Drive nhập bằng `npm run import:drive` (DB.6). Không có
   Supabase (máy mới clone, CI) thì trang hiện triển lãm mẫu trong repo (`sample.json`); hai nguồn không bao giờ trộn.
@@ -38,7 +39,8 @@ Biến trong `.env.local` đều không bắt buộc: thiếu biến nào thì w
 |---|---|
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Đọc tranh, tour, tài khoản từ cơ sở dữ liệu thay cho triển lãm mẫu; đăng nhập; "Tham quan cùng mọi người" trong phòng 3D |
 | `SUPABASE_SECRET_KEY` (cùng hai biến trên) | Đăng tranh (`/account/artworks/new`). Chỉ dùng ở máy chủ, trong `src/lib/supabase/admin.ts` |
-| `GEMINI_API_KEY` (dùng trước, có gói miễn phí) hoặc `ANTHROPIC_API_KEY` | AI: gợi ý chủ đề, gắn cờ "cần xem kỹ", tóm tắt trang thống kê, trợ lý admin. Giọng đọc `/admin/narration` (3D.8) chỉ chạy với `GEMINI_API_KEY` |
+| `AI_ENABLED` | Công tắc AI, **để trống** (P4.9). Khác `1` thì không gọi AI, kể cả khi có khoá |
+| `GEMINI_API_KEY` (dùng trước) hoặc `ANTHROPIC_API_KEY` | Chỉ có tác dụng khi `AI_ENABLED=1`. AI: gợi ý chủ đề, gắn cờ "cần xem kỹ", tóm tắt trang thống kê, trợ lý admin. Giọng đọc `/admin/narration` (3D.8) chỉ chạy với `GEMINI_API_KEY` |
 
 Xin khóa qua tin nhắn riêng, đừng dán vào repo hay nhóm chat. Khóa AI chỉ ở máy chủ, không có tiền tố `NEXT_PUBLIC_`.
 
@@ -59,9 +61,9 @@ Xin khóa qua tin nhắn riêng, đừng dán vào repo hay nhóm chat. Khóa AI
 | `npm run import:drive` | Nhập tranh mới của thư mục Google Drive thẳng vào Supabase: dòng `artworks` đã duyệt và ảnh trong kho, giữ mã QR ([chi tiết](docs/IMAGE-STORAGE.md#nhập-tranh-mới-từ-drive-db6-bước-2-npm-run-importdrive)). Tranh mới tên "Chưa đặt tên". Cần `SUPABASE_SECRET_KEY`; chạy lại thì bỏ qua file đã nhập. `-- --dry-run` chỉ liệt kê; `-- --rotate <mã>=90` xoay ảnh tranh đã nhập |
 | `npm run import:supabase` | Project mới: chép tranh của `sample.json` chưa có trong Supabase vào bảng `artworks` và kho ảnh, giữ mã QR (DB.6). Cần `SUPABASE_SECRET_KEY`; chạy lại thì bỏ qua tranh đã có. `-- --dry-run` chỉ liệt kê |
 | `npm run images` | Tạo ảnh xem trước khi chia sẻ link và favicon từ ảnh đã có |
-| `npm run translate` | Dịch sang tiếng Anh mô tả và thuyết minh của tranh đã duyệt chưa có bản dịch, ghi vào `sample.json` (Gemini, khóa trong `.env.local`); tranh đã chép vào Supabase thì không ăn theo. `-- --dry-run` chỉ liệt kê; `-- <mã>` chỉ dịch tranh đó |
-| `npm run embed:missing` | Tạo embedding cho tranh đang trưng bày chưa có hoặc đã cũ, cho mục "Tranh tương tự" (P4.8). Cần `SUPABASE_SECRET_KEY`, `GEMINI_API_KEY`; trang web tự làm việc này sau mỗi thay đổi và mỗi ngày. Bỏ qua tranh của học sinh chưa đồng ý quy định hiện tại; dừng khi Gemini từ chối tài khoản |
-| `npm run ai:eval` | AI đoán khu và chất liệu của tranh đã duyệt, in tỉ lệ đúng và chi phí (P4.4). Khóa trong `.env.local`; `-- claude` để dùng Claude |
+| `npm run translate` | Dịch sang tiếng Anh mô tả và thuyết minh của tranh đã duyệt chưa có bản dịch, ghi vào `sample.json` (Gemini, khóa trong `.env.local`; cần `AI_ENABLED=1`); tranh đã chép vào Supabase thì không ăn theo. `-- --dry-run` chỉ liệt kê; `-- <mã>` chỉ dịch tranh đó |
+| `npm run embed:missing` | Tạo embedding cho tranh đang trưng bày chưa có hoặc đã cũ, cho mục "Tranh tương tự" (P4.8). Cần `AI_ENABLED=1`, `SUPABASE_SECRET_KEY`, `GEMINI_API_KEY`; trang web tự làm việc này sau mỗi thay đổi và mỗi ngày. Bỏ qua tranh của học sinh chưa đồng ý quy định hiện tại; dừng khi Gemini từ chối tài khoản |
+| `npm run ai:eval` | AI đoán khu và chất liệu của tranh đã duyệt, in tỉ lệ đúng và chi phí (P4.4). Cần `AI_ENABLED=1`, khóa trong `.env.local`; `-- claude` để dùng Claude |
 | `npm run backup:storage` | Tải mọi file trong 3 kho Storage về `storage-backup/` (hoặc `-- <thư mục>`), kèm `manifest.json`. Cần `SUPABASE_SECRET_KEY`; chỉ đọc kho. Thư mục có ảnh và giọng học sinh chưa duyệt: không commit, xoá khi xong ([chi tiết](docs/DATABASE.md#sao-lưu-db7)) |
 | `npm run restore:storage -- <thư mục>` | Chép bản sao lưu ở trên vào kho của project trong `.env.local`, bỏ qua file đã có và file của tranh đã gỡ, tài khoản đã xoá. Không có `--yes` thì chỉ in sẽ chép gì |
 

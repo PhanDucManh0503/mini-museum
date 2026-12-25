@@ -10,6 +10,7 @@
  * per request and never cached, so one child's list can never be served to another.
  */
 import { cacheLife, cacheTag } from "next/cache";
+import { aiEnabled } from "@/lib/ai/switch";
 import { getCurrentUserId } from "@/lib/auth/session";
 import { fetchSiteSettings } from "@/lib/settings/read";
 import { DEFAULT_SETTINGS, type SiteSettings } from "@/lib/settings/site";
@@ -407,7 +408,8 @@ export async function getArtworkByCode(code: string): Promise<ArtworkLookup> {
 
 /**
  * The works on show most like this one (P4.8), by picture and words, nearest first; empty when there are no
- * embeddings yet (no Supabase or no AI key: the page falls back to works of the same section) or they cannot be read.
+ * embeddings yet (no Supabase), they cannot be read, or AI is off (P4.9: the ones made before stay in the database,
+ * unused). The page then shows works of the same section.
  */
 export async function listSimilarArtworks(code: string, howMany = 4): Promise<PublicArtwork[]> {
   "use cache";
@@ -415,7 +417,7 @@ export async function listSimilarArtworks(code: string, howMany = 4): Promise<Pu
 
   let codes: string[] = [];
   try {
-    if (supabaseConfig()) codes = await fetchSimilarCodes(code, howMany);
+    if (aiEnabled() && supabaseConfig()) codes = await fetchSimilarCodes(code, howMany);
   } catch (e) {
     // The page falls back too, but for a minute: kept for hours, one failed read would hide the similar works all day.
     cacheLife("minutes");

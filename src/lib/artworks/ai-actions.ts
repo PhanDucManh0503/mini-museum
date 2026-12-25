@@ -12,8 +12,8 @@ import { DESCRIPTION_MAX, FANDOM_MAX, IMAGE_TYPES, TITLE_MAX } from "./submissio
 /**
  * The AI in the upload and edit forms (P4.2, P4.5). It only suggests: nothing is saved here, and nothing reaches the
  * form until the student presses a button. Each call checks the account first (same rule as posting), and the AI's
- * own daily caps live in src/lib/ai. When AI is off (no key) or a call fails, the form simply shows no suggestion:
- * posting never waits on or fails because of this.
+ * own daily caps live in src/lib/ai. When AI is off (src/lib/ai/switch.ts) or a call fails, the form simply shows no
+ * suggestion: posting never waits on or fails because of this.
  */
 
 /** The picture the browser sends: already shrunk to about 1024 px, so well under the 1 MB a Server Action takes. */
@@ -77,7 +77,7 @@ export type DescriptionHelp = { error: string } | { text: string; unchanged: boo
 
 /** Spelling fixed in the student's introduction, or three opening sentences to start one (P4.5). */
 export async function helpWithIntroduction(fields: Record<string, string>): Promise<DescriptionHelp> {
-  if (!aiProvider()) return { error: "Chưa bật AI." };
+  if (!aiProvider()) return { error: "AI đang tắt." };
   const who = await poster();
   if ("error" in who) return who;
   // As in suggestFromPicture: a student's text goes to the AI only under rules they accepted.

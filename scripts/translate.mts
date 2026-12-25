@@ -9,7 +9,7 @@
  *   npm run translate -- n6c2go abc123   # only these codes
  *   npm run translate -- --dry-run       # list what would be sent, send nothing
  *
- * GEMINI_API_KEY is read from .env.local. Only approved drawings are sent: their texts are already public, so sending
+ * Needs AI_ENABLED=1 (off since P4.9). GEMINI_API_KEY is read from .env.local. Only approved drawings are sent: their texts are already public, so sending
  * them on Gemini's free tier (where Google may use them to improve its products) shows Google nothing the site does not.
  * Read the result before pushing: the English is shown and spoken as the student's own words.
  */
@@ -18,6 +18,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { GEMINI_MODEL } from "../src/lib/ai/gemini.ts";
+import { aiEnabled, SCRIPT_OFF } from "../src/lib/ai/switch.ts";
 import { translateWithGemini, untranslated, withTranslation, type ArtworkTexts } from "../src/lib/ai/translate.ts";
 
 type Artwork = ArtworkTexts & { code: string; title: string; status: string };
@@ -26,6 +27,10 @@ const args = process.argv.slice(2);
 const dryRun = args.includes("--dry-run");
 const codes = new Set(args.filter((a) => !a.startsWith("-")));
 const apiKey = process.env.GEMINI_API_KEY;
+if (!dryRun && !aiEnabled()) {
+  console.error(SCRIPT_OFF);
+  process.exit(1);
+}
 if (!dryRun && !apiKey) {
   console.error("GEMINI_API_KEY is not set (put it in .env.local). Nothing was sent.");
   process.exit(1);

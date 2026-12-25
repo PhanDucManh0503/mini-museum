@@ -97,7 +97,7 @@ export function SettingsEditor({ saved, base }: { saved: SiteSettings; base: str
           <span className="font-semibold">Nhận tranh và bản sửa</span>
         </label>
         <p id="settings-accepting-hint" className="mt-1 text-xs text-ink-soft">
-          Bỏ chọn thì học sinh không gửi được tranh mới, bản sửa hay nhờ AI gợi ý, và trang đăng tranh chỉ hiện lời báo.
+          Bỏ chọn thì học sinh không gửi được tranh mới, bản sửa, và trang đăng tranh chỉ hiện lời báo.
           Tranh đang tải lên vẫn gửi xong; học sinh vẫn huỷ bản sửa, xoá tranh và xin gỡ tranh được.
         </p>
         {!draft.accepting && (

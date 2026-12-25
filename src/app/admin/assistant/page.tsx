@@ -42,8 +42,7 @@ export default async function AssistantPage() {
         <AssistantChat suggestions={SUGGESTIONS} />
       ) : (
         <p role="status" className="mt-6 rounded-2xl border border-ink/10 bg-white/70 p-4 text-sm">
-          Trợ lý chưa bật: máy chủ cần khoá AI (<code>GEMINI_API_KEY</code> hoặc <code>ANTHROPIC_API_KEY</code>). Số
-          liệu vẫn xem được ở trang{" "}
+          Trợ lý AI đang tắt. Số liệu vẫn xem được ở trang{" "}
           <Link href="/admin" className="underline underline-offset-2">
             Tổng quan
           </Link>

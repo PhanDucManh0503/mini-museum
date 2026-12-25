@@ -7,12 +7,12 @@
  * they post, edit or change their profile again (rules-consent.ts, /rules/accept). A fix that changes nothing a
  * student agrees to (spelling, wording) keeps the version, so nobody is asked again for nothing.
  */
-export const RULES_VERSION = "2026-12-21-draft-7";
+export const RULES_VERSION = "2026-12-25-draft-8";
 
 /** What RULES_VERSION changed, in a few lines for a student who accepted an earlier version (/rules/accept). */
 export const RULES_CHANGES = [
-  "Khi tranh của em đã được duyệt và trưng bày, ảnh tranh cùng tên tranh, khu, chất liệu, nhân vật và lời giới thiệu được gửi cho AI Gemini của Google để tìm những tranh giống nhau, hiện ở mục \"Tranh tương tự\" dưới mỗi tranh.",
-  "Tên người vẽ và tài khoản của em không được gửi. Như các phần AI khác, Google có thể dùng ảnh và chữ này để cải thiện sản phẩm của Google.",
+  "Mini Museum đã tắt mọi phần dùng trí tuệ nhân tạo (AI): ảnh, chữ và tranh của em không còn được gửi cho AI. Mục \"Tranh tương tự\" được thay bằng tranh cùng khu.",
+  "Tranh và chữ đã gửi cho Gemini của Google trước khi tắt thì Mini Museum không lấy lại được.",
 ] as const;
 
 /** True until a teacher has approved the text (docs/PLAN.md P2.2): the page then says it is a draft. */
@@ -108,10 +108,8 @@ export const RULE_SECTIONS: readonly RuleSection[] = [
     title: "Tranh được duyệt thế nào",
     blocks: [
       "Mọi bức tranh đều được giáo viên xem trước khi hiện công khai. Giáo viên có thể duyệt, nhờ em sửa lại, hoặc từ chối kèm lý do.",
-      "Mini Museum dùng trí tuệ nhân tạo (AI) Gemini của Google để gợi ý, không để quyết định. Khi em bấm \"Nhờ AI gợi ý\" dưới ảnh trong form đăng tranh, một bản thu nhỏ của ảnh được gửi cho AI để gợi ý tên tranh, khu và chất liệu. Khi em bấm nút AI dưới ô giới thiệu, phần chữ em đã điền được gửi cho AI để sửa chính tả hoặc gợi ý câu mở đầu. Gợi ý chỉ vào form khi em bấm \"Dùng\", và em vẫn sửa được trước khi gửi.",
-      "Giáo viên cũng có thể nhờ AI xem trước tranh đang chờ duyệt để biết chỗ nào cần xem kỹ. AI không tự duyệt hay từ chối tranh nào. Tên, email và tài khoản của em không được gửi cho AI.",
-      "Mini Museum đang dùng gói miễn phí của Gemini: theo điều khoản của gói này, Google có thể dùng ảnh và chữ gửi lên để cải thiện sản phẩm của Google. Các nút AI trong form không bắt buộc: không bấm thì ảnh và chữ của em không được gửi cho AI lúc đăng tranh. Khi duyệt, giáo viên vẫn có thể nhờ AI xem tranh như ở trên.",
-      "Khi tranh đã được duyệt và trưng bày, ảnh tranh cùng tên tranh, khu, chất liệu, nhân vật và lời giới thiệu được gửi cho AI để tìm những tranh giống nhau, hiện ở mục \"Tranh tương tự\" dưới mỗi tranh. Tên người vẽ và tài khoản của em không được gửi.",
+      "Mini Museum không gửi ảnh, chữ hay bản thu âm của em cho trí tuệ nhân tạo (AI). Trước khi tắt AI, một số ảnh và chữ đã được gửi cho Gemini của Google: tranh đang trưng bày, tranh giáo viên nhờ AI xem trước khi duyệt, ảnh và chữ trong form khi em bấm nút nhờ AI. Tên người vẽ và tài khoản của em không được gửi. Google có thể đã dùng ảnh và chữ đó để cải thiện sản phẩm, và Mini Museum không lấy lại được.",
+      "Nếu sau này muốn dùng lại AI, quy định này sẽ được sửa trước và em sẽ được hỏi đồng ý lại.",
     ],
   },
   {
@@ -137,7 +135,7 @@ export const RULE_SECTIONS: readonly RuleSection[] = [
     title: "Dịch vụ Mini Museum sử dụng",
     blocks: [
       [
-        "Google: để em đăng nhập; Gemini của Google: AI gợi ý khi đăng tranh, giúp giáo viên duyệt tranh và tìm tranh tương tự.",
+        "Google: để em đăng nhập.",
         "Supabase: nơi lưu tài khoản và tranh.",
         "GitHub: nơi giữ bản sao lưu đã mã hoá.",
         "Vercel: nơi chạy trang web; như mọi trang web, máy chủ ghi lại nhật ký truy cập trong thời gian ngắn để xử lý lỗi.",

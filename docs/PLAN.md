@@ -29,7 +29,7 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
 | DB | Cơ sở dữ liệu Supabase | Gần xong: 10 bảng, RLS, 3 kho ảnh, keep-alive, dọn tranh bỏ dở; schema tự lên project thật (DB.10); 37 tranh đã chép vào project thật (DB.6 bước 1), tranh mới từ Drive nhập thẳng bằng `import:drive` (DB.6 bước 2); sao lưu mỗi đêm cả dữ liệu lẫn file trong Storage (DB.7, M13); lịch keep-alive chạy thật (DB.8, M7). Trang chỉ đọc Supabase (DB.5). Còn thử khôi phục bản sao lưu (DB.7, M6) |
 | 2 | Tài khoản học sinh, đăng tranh chờ duyệt | Gần xong: đăng nhập, hồ sơ, đăng/sửa tranh (cả tranh đã duyệt, P2.11), căn ảnh, xin gỡ, báo cáo; tài khoản bị xoá lúc đang đăng nhập thoát được khỏi `/welcome`. Còn duyệt bản quy định và bước đồng ý lại khi quy định đổi (P2.2) |
 | 3 | Khu quản trị | Xong: duyệt, tranh đã đăng, tài khoản, tour, thuyết minh, báo cáo, thống kê, trợ lý; test e2e admin duyệt và ẩn tranh (P3.10); khu admin có khung và đường dẫn riêng (P3.11); giáo viên xin quyền, mỗi vai trò vào đúng chỗ (P3.12); máy chủ ở Singapore, dashboard theo tab, danh sách có phân trang (P3.13). Mạnh đã review và thử trên bản thật (M14, 18/12/2026) |
-| 4 | Tích hợp AI | Xong phần chính: kiểm tranh, gợi ý khi đăng, sửa lời giới thiệu, dịch, giọng đọc, trợ lý. Tranh tương tự đã có (P4.8 phần 1); còn tìm theo ý nghĩa (P4.8 phần 2) |
+| 4 | Tích hợp AI | **Đang tắt từ 25/12/2026** (P4.9, D6). Code đã có: kiểm tranh, gợi ý khi đăng, sửa lời giới thiệu, dịch, giọng đọc, trợ lý. tranh tương tự (P4.8 phần 1) |
 | 5 | Thử nghiệm với học sinh | Chưa bắt đầu: đã deploy; còn thử các luồng cần đăng nhập trên bản thật ([việc của Mạnh](#việc-của-mạnh)) và bản quy định đã duyệt (P2.2) |
 | 3D | Phòng tranh 3D | Xong bản dùng được: sảnh và 4 khu, tham quan nhiều người (3D.12), tour nhóm chỉ giáo viên dẫn (3D.13). Học sinh tự thu âm giới thiệu tranh (3D.7). Còn đo và thử trên điện thoại thật (3D.1, 3D.2, cả lớp cùng lúc) |
 | QV | Quá trình vẽ | Đã có trong triển lãm (1 tranh) và trong form đăng tranh: học sinh thêm tới 5 ảnh, tự căn khớp, lưu và lên triển lãm khi duyệt (QV.3, QV.4, QV.6). Admin xem các bước khi duyệt (QV.5). Còn thử trên điện thoại thật (QV.7) |
@@ -73,11 +73,10 @@ Soạn 15/12/2026, theo thứ tự nên làm. Mạnh giữ tài khoản Supabase
 - [ ] **M3. Thử luồng học sinh trên điện thoại** (một Gmail khác, chưa phải admin): đăng một tranh có căn ảnh, 2 ảnh
   quá trình vẽ và một bản thu âm; sửa tên khi tranh đang chờ duyệt; làm lại ảnh quá trình, thu bản mới; rời trang rồi
   quay lại thì form mở lại như mới.
-- [ ] **M4. Thử luồng admin:** ở `/admin/review` xem ô AI dưới tranh
-  (không có ô AI thì `GEMINI_API_KEY` chưa chạy), xem ảnh
+- [ ] **M4. Thử luồng admin:** ở `/admin/review` xem ảnh
   quá trình, nghe bản thu; duyệt → tranh lên `/gallery` và phòng 3D trong vài giây; ẩn → link tranh ra trang "không
-  trưng bày". Rồi với tranh đã duyệt: học sinh gửi bản sửa có ảnh mới, huỷ, gửi lại; admin xem bảng Trước/Sau và ô AI
-  của ảnh mới, rồi duyệt. Thử thêm "Không nhận" (bắt buộc lời nhắn) và trang báo cáo (người xem báo một tranh, admin
+  trưng bày". Rồi với tranh đã duyệt: học sinh gửi bản sửa có ảnh mới, huỷ, gửi lại; admin xem bảng Trước/Sau,
+  rồi duyệt. Thử thêm "Không nhận" (bắt buộc lời nhắn) và trang báo cáo (người xem báo một tranh, admin
   đóng báo cáo).
 - [ ] **M5. Thử tour nhóm (3D.13):** tài khoản giáo viên bấm "Dẫn nhóm" trong phòng 3D, một điện thoại khác (không đăng
   nhập) nhập mã rồi đi theo; tài khoản học sinh thì không thấy nút "Dẫn nhóm".
@@ -106,9 +105,9 @@ Soạn 15/12/2026, theo thứ tự nên làm. Mạnh giữ tài khoản Supabase
   3D (đi lại, mở tranh, giọng đọc), thu âm trên iPhone (Safari ghi MP4), căn ảnh khi chụp tranh trên bàn. Ghi lại máy
   nào giật hay lỗi.
 - [ ] **M10. Gặp giáo viên, nhà trường:** tên người vẽ và giấy đồng ý (D3, D5); người duyệt thuyết minh lịch sử (D4);
-  duyệt tour (P1.2) và bản quy định (P2.2, bản nháp 5 ở `/rules`); Gmail `super_admin` chính thức và `CONTACT_EMAIL`;
+  duyệt tour (P1.2) và bản quy định (P2.2, bản nháp 8 ở `/rules`); Gmail `super_admin` chính thức và `CONTACT_EMAIL`;
   chọn một lớp thử nghiệm (P5).
-- [ ] **M11. Chi phí (X3):** cuối tháng xem mức dùng của Vercel, Supabase (dung lượng kho ảnh, băng thông) và Gemini;
+- [ ] **M11. Chi phí (X3):** cuối tháng xem mức dùng của Vercel, Supabase (dung lượng kho ảnh, băng thông);
   ghi vào X3.
 - [x] **M12. Nhập tranh mới từ Drive thẳng vào Supabase (DB.6 bước 2, việc code):** trang đã chỉ đọc cơ sở dữ
   liệu khi có Supabase (DB.5 xong 15/12/2026). Hiện tranh mới phải qua hai bước: `npm run import:drive` (ghi
@@ -166,6 +165,9 @@ Soạn 15/12/2026, theo thứ tự nên làm. Mạnh giữ tài khoản Supabase
   `gemini-embedding-2` (403) khi tài khoản chưa bật thanh toán. Tranh chưa có embedding giữ "Cùng khu". Muốn làm lại:
   bật thanh toán, đặt hạn mức chi tiêu, chạy `npm run embed:missing`, rồi xem lại dòng "Google có thể dùng ảnh và chữ
   này" trong quy định.
+- [ ] **M17. Gỡ khoá AI trên Vercel (P4.9):** xoá `GEMINI_API_KEY` và `ANTHROPIC_API_KEY` (nếu có) ở Vercel → Settings →
+  Environment Variables, deploy lại; không đặt `AI_ENABLED`. Rồi đăng nhập xem: form đăng tranh không có nút AI, trang
+  duyệt không có nút nhờ AI, `/admin/assistant` báo "đang tắt". Khoá không dùng nữa thì xoá luôn ở Google AI Studio.
 
 ---
 
@@ -194,8 +196,8 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
     sách "đã có giấy"; giấy không lên web. Nên hỏi nhà trường đã có mẫu đồng ý chung đầu năm gồm việc đăng tranh lên
     web chưa. Giấy này là phần "xác nhận đồng ý đăng" còn thiếu của D3. Trang quy định báo học sinh: phải có giấy bố mẹ
     ký thì giáo viên mới xác nhận; tài khoản đang "chờ xác nhận" thì hỏi giáo viên mỹ thuật.
-  - Mẫu giấy (bản nháp 25/12/2026): [PARENT-CONSENT.md](PARENT-CONSENT.md), gồm cả tranh đã có trên web (D3). Còn: chốt
-    việc dùng AI, điền người liên hệ, nhà trường rà phần pháp lý.
+  - Mẫu giấy (bản nháp 25/12/2026): [PARENT-CONSENT.md](PARENT-CONSENT.md), gồm cả tranh đã có trên web (D3). AI đã
+    tắt nên giấy không có mục AI (P4.9). Còn: điền người liên hệ, nhà trường rà phần pháp lý.
   - Luồng: nhà trường xin giấy đồng ý của phụ huynh (Luật 91/2025/QH15) → học sinh đăng nhập, qua `/welcome` →
     `pending` → giáo viên đối chiếu họ tên/email Google (chỉ admin thấy) với danh sách lớp và giấy đồng ý → `active`,
     hoặc đổi tên hiển thị rồi xác nhận, hoặc `locked` kèm lý do. Chỉ `active` mới đăng tranh, chặn bằng RLS (DB.3).
@@ -230,6 +232,10 @@ Các việc này chặn các giai đoạn sau. Ghi quyết định vào đây kh
   - Đã chốt (13/12/2026): dùng gói miễn phí của Gemini. Hết hạn mức thì tạo khóa ở **project mới** (hạn mức tính theo
     project: khóa mới cùng project không thêm lượt; hạn mức ngày đặt lại khoảng 15:00 giờ Việt Nam). Vì gói miễn phí
     cho Google dùng dữ liệu gửi lên, trang quy định (mục "duyet") nói rõ điều này với học sinh và phụ huynh.
+  - **Đổi quyết định (25/12/2026): tắt AI** (P4.9). [Điều khoản Gemini API](https://ai.google.dev/gemini-api/terms) (bản
+    23/3/2026) không cho dùng ở trang hướng tới hay dễ có người dưới 18 tuổi, và không cho gửi thông tin cá nhân qua gói
+    miễn phí; trả phí cũng không đổi được điều đầu. Muốn dùng lại: tìm dịch vụ có điều khoản cho phép (chưa tra của
+    Claude), sửa quy định và giấy phụ huynh trước.
 
 ---
 
@@ -1112,6 +1118,15 @@ mỗi việc đều thử trên tranh thật trước khi chốt.
     chưa gửi (`withheld` trong log).
   - Tạm dừng (bỏ M16): `npm run embed:missing` trên project thật; phần 2, tìm theo ý nghĩa ở `/gallery`
     (câu tìm gửi cho Gemini, không lưu; chọn ngưỡng bằng một bộ câu thử).
+- [x] **P4.9** · _nhantrnh_ · **Tắt AI** (25/12/2026, lý do ở D6). Công tắc `AI_ENABLED` (`src/lib/ai/switch.ts`), mặc định
+  tắt: có khoá cũng không gọi AI, kể cả `ai:eval`, `translate`, `embed:missing`.
+  - Học sinh không thấy nút AI. "Tranh tương tự" thành "Cùng khu"; vector cũ còn trong cơ sở dữ liệu, không dùng. Trợ lý
+    và ô giọng đọc AI báo đang tắt; giọng đọc đã tạo vẫn phát. Tóm tắt thống kê còn các ý viết bằng code. Ghi chú AI cũ
+    của tranh còn chờ duyệt vẫn hiện.
+  - Quy định bỏ phần AI, nói rõ trước đây đã gửi gì (`2026-12-25-draft-8`: học sinh cũ đồng ý lại một lần). Giấy phụ
+    huynh, hướng dẫn giáo viên, kịch bản thử sửa theo.
+  - Test: unit test công tắc (có khoá mà chưa bật thì không gọi); e2e `posting` kiểm form không có nút AI. Job Supabase
+    của CI bật công tắc để chạy `similar` với vector giả, không có khoá nên không gửi gì. Còn: M17.
 
 ---
 

@@ -10,7 +10,7 @@
  *
  * A busy model, a rate limit or a slow network is tried again three times (15, 30, 60 s) before the run stops.
  *
- * Keys are read from .env.local. Only approved drawings are sent: they are already public, so sending them on Gemini's
+ * Needs AI_ENABLED=1 (off since P4.9). Keys are read from .env.local. Only approved drawings are sent: they are already public, so sending them on Gemini's
  * free tier (where Google may use them to improve its products) shows Google nothing the site does not.
  */
 import Anthropic from "@anthropic-ai/sdk";
@@ -21,10 +21,16 @@ import { fileURLToPath } from "node:url";
 import type { CheckInput } from "../src/lib/ai/artwork-check.ts";
 import { checkWithClaude, CLAUDE_MODEL } from "../src/lib/ai/claude.ts";
 import { checkWithGemini, GEMINI_MODEL } from "../src/lib/ai/gemini.ts";
+import { aiEnabled, SCRIPT_OFF } from "../src/lib/ai/switch.ts";
 import { DEFAULT_MEDIUMS } from "../src/lib/artworks/mediums.ts";
 import { SectionSchema } from "../src/lib/artworks/sections.ts";
 
 type Artwork = { code: string; title: string; theme: string; medium?: string; textureUrl: string; status: string };
+
+if (!aiEnabled()) {
+  console.error(SCRIPT_OFF);
+  process.exit(1);
+}
 
 const args = process.argv.slice(2);
 const provider =

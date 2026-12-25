@@ -29,6 +29,10 @@ test("a student posts a straightened drawing with a process photo and a recordin
   await expect(page.getByRole("heading", { level: 1, name: "Đăng tranh" })).toBeVisible();
   await page.setInputFiles("#image", `public${shown[0].imageUrl}`);
 
+  // No AI help, with a picture chosen or not (P4.9).
+  await expect(page.getByRole("button", { name: "Căn ảnh" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /\bAI\b/ })).toHaveCount(0);
+
   // Straighten it first (P2.12): the straightened copy replaces the picked file.
   await page.getByRole("button", { name: "Căn ảnh" }).click();
   await page.getByRole("button", { name: "Dùng ảnh đã căn" }).click();
