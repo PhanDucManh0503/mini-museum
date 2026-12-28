@@ -21,20 +21,20 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
 3. Cần một hàm mà việc khác đang làm: thống nhất tên hàm và kiểu dữ liệu trước, tạm dùng dữ liệu mẫu, không ngồi chờ.
 4. Họp nhanh mỗi tuần (15 phút): xong gì, kẹt gì, tuần tới nhận việc nào; cập nhật file này.
 
-**Tiến độ chung** (19/12/2026)
+**Tiến độ chung** (28/12/2026)
 
 | Giai đoạn | Nội dung | Trạng thái |
 |---|---|---|
-| 1 | Website triển lãm, mã QR, tour | Gần xong: 37 tranh, tour, nhãn QR, tiếng Anh, bộ màu mới; đã deploy (P1.9). Còn tên người vẽ và giấy đồng ý (D3), giáo viên duyệt tour (P1.2), thuyết minh lịch sử (D4, P1.3), thử link và QR thật (P1.4, P1.5) |
-| DB | Cơ sở dữ liệu Supabase | Gần xong: 10 bảng, RLS, 3 kho ảnh, keep-alive, dọn tranh bỏ dở; schema tự lên project thật (DB.10); 37 tranh đã chép vào project thật (DB.6 bước 1), tranh mới từ Drive nhập thẳng bằng `import:drive` (DB.6 bước 2); sao lưu mỗi đêm cả dữ liệu lẫn file trong Storage (DB.7, M13); lịch keep-alive chạy thật (DB.8, M7). Trang chỉ đọc Supabase (DB.5). Còn thử khôi phục bản sao lưu (DB.7, M6) |
-| 2 | Tài khoản học sinh, đăng tranh chờ duyệt | Gần xong: đăng nhập, hồ sơ, đăng/sửa tranh (cả tranh đã duyệt, P2.11), căn ảnh, xin gỡ, báo cáo; tài khoản bị xoá lúc đang đăng nhập thoát được khỏi `/welcome`. Còn duyệt bản quy định và bước đồng ý lại khi quy định đổi (P2.2) |
+| 1 | Website triển lãm, mã QR, tour | Gần xong: 47 tranh đang trưng bày, tour, nhãn QR, tiếng Anh, bộ màu mới; đã deploy (P1.9). Còn tên người vẽ và giấy đồng ý (D3), giáo viên duyệt tour (P1.2), thuyết minh lịch sử (D4, P1.3), thử link và QR thật (P1.4, P1.5) |
+| DB | Cơ sở dữ liệu Supabase | Gần xong: 15 bảng, RLS, 3 kho ảnh, keep-alive, dọn tranh bỏ dở; schema tự lên project thật (DB.10); 37 tranh đã chép vào project thật (DB.6 bước 1), tranh mới từ Drive nhập thẳng bằng `import:drive` (DB.6 bước 2); sao lưu mỗi đêm cả dữ liệu lẫn file trong Storage (DB.7, M13); lịch keep-alive chạy thật (DB.8, M7). Trang chỉ đọc Supabase (DB.5). Đã khôi phục thử bản sao lưu cả dữ liệu lẫn file (M6, 23/12/2026) |
+| 2 | Tài khoản học sinh, đăng tranh chờ duyệt | Gần xong: đăng nhập, hồ sơ, đăng/sửa tranh (cả tranh đã duyệt, P2.11), căn ảnh, xin gỡ, báo cáo; tài khoản bị xoá lúc đang đăng nhập thoát được khỏi `/welcome`. Quy định đổi thì học sinh được hỏi đồng ý lại. Còn nhà trường duyệt bản quy định (P2.2) |
 | 3 | Khu quản trị | Xong: duyệt, tranh đã đăng, tài khoản, tour, thuyết minh, báo cáo, thống kê, trợ lý; test e2e admin duyệt và ẩn tranh (P3.10); khu admin có khung và đường dẫn riêng (P3.11); giáo viên xin quyền, mỗi vai trò vào đúng chỗ (P3.12); máy chủ ở Singapore, dashboard theo tab, danh sách có phân trang (P3.13). Mạnh đã review và thử trên bản thật (M14, 18/12/2026) |
-| 4 | Tích hợp AI | **Đang tắt từ 25/12/2026** (P4.9, D6). Code đã có: kiểm tranh, gợi ý khi đăng, sửa lời giới thiệu, dịch, giọng đọc, trợ lý. tranh tương tự (P4.8 phần 1) |
+| 4 | Tích hợp AI | **Đang tắt từ 25/12/2026** (P4.9, D6). Code đã có: kiểm tranh, gợi ý khi đăng, sửa lời giới thiệu, dịch, giọng đọc, trợ lý, tranh tương tự (P4.8 phần 1). Còn gỡ khoá trên Vercel (M17) |
 | 5 | Thử nghiệm với học sinh | Chưa bắt đầu: đã deploy; còn thử các luồng cần đăng nhập trên bản thật ([việc của Mạnh](#việc-của-mạnh)) và bản quy định đã duyệt (P2.2) |
 | 3D | Phòng tranh 3D | Xong bản dùng được: sảnh và 4 khu, tham quan nhiều người (3D.12), tour nhóm chỉ giáo viên dẫn (3D.13). Học sinh tự thu âm giới thiệu tranh (3D.7). Còn đo và thử trên điện thoại thật (3D.1, 3D.2, cả lớp cùng lúc) |
 | QV | Quá trình vẽ | Đã có trong triển lãm (1 tranh) và trong form đăng tranh: học sinh thêm tới 5 ảnh, tự căn khớp, lưu và lên triển lãm khi duyệt (QV.3, QV.4, QV.6). Admin xem các bước khi duyệt (QV.5). Còn thử trên điện thoại thật (QV.7) |
 
-**Còn lại** (19/12/2026). Chi tiết ở từng mục bên dưới.
+**Còn lại** (28/12/2026). Chi tiết ở từng mục bên dưới.
 
 - **Đã xong trên bản thật (14–19/12/2026):** deploy https://trien-lam-tranh-thcs.vercel.app, giờ tự deploy mỗi commit
   lên `main` ([DEPLOY-VERCEL.md](DEPLOY-VERCEL.md)); `schema.sql` tự lên project thật (DB.10); 37 tranh chép vào
@@ -42,9 +42,13 @@ Kế hoạch làm website triển lãm tranh học sinh theo file ý tưởng (5
   trang chính, mã sai trả 404, quá trình vẽ, phòng 3D hai người cùng xem (realtime), nút EN, `/account` và `/admin`
   chuyển sang đăng nhập Google. Sao lưu file trong Storage (M13), lịch cron trả 200 (M7); Mạnh thử luồng tài khoản, xin
   quyền giáo viên và dashboard (M14); trang quy định nói về bản sao lưu (19/12/2026).
-- **Việc của Mạnh:** [danh sách bên dưới](#việc-của-mạnh): thử các luồng cần đăng nhập (M3–M5), khôi phục sao lưu cả
-  dữ liệu lẫn file (M6), link và QR thật (M8), điện thoại thật (M9), chi phí (M11), kịch bản thử và phiếu góp ý cho
-  lớp thử nghiệm (M15). M1, M2, M7, M12, M13, M14 đã xong.
+- **Việc của Mạnh:** [danh sách bên dưới](#việc-của-mạnh): thử các luồng cần đăng nhập (M3–M5), link và QR
+  thật (M8), điện thoại thật (M9), gặp nhà trường (M10), chi phí (M11), gỡ khoá AI trên Vercel (M17). M1, M2, M6, M7,
+  M12–M15 đã xong; M16 bỏ qua.
+- **Kiểm tra trước demo (28/12/2026, không đăng nhập):** 47/47 trang tranh trả 200; trang chủ, triển lãm, tour, phòng 3D,
+  trang tranh, đăng nhập không tràn ngang hay hỏng ảnh ở cỡ máy tính và điện thoại giả lập. Lần tải đầu của `/` và
+  `/gallery` mất 6–7 giây, các lần sau 0,5–1,1 giây. Khoảng 37 tranh chưa có tên người vẽ, 4 tranh "Chưa đặt tên". Chưa
+  thử đăng nhập trên bản thật sau khi tắt AI (M17).
 - **Cần giáo viên, nhà trường:** tên người vẽ và giấy đồng ý của phụ huynh (D3, D5); ai duyệt thuyết minh lịch sử (D4,
   rồi P1.3); duyệt tour (P1.2) và bản quy định (P2.2); Gmail giữ vai trò `super_admin` và email liên hệ
   (`CONTACT_EMAIL`, P2.2).
